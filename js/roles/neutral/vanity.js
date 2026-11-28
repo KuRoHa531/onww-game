@@ -109,16 +109,15 @@ return Object.keys(g.deadKind || {}).filter((id) => (g.deadIds || []).includes(i
 * teams は set() が決めた勝利陣営の表示名（「村人陣営」が含まれるかで村人陣営の勝ちを見る。神の祝福など陣営名に村人陣営が無い結果は「村人陣営の勝利ではない」として扱う）。
 * winners（set() の勝者集合）が渡されたときは、マイクラ版 resultHasActualVillageWinner と同じく、「村人陣営」が勝ちに含まれていても
 * 実際に村人陣営の役職の勝者が1人もいなければ村人陣営の勝利と数えない（例: 唯一の村人陣営の勝者が保安官に撃たれて勝利条件を失った場合）。
-* 「村人陣営の勝者」かどうかは、vote.js の基本勝敗が勝者を振り分けるときと同じ物差し（ONW.magicalGirl.teamOf）で見ること。
-* ROLE_INFO の静的な team だけで見ると、闇堕ちしていない魔法少女（ROLE_INFO は第三陣営だが、勝敗では村人陣営側）が
-* 唯一の村人側勝者のときに「村人陣営の勝者がいない」と誤判定し、村人を撃ったヴァニティが村人陣営勝利で追加勝利してしまう
-* （逆に人外を撃ったヴァニティが村人陣営勝利で勝てなくなる）。吊られた呪われし者（人狼陣営側に数える）も vote.js と同じく除く。
+* 「村人陣営の勝者」かどうかはマイクラ版どおり最終役職の素の陣営で見る: 最終役職が村人陣営（ROLE_INFO の team）、または闇堕ちしていない魔法少女。
+* 呪われし者はマイクラ版 baseTeamOf で村人陣営として数える（勝者に追放された呪われし者しかいなくても村人陣営の勝利になる。2026-11-29 作者報告「村勝利で他に村人がいない時に負けるバグ」の修正。前は呪われし者を除いていた）。
+* 勝利を失った人は、呼び出し側 set() が勝者集合からすでに外しているので、ここでは見ない。
 */
 function wins(g, id, teams, winners) {
 const e = (g.vanityShots || []).find((x) => x.by === id);
 if (!e ||!e.kind) return false;
 let villageWon = (teams || []).includes("村人陣営");
-if (villageWon && winners) { const cw = g.cursedWolfIds || []; villageWon = [...winners].some((x) => x !== id && !cw.includes(x) && (ONW.hotaru && ONW.hotaru.teamOf ? ONW.hotaru.teamOf(g, x) : ONW.magicalGirl ? ONW.magicalGirl.teamOf(g, x) : ((ONW.ROLE_INFO[(g.currentRoles || {})[x]] || {}).team)) === ONW.TEAM.VILLAGE); }
+if (villageWon && winners) { villageWon = [...winners].some((x) => { const fin = (g.currentRoles || {})[x]; if (fin === "magical_girl" && ONW.magicalGirl) return !ONW.magicalGirl.isDark(g, x); return ((ONW.ROLE_INFO[fin] || {}).team) === ONW.TEAM.VILLAGE; }); }
 return e.kind === "outsider"? villageWon:!villageWon;
 }
 /** 結果発表「昼行動結果」の1行（保安官と同じ言い回し。誰が誰を撃ったかだけ） */
@@ -143,11 +142,13 @@ else if (e.mode === "pumpkin") info = `${tg} はネコカボチャでした。${
 else if (e.mode === "guarded") info = `${tg} は他に人狼判定の人がいる人狼王だったため、何も起きませんでした。`;
 else if (e.mode === "cat") info = `${tg} はシュレディンガーの猫でした。誰も死なず、${tg} は${e.catTeam === "wolf"? "人狼陣営": e.catTeam === "vanity"? "ヴァニティ陣営": "村人陣営"}に固定されました。`;
 else info = `${tg} はシュレディンガーの猫でしたが、すでに陣営が固定されていたため、何も起きませんでした。`;
-if (e.knightGuard && e.knightGuard.length) {
-if (e.mode === "hit" && e.msub) info = `${by} はヴァニティです。${tg} はマティアスでした。娘ちゃん ${sub} が犠牲になろうとしましたが、騎士に守られ、死にませんでした。`;
-else if (e.mode === "hit") info = `${by} はヴァニティです。${tg} は村人陣営ではない人でしたが、騎士に守られ、死にませんでした。`;
-else if (e.mode === "aware") info = `${by} はヴァニティです。${tg} は村人陣営でしたが、騎士に守られ、死にませんでした。`;
-else info = `${tg} はネコカボチャでした。${tg} が撃たれ、道連れの ${e.knightGuard.map(nm).join("、")} は騎士に守られ、死にませんでした。`;
+if ((e.knightGuard && e.knightGuard.length) || (e.mercGuard && e.mercGuard.length)) {   // 騎士/傭兵に守られた（guardShot）: 誰も死んでいないので成功文にはしない（作者報告 2026-11-29: 傭兵で守られたのに成功判定の文になっていた）
+const saved = e.mode === "hit" && e.msub ? e.sub : e.target;
+const gd = (e.mercGuard || []).includes(saved) ? "傭兵" : "騎士";
+if (e.mode === "hit" && e.msub) info = `${by} はヴァニティです。${tg} はマティアスでした。娘ちゃん ${sub} が犠牲になろうとしましたが、${gd}に守られ、死にませんでした。`;
+else if (e.mode === "hit") info = `${by} はヴァニティです。${tg} は村人陣営ではない人でしたが、${gd}に守られ、死にませんでした。`;
+else if (e.mode === "aware") info = `${by} はヴァニティです。${tg} は村人陣営でしたが、${gd}に守られ、死にませんでした。`;
+else info = `${tg} はネコカボチャでした。${tg} が撃たれ、道連れの ${[...(e.knightGuard || []), ...(e.mercGuard || [])].map(nm).join("、")} は${[(e.knightGuard || []).length ? "騎士" : null, (e.mercGuard || []).length ? "傭兵" : null].filter(Boolean).join("と")}に守られ、死にませんでした。`;
 }
 return { by, target: tg, act: actText(by, tg), info};
 });

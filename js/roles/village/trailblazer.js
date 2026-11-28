@@ -51,6 +51,8 @@
 
   /** 持ち主 key の運命（開拓者のカードでなければ null。まだ決まっていなければ null） */
   const fateOf = (g, key) => (g && g.mimicRole && isCard(g, key) ? fateOfRole(g.mimicRole[key]) : null);
+  /** 文や能力で使う「運命の役職」: g.mimicRole の値そのまま。ただし模倣の人狼が開拓者を模倣していて運命が固定されているとき（g.mimicTrailFate。霊媒師シナジーのパック）は、その運命の役職に読み替える（マイクラ版 mimicWolfTrailblazerFate） */
+  const frOf = (g, key, v) => { const raw = v !== undefined ? v : (g && g.mimicRole && g.mimicRole[key]); return raw === "trailblazer" && g && g.mimicTrailFate && g.mimicTrailFate[key] ? (ROLE_OF[g.mimicTrailFate[key]] || raw) : raw; };
 
   /** 持ち主 key の運命を決める（すでに決まっていればそのまま）。デバッグの指定（ONW.debug.trailFate）があればそれ。戻り値: 運命の役職ID */
   function choose(g, key) {
@@ -198,7 +200,7 @@
     groups: { "transform:light_apostle": 54 },   // 光の使徒の変化先（村人系）。並びは ROLE_ORDER（wiki の order 52）で決まる（番号は所属を表すだけ）
     // 夜の始まり: あなたは○○の運命を歩んでいます ＋ 運命の役職の夜の情報（共有者の相方など）
     nightMsg(c, p, r) {
-      const g = c.g, fr = g.mimicRole && g.mimicRole[p.id], m = {};
+      const g = c.g, fr = frOf(g, p.id), m = {};
       if (!fr) return m;
       m.text2 = text(fateOfRole(fr));
       const td = ONW.roleDef(fr);
@@ -211,7 +213,7 @@
     },
     // 墓荒らし・ドッペル・怪盗などで開拓者を手にしたとき: 運命の文（カードの下の枠は演出データ rev.mimic = ONW.mimic.tag が付ける）＋ 運命の役職の夜の情報
     got(c, p, got, rev, opts) {
-      const g = c.g, fr = ONW.mimic.takenMimic(g, p.id, got);
+      const g = c.g, fr = frOf(g, p.id, ONW.mimic.takenMimic(g, p.id, got));
       if (!fr) return;
       c.hold(p.id, text(fateOfRole(fr)));
       const td = ONW.roleDef(fr);
@@ -219,13 +221,13 @@
     },
     // 酔いが覚めたとき: 運命の文 ＋ 運命の役職の酔い覚めの情報
     soberLines(c, id, fin) {
-      const fr = c.g.mimicRole && c.g.mimicRole[id];
+      const fr = frOf(c.g, id);
       if (!fr) return [];
       const td = ONW.roleDef(fr), tl = td && td.soberLines && !skipMerge(td, fr) ? td.soberLines(c, id, fr) || [] : [];
       return [text(fateOfRole(fr)), ...tl].filter((x, i, a) => a.indexOf(x) === i);
     },
     soberPeek(c, id, fin) {
-      const fr = c.g.mimicRole && c.g.mimicRole[id], td = fr && ONW.roleDef(fr);
+      const fr = frOf(c.g, id), td = fr && ONW.roleDef(fr);
       return td && td.soberPeek ? td.soberPeek(c, id, fr) || {} : {};
     },
   });

@@ -981,7 +981,9 @@ body.chat-mode .tb-players { gap: 6px 8px; }
 .tb-front.tb-team-wolf    { border-color: #ff5555; } .tb-front.tb-team-wolf b    { color: #ff5555; }
 .tb-front.tb-team-third   { border-color: #d7d7dc; } .tb-front.tb-team-third b   { color: #cfcfd6; }
 
-.tb-name { display: inline-flex; align-items: center; justify-content: center; max-width: calc(var(--cw) + 22px); font-size: 11px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-name { display: inline-flex; align-items: center; justify-content: center; width: calc(var(--cw) + 22px); max-width: calc(var(--cw) + 22px); font-size: 11px; color: var(--ink-dim); overflow: hidden; white-space: nowrap; }
+.tb-name .av { flex: 0 0 auto; }
+.tb-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.chat-mode .tb-name { font-size: 9px; max-width: calc(var(--cw) + 14px); }
 body.chat-mode .tb-name .av { display: none; }
 .tb-seat.me .tb-name { color: var(--gold); font-weight: 700; }
@@ -1434,8 +1436,7 @@ body.menu-tight .room-code-row { margin: 0 0 4px; gap: 8px; }
 body.menu-tight .room-code-row .night-step__role { font-size: 18px; margin: 0; }
 body.menu-tight .result-role { padding: 3px 0; font-size: 13px; }
 body.menu-tight .night-step__hint { font-size: 12px; margin-bottom: 4px; }
-body.menu-tight .lobby-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); column-gap: 18px; }
-body.menu-tight .lobby-list .result-role:last-child { border-bottom: 1px dashed var(--line); }
+/* ロビーの参加者リストは常に1列（横に2人以上並べない。作者要望） */
 body.menu-tight .btn-row { margin-top: 6px; gap: 8px; }
 body.menu-tight .btn { padding: 7px 14px; font-size: 13px; }
 body.menu-tight .btn--wide { padding: 10px 16px; }
@@ -2375,6 +2376,7 @@ body.chat-mode .chat-log:not(.result-chat) { min-height: 110px; }
 /* 抹消の人狼: 真っ白のカード（抹消された相手のカードが、役職名も印もない白紙でめくれる） */
 .tb-front.tb-team-blank { background: #fbfbfd; border-color: #ffffff; box-shadow: 0 0 16px rgba(255,255,255,.9), inset 0 0 18px rgba(255,255,255,1); }
 .tb-front.tb-team-blank .tb-wolfmark.tb-blank { width: 100%; height: 100%; min-height: 1.4em; }
+.tb-front.tb-team-blankcard .tb-wolfmark.tb-blankcard { width: 100%; height: 100%; min-height: 1.4em; }
 
 
 /* ---- 封印の狂人: 封印のお札（失敗の演出 / 待機時間の封印マーク / 封印した相手のカード）---- */
@@ -3197,6 +3199,11 @@ body.chat-mode .em-line--bg { stroke-width: 4.2; }
 /* ロビー: 名の上に重なる実績ラベルが上の行へ被らないよう、行の上側にだけ余白を確保する（全行共通の余白なので名前とアイコンの並びは全行で揃う） */
 .lobby-list .result-role { align-items: center; padding-top: 15px; }
 body.menu-tight .lobby-list .result-role { padding-top: 14px; }
+/* PCではロビーのプレイヤー名と実績名を大きめに（作者要望） */
+@media (min-width: 1000px) {
+  .lobby-list .result-role { font-size: 16px; padding-top: 18px; }
+  .pl-achv { font-size: 12px; line-height: 15px; }
+}
 /* ロビー: 状態で文面が変わるヒントは高さを予約し、下のボタンが上下しないようにする */
 .lobby-hint { min-height: 2.7em; }
 /* ロビー: 操作ボタン行は画面下に貼り付け、参加者の出入りや再描画で位置が動かないようにする */
@@ -3205,6 +3212,7 @@ body.menu-tight .lobby-list .result-role { padding-top: 14px; }
 .lobby-actions__blank { visibility: hidden; }
 .lobby-panel { position: relative; }
 .lobby-scroll { height: 336px; overflow-y: auto; overscroll-behavior: contain; padding-right: 14px; }
+.lobby-scroll.spec-scroll { height: 112px; }   /* 観戦者リスト: 高さ固定（JSが2行ぶんにそろえる）。観戦の付け外しで画面の大きさが変わらないように */
 .lobby-panel > .lede { padding: 0 56px; }
 .lobby-corner { width: 48px; padding: 5px 0 3px; display: flex; flex-direction: column; align-items: center; gap: 0; background: var(--bg-panel-raised); border: 1px solid var(--gold-dim); border-radius: 10px; color: var(--ink); cursor: pointer; }
 .lobby-corner--exit { position: absolute; top: 10px; left: 10px; z-index: 2; }
@@ -3242,3 +3250,22 @@ body.menu-tight .lobby-list .result-role { padding-top: 14px; }
 .achv-detail__cat { font-size: 13px; font-weight: 700; }
 .achv-detail__sub, .achv-detail__prog { font-size: 12px; color: var(--ink-dim); margin-top: 2px; }
 .achv-noresult { font-size: 12px; color: var(--ink-dim); padding: 6px 2px; }
+.cb-chain { font-weight: 700; }
+
+/* 鼠の狂人: 顔の図形（CSSだけで描く。盤面のひょっこり表示と、結果発表で跳んで戻る鼠で共用） */
+.rt-face { position: relative; z-index: 0; display: block; width: 100%; height: 100%; background: radial-gradient(ellipse at 50% 30%, #ccd1d9, #99a0aa 78%); border-radius: 50% 50% 46% 46% / 56% 56% 42% 42%; box-shadow: inset 0 -5px 9px rgba(0,0,0,.18), 0 2px 5px rgba(0,0,0,.25); }
+.rt-ear { position: absolute; top: -13%; width: 37%; aspect-ratio: 1; border-radius: 50%; background: #99a0aa; z-index: -1; }
+.rt-ear::after { content: ""; position: absolute; inset: 25%; border-radius: 50%; background: #eda9bc; }
+.rt-ear.l { left: -4%; } .rt-ear.r { right: -4%; }
+.rt-eye { position: absolute; top: 35%; width: 10.5%; aspect-ratio: 1; border-radius: 50%; background: #232529; }
+.rt-eye::after { content: ""; position: absolute; left: 18%; top: 14%; width: 36%; aspect-ratio: 1; border-radius: 50%; background: #fff; }
+.rt-eye.l { left: 26%; } .rt-eye.r { right: 26%; }
+.rt-nose { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); width: 17%; height: 11%; border-radius: 50%; background: #ef92a9; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.rt-wh { position: absolute; top: 56%; width: 34%; height: 13%; background-image: linear-gradient(rgba(70,74,80,.55), rgba(70,74,80,.55)), linear-gradient(rgba(70,74,80,.45), rgba(70,74,80,.45)), linear-gradient(rgba(70,74,80,.45), rgba(70,74,80,.45)); background-size: 100% 1.5px, 92% 1.5px, 84% 1.5px; background-position: 0 0, 0 50%, 0 100%; background-repeat: no-repeat; }
+.rt-wh.l { left: -26%; transform: rotate(6deg); } .rt-wh.r { right: -26%; transform: rotate(-6deg); }
+/* 隠れている間、逃げ先のカードの裏からひょっこり顔を出す（隠れている本人の画面だけ。paint が .ratpeek を付ける） */
+.tb-ratpeek { display: none; position: absolute; left: 50%; top: 0; width: 56%; aspect-ratio: 10 / 7.6; transform: translate(-50%, -30%); pointer-events: none; }
+.tb-seat.ratpeek .tb-ratpeek { display: block; animation: rt-bob 3s ease-in-out infinite; }
+@keyframes rt-bob { 0%, 100% { transform: translate(-50%, -30%); } 50% { transform: translate(-50%, -21%); } }
+.tb-seat.ratpeek .rt-ear.l { animation: rt-twitch 4.6s ease-in-out infinite; transform-origin: 72% 88%; }
+@keyframes rt-twitch { 0%, 88%, 100% { transform: rotate(0deg); } 91% { transform: rotate(-13deg); } 94% { transform: rotate(5deg); } 97% { transform: rotate(0deg); } }

@@ -140,6 +140,8 @@
     info: { sealTarget: true, deck: 97, name: "弁護士", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 35.995,
       desc: "第三陣営。夜の始まりに、依頼人（人狼陣営の1人）のカードが役職名でめくれて分かります。依頼人には待機時間に「あなたに弁護士がついています」と知らされます（誰が弁護士かは分かりません）。依頼人が勝利し、弁護士が生存していれば単独勝利、死亡していれば追加勝利します。ただし保安官執行死では勝てません。待機時間の時点で依頼人がいない（人狼陣営が盤面にいない）と、カードが裏返ってオポチュニストに変化します（鍵師にロックされていると失敗します）。" },
     groups: { "transform:silver_shadow": 22 },
+    // 結果開示（2026-11-29 作者指示で追加）: 依頼人がいなくてオポチュニストに変化したことを固定文で開示する（ホクマー型。co.js の step "lawyer" が fixedText を出す）
+    coResult: { kind: "lawyer", fixedText: "オポチュニストになりました。", fixedShort: "オポチュニストに変化" },
     cpuInit: cpuLearn, cpuLearn,
     cpuClaim,
     cpuVoteExclude: (k, g, p, q) => (rec(g, p.id) && ensure(g, p.id, g.currentRoles, false)) === q.id,

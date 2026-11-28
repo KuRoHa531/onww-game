@@ -35,8 +35,8 @@
 
   // ---- CPUの夜の行動(もとは cpu.js の runNight にあったもの。中身は変更なし) ----
   function run(n, p, label, cur, rid) {
-    const g = n.g;   // cur: 朝に使うとき（朝の時点の実際のカードを見る）
-    const rolesNow = cur ? g.currentRoles : g.initialRoles, graveNow = cur ? g.center : g.center0;
+    const g = n.g;   // 占い結果は使うタイミングによらず初期役職で固定（マイクラ版 roleForPlayerSeerResult は夜・朝の連鎖・酔い覚めの全経路で常に initialRoles / initialCenterRole。2026-11-29 作者報告「占い結果が最終役職になってた」で修正。cur 引数は呼び出し側の互換のため残す）
+    const rolesNow = g.initialRoles, graveNow = g.center0;
     const i = n.infoOf(p.id), f = n.forced(p);
     const lim = ONW.seerGraveMax(g, rid);   // 設定された「占える墓地の枚数」（rid: 使う役職。占い師・狂った占い師は別の設定）
     const fg = (f.graves || []).filter((k) => k >= 0 && k < g.center.length).slice(0, lim);
@@ -150,13 +150,13 @@
         let graves = c.graves, lines = null, reveal = null;
         if (graves.length) {
           graves = graves.slice(0, ONW.seerGraveMax(g, c.ar)).sort((x, y) => x - y);
-          const seenG = graves.map((i) => ({ i, role: ONW.mimic.seerSeen(g, g.center[i], "g:" + i) }));   // 墓地の白狼も村人と出る（墓地の蜃気狼はランダム。1枚につき1回だけ引く）
+          const seenG = graves.map((i) => ({ i, role: ONW.mimic.seerSeen(g, g.center0[i], "g:" + i) }));   // 墓地の白狼も村人と出る（墓地の蜃気狼はランダム。1枚につき1回だけ引く）。見るのは初期の墓地（center0。マイクラ版 initialCenterRole）
           lines = seenG.map((x) => `墓地${x.i + 1}枚目は「${rn(x.role)}」でした。`);
           seenG.forEach((x) => g.nightLogsAll.push(`${label} ${me.name} は 墓地${x.i + 1} を確認し、${rn(x.role)} でした。`));
           noteSeer(g, me.id, c.ar, { mode: "grave", graves: seenG.map((x) => ({ idx: x.i, seen: x.role, actualSeen: x.role })) });
           reveal = { kind: "peek", items: seenG.map((x) => ({ k: `g:${x.i}`, role: x.role })) };
         } else if (players.length) {
-          const t = players[0], r = ONW.mimic.seerSeen(g, g.currentRoles[t], t);
+          const t = players[0], r = ONW.mimic.seerSeen(g, g.initialRoles[t], t);   // 朝・昼の連鎖でも初期役職を見る（マイクラ版共用処理）
           if (ONW.foxInspect) ONW.foxInspect(g, t);   // 妖狐: 占われた席を記録（朝・昼のうちの占い）
           lines = [`${nameOf(t)} の役職は「${rn(r)}」でした。`];
           g.nightLogsAll.push(`${label} ${me.name} は ${nameOf(t)} を占い、${rn(r)} でした。`);

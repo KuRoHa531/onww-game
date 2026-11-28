@@ -103,7 +103,7 @@
     if (!g || !g.players || !g.hiyayakkoAnnounced) return g.negiCollapseIds;   // 冷奴が完成していなければ発動しない
     const dead = new Set(g.deadIds || []), exec = new Set(g.eliminated || []);
     if (!g.players.some((p) => eff(g, p.id) === ID && (exec.has(p.id) || dead.has(p.id)))) return g.negiCollapseIds;   // 葱の人狼が死んでいない
-    if (!g.players.some((p) => eff(g, p.id) === ONW.ROLE.TOFU_WOLF)) return g.negiCollapseIds;                          // 豆腐の人狼が盤面にいない
+    if (!g.players.some((p) => eff(g, p.id) === ONW.ROLE.TOFU_WOLF && !exec.has(p.id) && !dead.has(p.id))) return g.negiCollapseIds;   // 豆腐の人狼が生きていない（葱より後に死んだ・同時に死んだときは崩壊しない。作者指示 2026-11-29。マイクラ版は盤面にいるだけで発動するが作者決定が優先）
     g.eliminated = g.eliminated || []; g.mentalIds = g.mentalIds || [];
     g.players.forEach((p) => {
       if (exec.has(p.id) || dead.has(p.id)) return;   // すでに死ぬことが決まっている人は対象外（マイクラ版どおり）

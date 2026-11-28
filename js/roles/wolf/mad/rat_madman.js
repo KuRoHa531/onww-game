@@ -137,7 +137,7 @@ const last = {};
 (g.ratHideLog || []).forEach((e) => { last[e.by] = e.target;});
 return (g.players || []).map((p) => p.id).filter((id) => last[id] && act(g, id) === ID).map((id) => {
 const target = last[id];
-return { rat: id, target, ratName: nm(id), targetName: nm(target), followed: (g.chainKind || {})[id] === "follow" && (g.chainBy || {})[id] === target, direct: (g.currentRoles || {})[id] === ID};
+return { rat: id, target, ratName: nm(id), targetName: nm(target), followed: ((g.chainKind || {})[id] === "follow" && (g.chainBy || {})[id] === target) || (g.deadKind || {})[id] === "follow", direct: (g.currentRoles || {})[id] === ID};
 });
 }
 
@@ -253,10 +253,40 @@ setTimeout(() => el.remove(), 1500);
 function followFx(R, fromK, toK) {
 if (!R) return;
 const t = R.$t && R.$t(), card = t && t.querySelector(`.tb-seat[data-k="${fromK}"].tb-card`);
+if (ONW.sound) ONW.sound.se("rat"); // SE: 小走りの足音＋鳴き声
 if (card && card.animate &&!reduceMotion()) {
-card.animate([{ transform: "translateX(0)"}, { transform: "translateX(42%) rotate(2.5deg)", offset: 0.3}, { transform: "translateX(42%) rotate(2.5deg)", offset: 0.72}, { transform: "translateX(0)"}], { duration: 2100, easing: "ease-in-out"});
+card.animate([{ transform: "translateX(0)"}, { transform: "translateX(42%) rotate(2.5deg)", offset: 0.28}, { transform: "translateX(42%) rotate(2.5deg)", offset: 0.7}, { transform: "translateX(0)"}], { duration: 1750, easing: "ease-in-out"});
 }
-setTimeout(() => flyRat(fromK, toK, false, R), reduceMotion()? 0: 420); // ズレたカードの裏から、鼠のカードが出てくる
+hopRat(R, fromK, toK); // ズレたカードの裏でひょっこり顔を出して、自分の席へぴょんと跳んで戻る
+}
+/** 鼠の顔の図形（CSS の .rt-face で描く。盤面のひょっこり表示と共通のマークアップ） */
+function figureHtml() { return `<span class="rt-face"><i class="rt-ear l"></i><i class="rt-ear r"></i><i class="rt-eye l"></i><i class="rt-eye r"></i><i class="rt-wh l"></i><i class="rt-wh r"></i><i class="rt-nose"></i></span>`; }
+/**
+* 結果発表用: 逃げ先のカードの裏でひょっこり顔を出してから、自分の席へぴょんと跳んで戻る。
+* fromK = 逃げ先の席 / toK = 鼠の席。着地のあと、呼び出し側のタイミングで本物のカードが鼠の狂人の面でめくれる。
+*/
+function hopRat(R, fromK, toK) {
+const A = anchorOf(R, fromK), B = anchorOf(R, toK);
+if (!A ||!B || typeof document === "undefined") return;
+const W = Math.round(A.width * 0.62), H = Math.round(W * 0.76);
+const el = document.createElement("div");
+el.className = "rt-fx rt-hop";
+el.style.cssText = `position:fixed;left:${A.left + (A.width - W) / 2}px;top:${A.top - H * 0.3}px;width:${W}px;height:${H}px;z-index:920;pointer-events:none;opacity:0;`;
+el.innerHTML = figureHtml();
+document.body.appendChild(el);
+if (reduceMotion() ||!el.animate) { setTimeout(() => el.remove(), 60); return;}
+const dx = B.left - A.left, dy = B.top - A.top;
+const arc = Math.min(70, Math.max(30, Math.abs(dx) * 0.22 + 28));
+el.animate([
+{ transform: "translate(0px, 30px) scale(.94)", opacity: 0, offset: 0 },
+{ transform: "translate(0px, 0px) scale(1)", opacity: 1, offset: 0.32 },
+{ transform: `translate(${dx * 0.3}px, ${dy * 0.3 - arc * 0.75}px) rotate(-7deg)`, opacity: 1, offset: 0.54 },
+{ transform: `translate(${dx * 0.64}px, ${dy * 0.64 - arc}px) rotate(5deg)`, opacity: 1, offset: 0.73 },
+{ transform: `translate(${dx}px, ${dy}px) scale(1.07, .84)`, opacity: 1, offset: 0.9 },
+{ transform: `translate(${dx}px, ${dy}px) scale(1)`, opacity: 1, offset: 0.96 },
+{ transform: `translate(${dx}px, ${dy}px) scale(1)`, opacity: 0, offset: 1 },
+], { duration: 1600, easing: "ease-in-out", fill: "forwards"});
+setTimeout(() => el.remove(), 1720);
 }
 /**
 * 使った瞬間の演出（鼠本人の画面だけ。net.js が本人にだけ送る "ratdone"（target つき）を受け取ったら呼ぶ）。
@@ -270,7 +300,7 @@ if (!g || g.phase!== ONW.PHASE.ONLINE_DAY) return;
 const me = ONW.net && ONW.net.myId();
 if (!me) return;
 const kb = `p:${me}`, kt = `p:${targetId}`;
-const setBlank = () => { const K2 = ONW.stage && ONW.stage.kit; if (K2 && K2.up) { K2.up[kb] = K2.BLANK_MARK; if (K2.glow) delete K2.glow[kb]; K2.paint(K2.G());}};
+const setBlank = () => { const K2 = ONW.stage && ONW.stage.kit; if (K2 && K2.up) { K2.up[kb] = K2.BLANKCARD_MARK; if (K2.glow) delete K2.glow[kb]; K2.paint(K2.G());}};
 if (quiet || reduceMotion()) { setBlank(); return;}
 removeFx();
 if (K.up) { K.up[kb] = ID; if (K.glow) K.glow[kb] = true; K.paint(g);} // 自分のカードが鼠の狂人でめくれる
@@ -278,6 +308,7 @@ if (typeof document!== "undefined") {
 const card = document.querySelector(`.tb-seat[data-k="${kb}"].tb-card`);
 if (card && card.animate) card.animate([{ transform: "rotateY(0deg)"}, { transform: "rotateY(180deg)"}, { transform: "rotateY(360deg)"}], { duration: 700, easing: "ease-in-out"});
 }
+if (ONW.sound) ONW.sound.se("rat"); // SE: 小走りの足音＋鳴き声
 setTimeout(() => flyRat(kb, kt, true, null), 750); // 鼠のカードが逃げ先のカードの裏へ
 setTimeout(setBlank, 750 + 1200); // 元の場所は空白のカードになる
 }

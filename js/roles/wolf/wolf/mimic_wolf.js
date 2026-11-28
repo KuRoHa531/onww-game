@@ -61,7 +61,12 @@
   /** 持ち主が模倣している役職（なければ null） */
   const roleOf = (g, id) => (g && g.mimicRole && g.mimicRole[id]) || null;
   /** 「そのカードを持つ人が能力として使う役職」: 模倣の人狼なら模倣先、それ以外はカードの役職そのまま */
-  const actRole = (g, id, role) => (isBorrow(role) && roleOf(g, id) ? roleOf(g, id) : role === "clone" && ONW.clone ? (ONW.clone.thoughtOf(g, id) || role) : role);   // クローン: 思い込んでいる役職として扱う（マイクラ版 effectiveRole の CLONE 解決。clone.js の thoughtOf）
+  const actRole = (g, id, role) => {
+    const base = isBorrow(role) && roleOf(g, id) ? roleOf(g, id) : role === "clone" && ONW.clone ? (ONW.clone.thoughtOf(g, id) || role) : role;   // クローン: 思い込んでいる役職として扱う（マイクラ版 effectiveRole の CLONE 解決。clone.js の thoughtOf）
+    // 模倣の人狼が開拓者を模倣していて運命が固定されているとき（霊媒師シナジーのパック: g.mimicTrailFate）は、運命の役職として働く（マイクラ版 mimicWolfTrailblazerFate）
+    if (base === "trailblazer" && g && g.mimicTrailFate && g.mimicTrailFate[id] && ONW.trailblazer) return ONW.trailblazer.ROLE_OF[g.mimicTrailFate[id]] || base;
+    return base;
+  };
   /** 受動効果（追放・道連れ・投票数・王国滅亡・公開・パンなど）で見る役職 = 最終盤面で id が持つカードを、模倣先に読み替えた役職（マイクラ版 roleForMimicEffect と同じ）。
    *  模倣の人狼でなければカードの役職そのまま。判定が「人狼陣営か」「村人陣営か」などカードそのものを見る所は、これを使わず g.currentRoles のまま */
   const eff = (g, id) => actRole(g, id, g && g.currentRoles ? g.currentRoles[id] : undefined);
@@ -130,10 +135,12 @@
   /** 画面（カードの下の枠・2回目の面）に届ける値: 模倣の人狼なら模倣先の役職ID、開拓者なら "fate:<運命>"。借りていなければ null */
   const view = (g, id, role) => { const mr = isBorrow(role) ? (roleOf(g, id) || choose(g, id)) : null; return mr ? (isTrail(role) ? ONW.trailblazer.viewOf(mr) : mr) : null; };
 
+  /** 模倣先が開拓者になった持ち主に、運命を1つ決める（開拓者のカードは choose が運命役職そのものを mimicRole に入れるが、模倣の人狼は「開拓者」のまま保持し、運命は g.mimicTrailFate に分ける。運命が無いままだと actRole が開拓者自身を返し、夜の画面が無限再帰で落ちる） */
+  const fixTrailFate = (g, holder) => { g.mimicTrailFate = g.mimicTrailFate || {}; if (!g.mimicTrailFate[holder] && ONW.trailblazer) { const F = ONW.trailblazer.FATES; g.mimicTrailFate[holder] = F[Math.floor(Math.random() * F.length)]; } };
   /** 持ち主 holder の模倣先を決める（すでに決まっていればそのまま）。別の模倣の人狼が先に決めていれば同じ役職（マイクラ版と同じ）。デバッグの指定があればそれ（8of9）。戻り値: 模倣先 */
   function choose(g, holder, opts) {
     g.mimicRole = g.mimicRole || {};
-    if (g.mimicRole[holder]) return g.mimicRole[holder];
+    if (g.mimicRole[holder]) { if (g.mimicRole[holder] === "trailblazer") fixTrailFate(g, holder); return g.mimicRole[holder]; }
     if (ONW.trailblazer && ONW.trailblazer.isCard(g, holder)) return ONW.trailblazer.choose(g, holder);   // 開拓者のカード: 模倣先ではなく運命を決める
     // 同じ試合に別の模倣の人狼（いま模倣の人狼のカードを持つ人）が模倣先を決めていれば同じ役職（マイクラ版 existingMimicWolfChoiceExcept。墓地のカードに残った古い記録は見ない）
     const other = Object.keys(g.mimicRole).find((k) => k !== holder && g.mimicRole[k] && !String(k).startsWith("g:") && (g.currentRoles || g.initialRoles || {})[k] === R_().MIMIC_WOLF);
@@ -142,6 +149,7 @@
     const cand = candidates(g, opts);
     let pick = forced ? forced : other ? g.mimicRole[other] : cand.length ? cand[Math.floor(Math.random() * cand.length)] : R_().VILLAGER;
     g.mimicRole[holder] = pick;
+    if (pick === "trailblazer") fixTrailFate(g, holder);   // 模倣先が開拓者なら運命も決める（actRole は運命の役職として働く）
     return pick;
   }
   /** 配役のあと(net.startGame)に、配られた模倣の人狼すべての模倣先を決める。g.mimicInfo（結果発表の「役職情報」）に「模倣情報」を積む */

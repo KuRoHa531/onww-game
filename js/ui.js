@@ -701,7 +701,7 @@ window.ONW = window.ONW || {};
         <div class="lobby-list">${players.map((p) => `<div class="result-role">${lobbyName(p)}<span>${badge(p.status)}</span></div>`).join("")}
         ${Array.from({ length: game.cpuCount || 0 }, (_, i) => { const cn = (game.cpuNames && game.cpuNames[i]) || `CPU${i + 1}`; return `<div class="result-role"><span class="pl">${A.avatarHtml(cn, {}, "av--sm")}${ONW.achievements && ONW.achievements.lobbyNameHtml ? ONW.achievements.lobbyNameHtml(esc(cn), ONW.achievements.cpuDisplayAchv(cn)) : esc(cn)}</span><span>${isHost ? `<button class="btn tf-chip" onclick="ONW.net.renameCpu(${i})">名前変更</button> ` : ""}<span class="st st-cpu">CPU</span></span></div>`; }).join("")}</div>
         </div>
-        ${specs.length ? `<h2>観戦者 ${specs.length}</h2><div class="lobby-list">${specs.map((p) => `<div class="result-role">${lobbyName(p)}<span class="st st-spec">観戦</span></div>`).join("")}</div>` : ""}
+        <h2>観戦者 ${specs.length}</h2><div class="lobby-scroll spec-scroll"><div class="lobby-list">${specs.length ? specs.map((p) => `<div class="result-role">${lobbyName(p)}<span class="st st-spec">観戦</span></div>`).join("") : `<div class="result-role"><span class="pl">（いません）</span></div>`}</div></div>
         <p class="night-step__hint">ルール: ${summary}</p>
         <p class="night-step__hint lobby-hint">${hint}</p>
         <div class="lobby-actions">
@@ -821,7 +821,7 @@ window.ONW = window.ONW || {};
   /** 観戦者・死亡者向けの入力欄（送信すると自動で霊界チャットになる） */
   ui.ghostInput = function (game) {
     if (!ui.canGhost()) return "";
-    return `<div class="chat-input"><input id="chat-in" class="onw-input" maxlength="100" placeholder="発言（霊界チャット: 観戦者と死亡者にだけ届きます）" onkeydown="if(event.key==='Enter')ONW.co.sendChat()"><button class="btn" onclick="ONW.co.sendChat()">送信</button></div>`;
+    return `<div class="chat-input"><input id="chat-in" class="onw-input" maxlength="300" placeholder="発言（霊界チャット: 観戦者と死亡者にだけ届きます）" onkeydown="if(event.key==='Enter')ONW.co.sendChat()"><button class="btn" onclick="ONW.co.sendChat()">送信</button></div>`;
   };
   ui.renderSpectate = function renderSpectate(game) {
     return `
@@ -925,8 +925,19 @@ window.ONW = window.ONW || {};
   const SKIP_PHASES = ["online_role", "online_night", "online_morning", "online_day", "online_vote"];
   const skipPhase = (game) => game.phase === "online_spectate" && game.specPhase ? game.specPhase : game.phase;   // 観戦中のホストは自分の画面用に phase が online_spectate へ化け、実フェーズは specPhase にある（再接続・再同期のたびに化けるので、実フェーズで判定しないとスキップが押せなくなる）
   const canSkip = (game) => ONW.net.isHost && game.inGame !== false && SKIP_PHASES.includes(skipPhase(game));
-  // ホスト用スキップボタン（左上）の表示同期: スキップできる間だけ出す。ダブルタップ判定が効かない事態（復帰直後など）でも、このボタンは必ず押せる
-  const syncSkipBtn = () => { const b = document.getElementById("skip-btn"); if (b) b.hidden = !canSkip(ONW.game); };   // 毎秒の updateTimer から呼ばれる（読み込み時にタイマーを置くと検証ハーネスが終わらない）
+  // ホスト用スキップボタンの表示同期: 正常な進行中は出さない（右下で変化公開などに被るため。作者要望）。
+  // フェーズのタイマーが尽きた（remain<=0）のにフェーズが2秒以上進まない＝詰まったときだけ出す。ダブルタップの保険として残す
+  let skipOtPhase = null, skipOtSince = 0, skipOtTimer = 0;
+  const syncSkipBtn = () => {   // 毎秒の updateTimer から呼ばれる（読み込み時にタイマーを置くと検証ハーネスが終わらない）
+    const b = document.getElementById("skip-btn"); if (!b) return;
+    const g = ONW.game, ph = skipPhase(g);
+    const over = canSkip(g) && typeof g.remain === "number" && g.remain <= 0;
+    if (!over) { skipOtPhase = null; skipOtSince = 0; b.hidden = true; return; }
+    if (skipOtPhase !== ph) { skipOtPhase = ph; skipOtSince = Date.now(); }
+    if (Date.now() - skipOtSince >= 2000) { b.hidden = false; return; }
+    b.hidden = true;
+    if (!skipOtTimer) skipOtTimer = setTimeout(() => { skipOtTimer = 0; syncSkipBtn(); }, 2100);   // タイマーが止まって updateTimer が来なくても、2秒後に必ず出し直す（一回きりのタイマーなので検証ハーネスは終わる）
+  };
   ui.closeSkip = function () { const el = document.getElementById("skip-confirm"); if (el) el.remove(); ui._skipPhase = null; };
   ui.openSkip = function () {
     const g = ONW.game;
@@ -1214,19 +1225,26 @@ window.ONW = window.ONW || {};
    *  人数が変わってもパネル全体の高さが変わらないので、下のボタンの位置が動かない。
    *  6人を超えた分はリストの中だけがスクロールし、ボタンの裏には出ない */
   ui.fitLobbyScroll = function () {
-    const sc = document.querySelector(".lobby-scroll");
-    if (!sc) return;
-    const rows = Array.from(sc.querySelectorAll(".result-role"));
+    const sc = document.querySelector(".lobby-scroll:not(.spec-scroll)");
+    const sp = document.querySelector(".lobby-scroll.spec-scroll");
+    if (!sc && !sp) return;
+    const rows = Array.from(document.querySelectorAll(".lobby-scroll .result-role"));
     if (!rows.length) return;
-    const list = sc.querySelector(".lobby-list");
+    const list = sc && sc.querySelector(".lobby-list");
     const grid = list && window.getComputedStyle(list).display === "grid";
-    // 最初の6人ぶんの中で一番高い行にそろえる（実績ラベル付きの行は高い）。6人までなら絶対にスクロールが出ない
-    const maxH = Math.max.apply(null, rows.slice(0, 6).map((r) => r.offsetHeight || 0));
+    // 参加者・観戦者の両方の行の中で一番高い行にそろえる（実績ラベル付きの行は高い）。両方の箱を同じ行高から決めるので、誰かが観戦を付け外ししても箱の高さ＝画面の大きさが変わらない（2026-11-29 作者要望）
+    const maxH = Math.max.apply(null, rows.map((r) => r.offsetHeight || 0));
     if (!maxH) return;
-    sc.style.height = (maxH * (grid ? 3 : 6) + 2) + "px";
+    if (sc) sc.style.height = (maxH * (grid ? 3 : 6) + 2) + "px";
+    if (sp) sp.style.height = (maxH * 2 + 2) + "px";   // 観戦者は2行ぶんの高さで固定し、中でスクロールする（0人でも高さは同じ）
+    // PCでは文字・ボタンの大きさを変えない代わりに、ウィンドウが低くてはみ出すときだけリストの高さを縮める（全画面/ウィンドウで大きさを統一するため。作者要望）
+    if (sc && window.matchMedia && window.matchMedia("(min-width: 1000px)").matches && document.body.classList.contains("menu-fit")) {
+      const avail = window.innerHeight - sc.getBoundingClientRect().top - 200 - (sp ? maxH * 2 + 44 : 0);   // 下のヒント＋ボタン行＋余白ぶんと、観戦者ブロック（見出し＋2行）のぶんを残す
+      if (avail > 120 && parseFloat(sc.style.height) > avail) sc.style.height = avail + "px";
+    }
     // スマホでは fitMenu の縮小（zoom）が寸法に絡んで計算がずれることがあるので、6人以下のときは
     // 「中身がはみ出していないか」を実物で確かめて、はみ出した分だけ箱を広げて必ず収める
-    if (rows.length <= 6) {
+    if (sc && sc.querySelectorAll(".result-role").length <= 6) {
       for (let i = 0; i < 3; i++) {
         const over = sc.scrollHeight - sc.clientHeight;
         if (over <= 0) break;
@@ -1249,9 +1267,9 @@ window.ONW = window.ONW || {};
     const over = () => app.scrollHeight > app.clientHeight + 1 || app.scrollWidth > app.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1;
     b.classList.remove("menu-tight"); setK(1);
     if (!over()) return;                       // 1) そのままで収まる
+    if (window.matchMedia && window.matchMedia("(min-width: 1000px)").matches) return;   // PCでは小さくも縮めもしない: 全画面でもウィンドウでも全く同じ大きさに統一する（作者要望。はみ出す場合は fitLobbyScroll がリストの高さだけを調整する）
     b.classList.add("menu-tight");
     if (!over() || app.querySelector(".settings-modal")) return;   // 2) 小さくすれば収まる（設定ウィンドウが出ているときは縮めない）
-    if (window.matchMedia && window.matchMedia("(min-width: 1000px)").matches) return;   // PCでは縮めない: ルーム設定を開いたときと同じ大きいサイズに統一する（作者要望）
     let lo = 0.45, hi = 1;                     // 3) 収まる最大の縮め方を測る
     setK(lo); if (over()) return;              // 最小でも収まらないときは最小のまま
     for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2; setK(mid); if (over()) hi = mid; else lo = mid; }
@@ -2262,7 +2280,20 @@ window.ONW = window.ONW || {};
     return `<div class="cb-table">` + (g.boardView || []).map((p) => {
       const [label, cls] = p.dead ? [p.fox ? "呪殺" : p.fx || p.mark || "死亡", "co-dead"] : coLabel(p.co);
       const names = ONW.utils.playerNames();
-      const res = (p.results || []).map((t) => `<div class="cb-r">${ONW.utils.tintCo(t, names)}</div>`).join("");
+      const res = (() => {   // 連鎖CO（{t, chain, cid}）は「墓荒らし→ドッペルゲンガー→占い師」の見出し＋最後の役職の結果だけにまとめる（作者指示 2026-11-29）
+        const rs = p.results || [], out = [];
+        for (let i = 0; i < rs.length; i++) {
+          const e = rs[i];
+          if (e && typeof e === "object" && e.chain) {
+            let j = i, longest = e.chain;
+            while (j < rs.length && rs[j] && typeof rs[j] === "object" && rs[j].chain && rs[j].cid === e.cid) { if (rs[j].chain.length >= longest.length) longest = rs[j].chain; j++; }
+            out.push(`<div class="cb-r cb-chain">${longest.map((r) => esc((ONW.roles.getInfo(r) || {}).name || r)).join("→")}</div>`);
+            for (let k = i; k < j; k++) if (rs[k].chain.length === longest.length) out.push(`<div class="cb-r">${ONW.utils.tintCo(rs[k].t, names)}</div>`);
+            i = j - 1;
+          } else out.push(`<div class="cb-r">${ONW.utils.tintCo(String((e && e.t) || e || ""), names)}</div>`);
+        }
+        return out.join("");
+      })();
       return `<div class="cb-row ${p.id === me ? "cb-me" : ""} ${p.dead ? "cb-dead" : ""}">
         <div class="cb-who">${ONW.account.avatarHtml(p.name, null, "av--sm")}<span class="cb-name rs-pl rs-me">${esc(p.name)}${p.cpu ? '<small class="cb-cpu">CPU</small>' : ""}</span></div>
         <div class="cb-what"><div class="cb-co ${cls}">${label}</div>${res ? `<div class="cb-results">${res}</div>` : ""}</div></div>`;
@@ -2343,7 +2374,7 @@ window.ONW = window.ONW || {};
       <div id="lobby-typing" class="lobby-typing"></div>
       <div id="lobby-chat-err" class="lobby-chat-err"></div>
       <div class="chat-input">
-        <input id="lobby-chat-in" class="onw-input" maxlength="100" placeholder="メッセージを入力" oninput="ONW.ui.lobbyChatInput()" onkeydown="if(event.key==='Enter')ONW.ui.sendLobbyChat()">
+        <input id="lobby-chat-in" class="onw-input" maxlength="300" placeholder="メッセージを入力" oninput="ONW.ui.lobbyChatInput()" onkeydown="if(event.key==='Enter')ONW.ui.sendLobbyChat()">
         <button class="btn" onclick="ONW.ui.sendLobbyChat()">送信</button>
       </div>
       <p class="night-step__hint">試合が始まるとチャットの履歴は消えます。</p>
@@ -2470,7 +2501,7 @@ window.ONW = window.ONW || {};
     wrap.id = "chat-overlay";
     wrap.innerHTML = `<div class="co-head"><span>チャット</span><span id="chat-timer" class="chat-timer"></span><button class="btn" onclick="ONW.ui.closeChat()">閉じる</button></div>
       <div id="chat-log-big" class="chat-log chat-log--big"></div>
-      ${canSend ? `${ui.tpToggle(g)}<div class="chat-input${ui.tpActive(g) ? " tp-on" : ""}"><input id="chat-in-big" class="onw-input" maxlength="100"${ui.tpActive(g) ? ` placeholder="${esc(ui.tpPlaceholder(g))}"` : ""} onkeydown="if(event.key==='Enter')ONW.co.sendChat()"><button class="btn" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" ontouchend="event.preventDefault();ONW.co.sendChat()" onclick="ONW.co.sendChat()">送信</button></div>` : ""}`;
+      ${canSend ? `${ui.tpToggle(g)}<div class="chat-input${ui.tpActive(g) ? " tp-on" : ""}"><input id="chat-in-big" class="onw-input" maxlength="300"${ui.tpActive(g) ? ` placeholder="${esc(ui.tpPlaceholder(g))}"` : ""} onkeydown="if(event.key==='Enter')ONW.co.sendChat()"><button class="btn" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" ontouchend="event.preventDefault();ONW.co.sendChat()" onclick="ONW.co.sendChat()">送信</button></div>` : ""}`;
     document.body.appendChild(wrap);
     ui.lockPage(true);                 // 開いている間、ページ本体は動かさない
     ui.fitChat();
@@ -2570,6 +2601,7 @@ window.ONW = window.ONW || {};
     if (g.hiyayakkoDone) pubLines.push("冷奴が完成しました");
     if (g.breadN > 0) pubLines.push(g.breadN > 1 ? `パンが${g.breadN}個焼けました` : "パンが焼けました");
     }
+    if (g.hokmaPubSec > 0) pubLines.push(`ホクマーが議論時間を${g.hokmaPubSec}秒進めました。`);   // ホクマー: 累計の短縮秒数を1件だけ（使うたびに秒数だけ伸びる。作者指示 2026-11-29）
     (g.deathNotes || []).forEach((t) => pubLines.push(esc(t)));   // 昼中の死亡の知らせ（呪殺・後追い・心中・王国滅亡・撃たれた）。チャットには出さない。妖狐か狐憑きか・執行か誤爆かは載せない
     const pub = pubLines.length ? `<hr class="info-sep"><div class="info-h">公開された情報</div>${pubLines.map((t) => `<p class="night-step__hint info-log">${t}</p>`).join("")}` : "";
     // 新聞配達員の新聞: 変化公開のあとに出た紙を、いつでも見返せる（動きがなかったときもそのまま載る）
@@ -2677,7 +2709,7 @@ window.ONW = window.ONW || {};
         ${ui.chatTabs(game)}
         <div id="chat-log" class="chat-log" onclick="ONW.ui.openChat()"></div>
         ${game.isDead ? ui.ghostInput(game) : `${ui.tpToggle(game)}<div class="chat-input${ui.tpActive(game) ? " tp-on" : ""}">
-          <input id="chat-in" class="onw-input" maxlength="100" ${game.muzzled && !game.tpMode ? `disabled placeholder="🤐 あなたは口封じされています"` : `${ui.tpActive(game) ? ` placeholder="${esc(ui.tpPlaceholder(game))}"` : ""}`} onkeydown="if(event.key==='Enter')ONW.co.sendChat()">
+          <input id="chat-in" class="onw-input" maxlength="300" ${game.muzzled && !game.tpMode ? `disabled placeholder="🤐 あなたは口封じされています"` : `${ui.tpActive(game) ? ` placeholder="${esc(ui.tpPlaceholder(game))}"` : ""}`} onkeydown="if(event.key==='Enter')ONW.co.sendChat()">
           <button class="btn" onclick="ONW.co.sendChat()"${game.muzzled && !game.tpMode ? " disabled" : ""}>送信</button>
         </div>`}
       </section>`;
@@ -2746,6 +2778,7 @@ window.ONW = window.ONW || {};
     if (pp.mapo) pub.push("麻婆豆腐が完成しました");
     if (pp.hiyayakko) pub.push("冷奴が完成しました");
     if (pp.bread > 0) pub.push(pp.bread > 1 ? `パンが${pp.bread}個焼けました` : "パンが焼けました");
+    if (pp.hokma > 0) pub.push(`ホクマーが議論時間を${pp.hokma}秒進めました。`);
     (pp.deaths || []).forEach((t) => pub.push(tint(t)));
     if ((pp.duke || []).length) { pub.push("<strong>魔界公爵追放会議</strong>"); pp.duke.forEach((t) => pub.push(tint(t))); }   // 魔界公爵追放会議の結果（全員に公開）
     const pubHtml = pub.length ? `<div class="rinfo-card"><div class="rinfo-name">公開された情報</div>${pub.map((t) => `<p class="night-step__hint rinfo-log">${t}</p>`).join("")}</div>` : "";
@@ -2859,6 +2892,7 @@ window.ONW = window.ONW || {};
             [...(res.beggars || []).filter((x) => x.info).map((x) => L(`<span class="rs-info">乞食:</span> ${esc(x.info)}`))],
             [...(res.curseKills || []).map((x) => L(`<span class="rs-info">呪術の人狼:</span> ${esc(x.by)} は ${esc(x.target)} を呪殺しました。`))],
             [...(res.poisonKills || []).map((x) => L(`<span class="rs-info">蛇の狂人:</span> ${esc(x.by)} は ${esc(x.target)} を毒殺しました。`))],
+            [...(res.personas || []).map((x) => L(`<span class="rs-info">ペルソナ:</span> ${esc(x.by)} は ${x.role ? `${esc(x.role)} の仮面を被っていました。` : "仮面を見つけられませんでした。"}`))],   // マイクラ版の「ペルソナ情報」（データだけ作って未表示だったのを修正。2026-11-29）
             [...(res.knightInfo || []).map((x) => L(`<span class="rs-info">${x.tb ? "存護" : "騎士"}:</span> ${esc(x.text)}`))],
             [...(res.prankster ? [L(`<span class="rs-info">愉快犯:</span> ${esc(res.prankster.name)} が適用されました。対象は ${esc(res.prankster.target)} です。`), L(`<span class="rs-info">[条件]</span> ${esc(res.prankster.label)}（${res.prankster.success ? "成立" : "不成立"}）`)] : []),
       ...((res.bomber && res.bomber.bombers) || []).map((x) => L(`<span class="rs-info">道化の爆弾魔:</span> ${esc(x.name)} が吊られて自爆しました。${x.names.length ? `${(x.loseNames || x.names).length ? `${(x.loseNames || x.names).map(esc).join("、")} が爆発して敗北しました。` : ""}${(x.keepNames || []).length ? `殉職者 ${x.keepNames.map(esc).join("、")} は爆発しても勝利条件を失いません。` : ""}` : "爆発する人はいませんでした。"}`))],

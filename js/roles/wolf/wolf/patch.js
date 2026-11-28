@@ -184,6 +184,14 @@
       chainHow: () => "選ぶものはありません（自動で発動します）。そのまま",
     },
     // 朝の演出は墓荒らしと同じ（stage.js が rev.kind "relic" で墓荒らしの stageMorning を使う）: 墓地のカードがガタッと揺れて、自分のカードと入れ替わる
+    // 結果開示（人間用。2026-11-29 作者報告「パッチの結果開示がない」で追加）: 墓荒らしと同じ流れ（墓地を選ぶ → 盗んだ役職を選ぶ）だが文言はパッチの「盗みました」。盗んだ役職に結果開示があれば続けて言える（co.js の doneChain、via "patch"）
+    coResult: {
+      kind: "patch",
+      relicRole(role, s, K) {
+        if (role === "hide") return [`墓地${s.idx + 1} から役職を盗みました。役職は伏せます。`, null, null, "disclose", `墓地${s.idx + 1} → 伏せ`];
+        return [`墓地${s.idx + 1}から${K.rn(role)}を盗みました。`, { kind: "relic", role }, null, "disclose", `墓地${s.idx + 1} → ${K.rn(role)}`];
+      },
+    },
     cpuClaim,
     /** パッチを騙るときも、COだけで終わらず「墓地Nから ○○ を盗みました」と結果を言う */
     cpuLieResult(k, g, p, selfRole, co) {

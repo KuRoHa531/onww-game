@@ -224,6 +224,8 @@ window.ONW = window.ONW || {};
     game.synergyLog = [];
     const slots = [];
     const RULES = roles.synergyRules();   // SYNERGY_RULES + 自認村人の役職の自動ルール
+    const MEDIUM_PACK_RULE = { trigger: "medium", label: "昼に死亡者を出せる役職" };   // 霊媒師シナジーは個数ルールではなく専用ステップ（パック）で処理する。これは slog の rule として使うだけの印
+    game.mediumPack = null;
     game.players.forEach((p) => slots.push({ key: `p:${p.id}`, id: p.id, role: game.initialRoles[p.id], from: game.transformFrom[p.id] || null }));
     game.center.forEach((r, i) => slots.push({ key: `c:${i}`, idx: i, role: r, from: game.centerTransformFrom[i] || null }));
     const has = (r) => slots.some((s) => s.role === r);
@@ -356,55 +358,105 @@ window.ONW = window.ONW || {};
         if (viaTrigger) kept = computeKept();   // trigger を置き換えたので、そのシナジーが守っていた枠（封印の狂人の対象役職・麻婆の豆腐など）を空き枠に戻す
       });
     });
-    applyRequired();
-    // 個数ルール: 対象役職(anyOf のどれでもよい)が合計で min 枚以上、盤面に出るようにする。足りない分は、変化役から変化した枠を置き換えて足す
-    ONW.SYNERGY_COUNT_RULES.forEach((rule) => {
-      if (!active(rule)) return;
-      cur = { kind: "count", rule };
-      let guard = 8;
-      while (slots.filter((s) => rule.anyOf.includes(s.role)).length < rule.min && guard-- > 0) {
-        const opts = (s) => s.from ? ONW.roles.enabledTargets(game, s.from).filter((t) => rule.anyOf.includes(t)) : [];
-        let cands = slots.filter((s) => !kept.has(s.key) && opts(s).length);
-        if (!cands.length && rule.force) {
-          // 必ず出したいルール(麻婆の対抗役): 変化役から変化した枠が、他のシナジー役（後覚者・鍵師など）で埋まっているとき、そのシナジー役を置き換える。
-          // 置き換えた役のシナジー(必要役職)は要らなくなるだけなので盤面は崩れない。他のシナジーの必要役職・trigger本人・アサシン↔マーリン・デバッグ固定の枠は動かさない
-          const needed = (r) => RULES.some((q) => has(q.trigger) && q.trigger !== r && q.required.includes(r));
-          cands = slots.filter((s) => kept.has(s.key) && !locked.has(s.key) && s.role !== rule.trigger && s.role !== ONW.ROLE.MASON && (triggers.has(s.role) || ONW.SYNERGY_COUNT_RULES.some((q) => q.trigger === s.role)) && !needed(s.role) && !inPair(s) && opts(s).length);
-          if (!cands.length) {   // 共有者2枚が枠を使い切っているとき: 共有者の1枚を置き換え、もう1枚も共有者以外に変えて「共有者が1人だけ」にならないようにする
-            const ms = slots.filter((s) => s.role === ONW.ROLE.MASON && s.from && !locked.has(s.key));
-            const o2 = ms.length >= 2 ? opts(ms[0]) : [];
-            if (o2.length) {
-              const other = ms[1], alt = ONW.roles.enabledTargets(game, other.from).filter((t) => t !== ONW.ROLE.MASON && !triggers.has(t) && !rule.anyOf.includes(t));
-              if (alt.length) { set(other, ONW.utils.randomChoice(alt)); cands = [ms[0]]; }
+    // 固定点ループ: 「必要役職の確保 → 霊媒師パック → 個数ルール → 必要役職の再確保」を、盤面が変わらなくなるまで最大3周する
+    //   （個数ルールや必要役職の配置で新しく出た役職が別のシナジーの trigger だった場合に、そのシナジーも効かせるため。作者報告 2026-11-29「どっちかが優先されてシナジーが発動しない・意味のない役が残る」対策）
+    let packDrawn = false;
+    for (let pass = 0; pass < 3; pass++) {
+      const sigBefore = slots.map((s) => s.role).join(",");
+      applyRequired();
+      // 霊媒師シナジー（マイクラ版 YAMINABE_MEDIUM_DEATH_PACKS + ensureMediumDeathSynergyOnResolvedBoard）: 霊媒師がいる闇鍋で「昼に死亡者を出せる役職」が成立していなければ、重み付きパックを足して結果を固定する。
+      //   成立条件（マイクラ版 hasMediumDeathEnabler）: 保安官かヴァニティがいる / 開拓者がいて運命が「壊滅」 / 模倣の人狼が保安官か開拓者（壊滅）を模倣している。
+      //   Web版は模倣先が配役のあとに決まるため、模倣の人狼だけでは成立扱いにせずパックを足す（成立を保証する側に倒す）。
+      //   固定の適用は net.startGame の ONW.medium.applyPackFix（運命・模倣先が決まったあと）。ここでは game.mediumPack への記録だけする。
+      if (has("medium")) {
+        cur = { kind: "count", rule: MEDIUM_PACK_RULE };
+        if (has("sheriff") || has("vanity")) {
+          // 成立している（何もしない）
+        } else if (has("trailblazer")) {
+          game.mediumPack = { trailFate: true };   // 開拓者の運命を「壊滅」に固定する
+        } else if (!packDrawn) { packDrawn = true;   // パックの抽選は最初の1周だけ（2周目以降は、個数ルール等で成立役職が出ていれば上の分岐で拾う）
+          const PACKS = [
+            { w: 10, roles: ["trailblazer", "mimic_wolf"] },
+            { w: 30, roles: ["trailblazer"] },
+            { w: 30, roles: ["sheriff"] },
+            { w: 20, roles: ["vanity", "sheriff"] },
+            { w: 10, roles: ["sheriff", "mimic_wolf"] },
+          ];
+          let tot = 0; PACKS.forEach((p) => { tot += p.w; });
+          let x = Math.random() * tot, pack = PACKS[PACKS.length - 1];
+          for (const p of PACKS) { x -= p.w; if (x < 0) { pack = p; break; } }
+          const placedRoles = [];
+          pack.roles.forEach((role) => {
+            const cands = slots.filter((s) => !kept.has(s.key) && s.from && ONW.roles.enabledTargets(game, s.from).includes(role));
+            if (!cands.length) return;
+            const slot = pickSlot(cands);
+            set(slot, role);
+            placedRoles.push({ role, slot });
+          });
+          const mp = {};
+          if (placedRoles.some((e) => e.role === "trailblazer")) mp.trailFate = true;
+          const mim = placedRoles.find((e) => e.role === "mimic_wolf");
+          if (mim && mim.slot.id !== undefined) {
+            if (pack.roles.includes("trailblazer") && has("trailblazer")) { mp.mimicHolder = mim.slot.id; mp.mimicRole = "trailblazer"; }   // 模倣先を開拓者（運命:壊滅）に固定する（実質2枚確定）
+            else if (pack.roles.includes("sheriff") && has("sheriff")) { mp.mimicHolder = mim.slot.id; mp.mimicRole = "sheriff"; }   // 模倣保安官に固定する（実質2枚確定）
+          }
+          if (Object.keys(mp).length) game.mediumPack = mp;
+        }
+        cur = null;
+      }
+      // 個数ルール: 対象役職(anyOf のどれでもよい)が合計で min 枚以上、盤面に出るようにする。足りない分は、変化役から変化した枠を置き換えて足す
+      const countOrder = [...ONW.SYNERGY_COUNT_RULES.filter((r) => r.first), ...ONW.SYNERGY_COUNT_RULES.filter((r) => !r.first)];   // first のルール（スパイ）は他の個数ルールより先に処理する（マイクラ版の優先実行）
+      countOrder.forEach((rule) => {
+        if (!active(rule)) return;
+        cur = { kind: "count", rule };
+        let guard = 8;
+        while (slots.filter((s) => rule.anyOf.includes(s.role)).length < rule.min && guard-- > 0) {
+          const opts = (s) => s.from ? ONW.roles.enabledTargets(game, s.from).filter((t) => rule.anyOf.includes(t)) : [];
+          let cands = slots.filter((s) => !kept.has(s.key) && opts(s).length);
+          if (!cands.length && rule.force) {
+            // 必ず出したいルール(麻婆の対抗役): 変化役から変化した枠が、他のシナジー役（後覚者・鍵師など）で埋まっているとき、そのシナジー役を置き換える。
+            // 置き換えた役のシナジー(必要役職)は要らなくなるだけなので盤面は崩れない。他のシナジーの必要役職・trigger本人・アサシン↔マーリン・デバッグ固定の枠は動かさない
+            const needed = (r) => RULES.some((q) => has(q.trigger) && q.trigger !== r && q.required.includes(r));
+            cands = slots.filter((s) => kept.has(s.key) && !locked.has(s.key) && s.role !== rule.trigger && s.role !== ONW.ROLE.MASON && (triggers.has(s.role) || ONW.SYNERGY_COUNT_RULES.some((q) => q.trigger === s.role)) && !needed(s.role) && !inPair(s) && opts(s).length);
+            if (!cands.length) {   // 共有者2枚が枠を使い切っているとき: 共有者の1枚を置き換え、もう1枚も共有者以外に変えて「共有者が1人だけ」にならないようにする
+              const ms = slots.filter((s) => s.role === ONW.ROLE.MASON && s.from && !locked.has(s.key));
+              const o2 = ms.length >= 2 ? opts(ms[0]) : [];
+              if (o2.length) {
+                const other = ms[1], alt = ONW.roles.enabledTargets(game, other.from).filter((t) => t !== ONW.ROLE.MASON && !triggers.has(t) && !rule.anyOf.includes(t));
+                if (alt.length) { set(other, ONW.utils.randomChoice(alt)); cands = [ms[0]]; }
+              }
             }
           }
+          if (!cands.length) break;   // 固定した枠は置き換えない（役職固定が最優先）
+          const slot = pickSlot(cands);
+          // 対象役職の種類が偏らないよう、盤面での枚数がいちばん少ない役職から選ぶ
+          // 偽占い師（占い師が必要）・白狼・アサシン・マーリンなど、必要役職がまだ盤面にいない役職は、ほかに選べる役職があるなら選ばない（詩人などの個数ルールで、必要役職のいない trigger を足さない）
+          const unmet = (r) => RULES.some((q) => q.trigger === r && q.required.some((x) => x !== r && !has(x)));
+          const o0 = opts(slot), oOk = o0.filter((r) => !unmet(r)), o = oOk.length ? oOk : o0;
+          const cnt = (r) => slots.filter((s) => s.role === r).length, min = Math.min(...o.map(cnt));
+          set(slot, ONW.utils.randomChoice(o.filter((r) => cnt(r) === min)));
         }
-        if (!cands.length) break;   // 固定した枠は置き換えない（役職固定が最優先）
-        const slot = pickSlot(cands);
-        // 対象役職の種類が偏らないよう、盤面での枚数がいちばん少ない役職から選ぶ
-        // 偽占い師（占い師が必要）・白狼・アサシン・マーリンなど、必要役職がまだ盤面にいない役職は、ほかに選べる役職があるなら選ばない（詩人などの個数ルールで、必要役職のいない trigger を足さない）
-        const unmet = (r) => RULES.some((q) => q.trigger === r && q.required.some((x) => x !== r && !has(x)));
-        const o0 = opts(slot), oOk = o0.filter((r) => !unmet(r)), o = oOk.length ? oOk : o0;
-        const cnt = (r) => slots.filter((s) => s.role === r).length, min = Math.min(...o.map(cnt));
-        set(slot, ONW.utils.randomChoice(o.filter((r) => cnt(r) === min)));
-      }
-      // 上限(max): 多すぎるときは、変化役から変化した枠の分だけ、対象役職でない役職（シナジーの trigger にならないもの）へ変え直す。最初から配役に入れた枠は動かさない
-      const trig = new Set([...RULES.map((r) => r.trigger), ...ONW.SYNERGY_COUNT_RULES.map((r) => r.trigger)].filter(Boolean));
-      guard = 8;
-      while (rule.max && slots.filter((s) => rule.anyOf.includes(s.role)).length > rule.max && guard-- > 0) {
-        const cands = slots.filter((s) => rule.anyOf.includes(s.role) && s.from && !locked.has(s.key) && ONW.roles.enabledTargets(game, s.from).some((t) => !rule.anyOf.includes(t) && !trig.has(t)));
-        if (!cands.length) break;
-        const slot = ONW.utils.randomChoice(cands);
-        const o = ONW.roles.enabledTargets(game, slot.from).filter((t) => !rule.anyOf.includes(t) && !trig.has(t));
-        const cnt = (r) => slots.filter((s) => s.role === r).length, min = Math.min(...o.map(cnt));
-        const pickR = ONW.utils.randomChoice(o.filter((r) => cnt(r) === min));
-        cur = { kind: "cap", rule }; note(slot, pickR);
-        slot.role = pickR;
-        if (slot.id !== undefined) { game.initialRoles[slot.id] = pickR; game.currentRoles[slot.id] = pickR; } else game.center[slot.idx] = pickR;
-      }
-    });
-    applyRequired();   // 個数ルールで新しく出た役職（偽占い師など）の必要役職（占い師など）を、もう一度確保する
-    cur = null;
+        // 上限(max): 多すぎるときは、変化役から変化した枠の分だけ、対象役職でない役職（シナジーの trigger にならないもの）へ変え直す。最初から配役に入れた枠は動かさない
+        const trig = new Set([...RULES.map((r) => r.trigger), ...ONW.SYNERGY_COUNT_RULES.map((r) => r.trigger)].filter(Boolean));
+        guard = 8;
+        while (rule.max && slots.filter((s) => rule.anyOf.includes(s.role)).length > rule.max && guard-- > 0) {
+          const cands = slots.filter((s) => rule.anyOf.includes(s.role) && s.from && !locked.has(s.key) && ONW.roles.enabledTargets(game, s.from).some((t) => !rule.anyOf.includes(t) && !trig.has(t)));
+          if (!cands.length) break;
+          const slot = ONW.utils.randomChoice(cands);
+          const o = ONW.roles.enabledTargets(game, slot.from).filter((t) => !rule.anyOf.includes(t) && !trig.has(t));
+          const cnt = (r) => slots.filter((s) => s.role === r).length, min = Math.min(...o.map(cnt));
+          const pickR = ONW.utils.randomChoice(o.filter((r) => cnt(r) === min));
+          cur = { kind: "cap", rule }; note(slot, pickR);
+          slot.role = pickR;
+          if (slot.id !== undefined) { game.initialRoles[slot.id] = pickR; game.currentRoles[slot.id] = pickR; } else game.center[slot.idx] = pickR;
+        }
+        // first のルール（スパイ）が確保した枠は、以降のシナジー（この後の applyRequired など）で置き換えられないよう固定する（マイクラ版 protectDarkWolvesForLightSpy）
+        if (rule.first && rule.min) slots.filter((s) => rule.anyOf.includes(s.role)).slice(0, rule.min).forEach((s) => locked.add(s.key));
+      });
+      applyRequired();   // 個数ルールで新しく出た役職（偽占い師など）の必要役職（占い師など）を、もう一度確保する
+      cur = null;
+      if (slots.map((s) => s.role).join(",") === sigBefore) break;   // この周で盤面が変わらなければ確定
+    }
     // ---- 最終の盤面でシナジーを判定して記録する（デバッグモードの結果画面「シナジー情報」用）----
     const present = (r) => slots.filter((s) => s.role === r).length;
     const canMake = (list) => slots.some((s) => s.from && roles.enabledTargets(game, s.from).some((t) => list.includes(t)));
@@ -433,6 +485,14 @@ window.ONW = window.ONW || {};
         count: { label: rule.label || "", n: rule.anyOf.length, anyOf: rule.anyOf.map(rname), min: rule.min || 0, max: rule.max || null, have, found: found.map((s) => rname(s.role)), state, adds: addsOf(adds), caps: addsOf(caps), reason: state === "fail" ? why(rule.anyOf) : state === "over" ? "減らせる枠がありませんでした（最初から配役に入れた枠・役職固定は動かしません）" : null },
       });
     });
+    {   // 霊媒師シナジー（パック）の記録
+      const adds = slog.filter((e) => e.rule === MEDIUM_PACK_RULE);
+      const found = slots.filter((s) => ["trailblazer", "sheriff", "vanity", "mimic_wolf"].includes(s.role));
+      if (has("medium") && (adds.length || found.length)) out.push({
+        trigger: rname("medium"), holders: slots.filter((s) => s.role === "medium").map(lbl),
+        count: { label: "昼に死亡者を出せる役職", n: 4, anyOf: ["trailblazer", "sheriff", "vanity", "mimic_wolf"].map(rname), min: 1, max: null, have: found.length, found: found.map((s) => rname(s.role)), state: found.length ? (adds.length ? "added" : "already") : "fail", adds: addsOf(adds), caps: [], reason: null },
+      });
+    }
     game.synergyLog = out;
   };
 
@@ -451,6 +511,7 @@ window.ONW = window.ONW || {};
     { trigger: ONW.ROLE.WOLF_MARKED,    required: [ONW.ROLE.VILLAGER, ONW.ROLE.WEREWOLF, ONW.ROLE.SEER], priority: [ONW.ROLE.VILLAGER] },     // 狼憑きが出る闇鍋には、村人・人狼・占い師も最低1枚ずつ出す（占われて「人狼」と出るのが活きる盤面）
     { trigger: ONW.ROLE.MAPO_WOLF,      required: [ONW.ROLE.TOFU_WOLF] },                        // 麻婆の人狼が出る闇鍋には、豆腐の人狼も必ず出す（豆腐の人狼がいても麻婆が必ず出るわけではない）
     { trigger: ONW.ROLE.NEGI_WOLF,      required: [ONW.ROLE.TOFU_WOLF] },                        // 葱の人狼が出る闇鍋には、豆腐の人狼も必ず出す（豆腐の人狼がいても葱が必ず出るわけではない）
+
     { trigger: ONW.ROLE.FAKE_SEER,      required: [ONW.ROLE.SEER] },                             // 偽占い師が出る闇鍋には、占い師も最低1枚出す（偽占い師の結果は占い師と見比べて初めて意味が出る。マイクラ版 YAMINABE の偽占い師シナジー）
     { trigger: ONW.ROLE.VANITY,         required: [ONW.ROLE.SHERIFF] },                          // ヴァニティが出る闇鍋には、保安官も最低1枚出す（マイクラ版 YAMINABE_TRANSFORM_SYNERGY_RULES の { trigger: VANITY, required: [SHERIFF] }。変化枠のヴァニティに保安官を確保する ensureLightSheriffForTransformedVanity も、Web版では SYNERGY_RULES が変化枠経由で必須役職を置く仕組みなので、この1行が両方に相当する）
     { trigger: ONW.ROLE.MIRAGE_WOLF,    required: [ONW.ROLE.SEER] },                             // 蜃気狼が出る闇鍋には、占い師も最低1枚出す（占われてランダムな役職に見えるのが活きる盤面。マイクラ版 YAMINABE の蜃気狼シナジー: 占い師・偽占い師・感覚の占い師・指読みのどれか。Web版にあるのは占い師）
@@ -526,14 +587,15 @@ window.ONW = window.ONW || {};
     { trigger: "carmen", label: "囁く相手になる役職", get anyOf() { return ONW.existingRoles(ONW.CARMEN_TARGET_ROLES); }, min: 2 },   // カルメンが出る闇鍋には、囁かれて夜能力・昼能力をもう1回使える役職（マイクラ版 YAMINABE_CARMEN_TARGET_ROLES）を合わせて最低2枚出す。カルメンは役職ファイルが後から読み込まれるので trigger は文字列
     { trigger: "steve", label: "スティーブを倒せる役職", get anyOf() { return ONW.existingRoles(ONW.STEVE_KILLER_ROLES); }, min: 2 },   // スティーブが出る闇鍋には、スティーブを倒せる側（模倣の人狼・番犬・独裁者・道化の爆弾魔、今後ヴァニティ）を最低2枚出す。保安官は単体では意味がないので入れず、模倣の人狼が模倣して初めて数える（模倣の人狼の模倣先は、mimic_wolf.js candidates が保安官・番犬・独裁者から選ぶ）。スティーブは役職ファイルが後から読み込まれるので trigger は文字列
     { trigger: "mimic_wolf", requires: "steve", label: "スティーブを倒せる模倣先（模倣の人狼）", get anyOf() { return ONW.existingRoles(ONW.STEVE_KILL_TARGETS); }, min: 1 },   // 別枠: スティーブが出る闇鍋で模倣の人狼が出るときは、模倣先になる保安官・番犬・独裁者（今後ヴァニティ）のどれかを最低1人出す。すでに1枚以上出ていれば新しくは出さない（個数ルールなので足りないときだけ置く）。上の「スティーブを倒せる役職」のあとに処理される
-    { trigger: ONW.ROLE.SPY, label: "人狼系（一匹狼以外）", get anyOf() { return ONW.sortByRoleOrder((ONW.VISIBLE_WOLF || []).slice()); }, min: 2 },   // スパイが出る闇鍋には、闇の化身から「一匹狼以外の人狼系」を合計2人以上出す（人狼が1人だけだと、狼マークに見えるスパイが確定してしまうため。一匹狼は誰からも見えないので数えない。マイクラ版 ensureDarkWolvesForLightSpy）。ONW.VISIBLE_WOLF から自動で作る（人狼系を足したら自動で入る）
+    { trigger: ONW.ROLE.SPY, first: true, label: "人狼系（一匹狼以外）", get anyOf() { return ONW.sortByRoleOrder((ONW.VISIBLE_WOLF || []).slice()); }, min: 2 },   // スパイが出る闇鍋には、闇の化身から「一匹狼以外の人狼系」を合計2人以上出す（人狼が1人だけだと、狼マークに見えるスパイが確定してしまうため。一匹狼は誰からも見えないので数えない。マイクラ版 ensureDarkWolvesForLightSpy）。ONW.VISIBLE_WOLF から自動で作る（人狼系を足したら自動で入る）。first: 個数ルールの中で最初に処理し、確保した人狼枠は以降のシナジーで置き換えられないよう固定する（マイクラ版の優先実行＋protectDarkWolvesForLightSpy 相当。後回しだと枠が埋まって失敗し、スパイが透ける）
     { always: true, label: "悪女・純愛者・キューピッド", anyOf: [ONW.ROLE.EVIL_WOMAN, ONW.ROLE.PURE_LOVER, ONW.ROLE.CUPID], min: 0, max: 1 },   // 悪女・純愛者・キューピッドは、合わせて1人まで（変化から出た分だけ減らせる）   // 破局師が出る闇鍋には、壊す相手の恋人を作る役職（悪女・純愛者・キューピッド）も最低1枚出す（マイクラ版 YAMINABE の破局師シナジー）
     { always: true, label: "マーリン", anyOf: [ONW.ROLE.MERLIN], min: 0, max: 1, early: true },   // マーリンは1人まで（光の使徒などの変化から2人目以降が出たときは、変化した枠を別の役職に変え直す。最初から配役に入れた分・デバッグ固定は動かさない）
     { trigger: "magician", label: "魔法使いが奪える役職", anyOf: [ONW.ROLE.ROBBER, ONW.ROLE.DOPPELGANGER, ONW.ROLE.SHUFFLER, ONW.ROLE.HOTARU, "nanoka", "cosplayer", "copylist"], min: 2 },   // 魔法使いが出る闇鍋には、自分の役職を変える役職（マイクラ版 YAMINABE_MAGICIAN_STEAL_ROLES）を合わせて最低2枚出す。魔法使いは役職ファイルが後から読み込まれるので trigger は文字列
     { trigger: "monkey_madman", label: "猿凸の対象になる役職", anyOf: [ONW.ROLE.SHERIFF, ONW.ROLE.LIBRA, ONW.ROLE.TRAILBLAZER, ONW.ROLE.DICTATOR], min: 1 },   // 猿の狂人が出る闇鍋には、猿凸の対象になる役職（保安官・天秤・開拓者・独裁者。マイクラ版 YAMINABE_MONKEY_MADMAN_TARGET_ROLES）を合わせて最低1枚出す。猿の狂人は役職ファイルが後から読み込まれるので trigger は文字列
     { trigger: "wagerer", label: "単独勝利できる役職", anyOf: [ONW.ROLE.FOX, ONW.ROLE.PURE_LOVER, ONW.ROLE.GOD, ONW.ROLE.BALANCER, ONW.ROLE.DETECTIVE, ONW.ROLE.PREDICTOR, ONW.ROLE.EXECUTIONER, ONW.ROLE.TANNER, ONW.ROLE.LOVE_TANNER, ONW.ROLE.THREAD_SPINNER, ONW.ROLE.YOKAI_TANUKI, ONW.ROLE.DEMON_DUKE, ONW.ROLE.LAWYER, ONW.ROLE.SHUFFLER, ONW.ROLE.WATCHER], min: 1 },   // 勝負師が出る闇鍋には、予想の選択肢になる単独勝利できる役職（マイクラ版 YAMINABE_WAGERER_SOLO_ROLES）を合わせて最低1枚出す。勝負師は役職ファイルが後から読み込まれるので trigger は文字列
-    { trigger: "medium", label: "昼に死亡者を出せる役職", anyOf: ["trailblazer", "sheriff", "vanity", "mimic_wolf"], min: 1 },   // 霊媒師が出る闇鍋には、昼に死亡者を出せる役職（開拓者・保安官・ヴァニティ・模倣の人狼）を合わせて最低1枚出す。マイクラ版は YAMINABE_MEDIUM_DEATH_PACKS（この4役が1つも無いときだけ重み付きパックを追加）で、Web版は個数ルールで保証条件を置き換えた（パックの2枚組・重みは再現しない）。霊媒師は役職ファイルが後から読み込まれるので trigger は文字列
     { trigger: "persona", label: "ペルソナの仮面が見える役職", anyOf: ["seer", "sense_seer", "finger_reader", "whimsical_seer"], min: 1 },   // ペルソナが出る闇鍋には、仮面で見える/見抜く情報役職（マイクラ版 YAMINABE_PERSONA_INFO_ROLES = 占い師・感覚の占い師・指読み・気まぐれな占い師）を合わせて最低1枚出す（マイクラ版 ensureResolvedRoleGroupForYaminabe(ROLE.PERSONA, …, 1)）。ペルソナは役職ファイルが後から読み込まれるので trigger は文字列
+    { trigger: "curse_wolf", label: "呪殺で無効化される能力の役職", anyOf: ["cat_sidhe", "black_cat", "straw_doll", "assassin", "bounty_hunter", "jester_bomber", "tanner", "love_tanner", "jester_madman", "god", "knight", "servant", "major", "matthias", "tough_guy", "wolf_king", "cursed_one", "penguin"], min: 1 },   // 呪術の人狼が出る闇鍋には、呪殺（貫通）で無効化される能力を持つ役職を最低1枚出す（作者指示 2026-11-29。貫通で働かない: 騎士の護衛・従者/少佐/マティアスの身代わり・猫又/黒猫/わら人形の道連れ・アサシンの暗殺・賞金稼ぎの指名・道化の爆弾魔の爆発・てるてる系/道化の狂人の勝利・神の祝福・タフガイのはじき返し・人狼王の守り・呪われし者の人狼化。ペンギンは元の投票を見るため滑りが無効化される）
+    { trigger: "snake_madman", label: "毒殺で無効化される能力の役職", anyOf: ["cat_sidhe", "black_cat", "straw_doll", "assassin", "bounty_hunter", "jester_bomber", "tanner", "love_tanner", "jester_madman", "god", "knight", "servant", "major", "matthias", "tough_guy", "wolf_king", "cursed_one", "penguin"], min: 1 },   // 蛇の狂人が出る闇鍋には、毒殺（貫通）で無効化される能力を持つ役職を最低1枚出す（作者指示 2026-11-29。対象は呪術の人狼と同じ）
     { trigger: "lookout", label: "夜に行動できる役職", anyOf: ["troublemaker", "carmen", "cosplayer", "fake_seer", "seer", "relic_robber", "major", "robber", "finger_reader", "whimsical_seer", "agitator", "watchdog", "trap_master", "lookout", "apprentice_seer", "visitor", "keymaster", "trailblazer", "eraser_wolf", "exposed_madman", "dog_madman", "mad_seer", "mad_agitator", "boar_madman", "nanoka", "cupid", "gremlin", "chesed", "copylist", "shuffler", "telepathist", "freeter", "hotaru", "matthias", "love_tanner", "mercenary", "reverser", "avenger", "evil_woman", "prankster", "heartbreaker", "thread_spinner", "pure_lover", "jester_ghost", "doppelganger"], min: 2 },   // 見張り番が出る闇鍋には、夜に行動できる役職（マイクラ版 YAMINABE_LOOKOUT_TARGET_ROLES）を合わせて最低2枚出す。マイクラ版は 50% で2枚・50% で3枚の抽選（lookoutSynergyMinCount）だが、Web版の個数ルールに確率の仕組みが無いため最低2枚で置き換えた。見張り番は役職ファイルが後から読み込まれるので trigger は文字列。リスト内の未移植役職（agitator 等）は文字列のまま入れてあり、移植時に自動で効く
     { trigger: "bell_miko", label: "鈴が鳴る対象になる役職", anyOf: ["icarus", "counselor", "ren", "exchanger", "sheriff", "libra", "fairy", "goranshin", "psychologist", "sense_seer", "thief", "yomi", "troublemaker", "carmen", "fake_seer", "seer", "major", "robber", "finger_reader", "whimsical_seer", "agitator", "watchdog", "trap_master", "lookout", "apprentice_seer", "visitor", "keymaster", "trailblazer", "eraser_wolf", "exposed_madman", "dog_madman", "mad_seer", "mad_agitator", "boar_madman", "mind_wolf", "mad_exchanger", "sheep_madman", "rat_madman", "cupid", "gremlin", "chesed", "telepathist", "freeter", "love_tanner", "mercenary", "reverser", "avenger", "evil_woman", "prankster", "heartbreaker", "thread_spinner", "pure_lover", "jester_ghost", "vanity", "doppelganger"], min: 2 },   // 鈴の巫女が出る闇鍋には、鈴が鳴りうる役職（マイクラ版 YAMINABE_BELL_MIKO_TARGET_ROLES、55役）を合わせて最低2枚出す。マイクラ版は 50% で2人以上・50% で3人以上の抽選だが、Web版の個数ルールに確率の仕組みが無いため最低2枚で置き換えた。鈴の巫女は役職ファイルが後から読み込まれるので trigger は文字列。リスト内の未移植役職（counselor・ren・trap_master・telepathist・jester_ghost）は文字列のまま入れてあり、移植時に自動で効く
     { trigger: "hayatochiri", label: "早とちりが決めつけられる役職", anyOf: ["wolf_marked", "wolf_dreamer", "white_wolf", "forgetful_wolf", "spy", "yokai_tanuki"], min: 1 },   // 早とちりが出る闇鍋には、勘違いの対象になる役職（マイクラ版 roles.js の hayatochiri シナジー: 狼憑き・狼夢人・白狼・忘却の人狼）を合わせて最低1枚出す。スパイ・妖狸は2026-11-26の作者指示で追加（成功判定側には元々含まれている）。早とちりは役職ファイルが後から読み込まれるので trigger は文字列

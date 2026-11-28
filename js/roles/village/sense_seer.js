@@ -31,12 +31,11 @@
 
   /** 気配の種類 → 文に入る言い方（マイクラ版 senseSeerMessage の「〇〇から△△を感じました。」の△△） */
   const FEEL = { village: "村人の気配", wolf: "人狼の気配", mad: "狂っている気配", third: "第三陣営の気配", lover: "恋人陣営の気配" };
-  /** 人狼系（マイクラ版 isRealWolfRole のうち Web版にある役職。白狼・忘却の人狼・模倣の人狼も含む。闇の化身は含まない） */
-  const WOLF_ROLES = new Set(["werewolf", "big_wolf", "lone_wolf", "white_wolf", "tofu_wolf", "forgetful_wolf", "assassin", "wolf_king", "mapo_wolf",
-    "cat_pumpkin", "observer_wolf", "mind_wolf", "mimic_wolf", "eraser_wolf", "mirage_wolf", "sam"]);   // sam: ホタルが変身した姿（本物の人狼扱い）
-  /** 狂人系（マイクラ版 isMadRole のうち Web版にある役職） */
-  const MAD_ROLES = new Set(["madman", "mad_seer", "cultist", "black_cat", "exposed_madman", "muzzle_madman", "rebel_madman", "mad_queen",
-    "black_wolf_madman", "mad_mayor", "seal_madman", "mad_exchanger", "tenacious_madman", "jester_madman", "smoke_madman"]);
+  /** 人狼系（マイクラ版 isRealWolfRole）= ONW.WOLF_KIND（各役職ファイルの groups.wolf から自動で作られ、マイクラ版の一覧と一致する。白狼・忘却の人狼・模倣の人狼・パッチ・サム（ホタルが変身した姿）も含む。闇の化身は含まない）。
+   *  以前はここに役職IDを手で列挙していたが、後から足した役職（葱・銀狼・統率・呪術など）が漏れて「村人の気配」になっていたため、自動の一覧を見る形に変えた（2026-11-29） */
+  const WOLF_ROLES = { has: (role) => (ONW.WOLF_KIND || []).includes(role) };
+  /** 狂人系（マイクラ版 isMadRole）= ONW.MAD_KIND（groups.mad から自動。干支の狂人・蛇の狂人・狂ったドーナツ屋・狂った神官・狂った煽動者も含む。手列挙だった頃は虎の狂人などが漏れていた） */
+  const MAD_ROLES = { has: (role) => (ONW.MAD_KIND || []).includes(role) };
 
   /** 役職 role（持ち主 id）の気配の種類（蜃気狼・恋人は見ない。そこは judge）。昇格した狂人は人狼 */
   function classify(g, role, id) {

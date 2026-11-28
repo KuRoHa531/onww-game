@@ -40,7 +40,7 @@
   /** 2人を対象にする夜能力（マイクラ版 twoTargetRoles） */
   const TWO = ["troublemaker", "gremlin", "cupid", "evil_woman", "chesed"];   // chesed: ケセド（マイクラ版 twoTargetRoles に入る。占い先とコーヒーを渡した相手の2人）
   /** CO・騙りで「使われていた」と言える役職: 配役にあり、夜に対象を選ぶ能力を持つ（墓荒らしは墓地だけなので除く） */
-  const nightRoles = (k, g) => ONW.roleIds().filter((r) => r !== "poet" && r !== "relic_robber" && (ONW.roleDef(r) || {}).night && k.roleInSetup(g, r));
+  const nightRoles = (k, g) => ONW.roleIds().filter((r) => r !== "poet" && r !== "relic_robber" && ONW.isPoetCandRole(r) && k.roleInSetup(g, r));   // CPUの候補も人間の開示候補と同じ条件（観測ログに載る銀狼・ドーナツ屋なども含む）
   const claimOf = (g, role, ids) => ({ short: `${(ONW.ROLE_INFO[role] || {}).name} → ${ids.map((x) => nameIn(g, x)).join("・")}`, text: coText(role, ids.map((x) => nameIn(g, x))), claim: { kind: "poet", role, targets: ids } });
   const nameIn = (g, id) => ((g.players || []).find((q) => q.id === id) || {}).name || "?";
   const noneClaim = () => ({ short: "能力の使用なし", text: NONE_TEXT, claim: { kind: "poet", none: true } });

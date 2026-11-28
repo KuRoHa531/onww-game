@@ -51,7 +51,7 @@
   // ---- CPUの夜の行動（seer.js の run と同じ流れ。結果の引き方だけ違う。妖狐は記録しない） ----
   function run(n, p, label, cur, rid) {
     const g = n.g;
-    const rolesNow = cur ? g.currentRoles : g.initialRoles, graveNow = cur ? g.center : g.center0;
+    const rolesNow = g.initialRoles, graveNow = g.center0;   // 本物の結果（actualSeen）の基準は初期役職で固定（マイクラ版 roleForPlayerSeerResult。cur は互換のため残す）
     const i = n.infoOf(p.id), f = n.forced(p);
     const lim = ONW.seerGraveMax(g, "fake_seer");
     const fg = (f.graves || []).filter((k) => k >= 0 && k < g.center.length).slice(0, lim);
@@ -134,16 +134,16 @@
         let graves = c.graves, lines = null, reveal = null;
         if (graves.length) {
           graves = graves.slice(0, ONW.seerGraveMax(g, "fake_seer")).sort((x, y) => x - y);
-          const seenG = seenGraves(g, graves, g.center);
+          const seenG = seenGraves(g, graves, g.center0);
           lines = seenG.map((x) => `墓地${x.idx + 1}枚目は「${rn(x.role)}」でした。`);
           seenG.forEach((x) => g.nightLogsAll.push(`${label} ${me.name} は 墓地${x.idx + 1} を確認し、${rn(x.role)} でした。`));
-          if (ONW.seerNote) ONW.seerNote(g, me.id, "fake_seer", { mode: "grave", graves: seenG.map((x) => ({ idx: x.idx, seen: x.role, actualSeen: ONW.mimic.seerSeen(g, g.center[x.idx], "g:" + x.idx) })) });
+          if (ONW.seerNote) ONW.seerNote(g, me.id, "fake_seer", { mode: "grave", graves: seenG.map((x) => ({ idx: x.idx, seen: x.role, actualSeen: ONW.mimic.seerSeen(g, g.center0[x.idx], "g:" + x.idx) })) });
           reveal = { kind: "peek", items: seenG.map((x) => ({ k: `g:${x.idx}`, role: x.role })) };
         } else if (players.length) {
-          const t = players[0], r = seenPlayer(g, g.currentRoles[t], t);   // 朝・昼のうちでも妖狐は記録しない
+          const t = players[0], r = seenPlayer(g, g.initialRoles[t], t);   // 朝・昼のうちでも妖狐は記録しない。基準は初期役職（マイクラ版共用処理）
           lines = [`${nameOf(t)} の役職は「${rn(r)}」でした。`];
           g.nightLogsAll.push(`${label} ${me.name} は ${nameOf(t)} を占い、${rn(r)} でした。`);
-          if (ONW.seerNote) ONW.seerNote(g, me.id, "fake_seer", { mode: "player", targetId: t, seen: r, actualSeen: ONW.mimic.seerSeen(g, g.currentRoles[t], t) });
+          if (ONW.seerNote) ONW.seerNote(g, me.id, "fake_seer", { mode: "player", targetId: t, seen: r, actualSeen: ONW.mimic.seerSeen(g, g.initialRoles[t], t) });
           reveal = { kind: "peek", items: [{ k: `p:${t}`, role: r }] };
         }
         return lines ? { lines, reveal, nextChain: null } : null;

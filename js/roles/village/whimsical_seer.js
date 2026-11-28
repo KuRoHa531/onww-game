@@ -11,7 +11,7 @@
  * ・墓地の枚数は占い師と共通設定（ONW.seerGraveKey は fake/mad 以外を seerGraveCount に寄せる。マイクラ版も seerCenterCount 共通）。
  * ・夜の行動順・起きる順・選び方（stagePick）・夜画面（uiNight）・COの種類（coResult kind "seer"）は占い師と共通（like: "seer"）。
  *   結果開示の「失敗」の選択肢は co.js 側（気まぐれな占い師を名乗っているときだけ プレイヤー結果に「失敗」ボタン、墓地は成功/失敗の確認ステップ）。
- * ・朝の連鎖（墓荒らし・ドッペルゲンガー・酔い覚め）でも同じく 1/2 で失敗する（マイクラ版も同じ占い処理を共用）。その場合は今の役職（currentRoles / center）を見る。
+ * ・朝の連鎖（墓荒らし・ドッペルゲンガー・酔い覚め）でも同じく 1/2 で失敗する（マイクラ版も同じ占い処理を共用）。見るのは夜と同じく初期役職（initialRoles / center0。マイクラ版 roleForPlayerSeerResult は全経路で初期固定。2026-11-29 修正）。
  * ・ハッキングされて思い込んだ人（銀狼の偽占い）: 1/2 で偽の失敗（文＋「失敗」の面）が出る（silver_wolf.js の fakeResult。本物の盤面・呪殺には影響しない。マイクラ版の偽気まぐれ占いと同じ）。
  * ・CPU: 真COは失敗なら「○○ を占いましたが失敗しました。」と言う（cpuClaim）。騙りは 1/2 で失敗をでっち上げる（cpuLie。マイクラ版はCPUごとに失敗のでっち上げを固定するが、Web版の騙り生成は1回きりなので都度抽選）。
  * ・変化候補（マイクラ版 TRANSFORM_ROLE_GROUPS で確認）: 光の使徒の変化先にのみ入る（村人陣営）。闇の化身・銀色の影の対象外。
@@ -31,8 +31,8 @@
 
   // ---- CPUの夜の行動（占い師の run が土台。結果は本当の役職・失敗抽選つき） ----
   function run(n, p, label, cur, rid) {
-    const g = n.g;   // cur: 朝に使うとき（朝の時点の実際のカードを見る）
-    const rolesNow = cur ? g.currentRoles : g.initialRoles, graveNow = cur ? g.center : g.center0;
+    const g = n.g;   // 占い結果は使うタイミングによらず初期役職で固定（マイクラ版 roleForPlayerSeerResult。cur は互換のため残す）
+    const rolesNow = g.initialRoles, graveNow = g.center0;
     const i = n.infoOf(p.id), f = n.forced(p);
     const lim = ONW.seerGraveMax(g, rid);   // 墓地の枚数は占い師と共通設定
     const fg = (f.graves || []).filter((k) => k >= 0 && k < g.center.length).slice(0, lim);
@@ -163,7 +163,7 @@
         if (graves.length) {
           graves = graves.slice(0, ONW.seerGraveMax(g, c.ar)).sort((x, y) => x - y);
           if (ok) {
-            const seenG = graves.map((i) => ({ i, role: g.center[i] }));   // 本当の役職
+            const seenG = graves.map((i) => ({ i, role: g.center0[i] }));   // 初期の墓地の役職（マイクラ版 initialCenterRole）
             lines = seenG.map((x) => `墓地${x.i + 1}枚目は「${rn(x.role)}」でした。`);
             seenG.forEach((x) => g.nightLogsAll.push(`${label} ${me.name} は 墓地${x.i + 1} を確認し、${rn(x.role)} でした。`));
             reveal = { kind: "peek", items: seenG.map((x) => ({ k: `g:${x.i}`, role: x.role })) };
@@ -176,7 +176,7 @@
         } else if (players.length) {
           const t = players[0];
           if (ok) {
-            const r = g.currentRoles[t];   // 本当の役職
+            const r = g.initialRoles[t];   // 初期役職（マイクラ版 roleForPlayerSeerResult は全経路で初期固定）
             if (ONW.foxInspect) ONW.foxInspect(g, t);   // 妖狐: 占われた席を記録（成功したときだけ）
             lines = [`${nameOf(t)} の役職は「${rn(r)}」でした。`];
             g.nightLogsAll.push(`${label} ${me.name} は ${nameOf(t)} を占い、${rn(r)} でした。`);

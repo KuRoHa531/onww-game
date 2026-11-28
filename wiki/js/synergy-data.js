@@ -1038,22 +1038,6 @@ window.ONW_WIKI_SYNERGY = {
    "unlessLover": false
   },
   {
-   "trigger": "medium",
-   "always": false,
-   "label": "昼に死亡者を出せる役職",
-   "anyOf": [
-    "trailblazer",
-    "sheriff",
-    "vanity",
-    "mimic_wolf"
-   ],
-   "min": 1,
-   "max": null,
-   "force": false,
-   "early": false,
-   "unlessLover": false
-  },
-  {
    "trigger": "persona",
    "always": false,
    "label": "ペルソナの仮面が見える役職",
@@ -1062,6 +1046,66 @@ window.ONW_WIKI_SYNERGY = {
     "sense_seer",
     "finger_reader",
     "whimsical_seer"
+   ],
+   "min": 1,
+   "max": null,
+   "force": false,
+   "early": false,
+   "unlessLover": false
+  },
+  {
+   "trigger": "curse_wolf",
+   "always": false,
+   "label": "呪殺で無効化される能力の役職",
+   "anyOf": [
+    "cat_sidhe",
+    "black_cat",
+    "straw_doll",
+    "assassin",
+    "bounty_hunter",
+    "jester_bomber",
+    "tanner",
+    "love_tanner",
+    "jester_madman",
+    "god",
+    "knight",
+    "servant",
+    "major",
+    "matthias",
+    "tough_guy",
+    "wolf_king",
+    "cursed_one",
+    "penguin"
+   ],
+   "min": 1,
+   "max": null,
+   "force": false,
+   "early": false,
+   "unlessLover": false
+  },
+  {
+   "trigger": "snake_madman",
+   "always": false,
+   "label": "毒殺で無効化される能力の役職",
+   "anyOf": [
+    "cat_sidhe",
+    "black_cat",
+    "straw_doll",
+    "assassin",
+    "bounty_hunter",
+    "jester_bomber",
+    "tanner",
+    "love_tanner",
+    "jester_madman",
+    "god",
+    "knight",
+    "servant",
+    "major",
+    "matthias",
+    "tough_guy",
+    "wolf_king",
+    "cursed_one",
+    "penguin"
    ],
    "min": 1,
    "max": null,
@@ -1356,7 +1400,9 @@ window.ONW_WIKI_SYNERGY = {
   "fanatic": "背徳者が出る闇鍋には、ご主人の妖狐と占い師も最低1枚ずつ出す（妖狐を呪殺できる占い師がいる盤面にする）。",
   "princess": "姫君が出る闇鍋には、村人と女王も最低1枚ずつ出す。",
   "mason": "共有者が出る闇鍋には、共有者を合わせて最低2枚出す（共有者が1人だけにならない）。",
-  "cursed_one": "自分を村人だと思い込む役職として、本物の村人も最低1枚出す（自動で付くルール）。"
+  "cursed_one": "自分を村人だと思い込む役職として、本物の村人も最低1枚出す（自動で付くルール）。",
+  "curse_wolf": "呪術の人狼が出る闇鍋には、呪殺（貫通）で無効化される能力を持つ役職（猫又・ペンギンなど）を最低1枚出す。",
+  "snake_madman": "蛇の狂人が出る闇鍋には、毒殺（貫通）で無効化される能力を持つ役職（猫又・ペンギンなど）を最低1枚出す。"
  },
  "countNotes": {
   "役職を変える役職": "後覚者は「最終的な役職」を知る役職なので、役職を動かす役職がちょうど2枚出る（合計2枚以上・2枚まで）。",

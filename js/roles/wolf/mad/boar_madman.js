@@ -93,14 +93,32 @@ const coShort = (name) => `突進先: ${name}`;
 * ・猪の狂人の現在の実効先（ペンギン→交換者を反映した先）から票の重みを引いて、突進先に足し直す。
 * ・突進先が死亡していれば足さない（＝その票は無効。マイクラ版の invalidTarget と同じ再計算）。
 * 突進先が番犬の飼い主のときは、このあとの番犬の無効化で消える（マイクラ版の protectedOwnerIds と同じ結果）。
-* ・猪の狂人が投票していない・票の重みが0のときは何もしない（マイクラ版: record が無い／weight <= 0 は invalid）。
+* ・猪の狂人が投票していないときは、突進先へ自動で投票したことになる（作者仕様 2026-11-29。マイクラ版の「record が無い＝何もしない」から変更）。投票済みで票の重みが0のときは何もしない。
 */
 function applyForcing(game, counts) {
 if (!game ||!game.votes ||!ONW.vote) return counts;
 const eff = ONW.vote.effectiveVotes? ONW.vote.effectiveVotes(game): {};
 const swaps = (game.exchanges || []).filter((e) => ONW.vote.exchangeLive(game, e));
+// 突進先が決まっていない猪（夜に選べなかった・昼に手にして選ばなかった等）は、集計の場で自分以外からランダムに決める（作者仕様 2026-11-29）
+(game.players || []).forEach((p) => {
+if ((game.deadIds || []).includes(p.id)) return;
+if (ONW.mimic.eff(game, p.id) !== R_() || ONW.hiddenDrunk(game, p.id)) return;
+if (ONW.seal && ONW.seal.is(game, p.id)) return;
+if (targetOf(game, p.id)) return;
+const others = (game.players || []).filter((q) => q.id !== p.id && !(game.deadIds || []).includes(q.id));
+const pool = others.length? others: (game.players || []).filter((q) => q.id !== p.id);
+if (!pool.length) return;
+setTarget(game, p.id, pool[Math.floor(Math.random() * pool.length)].id);
+});
 activePairs(game).forEach(([b, t]) => {
-if (game.votes[b] == null) return; // 投票していない猪は何も起きない
+if ((game.deadIds || []).includes(b)) return; // 昼中に死んだ猪は投票できない
+if (game.votes[b] == null) { // 突進したのに未投票なら、突進先へ自動で投票したことになる（天秤で突進先を選べなかった場合も同じ。作者仕様 2026-11-29）
+let w = ONW.vote.weightOf(game, b);
+if (!(w > 0)) w = 1;
+if ((game.deadIds || []).includes(t)) return; // 突進先が死亡していれば、その票は無効になる
+counts[t] = (counts[t] || 0) + w;
+return;
+}
 const w = ONW.vote.weightOf(game, b);
 if (!(w > 0)) return;
 let cur = eff[b];
@@ -139,7 +157,7 @@ if (g.nightLogsAll) g.nightLogsAll.push(`猪の狂人 ${p.name} は ${nm(g, t)} 
 function resultData(g, nm2) {
 if (!g ||!ONW.vote) return null;
 const list = activePairs(g)
-.filter(([b]) => (g.votes || {})[b]!= null && ONW.vote.weightOf(g, b) > 0)
+.filter(([b, t]) => !(g.deadIds || []).includes(b) && ((g.votes || {})[b] != null ? ONW.vote.weightOf(g, b) > 0 : !(g.deadIds || []).includes(t)))
 .map(([b, t]) => ({ byId: b, by: nm2(b), toId: t, to: nm2(t)}));
 return list.length? { list}: null;
 }

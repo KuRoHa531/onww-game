@@ -20,8 +20,8 @@
  *   ペルソナの仮面候補には入らない（マイクラ版 YAMINABE_PERSONA_INFO_ROLES = 占い師・感覚の占い師・指読み師・気まぐれな占い師のみ。
  *   霊媒師は最終役職をそのまま見るので、ペルソナが仮面を被っていても最終役職＝ペルソナと分かる。ペルソナ本体は第5バッチ3役目で移植）。
  * シナジー: カルメンの対象（roles.js の CARMEN_TARGET_ROLES に既存で含まれていて自動で有効化）。
- *   闇鍋シナジー（マイクラ版 YAMINABE_MEDIUM_DEATH_PACKS）: 霊媒師が出る闇鍋で、開拓者・保安官・ヴァニティ・模倣の人狼が
- *   1つも無いときだけ重み付きパックが足される。Web版は SYNERGY_COUNT_RULES の個数ルール（最低1枚）で保証条件を置き換えた。
+ *   闇鍋シナジー（マイクラ版 YAMINABE_MEDIUM_DEATH_PACKS）: 霊媒師が出る闇鍋で「昼に死亡者を出せる役職」が成立していなければ
+ *   重み付きパックが足され、開拓者の運命と模倣先が固定される（js/roles.js の applySynergy の専用ステップ＋上の applyPackFix。2026-11-29 作者指示で移植）。
  *   黄泉の対象外・鍵師の対象外（マイクラ版の各リストに無い）。
  * ハッキング: 銀狼にハッキングされて霊媒師だと思い込んだ人は、偽の昼能力（対象は本物と同じ死亡者から選び、結果はランダムな役職の偽通知。
  *   マイクラ版の偽通知「霊媒通知: ○○の役職は△△でした。」）。silver_wolf.js の DAY に medium を追加し、dayAct は死亡者を対象にできるよう専用分岐にした。
@@ -170,5 +170,31 @@
     cpuClaim,   // CPUの昼の発言(CO・結果開示)
     cpuSpeak,   // デバッグで使わせたCPUが、その場で結果を言う
   });
-  ONW.medium = { canUse, targets, targetList, apply, targetOf, resultOf, used, isCurseDeath, doneText, coText, coShort, achievements, play };
+  /** 霊媒師シナジーのパックの固定を適用する（マイクラ版 configureMediumDeathPack。net.startGame で模倣先・運命が決まったあとに呼ぶ）。
+   *  js/roles.js の applySynergy が game.mediumPack に積んだ { trailFate, mimicHolder, mimicRole } を、開拓者の運命と模倣の人狼の模倣先へ反映する */
+  function applyPackFix(g) {
+    const mp = g && g.mediumPack;
+    if (!mp || !ONW.trailblazer) return;
+    if (mp.trailFate) {
+      g.mimicRole = g.mimicRole || {};
+      let done = false;
+      (g.players || []).forEach((p) => {
+        if (done || (g.initialRoles || {})[p.id] !== "trailblazer") return;
+        g.mimicRole[p.id] = ONW.trailblazer.ROLE_OF.destruction;   // 開拓者の運命を「壊滅」に固定
+        const x = (g.trailInfo || []).find((y) => y.by === p.name);
+        if (x) x.fate = "destruction";
+        done = true;
+      });
+      if (!done) (g.center || []).forEach((r, i) => { if (!done && r === "trailblazer") { g.mimicRole["g:" + i] = ONW.trailblazer.ROLE_OF.destruction; done = true; } });
+    }
+    if (mp.mimicHolder && mp.mimicRole && (g.initialRoles || {})[mp.mimicHolder] === "mimic_wolf") {
+      g.mimicRole = g.mimicRole || {};
+      g.mimicRole[mp.mimicHolder] = mp.mimicRole;   // 模倣先を固定（開拓者か保安官）
+      if (mp.mimicRole === "trailblazer") { g.mimicTrailFate = g.mimicTrailFate || {}; g.mimicTrailFate[mp.mimicHolder] = "destruction"; }   // 開拓者を模倣する場合は運命も「壊滅」に固定
+      const p = (g.players || []).find((q) => q.id === mp.mimicHolder);
+      if (p) (g.mimicInfo || []).forEach((x) => { if (x.by === p.name) x.role = mp.mimicRole; });
+    }
+  }
+
+  ONW.medium = { canUse, targets, targetList, apply, targetOf, resultOf, used, isCurseDeath, doneText, coText, coShort, achievements, play, applyPackFix };
 })(window.ONW = window.ONW || {});

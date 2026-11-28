@@ -74,6 +74,7 @@ window.ONW = window.ONW || {};
         ...(res.slides || []).map((x) => [T("ペンギン: ", C.info), T(`${x.by} に投票した ${(x.voters || []).join("・")} の${x.w}票は、${x.to} へ滑りました。`)])],
       [...(res.watchdogs || []).map((x) => [T("番犬: ", C.info), T(`${x.by} の飼い主は ${x.owner} です。${x.bite ? `${x.by} が ${x.owner} を${x.simul ? "同時に" : ""}噛み殺しました。` : x.votes ? `${x.owner} への ${x.votes}票は無効でした。` : ""}${x.back ? "ネコカボチャに噛み返されました。" : ""}`)])],
       [...(res.sheriffs || []).filter((x) => x.info).map((x) => [T("保安官: ", C.info), T(`${x.by} が ${x.target} を撃った結果: ${x.info}`)])],
+      [...(res.personas || []).map((x) => [T("ペルソナ: ", C.info), T(`${x.by} は ${x.role ? `${x.role} の仮面を被っていました。` : "仮面を見つけられませんでした。"}`)])],
       [...(res.knightInfo || []).map((x) => [T(x.tb ? "存護: " : "騎士: ", C.info), T(x.text)])],
       [...(res.prankster ? [[T("愉快犯: ", C.info), T(`${res.prankster.name} が適用されました。対象は ${res.prankster.target} です。`)], [T("[条件] ", C.info), T(`${res.prankster.label}（${res.prankster.success ? "成立" : "不成立"}）`)]] : []),
       ...((res.bomber && res.bomber.bombers) || []).map((x) => [T("道化の爆弾魔: ", C.info), T(`${x.name} が吊られて自爆しました。${x.names.length ? `${(x.loseNames || x.names).length ? `${(x.loseNames || x.names).join("、")} が爆発して敗北しました。` : ""}${(x.keepNames || []).length ? `殉職者 ${x.keepNames.join("、")} は爆発しても勝利条件を失いません。` : ""}` : "爆発する人はいませんでした。"}`)])],
@@ -203,6 +204,7 @@ window.ONW = window.ONW || {};
     if (pp.prankster) pub.push([T("愉快な笑い声が聞こえました。")]);
     if (pp.mapo) pub.push([T("麻婆豆腐が完成しました")]);
     if (pp.bread > 0) pub.push([T(pp.bread > 1 ? `パンが${pp.bread}個焼けました` : "パンが焼けました")]);
+    if (pp.hokma > 0) pub.push([T(`ホクマーが議論時間を${pp.hokma}秒進めました。`)]);
     (pp.deaths || []).forEach((t) => pub.push(tint(t)));
     if (pub.length) { sep(); L.push({ segs: [{ t: "公開された情報", c: C.player, b: true }] }); pub.forEach((segs) => add(...segs)); }
     if (Array.isArray(pp.news)) {

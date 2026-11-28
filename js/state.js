@@ -83,6 +83,8 @@ window.ONW.CPU_AUTO_DAY = window.ONW.CPU_AUTO_DAY || {};   // 例: { sheriff: tr
     if (ONW.fanatic && (g.currentRoles[id] === ONW.ROLE.FOX || (g.currentRoles[id] === ONW.ROLE.FOX_MARKED && kind === "fox"))) ONW.fanatic.followersOf(g).forEach((f) => out.push({ id: f, kind: "fanatic" }));
     // 糸紡ぎ: ペアの片方が死んだら、もう片方は1/2の確率で後追いし、糸紡ぎも後追いする（kind "thread"。マイクラ版 applyThreadPairFollowsFromDeadSet。順番は最後）
     if (ONW.threadSpinner) ONW.threadSpinner.followers(g, id, (x) => (g.deadIds || []).includes(x)).forEach((f) => { if (!out.some((o) => o.id === f.id)) out.push(f); });
+    // 鼠の狂人: 逃げ込んだ先が昼中に死んだら後追いする（マイクラ版 addPreVoteDeadId と同じ。投票時の後追いは vote.js の resolveChain が処理する）
+    if (ONW.ratMadman) ONW.ratMadman.followersOf(g, id).forEach((f) => { if (!out.some((o) => o.id === f)) out.push({ id: f, kind: "follow" }); });
     // テレパシスト: 接続先が死んだら後追いする（マイクラ版 applyTelepathistDayFollow。死因は問わない。telepathist フラグは killPlayer が後追いの記録に使う）
     if (ONW.telepathist) ONW.telepathist.followersOf(g, id).forEach((f) => { if (!out.some((o) => o.id === f)) out.push({ id: f, kind: "follow", telepathist: true }); });
     return out;
@@ -176,7 +178,7 @@ window.ONW.CPU_AUTO_DAY = window.ONW.CPU_AUTO_DAY || {};   // 例: { sheriff: tr
    *     確認: node _wip/groupcheck.js .（登録もれがあれば FAIL。node _wip/viewall.js . の一覧にも出る）
    *  【必須・役職追加のたびに入れること】並びは js/roleorder.js の ONW.ROLE_ORDER(wikiの順)の末尾にIDを足す(groups の数字では並ばない)。確認: node _wip/orderAll.js .
    * ===================================================================================== */
-  ONW.ROLE_BOUND_KEYS = ["carmenTarget", "loveTargets", "freeterTargets", "freeterHist", "visitorTargets", "servantMasters", "servantNotified", "execTargets", "gremlinPicks", "muzzleTargets", "pureLoverTargets", "akujoHonmei", "akujoKeep", "cupidPair", "breakerTargets", "keyTargets", "watchdogOwners", "dogMadmanOwners", "boarMadmanTarget", "mimicRole", "cloneThoughtRole", "sealTargets", "avengerTargets", "jesterGhostTarget", "telepathistTarget", "copylistTarget", "pranksterPicks", "reverserTarget", "lawyerClient", "lawyerClientRole", "majorTargets", "mosesBonus", "matthiasDaughters", "nanokaMode", "nanokaLongNightTarget", "nanokaLoveTarget", "nanokaPhotoTarget", "elfrindeTarget", "elfrindeTargetTeam", "elfrindeCorrupted", "elfrindeCutByYomi", "mercenaryTarget", "mercenaryProtected", "mercenaryProtectionLog", "threadPair", "threadPairNo", "ratHideTarget", "personaMaskRole", "lookoutTarget", "lookoutBy"];   // personaMaskRole[持ち主ID] = ペルソナの仮面役職（カードに付いて動く。persona.js）   // 例: 一目惚れしてるてる(loveTargets[持ち主ID] = 選んだ相手のID)。役職に紐づく状態を足すときはここへ。matthiasDaughters[持ち主ID] = 娘ちゃんのカードIDの配列（娘側はカードで追うので、値の中身は移動では書き換えない）。なのかの4キーは nanoka.js: 形態・長夜の相手・愛する人・撮影した相手（すべて持ち主IDキー。値の中身は書き換えない）
+  ONW.ROLE_BOUND_KEYS = ["carmenTarget", "loveTargets", "freeterTargets", "freeterHist", "visitorTargets", "servantMasters", "servantNotified", "execTargets", "gremlinPicks", "muzzleTargets", "pureLoverTargets", "akujoHonmei", "akujoKeep", "cupidPair", "breakerTargets", "keyTargets", "watchdogOwners", "dogMadmanOwners", "boarMadmanTarget", "mimicRole", "mimicTrailFate", "cloneThoughtRole", "sealTargets", "avengerTargets", "jesterGhostTarget", "telepathistTarget", "copylistTarget", "pranksterPicks", "reverserTarget", "lawyerClient", "lawyerClientRole", "majorTargets", "mosesBonus", "matthiasDaughters", "nanokaMode", "nanokaLongNightTarget", "nanokaLoveTarget", "nanokaPhotoTarget", "elfrindeTarget", "elfrindeTargetTeam", "elfrindeCorrupted", "elfrindeCutByYomi", "mercenaryTarget", "mercenaryProtected", "mercenaryProtectionLog", "threadPair", "threadPairNo", "ratHideTarget", "personaMaskRole", "lookoutTarget", "lookoutBy"];   // personaMaskRole[持ち主ID] = ペルソナの仮面役職（カードに付いて動く。persona.js）   // 例: 一目惚れしてるてる(loveTargets[持ち主ID] = 選んだ相手のID)。役職に紐づく状態を足すときはここへ。matthiasDaughters[持ち主ID] = 娘ちゃんのカードIDの配列（娘側はカードで追うので、値の中身は移動では書き換えない）。なのかの4キーは nanoka.js: 形態・長夜の相手・愛する人・撮影した相手（すべて持ち主IDキー。値の中身は書き換えない）
   const holderKeyOfGrave = (i) => "g:" + i;
   ONW.setRoleBound = (g, key, holderId, value) => { (g[key] = g[key] || {})[holderId] = value; if ((key === "pureLoverTargets" || key === "akujoHonmei" || key === "cupidPair") && ONW.pureLover) { const c = ONW.cardAt(g, holderId); (g.pureLoverGen = g.pureLoverGen || {})[c] = ((g.pureLoverGen || {})[c] || 0) + 1; ONW.pureLover.note(g, []); } };   // 選び直したカードは、新しい恋人関係（次の番号）   // 純愛者が選んだ瞬間も、結果画面の「恋人の印」の履歴に残す
   ONW.getRoleBound = (g, key, holderId) => (g[key] || {})[holderId];
@@ -443,6 +445,8 @@ window.ONW.CPU_AUTO_DAY = window.ONW.CPU_AUTO_DAY || {};   // 例: { sheriff: tr
     if (pl.length && ONW.watcher) ONW.watcher.touch(g, from, pl);   // 静観者: 能力を使われた記録（夜・朝のうちの能力は、実際に使われたときだけここを通る。鍵師のロックなどで不発の能力は数えない。docs/watcher.md）
     (g.observeLog = g.observeLog || []).push({ from, players: pl, graves: gr, role: role || null });   // role = そのとき使われた役職（詩人の通知用。観測の人狼は使わない。模倣の人狼は模倣先、墓荒らし・ドッペル経由は手にした役職）
   };
+  /** 詩人・龍の結果開示の候補に載る役職か（夜に対象を選ぶ能力がある、または観測ログに載る自動能力を持つ。銀狼・ドーナツ屋・狂ったドーナツ屋は def.night が無いが観測ログには載るので候補に入れる。2026-11-29 作者報告「詩人の結果開示で銀狼を選べない」） */
+  ONW.isPoetCandRole = (r) => { const d = ONW.roleDef(r) || {}; return !!d.night || !!(d.info && d.info.observe) || ["silver_wolf", "donut_shop", "crazy_donut_shop"].includes(r); };
   /** 詩人通知の件数の上限（マイクラ版 poetVisibleRoleLimit の初期値。1〜5） */
   ONW.POET_LIMIT = 1;
   /** 詩人通知の文章（マイクラ版 notifyPoetsAtDayStart と同じ形:「〇〇の能力が △△ に使われていました。」）。

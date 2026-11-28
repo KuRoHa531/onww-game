@@ -178,12 +178,14 @@
       else if (e.mode === "guarded") info = `${tg} は他に人狼判定の人がいる人狼王だったため、何も起きませんでした。`;
       else if (e.mode === "cat") info = `${tg} はシュレディンガーの猫でした。誰も死なず、${tg} は村人陣営に固定されました。`;
       else info = `${tg} はシュレディンガーの猫でしたが、すでに村人陣営に固定されていたため、何も起きませんでした。`;
-      if (e.knightGuard && e.knightGuard.length) {   // 騎士に守られた（knight.js guardShot）: 死んだ人はいない（勝利条件・投票権も失わない）
+      if ((e.knightGuard && e.knightGuard.length) || (e.mercGuard && e.mercGuard.length)) {   // 騎士/傭兵に守られた（guardShot）: 死んだ人はいない（勝利条件・投票権も失わない）。傭兵分岐が無く成功文になっていたのを修正（作者報告 2026-11-29、ヴァニティと同件）
         const pre = e.rev ? `${by} は模倣保安官です。` : "";
-        if (e.mode === "execute" && e.msub) info = `${pre}${tg} はマティアスでした。娘ちゃん ${sub} が犠牲になろうとしましたが、騎士に守られ、死にませんでした。`;
-        else if (e.mode === "execute") info = `${pre}${tg} は${e.rev ? "人狼陣営ではありませんでした" : "村人陣営ではない人でした"}が、騎士に守られ、死にませんでした。`;
-        else if (e.mode === "misfire") info = `${pre}${tg} は${e.rev ? "人狼陣営" : "村人陣営"}でした。${by} は騎士に守られ、死にませんでした。`;
-        else info = `${tg} はネコカボチャでした。${tg} が撃たれ、道連れの ${e.knightGuard.map(nm).join("、")} は騎士に守られ、死にませんでした。`;
+        const saved = e.mode === "execute" && e.msub ? e.sub : e.mode === "misfire" ? e.by : e.target;
+        const gd = (e.mercGuard || []).includes(saved) ? "傭兵" : "騎士";
+        if (e.mode === "execute" && e.msub) info = `${pre}${tg} はマティアスでした。娘ちゃん ${sub} が犠牲になろうとしましたが、${gd}に守られ、死にませんでした。`;
+        else if (e.mode === "execute") info = `${pre}${tg} は${e.rev ? "人狼陣営ではありませんでした" : "村人陣営ではない人でした"}が、${gd}に守られ、死にませんでした。`;
+        else if (e.mode === "misfire") info = `${pre}${tg} は${e.rev ? "人狼陣営" : "村人陣営"}でした。${by} は${gd}に守られ、死にませんでした。`;
+        else info = `${tg} はネコカボチャでした。${tg} が撃たれ、道連れの ${[...(e.knightGuard || []), ...(e.mercGuard || [])].map(nm).join("、")} は${[(e.knightGuard || []).length ? "騎士" : null, (e.mercGuard || []).length ? "傭兵" : null].filter(Boolean).join("と")}に守られ、死にませんでした。`;
       }
       return { by, target: tg, act: actText(by, tg), info: flags.showOutcome ? info : "" };
     });
