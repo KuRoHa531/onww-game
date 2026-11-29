@@ -173,12 +173,15 @@ window.ONW = window.ONW || {};
     return (ONW.MAD_KIND || []).includes(r) ? "mad" : "wolf";   // 人狼陣営のうち groups.mad の役職が狂人系、それ以外は人狼系
   }
   const row = (cls, name, x, rateOf, r) => {
-    const lose = (x.fin || 0) - (x.w || 0);   // 敗北は fin - w で自動算出（旧データもそのまま変換できる）。敗北0回の役職には敗北を出さない
+    const lose = (x.fin || 0) - (x.w || 0);   // 敗北は fin - w で自動算出（旧データもそのまま変換できる）
+    const xp = `<span class="pf-xp">経験${x.play}回</span>`, wn = `<span class="pf-win">勝利${x.w}回</span>`, ls = `<span class="pf-lose">敗北${lose}回</span>`;
     if (r === "light_apostle" || r === "dark_avatar" || r === "silver_shadow")
-      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>経験${x.play}回</span><b></b></div>`;   // 変化の素は、その役職のまま試合が終わることはあり得ないので経験のみ（作者決定 2026-11-29）
-    if (r === "doppelganger")
-      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>経験${x.play}回${lose > 0 ? ` ・ 敗北${lose}回` : ""}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;   // ドッペルゲンガーのままでは勝てないので勝利は出さない（作者決定 2026-11-29）
-    return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>経験${x.play}回 ・ 勝利${x.w}回${lose > 0 ? ` ・ 敗北${lose}回` : ""}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;
+      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp}</span><b></b></div>`;   // 変化の素は、その役職のまま試合が終わることはあり得ないので経験のみ（作者決定 2026-11-29）
+    if (r === "doppelganger" || r === "loser")
+      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${ls}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;   // ドッペルゲンガーのままでは勝てない／負け組は最終役職だと必ず敗北するので、勝利は出さない（作者決定 2026-11-29）
+    if (r === "winner")
+      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${wn}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;   // 勝ち組は最終役職だと必ず追加勝利するので、敗北は出さない（作者決定 2026-11-29）
+    return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${wn} ・ ${ls}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;   // それ以外の役職は0回でも全部出す（作者決定 2026-11-29）
   };
   const sum = (list) => list.reduce((a, [, x]) => ({ n: a.n + (x.fin || 0), w: a.w + (x.w || 0) }), { n: 0, w: 0 });
 
