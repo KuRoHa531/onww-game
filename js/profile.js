@@ -9,8 +9,11 @@ window.ONW = window.ONW || {};
 (function (ONW) {
   const pf = {};
   const esc = (s) => ONW.utils.esc(s);
-  const TEAM = { village: ["村人陣営", "t-village"], wolf: ["人狼陣営", "t-wolf"], third: ["第三陣営", "t-third"] };
-  let token = 0, cur = null, frMsg = "", lastSt = null, openTeam = null;   // openTeam: 戦績で開いている陣営（village / wolf / third / null=閉じている）
+  const TEAM = { village: ["村人陣営", "t-village"], wolf: ["人狼陣営", "t-wolf"], third: ["第三陣営", "t-third"], dup: ["重複役職", "t-dup"] };
+  /** 重複役職（状態）の疑似IDと表示名・並び順（作者要望 2026-11-29: 酔っ払い/恋人/反転/シャッフラー/キープの経験・勝利・敗北も出す） */
+  const DUP_NAMES = { dup_drunk: "酔っ払い", dup_lover: "恋人", dup_reverse: "反転", dup_shuffled: "シャッフラー", dup_keep: "キープ" };
+  const DUP_ORDER = Object.keys(DUP_NAMES);
+  let token = 0, cur = null, frMsg = "", lastSt = null, openTeam = null; let openDeaths = false;   // 死亡回数セクションの開閉（役職別と同じ押して開く式。作者要望 2026-11-29）   // openTeam: 戦績で開いている陣営（village / wolf / third / null=閉じている）
   let pfTab = "stats";   // プロフィールのタブ（stats=戦績 / achv=実績）。別の人を開いたら戦績に戻す。同じ人の開き直し（実績の装備など）では維持する
 
   const rn = (r) => { try { return ONW.roles.getInfo(r).name; } catch (e) { return r; } };
@@ -76,15 +79,16 @@ window.ONW = window.ONW || {};
       <div class="pf-head">${av}<div><div class="pf-name">${esc(prof.display_name)}</div><div class="rs-dim">@${esc(prof.user_id)}</div></div></div>
       ${friendHtml() || `<div id="pf-fr"></div>`}
       <div class="pf-bio ${prof.bio ? "" : "pf-bio--empty"}">${prof.bio ? esc(prof.bio) : "ひとこと未設定"}</div>
+      ${mine ? `<div class="btn-row" style="justify-content:center;margin:8px 0 4px;">
+        <button class="btn" onclick="ONW.profile.edit()">プロフィールを編集</button>
+      </div>` : ""}
       <div class="pf-tabs" role="tablist">
         <button type="button" class="pf-tab${pfTab === "stats" ? " on" : ""}" data-pftab="stats" onclick="ONW.profile.tab('stats')">戦績</button>
         <button type="button" class="pf-tab${pfTab === "achv" ? " on" : ""}" data-pftab="achv" onclick="ONW.profile.tab('achv')">実績</button>
       </div>
       <div id="pf-pane-stats"${pfTab === "stats" ? "" : " hidden"}>${statsHtml(st)}</div>
       <div id="pf-pane-achv"${pfTab === "achv" ? "" : " hidden"}>${ONW.achievements ? ONW.achievements.profileHtml(ach, mine) : ""}</div>
-      ${mine ? `<div class="btn-row" style="justify-content:center;margin-top:14px;">
-        <button class="btn" onclick="ONW.profile.edit()">プロフィールを編集</button>
-      </div>` : ""}`);
+      `);
   };
 
   // ---------------------------------------------------------
@@ -163,21 +167,30 @@ window.ONW = window.ONW || {};
 
   /** 役職IDが属する区分: village / wolf(人狼系) / mad(狂人系) / third */
   function kindOf(r) {
+    if (String(r).indexOf("dup_") === 0) return "dup";
     let team = "village"; try { team = ONW.roles.getInfo(r).team; } catch (e) {}
     if (team !== "wolf") return team === "third" ? "third" : "village";
     return (ONW.MAD_KIND || []).includes(r) ? "mad" : "wolf";   // 人狼陣営のうち groups.mad の役職が狂人系、それ以外は人狼系
   }
-  const row = (cls, name, x, rateOf) => `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${x.fin}戦 ${x.w}勝 ・ なった${x.play}回</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;
+  const row = (cls, name, x, rateOf, r) => {
+    const lose = (x.fin || 0) - (x.w || 0);   // 敗北は fin - w で自動算出（旧データもそのまま変換できる）。敗北0回の役職には敗北を出さない
+    if (r === "light_apostle" || r === "dark_avatar" || r === "silver_shadow")
+      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>経験${x.play}回</span><b></b></div>`;   // 変化の素は、その役職のまま試合が終わることはあり得ないので経験のみ（作者決定 2026-11-29）
+    if (r === "doppelganger")
+      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>経験${x.play}回${lose > 0 ? ` ・ 敗北${lose}回` : ""}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;   // ドッペルゲンガーのままでは勝てないので勝利は出さない（作者決定 2026-11-29）
+    return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>経験${x.play}回 ・ 勝利${x.w}回${lose > 0 ? ` ・ 敗北${lose}回` : ""}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;
+  };
   const sum = (list) => list.reduce((a, [, x]) => ({ n: a.n + (x.fin || 0), w: a.w + (x.w || 0) }), { n: 0, w: 0 });
 
   /** 陣営ボタン + 押した陣営の役職別の戦績。人狼陣営は「人狼系」「狂人系」に分けて見せる */
   function teamsHtml(st) {
-    const groups = { village: [], wolf: [], mad: [], third: [] };
+    const groups = { village: [], wolf: [], mad: [], third: [], dup: [] };
     Object.entries(st.roles).forEach(([r, x]) => groups[kindOf(r)].push([r, x]));
     Object.values(groups).forEach((g) => g.sort((a, b) => (b[1].fin || 0) - (a[1].fin || 0) || (b[1].play || 0) - (a[1].play || 0) || ONW.roleRank(a[0]) - ONW.roleRank(b[0])));
-    const TABS = [["village", "村人陣営", ["village"]], ["wolf", "人狼陣営", ["wolf", "mad"]], ["third", "第三陣営", ["third"]]];
+    groups.dup.sort((a, b) => DUP_ORDER.indexOf(a[0]) - DUP_ORDER.indexOf(b[0]));   // 重複役職は固定の並び（酔っ払い/恋人/反転/シャッフラー/キープ）
+    const TABS = [["village", "村人陣営", ["village"]], ["wolf", "人狼陣営", ["wolf", "mad"]], ["third", "第三陣営", ["third"]], ["dup", "重複役職", ["dup"]]];
     const list = (k) => groups[k].length
-      ? groups[k].map(([r, x]) => row(TEAM[k === "mad" ? "wolf" : k][1], rn(r), x, st.rateOf)).join("")
+      ? groups[k].map(([r, x]) => row(TEAM[k === "mad" ? "wolf" : k][1], DUP_NAMES[r] || rn(r), x, st.rateOf, r)).join("")
       : `<p class="night-step__hint" style="margin:4px 0;">まだ戦績がありません。</p>`;
     const tabs = TABS.map(([t, label, kinds]) => {
       const tot = sum(kinds.flatMap((k) => groups[k])), on = openTeam === t;
@@ -205,12 +218,21 @@ window.ONW = window.ONW || {};
       `<div class="pf-row"><span>${esc(label)}</span><span></span><b>${cnt(label)}回</b></div>`).join("");
     const extra = Object.keys(st.deaths.reasons || {}).filter((k) => !reasons.includes(k))
       .map((label) => `<div class="pf-row"><span>${esc(label)}</span><span></span><b>${cnt(label)}回</b></div>`).join("");
-    return `<h2>死亡回数</h2>
+    const body = openDeaths ? `
       <div class="pf-sum">
         <div><b>${st.deaths.survive}</b><span>生存</span></div><div><b>${st.deaths.total}</b><span>全体死亡回数</span></div>
       </div>
-      <div class="pf-roles">${rows}${extra}</div>`;
+      <div class="pf-roles">${rows}${extra}</div>` : "";
+    return `<button type="button" class="pf-team${openDeaths ? " on" : ""}" style="width:100%" aria-expanded="${openDeaths}" onclick="ONW.profile.toggleDeaths()">
+        <span>死亡回数</span><small>死亡 ${st.deaths.total}回</small><b>生存 ${st.deaths.survive}回</b></button>${body}`;
   }
+
+  pf.toggleDeaths = function () {
+    if (!lastSt) return;
+    openDeaths = !openDeaths;
+    const el = document.getElementById("pf-deaths");
+    if (el) el.innerHTML = deathsHtml(lastSt);
+  };
 
   /** 戦績/実績タブの切り替え（表示中の相手のデータはそのまま。ペインの表示だけ切り替える） */
   pf.tab = function (t) {
@@ -229,7 +251,7 @@ window.ONW = window.ONW || {};
   };
 
   function statsHtml(st) {
-    lastSt = st && !st.error ? st : null; openTeam = null;
+    lastSt = st && !st.error ? st : null; openTeam = null; openDeaths = false;
     if (!st || st.error) return `<h2>戦績</h2><p class="night-step__hint">戦績を読み込めませんでした。（管理者向け: setup.sql の「8.」を実行してください）</p>`;
     if (!st.total) return `<h2>戦績</h2><p class="night-step__hint">まだ戦績がありません。</p>`;
     const recent = st.recent.map((r) => `<span class="pf-chip ${r.won ? "win" : "lose"}" title="${esc(rn(r.final_role || r.initial_role))}">${r.won ? "勝" : "負"}<small>${esc(rn(r.final_role || r.initial_role))}</small></span>`).join("");
@@ -239,10 +261,9 @@ window.ONW = window.ONW || {};
         <div><b>${st.total}</b><span>試合</span></div><div><b>${st.wins}</b><span>勝利</span></div>
         <div><b>${st.losses}</b><span>敗北</span></div><div><b>${pct(st.rate)}</b><span>勝率</span></div>
       </div>
-      <p class="night-step__hint" style="margin:6px 0 0;">追放された回数: ${st.executed}回</p>
       <h2>陣営別・役職別（最終役職）</h2>
       <div id="pf-teams">${teamsHtml(st)}</div>
-      ${deathsHtml(st)}
+      <div id="pf-deaths">${deathsHtml(st)}</div>
       <h2>直近の戦い</h2><div class="pf-recent">${recent}</div>`;
   }
 

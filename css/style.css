@@ -3212,7 +3212,8 @@ body.menu-tight .lobby-list .result-role { padding-top: 14px; }
 .lobby-actions__blank { visibility: hidden; }
 .lobby-panel { position: relative; }
 .lobby-scroll { height: 336px; overflow-y: auto; overscroll-behavior: contain; padding-right: 14px; }
-.lobby-scroll.spec-scroll { height: 112px; }   /* 観戦者リスト: 高さ固定（JSが2行ぶんにそろえる）。観戦の付け外しで画面の大きさが変わらないように */
+.lobby-scroll.spec-scroll { height: 112px; }
+.spec-none { visibility: hidden; }   /* 観戦者0人のとき: 「観戦者 0」も「（いません）」も出さない。ただし見出しの箱は残して高さを固定し、ボタンや画面の大きさが変わらないようにする（作者要望 2026-11-29） */   /* 観戦者リスト: 高さ固定（JSが2行ぶんにそろえる）。観戦の付け外しで画面の大きさが変わらないように */
 .lobby-panel > .lede { padding: 0 56px; }
 .lobby-corner { width: 48px; padding: 5px 0 3px; display: flex; flex-direction: column; align-items: center; gap: 0; background: var(--bg-panel-raised); border: 1px solid var(--gold-dim); border-radius: 10px; color: var(--ink); cursor: pointer; }
 .lobby-corner--exit { position: absolute; top: 10px; left: 10px; z-index: 2; }

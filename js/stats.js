@@ -96,6 +96,13 @@ window.ONW = window.ONW || {};
       done.add(key);
       const turned = (result.cursed || []).some((c) => c.id === me.id);   // 呪われし者: 吊られて人狼陣営になった人の戦績は、最終役職（村人陣営）ではなく人狼陣営で数える
       const became = [...new Set((Array.isArray(me.became) && me.became.length ? me.became : [me.ini, me.role]).filter((r) => typeof r === "string" && r))];   // この試合で「なった」役職すべて（マイクラ版の「なった回数」用）
+      // 重複役職（状態）の戦績: 結果履歴の自分の行にある印を dup_* の疑似役職として「なった役職」に混ぜる。
+      // カウンタ側（setup.sql「12.」）は dup_ で始まるIDにも fin・w を付けるので、経験=play / 勝利=w / 敗北=fin-w で読める
+      if (me.drunk) became.push("dup_drunk");
+      if (me.lover) became.push("dup_lover");
+      if ((me.rev || 0) > 0) became.push("dup_reverse");
+      if (me.shuf) became.push("dup_shuffled");
+      if (me.keep) became.push("dup_keep");
       const row = {
         user_id: A.user.id, match_key: String(key).slice(0, 64), initial_role: me.ini, final_role: me.role,
         team: turned ? "wolf" : teamOf(me.role), won: !!me.win, executed: !!me.dead, players: Math.max(1, Math.min(30, result.history.length)),
@@ -118,7 +125,7 @@ window.ONW = window.ONW || {};
   /** 従来方式の集計（最新500戦をブラウザ側で数える）。カウンタが無いDB向けのフォールバック */
   async function legacyLoad(A, uid) {
     const { data, error } = await A.sb.from("match_results")
-      .select("initial_role,final_role,team,won,executed,played_at,players").eq("user_id", uid)
+      .select("initial_role,final_role,team,won,executed,played_at,players,roles_became").eq("user_id", uid)
       .order("played_at", { ascending: false }).limit(500);
     if (error) return { error: true };
     const rows = data || [];
@@ -131,11 +138,15 @@ window.ONW = window.ONW || {};
     // 役職別は最終役職ベース（勝利は最終役職で見る）。なった回数は過去分には記録が無いので初期・最終の2役で近似する
     const roles = {};
     rows.forEach((r) => {
-      [...new Set([r.initial_role, r.final_role].filter(Boolean))].forEach((role) => {
+      const became = Array.isArray(r.roles_became) && r.roles_became.length
+        ? [...new Set(r.roles_became.filter((x) => typeof x === "string" && x))]
+        : [...new Set([r.initial_role, r.final_role].filter(Boolean))];
+      became.forEach((role) => {
         const x = (roles[role] = roles[role] || { play: 0, fin: 0, w: 0 }); x.play++;
       });
       const f = r.final_role || r.initial_role;
       if (f) { const x = (roles[f] = roles[f] || { play: 0, fin: 0, w: 0 }); x.fin++; if (r.won) x.w++; }
+      became.filter((role) => role.indexOf("dup_") === 0).forEach((role) => { const x = roles[role]; x.fin++; if (r.won) x.w++; });   // 重複役職は「その状態だった試合数」が fin（カウンタ側の「12.」と同じ扱い）
     });
     return {
       total, wins, losses: total - wins, rate: rate(wins, total), executed: rows.filter((r) => r.executed).length,

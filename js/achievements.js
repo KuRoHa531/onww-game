@@ -549,7 +549,7 @@ const rows = cats.map((c) => {
 const list = pfByCat(c.i);
 return pfNavRow(`ONW.achievements.pfCat('${c.i}')`, `<span style="color:${c.col || "inherit"}">${esc(c.n)}</span>`, pfCountHtml(list, unlocked));
 }).join("");
-return `<div class="achv-top__title">【実績一覧】</div><div class="achv-top__overall">全実績 ${pfCountHtml(visEntries, unlocked)}</div><p class="rs-dim">カテゴリを選ぶと詳細を開けます。</p>${rows}`;
+return `<div class="achv-top__title">【実績一覧】</div><div class="achv-top__overall">全実績 ${pfCountHtml(visEntries, unlocked)}</div><p class="rs-dim">カテゴリを選ぶと詳細を開けます。</p><div class="dbg-searchrow"><input class="dbg-search" type="search" placeholder="実績を検索（実績名・役職名）" oninput="ONW.achievements.pfSearchAll(this)"></div><div class="achv-searchres" style="display:none"></div><div class="achv-toprows">${rows}</div>`;
 }
 function pfKindHtml() { // 人狼陣営: 人狼系 / 狂人系の振り分け（MC openWolfAchievementKindMenu）
 const unlocked = pfState.data.unlocked || new Set();
@@ -640,6 +640,33 @@ if (hit) any = true;
 });
 const nr = grid.querySelector(".achv-noresult");
 if (nr) nr.style.display = q &&!any? "": "none";
+};
+/** 検索結果から実績詳細へ直接ジャンプ（戻る操作が通常のドリルダウンと同じになるよう、カテゴリ・振り分け・サブカテゴリも合わせて設定する） */
+achv.pfJump = function (id) {
+if (!pfState ||!DEFS.has(id)) return;
+const e = DEFS.get(id);
+pfState.cat = e.c;
+pfState.kind = e.c === "wolf" && e.r? wolfKindOf(e.r): null;
+pfState.role = pfSubKey(e);
+pfState.achvId = id; pfState.level = "detail";
+pfPaint();
+};
+/** 実績の全体検索（トップ画面）: 実績名・役職名（読み仮名・役職IDも）・サブカテゴリ名で絞り込む。再描画せず結果だけ差し替えるので入力のフォーカスは外れない。対象は表示中カテゴリの実績だけ（hiddenByDefault の未開放カテゴリは含めない） */
+achv.pfSearchAll = function (input) {
+const rootEl = input && input.closest? input.closest("#achv-drill"): null;
+if (!rootEl ||!pfState) return;
+const res = rootEl.querySelector(".achv-searchres"), rowsEl = rootEl.querySelector(".achv-toprows");
+const q = pfNormQ(input.value);
+if (!q) { if (res) { res.style.display = "none"; res.innerHTML = "";} if (rowsEl) rowsEl.style.display = ""; return;}
+const unlocked = pfState.data.unlocked || new Set();
+const visCats = new Set(pfVisibleCats(unlocked).map((c) => c.i));
+const hits = DATA.filter((e) => visCats.has(e.c) && (pfNormQ(e.n).indexOf(q) >= 0 || (e.r && pfSearchKey(e.r).indexOf(q) >= 0) || (e.s && pfNormQ(e.s).indexOf(q) >= 0)));
+const html = hits.slice(0, 60).map((e) => {
+const has = unlocked.has(e.i), sub = e.r? pfRoleName(e.r): (e.s || "");
+return `<button type="button" class="achv-navrow${has? "": " achv-item--locked"}" onclick="ONW.achievements.pfJump('${e.i}')"><span class="achv-navrow__name" style="color:${has? "#FFFFFF": "#AAAAAA"}">『${esc(e.n)}』</span><span class="achv-navrow__count">${esc(sub)}</span><span class="achv-item__st ${has? "ok": "ng"}">${has? "達成済み": "未達成"}</span></button>`;
+}).join("");
+if (res) { res.innerHTML = html || `<div class="achv-noresult">見つかりませんでした</div>`; res.style.display = "";}
+if (rowsEl) rowsEl.style.display = "none";
 };
 /** 詳細画面の「装備する」: 保存できたらその場で詳細を描き直す（プロフィールを開き直さない） */
 achv.pfEquip = async function (id) {
