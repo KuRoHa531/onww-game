@@ -98,6 +98,9 @@ window.ONW = window.ONW || {};
     // ロビーチャットの入力途中は、再描画で消えないように下書きとフォーカスを保つ
     const lcIn = game.phase === ONW.PHASE.LOBBY ? document.getElementById("lobby-chat-in") : null;
     const lcDraft = lcIn ? lcIn.value : null, lcFocus = !!lcIn && document.activeElement === lcIn;
+    // 通常チャット欄は作り直される前に、遡り読みの状態（張り付きか・スクロール位置）を引き継ぐ（新着のたびの再描画で最新へ戻されないように）
+    const oldChatLog = !sameResult ? document.getElementById("chat-log") : null;
+    if (oldChatLog) chatLogView = { stick: oldChatLog._stickBottom !== undefined ? oldChatLog._stickBottom : chatNearBottom(oldChatLog), top: oldChatLog.scrollTop, count: oldChatLog._count || 0, countInit: !!oldChatLog._countInit, unseen: oldChatLog._unseen || 0 };
     if (!sameResult) $app().innerHTML = html;
     ui._lastHtml = html;
     if (lcDraft !== null) { const ni = document.getElementById("lobby-chat-in"); if (ni) { ni.value = lcDraft; if (lcFocus) ni.focus(); } }
@@ -2344,15 +2347,61 @@ window.ONW = window.ONW || {};
       return `<div class="bub${mine ? " bub--me" : ""}">${ONW.account && ONW.account.avatarHtml ? ONW.account.avatarHtml(c.name, null, "av--bub") : ""}<div class="bub__body">${nameRow(esc(c.name), c.achv || null, mine)}<div class="bub__text">${esc(c.text)}</div></div></div>`;
     }).join("");
   }
-  /** チャットログを一番下（最新）へ確実に合わせる。スマホでキーボードが開くと visualViewport の高さは段階的に変わり、1回合わせただけでは高さが確定したあとに最新が隠れることがあるため、即時＋次フレーム＋少し後の3回合わせ直す（タイマーは要素ごとに1本だけ持ち、連続更新で増殖させない。作者要望 2026-12-06: キーボードで画面がずれても一番最新のチャットが必ず見えること） */
-  function pinChatBottom(el) {
+  /** チャットログを一番下（最新）へ合わせる。ただし、上へスクロールして過去の発言を遡って読んでいる途中は、新着が来ても勝手に最新へ飛ばさない（作者要望 2026-12-06: 遡って確認してる時に戻されるとストレス）。
+   *  「一番下に張り付いているか」は各ログのスクロールで常時記録し（下から96px以内なら張り付き）、張り付いているときだけ最新へ合わせる。張り付きの記録が無い（開いた直後）は一番下が既定。
+   *  スマホでキーボードが開くと visualViewport の高さは段階的に変わり、1回合わせただけでは高さが確定したあとに最新が隠れることがあるため、合わせるときは即時＋次フレーム＋少し後の3回行う（タイマーは要素ごとに1本だけ持ち、連続更新で増殖させない。作者要望 2026-12-06: キーボードで画面がずれても一番最新のチャットが必ず見えること） */
+  const chatNearBottom = (el) => el.scrollHeight - el.scrollTop - el.clientHeight <= 96;
+  function trackChatStick(el) {
+    if (!el || el._stickTracked) return;
+    el._stickTracked = true;
+    el.addEventListener("scroll", () => { el._stickBottom = chatNearBottom(el); if (el._stickBottom && el._unseen) { el._unseen = 0; if (el.id === "chat-log") chatLogView.unseen = 0; refreshChatPill(); } }, { passive: true });   // 自力で一番下まで戻ったら新着表示は消す
+  }
+  /** 遡って読んでいる最中に新着が来たことを知らせるピル（作者要望 2026-12-06: 飛ばさない代わりに、新着が来たことは分かるように）。押すと最新へ移動する。表示先は 全画面チャット > ロビーチャット > 議論画面のチャット欄 の優先順 */
+  let pillTarget = null;
+  function refreshChatPill() {
+    let target = null;
+    for (const id of ["chat-log-big", "lobby-chat-log", "chat-log"]) { const e = document.getElementById(id); if (e && e.isConnected !== false && (e._unseen || 0) > 0) { target = e; break; } }
+    pillTarget = target;
+    let p = document.getElementById("chat-new-pill");
+    if (!target) { if (p) p.classList.remove("on"); return; }
+    if (!p) {
+      p = document.createElement("button");
+      p.id = "chat-new-pill"; p.type = "button";
+      p.onclick = () => { if (pillTarget) { pillTarget._unseen = 0; if (pillTarget.id === "chat-log") chatLogView.unseen = 0; pinChatBottom(pillTarget, true); } refreshChatPill(); };
+      document.body.appendChild(p);
+    }
+    p.textContent = `↓ 新しい発言が${target._unseen}件`;
+    p.classList.add("on");
+    const vv = window.visualViewport;
+    if (vv) { p.style.top = Math.max(vv.offsetTop + 8, vv.offsetTop + vv.height - 132) + "px"; p.style.bottom = "auto"; }   // キーボードを除いた見える範囲の下寄りに置く（入力欄の上）
+  }
+  /** ログの再描画後: 発言が増えていて、遡り読み中（張り付きでない）なら未読として数える。一番下にいるときは数えない */
+  function noteChatGrowth(el) {
     if (!el) return;
-    const pin = () => { if (el.isConnected !== false) el.scrollTop = el.scrollHeight; };
+    const n = el.children ? el.children.length : 0;
+    if (el._countInit && n > el._count && el._stickBottom === false) el._unseen = (el._unseen || 0) + (n - el._count);
+    if (el._stickBottom !== false) el._unseen = 0;
+    el._count = n; el._countInit = true;
+    refreshChatPill();
+  }
+  function pinChatBottom(el, force) {
+    if (!el) return;
+    trackChatStick(el);
+    if (force) el._stickBottom = true;
+    const pin = () => { if (el.isConnected !== false && el._stickBottom !== false) el.scrollTop = el.scrollHeight; };   // 遅延ぶんの実行までにユーザーが遡り始めたら、その意思を優先して飛ばさない
     pin();
     if (window.requestAnimationFrame) requestAnimationFrame(pin);
     if (el._pinTimer) clearTimeout(el._pinTimer);
     el._pinTimer = setTimeout(pin, 200);
   }
+  /** 自分が送信したとき用: 自分の発言は最新で見たいので、張り付き状態に戻して一番下へ合わせる（送信は co.js / sendLobbyChat から呼ぶ） */
+  ui.chatStickBottom = function () {
+    chatLogView.stick = true; chatLogView.unseen = 0;
+    ["chat-log-big", "chat-log", "lobby-chat-log"].forEach((id) => { const e = document.getElementById(id); if (e) { e._stickBottom = true; e._unseen = 0; pinChatBottom(e); } });
+    refreshChatPill();
+  };
+  /** 議論画面の通常チャット欄（#chat-log）は再描画で要素ごと作り直されるため、張り付き状態とスクロール位置を引き継ぐ置き場 */
+  let chatLogView = { stick: true, top: 0 };
   // ロビーチャットは常時表示ではなく、💬ボタンで背景透過のオーバーレイとして重ねて出す（作者指定 2026-11-26）
   let lobbyChatOpen = false;
   let lobbyDraft = "";   // ロビーチャットの下書き: 閉じても消えず、開き直すと途中から書ける（作者要望 2026-11-26）
@@ -2369,6 +2418,7 @@ window.ONW = window.ONW || {};
     const w = document.getElementById("lobby-chat-overlay");
     if (w) w.remove();
     ui.lockPage(false);
+    refreshChatPill();
   };
   /** 開いている間だけオーバーレイを body 直下に保つ（ロビーの再描画で消えたり入力が飛んだりしない） */
   ui.syncLobbyChatOverlay = function () {
@@ -2401,13 +2451,15 @@ window.ONW = window.ONW || {};
     if (!w || !vv) return;
     w.style.top = vv.offsetTop + "px"; w.style.height = vv.height + "px"; w.style.bottom = "auto";
     if (window.scrollX || window.scrollY) window.scrollTo(0, 0);       // iOSがページを持ち上げた分を戻す（fitChat と同じ）
-    pinChatBottom(document.getElementById("lobby-chat-log"));          // 高さを合わせ直したら、最新メッセージが必ず見えるよう一番下へ戻す（今までロビーチャットだけこの処理が無く、キーボードで最新が隠れていた）
+    pinChatBottom(document.getElementById("lobby-chat-log"));          // 高さを合わせ直したら、張り付き中のときだけ最新へ戻す（今までロビーチャットだけこの処理が無く、キーボードで最新が隠れていた）
+    refreshChatPill();                                                 // 新着ピルの位置も見える範囲に合わせ直す
   };
   /** ロビーチャットのログだけ描き直す（入力欄には触らない） */
   ui.updateLobbyChat = function () {
     const el = document.getElementById("lobby-chat-log");
     if (!el || !ONW.game) return;
     el.innerHTML = lobbyChatHtml(ONW.game);
+    noteChatGrowth(el);
     pinChatBottom(el);
   };
   let lobbyChatErrTimer = null;
@@ -2428,6 +2480,7 @@ window.ONW = window.ONW || {};
       lobbyChatSending = false;
       if (!ok) { showErr("送れたか確認できませんでした。文章は残してあるので、届いていないようならもう一度「送信」を押してください。"); return; }
       if (el.value === v) { el.value = ""; lobbyDraft = ""; }   // 確認待ちの間に書き足していたら、その分は消さない
+      ui.chatStickBottom();   // 自分の発言は最新で見る（遡り読み中でも、送信したら一番下へ戻る）
       ui.lobbyTypingOff();
       const err = document.getElementById("lobby-chat-err");
       if (err) err.textContent = "";
@@ -2494,12 +2547,16 @@ window.ONW = window.ONW || {};
 
   ui.updateChat = function () {
     const big = document.getElementById("chat-log-big");
-    if (big) { big.classList.toggle("chat-log--bub", ONW.game.bubbleChat === true); big.innerHTML = chatHtml(ONW.game); pinChatBottom(big); }
+    if (big) { big.classList.toggle("chat-log--bub", ONW.game.bubbleChat === true); big.innerHTML = chatHtml(ONW.game); noteChatGrowth(big); pinChatBottom(big); }
     const el = document.getElementById("chat-log");
     if (!el) return !!big;
     el.classList.toggle("chat-log--bub", ONW.game.bubbleChat === true);
     el.innerHTML = chatHtml(ONW.game);
-    pinChatBottom(el);
+    trackChatStick(el);
+    el._count = chatLogView.count || 0; el._countInit = !!chatLogView.countInit; el._unseen = chatLogView.unseen || 0;   // 作り直される前の未読数・件数を引き継ぐ
+    if (chatLogView.stick) { el._stickBottom = true; noteChatGrowth(el); pinChatBottom(el); }
+    else { el._stickBottom = false; noteChatGrowth(el); el.scrollTop = chatLogView.top; }   // 遡って読んでいる最中は、読み位置そのまま（新しい発言は下に足されるだけ。新着はピルで知らせる）
+    chatLogView.count = el._count; chatLogView.countInit = true; chatLogView.unseen = el._unseen || 0;
     return true;
   };
   /** チャット欄を押すと、画面いっぱいの大きなチャットを開く（昼は入力欄つき・投票中は閲覧のみ） */
@@ -2535,6 +2592,7 @@ window.ONW = window.ONW || {};
     if (vv) { w.style.top = vv.offsetTop + "px"; w.style.height = vv.height + "px"; w.style.bottom = "auto"; }
     if (window.scrollX || window.scrollY) window.scrollTo(0, 0);       // iOSがページを持ち上げた分を戻す
     pinChatBottom(document.getElementById("chat-log-big"));
+    refreshChatPill();                                                 // 新着ピルの位置も見える範囲に合わせ直す
   };
   if (window.visualViewport) {
     let vvRefit = null;
@@ -2543,7 +2601,7 @@ window.ONW = window.ONW || {};
     window.visualViewport.addEventListener("resize", onVvChange); window.visualViewport.addEventListener("scroll", onVvChange);
   }
   let chatDraft = "";   // 大きいチャットの下書き: 閉じても消えず、開き直すと途中から書ける（作者要望 2026-11-26）
-  ui.closeChat = function () { const bi = document.getElementById("chat-in-big"); if (bi) chatDraft = bi.value; const w = document.getElementById("chat-overlay"); if (w) w.remove(); ui.lockPage(false); };
+  ui.closeChat = function () { const bi = document.getElementById("chat-in-big"); if (bi) chatDraft = bi.value; const w = document.getElementById("chat-overlay"); if (w) w.remove(); ui.lockPage(false); refreshChatPill(); };
 
   /** 朝（墓荒らしの交換後）と、昼（酔いが覚めたあと）に使う能力の操作欄。late=昼 */
   ui.chainBlock = function (game, late) {

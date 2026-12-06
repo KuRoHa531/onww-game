@@ -41,6 +41,7 @@ window.ONW = window.ONW || {};
     if (!el) return;
     ONW.net.sendChat(el.value);
     el.value = "";
+    if (ONW.ui && ONW.ui.chatStickBottom) ONW.ui.chatStickBottom();   // 自分の発言は最新で見る（遡り読み中でも、送信したら一番下へ戻る）
     if (el.id === "chat-in-big") el.focus({ preventScroll: true });   // 送信してもキーボードを閉じない（画面がずれない）
   };
 

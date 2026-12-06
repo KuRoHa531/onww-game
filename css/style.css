@@ -1121,6 +1121,10 @@ body.chat-mode .tb-badge { font-size: 9px; top: -7px; right: -8px; }
 /* ---- チャットを押すと開く、画面いっぱいのチャット ---- */
 .chat-log { cursor: pointer; }
 #chat-overlay { position: fixed; left: 0; right: 0; top: 0; bottom: 0; overscroll-behavior: contain; z-index: 900; display: flex; flex-direction: column; gap: 8px; padding: calc(10px + env(safe-area-inset-top, 0px)) 10px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--bg-night, #12131c); }
+/* 遡り読み中の新着ピル: 勝手に最新へは飛ばさず、来たことだけ知らせる。押すと最新へ移動（位置はJSが visualViewport に合わせる） */
+#chat-new-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: 96px; z-index: 1300; display: none; padding: 7px 16px; border-radius: 999px; border: 1px solid var(--gold-dim, #8a7648); background: rgba(43, 36, 20, .96); color: var(--gold, #e8c268); font-size: 13px; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,.55); cursor: pointer; }
+#chat-new-pill.on { display: block; animation: chat-pill-in .18s ease-out; }
+@keyframes chat-pill-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 #chat-overlay .co-head { display: flex; align-items: center; justify-content: space-between; color: var(--gold); font-size: 16px; }
 #chat-overlay .chat-timer { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--paper, #e8eaf2); font-weight: 700; font-size: 14px; }
 #chat-overlay .chat-timer .ph-rem { font-size: 11px; opacity: .75; font-weight: 400; }
