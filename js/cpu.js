@@ -80,7 +80,10 @@ window.ONW = window.ONW || {};
       const exec = (p) => {
         const mpFlip = () => { if (ONW.multiPersona) ONW.multiPersona.onAbility(g, p.id, act(p), "night"); };   // 多重人格: 能力が完了したら反転（封印で失敗してもマイクラ版は actionDone が立つ）
         if (s.nd.stage !== "seal" && ONW.seal.failIfSealed(g, p.id, act(p), { hold, mimic: ONW.mimic.cardRole(g, p.id, role(p)) || false })) { mpFlip(); return; }   // 封印されているCPUの夜の能力は失敗（行動しない）
-        const go = () => { n.cur = act(p); s.nd.run(n, p, rn(role(p)), false, act(p)); }; if (ONW.mimic.isMimic(g, p.id, role(p))) ONW.mimic.quiet(g, go, p.id, role(p)); else go(); mpFlip(); };   // 模倣の人狼が使った能力は、夜行動結果に「模倣の人狼」の名乗りで残り、新聞には「模倣の人狼」
+        const kb0 = !!((g.keyBlockedActors || {})[p.id]);
+        const go = () => { n.cur = act(p); s.nd.run(n, p, rn(role(p)), false, act(p)); }; if (ONW.mimic.isMimic(g, p.id, role(p))) ONW.mimic.quiet(g, go, p.id, role(p)); else go();
+        if (!kb0 && (g.keyBlockedActors || {})[p.id]) (g.actSel = g.actSel || {})[p.id] = true;   // 見張り番用: カードを選んだけれど鍵師のロックで失敗したCPUも「動いていた」（作者指示 2026-12-06）
+        mpFlip(); };   // 模倣の人狼が使った能力は、夜行動結果に「模倣の人狼」の名乗りで残り、新聞には「模倣の人狼」
       const actors = cpus.filter((p) => s.roles.includes(act(p)) && !noTarget(p) && !deadSet.has(p.id));
       if (plan) plan.push({ roles: s.roles, order: s.order, idx: s.idx, actors, exec }); else actors.forEach(exec);
     });
@@ -94,13 +97,15 @@ window.ONW = window.ONW || {};
       const asMimic = ONW.mimic.isMimic(g, p.id, g.currentRoles[p.id]) && ONW.mimic.roleOf(g, p.id) === got;
       const mpFlip = () => { if (ONW.multiPersona) ONW.multiPersona.onAbility(g, p.id, got, "day"); };   // 多重人格: 朝の連鎖・酔い覚めの能力も反転トリガー（リアルタイム演出。呼び出し側が flush する）
       if (ONW.seal.failIfSealed(g, p.id, got, { hold, mimic: asMimic ? g.currentRoles[p.id] : false })) { mpFlip(); return; }   // 封印されているCPUの朝の連鎖・昼の酔い覚めの能力は失敗   // 墓荒らし・ドッペルで手にした模倣の人狼が、模倣先の能力を使う（夜ログは出さず、新聞には「模倣の人狼」）
+      const kb0 = !!((g.keyBlockedActors || {})[p.id]);
       const exec = () => {
         n.cur = got;
       if (nd && nd.chainEnd) { nd.run(n, p, label, true, got); return; }   // 墓荒らし・ドッペルゲンガー: 次の pendingChain は自分で立てる
         if (nd) nd.run(n, p, label, true, got);
         i.relic = keep;
       };
-      if (asMimic) ONW.mimic.quiet(g, exec, p.id, g.currentRoles[p.id]); else exec();
+      const execMark = () => { exec(); if (!kb0 && (g.keyBlockedActors || {})[p.id]) (g.actSel = g.actSel || {})[p.id] = true; };   // 見張り番用: 朝の連鎖で選んだけれどロックで失敗したCPUも「動いていた」
+      if (asMimic) ONW.mimic.quiet(g, execMark, p.id, g.currentRoles[p.id]); else execMark();
       mpFlip();
     });
   };

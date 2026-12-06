@@ -65,6 +65,10 @@ const holdersOf = (g, role) => (g.players || []).filter((p) => g.currentRoles &&
 const modeOf = (g, id) => (g.nanokaMode || {})[id] || null;
 const randomOther = (g, id) => { const o = (g.players || []).map((p) => p.id).filter((x) => x!== id); return o.length? o[Math.floor(Math.random() * o.length)]: null;};
 const pickForm = (sel) => (sel && Number.isInteger(sel.pick) && isForm(FORMS[sel.pick]))? FORMS[sel.pick]: null;
+/** カードを選んだ記録（見張り番の「動いていた」判定用。作者指示 2026-12-06: テーブルに出たカードを選ぶ役職は「動いていた」になる）。
+*  対象の無い選択なので、観測ログへ pick の印で入れる（詩人・観測の人狼の文章には出ない）。
+*  人間の選択は net.js が夜・朝の入口で一括して g.actSel に記録するので、ここはCPU専用 */
+const markPick = (g, id) => { (g.observeLog = g.observeLog || []).push({ from: id, players: [], graves: [], role: ID, pick: true }); };
 const markOf = (form, target) => (target? { id: target, face: form === LONGNIGHT? "flat": "coffin"}: null);
 
 /** 変化した本人への結果文（夜の結果・朝の連鎖・CPU共通） */
@@ -180,6 +184,7 @@ return;
 }
 const f = n.forced(p) || {};
 const form = isForm(f.nanokaMode)? f.nanokaMode: FORMS[Math.floor(Math.random() * FORMS.length)];
+markPick(g, p.id); // CPUは必ずカードを選んで変化する
 const r = applyTransform(g, p.id, form);
 i.nanoka = { form: r.form, target: r.target};
 (g.nightLogsAll = g.nightLogsAll || []).push(`${label} ${p.name} は 山札から3枚めくり、「${rn(r.form)}」になりました。`); // 人間の night.resolve と同じ夜ログ

@@ -2551,12 +2551,17 @@ window.ONW = window.ONW || {};
     const el = document.getElementById("chat-log");
     if (!el) return !!big;
     el.classList.toggle("chat-log--bub", ONW.game.bubbleChat === true);
+    // 新着は render を介さず updateChat が直接呼ばれる（net.js の chatlog 受信）。その場合は要素が作り直されておらず、本人の今のスクロール状態こそが正。作り直された直後だけ、前任の状態（chatLogView）を引き継ぐ。前任の古い状態で上書きすると、遡り中でも最新へ飛んだりピルが出なかったりする（作者指摘 2026-12-06 の実バグ）
+    const liveStick = el._stickBottom, liveTop = el.scrollTop, liveCount = el._count, liveInit = el._countInit, liveUnseen = el._unseen;
+    const recreated = liveStick === undefined && !liveInit;
     el.innerHTML = chatHtml(ONW.game);
     trackChatStick(el);
-    el._count = chatLogView.count || 0; el._countInit = !!chatLogView.countInit; el._unseen = chatLogView.unseen || 0;   // 作り直される前の未読数・件数を引き継ぐ
-    if (chatLogView.stick) { el._stickBottom = true; noteChatGrowth(el); pinChatBottom(el); }
-    else { el._stickBottom = false; noteChatGrowth(el); el.scrollTop = chatLogView.top; }   // 遡って読んでいる最中は、読み位置そのまま（新しい発言は下に足されるだけ。新着はピルで知らせる）
-    chatLogView.count = el._count; chatLogView.countInit = true; chatLogView.unseen = el._unseen || 0;
+    if (recreated) { el._count = chatLogView.count || 0; el._countInit = !!chatLogView.countInit; el._unseen = chatLogView.unseen || 0; el._stickBottom = chatLogView.stick; }
+    else { el._count = liveCount || 0; el._countInit = !!liveInit; el._unseen = liveUnseen || 0; el._stickBottom = liveStick; }
+    noteChatGrowth(el);
+    if (el._stickBottom) pinChatBottom(el);
+    else el.scrollTop = recreated ? chatLogView.top : liveTop;   // 遡って読んでいる最中は、読み位置そのまま（新しい発言は下に足されるだけ。新着はピルで知らせる）
+    chatLogView = { stick: !!el._stickBottom, top: el.scrollTop, count: el._count, countInit: true, unseen: el._unseen || 0 };
     return true;
   };
   /** チャット欄を押すと、画面いっぱいの大きなチャットを開く（昼は入力欄つき・投票中は閲覧のみ） */
@@ -2597,9 +2602,32 @@ window.ONW = window.ONW || {};
   if (window.visualViewport) {
     let vvRefit = null;
     const fitAllChats = () => { ONW.ui.fitChat(); ONW.ui.fitLobbyChat(); ONW.ui.fitInvite(); };
-    const onVvChange = () => { fitAllChats(); if (vvRefit) clearTimeout(vvRefit); vvRefit = setTimeout(fitAllChats, 220); };   // キーボードの開閉アニメーションが終わった後の最終の高さでもう一度合わせ直す（途中の高さで止まると最新が隠れたままになるため）
+    const onVvChange = () => { syncKbAppH(); fitAllChats(); if (vvRefit) clearTimeout(vvRefit); vvRefit = setTimeout(() => { syncKbAppH(); fitAllChats(); }, 220); };   // キーボードの開閉アニメーションが終わった後の最終の高さでもう一度合わせ直す（途中の高さで止まると最新が隠れたままになるため）
     window.visualViewport.addEventListener("resize", onVvChange); window.visualViewport.addEventListener("scroll", onVvChange);
   }
+  /* スマホのキーボード対策（根本側）: --app-h は index.html 側で「キーボードが無い時の高さ」に固定されているため、議論画面そのままのチャット入力欄はキーボードの裏に隠れたままになる（作者報告 2026-12-06: キーボードを開くとチャットが隠れる）。
+     チャットの入力欄にフォーカスがある間だけ、--app-h を「今見えている範囲の高さ」に切り替えて画面全体をその範囲に圧縮し、入力欄とチャットを見える位置まで上げる。フォーカスが外れたら元の高さに戻す */
+  let kbChatInput = null;
+  function syncKbAppH() {
+    if (!kbChatInput) return;
+    const vv = window.visualViewport;
+    if (vv) document.documentElement.style.setProperty("--app-h", vv.height + "px");
+  }
+  function restoreAppH() {
+    document.documentElement.style.setProperty("--app-h", window.innerHeight + "px");   // index.html の保持値（キーボードが無い時の高さ = innerHeight）に戻す
+  }
+  document.addEventListener("focusin", (e) => {
+    const id = e.target && e.target.id;
+    if (id !== "chat-in" && id !== "chat-in-big" && id !== "lobby-chat-in") return;
+    kbChatInput = e.target;
+    syncKbAppH();
+    [300, 700].forEach((ms) => setTimeout(() => { if (kbChatInput) { syncKbAppH(); ONW.ui.fitChat(); ONW.ui.fitLobbyChat(); } }, ms));   // キーボードが出きった頃に再圧縮＆再フィット（vvイベントが来ない端末向けの保険）
+  });
+  document.addEventListener("focusout", (e) => {
+    if (!kbChatInput || e.target !== kbChatInput) return;
+    kbChatInput = null;
+    setTimeout(() => { if (!kbChatInput) restoreAppH(); }, 150);   // 送信ボタン→再フォーカスのような一瞬の外れでは戻さない
+  });
   let chatDraft = "";   // 大きいチャットの下書き: 閉じても消えず、開き直すと途中から書ける（作者要望 2026-11-26）
   ui.closeChat = function () { const bi = document.getElementById("chat-in-big"); if (bi) chatDraft = bi.value; const w = document.getElementById("chat-overlay"); if (w) w.remove(); ui.lockPage(false); refreshChatPill(); };
 

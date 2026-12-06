@@ -28,7 +28,7 @@ window.ONW = window.ONW || {};
     const ch = pth && pth.length >= 2 && flag !== "info" ? { path: pth.slice(), cid: G().coCid } : null;
     ONW.net.sendCo(text, claim, setRole, flag, short, ch);
     if (ch) { G().coPath = null; G().coCid = 0; }
-    set(null);
+    set({ step: "menu" });   // CO・開示が終わったらパネルは閉じずにCOメニューへ戻る（作者指示 2026-12-06: COボタンまで全部閉じるのは面倒で、続けて結果開示などがしにくい）。開示の画面そのものには戻らない（2026-11-29 作者指示）。閉じたいときは ✕ か COボタン
   }
 
   co.open = () => { if (G().muzzled) { set(null); return; } set(G().co ? null : { step: "menu" }); };   // 口封じされている人はCOボタンが使えない
@@ -269,6 +269,7 @@ co.poetPick = function (id) {
     { const h = G().co && hookOfKind(G().co.kind); if (h && h.pickPlayer) return done(...h.pickPlayer(id, K)); }   // 訪問者「〇〇を訪問しました。」/ 従者「ご主人は〇〇です。」(CPUの発言と同じ文言)
     set({ ...G().co, step: "prole", target: id });
   };
+  co.pickNone = function () { const h = G().co && hookOfKind(G().co.kind); if (h && h.pickNone) return done(...h.pickNone(K)); };   // 対象が「いない」ことの開示（ホタル: 開拓者はいませんでした）
   co.pickGrave = function (i) {
     const sel = [...(G().co.sel || []), i];
     if (sel.length < graveNeed()) set({ ...G().co, step: "gpick", sel });
@@ -423,7 +424,8 @@ co.poetPick = function (id) {
       body = `<p class="night-step__hint">${s.again ? "続けて開示できます。終わるときは「開示を終わる」を押してください。" : `${(hookOfKind(s.kind) || {}).targetLabel || "奪った相手"}を選んでください。`}</p>` +
         ((hookOfKind(s.kind) || {}).self ? btn("自分", `ONW.co.pickPlayer('${ONW.net.myId()}')`) : "") +   // 自分も選べる結果開示（シャッフラー）
         (G().others || []).map((p) => btn(pn(p.name), `ONW.co.pickPlayer('${p.id}')`)).join("") +
-        ((hookOfKind(s.kind) || {}).graves ? Array.from({ length: G().graveCount || 0 }, (_, i) => btn(`墓地${i + 1}`, `ONW.co.pickGrave(${i})`)).join("") : "") + lockBtn(s.kind) + (s.again ? btn("開示を終わる", "ONW.co.seerDone()") : "") + back;
+        ((hookOfKind(s.kind) || {}).graves ? Array.from({ length: G().graveCount || 0 }, (_, i) => btn(`墓地${i + 1}`, `ONW.co.pickGrave(${i})`)).join("") : "") +
+        ((hookOfKind(s.kind) || {}).pickNone ? btn(esc((hookOfKind(s.kind) || {}).noneLabel || "いない"), "ONW.co.pickNone()") : "") + lockBtn(s.kind) + (s.again ? btn("開示を終わる", "ONW.co.seerDone()") : "") + back;   // pickNone: 「対象はいない」の開示（ホタルの「開拓者はいない」。作者報告 2026-12-06）
     } else if (s.step === "gpick") {
       title = "結果開示";
       body = `<p class="night-step__hint">${s.sel.length + 1}枚目の墓地を選んでください。</p>` +

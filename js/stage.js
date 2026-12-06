@@ -247,7 +247,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   function icarusUsedUp(g, id) { return (g.icarusGiven || []).filter((x) => x === id).length >= (g.icarusMax || 1); }
   function pickable(k, m, g) {
     if (!m) return false;
-    if (k.startsWith("c:")) return (m.type === "night" || m.type === "morning") && (m.role === "cosplayer" || m.role === "nanoka");   // コスプレイヤー・なのか: 山札から出た3枚だけ押せる
+    if (k.startsWith("c:")) return (m.type === "night" || m.type === "morning") && !!((pickOf(m.role) || {}).cosplay);   // テーブルに出たカードだけ押せる役職（コスプレイヤー・なのか・コピリスト・ホタル。stagePick.cosplay で判定する: 役職名の列挙だとホタルが漏れて押せなかった。作者報告 2026-12-06）
     const me = ONW.net.myId(), isP = k.startsWith("p:");
     if (m.type === "straw") return isP && g.strawPick.some((c) => c.id === k.slice(2));   // 選べるのは、まだめくれていない人だけ
     if (m.type === "predict") return isP;   // 予想屋: 死亡した人も含めて誰でも選べる（自分も。2of4-b）
@@ -451,8 +451,8 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   function cosWant(g) {
     if (g.isSpectator || g.isDead || hostWatching(g) || !Array.isArray(g.cosplayCards) || !g.cosplayCards.length) return null;
     const P = ONW.PHASE;
-    if (g.phase === P.ONLINE_NIGHT && !g.nightDone && (g.actRole === "cosplayer" || g.actRole === "nanoka" || g.actRole === "copylist")) return g.cosplayCards;
-    if (((g.phase === P.ONLINE_MORNING && !g.settling) || (g.phase === P.ONLINE_DAY && g.abilityOpen)) && (g.morningChain === "cosplayer" || g.morningChain === "nanoka" || g.morningChain === "copylist") && g.morningChainReady && !g.morningChainDone) return g.cosplayCards;
+    if (g.phase === P.ONLINE_NIGHT && !g.nightDone && (g.actRole === "cosplayer" || g.actRole === "nanoka" || g.actRole === "copylist" || g.actRole === "hotaru")) return g.cosplayCards;   // ホタルも2枚（ホタル/サム）が出る（作者報告 2026-12-06: ホタルだけ一覧に無くてカードが出なかった）
+    if (((g.phase === P.ONLINE_MORNING && !g.settling) || (g.phase === P.ONLINE_DAY && g.abilityOpen)) && (g.morningChain === "cosplayer" || g.morningChain === "nanoka" || g.morningChain === "copylist" || g.morningChain === "hotaru") && g.morningChainReady && !g.morningChainDone) return g.cosplayCards;
     return null;
   }
   function cosClear() {
@@ -926,7 +926,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
         if (!(p.step > 0) || !booted || dead[k] || released[k]) return true;
         if (!chainPend[k]) { chainPend[k] = true; later(() => { released[k] = true; stage.sync(G()); }, p.step * CHAIN_STEP_MS); }
         return false;
-      }).forEach((p) => { const k = `p:${p.id}`; if (!dead[k]) { dead[k] = true; if (!(p.shot && !p.fox && !p.fx)) badge[k] = p.fox || p.tanuki ? "呪殺" : p.fx || p.mark || "死亡"; deathMarks.push(k); if (booted && ONW.sound && !p.shot) { const dk = (g.dealStart || 0) + ":death:" + p.id; if (p.fox || p.tanuki) ONW.sound.seKey("curse_kill", (g.dealStart || 0) + ":curse:" + p.id, 60000); else if (p.mark === "道連れ") ONW.sound.seKey("chain", dk, 60000); else if (p.mark === "後追い" || p.mark === "心中" || p.mark === "王国滅亡") ONW.sound.seKey("follow_death", dk, 60000); } } if (p.fox && !curse[k]) { curse[k] = true; badge[k] = "呪殺"; } if (p.tanuki && !curse[k]) { curse[k] = TANUKI_MARK; badge[k] = "呪殺"; } if (p.fx === "追放" && !curse[k]) { curse[k] = FOXX_MARK; badge[k] = "追放"; } if (p.mark && !curse[k]) { curse[k] = p.mark; badge[k] = p.mark; } });   // 呪殺された妖狐は、昼の議論中もずっと🦊の灰色（観戦・再入室でも同じ）
+      }).forEach((p) => { const k = `p:${p.id}`; if (!dead[k]) { dead[k] = true; if (!(p.shot && !p.fox && !p.fx) || g.isSpectator || hostWatching(g)) badge[k] = p.fox || p.tanuki ? "呪殺" : p.fx || p.mark || "死亡"; deathMarks.push(k); if (booted && ONW.sound && !p.shot) { const dk = (g.dealStart || 0) + ":death:" + p.id; if (p.fox || p.tanuki) ONW.sound.seKey("curse_kill", (g.dealStart || 0) + ":curse:" + p.id, 60000); else if (p.mark === "道連れ") ONW.sound.seKey("chain", dk, 60000); else if (p.mark === "後追い" || p.mark === "心中" || p.mark === "王国滅亡") ONW.sound.seKey("follow_death", dk, 60000); } } if (p.fox && !curse[k]) { curse[k] = true; badge[k] = "呪殺"; } if (p.tanuki && !curse[k]) { curse[k] = TANUKI_MARK; badge[k] = "呪殺"; } if (p.fx === "追放" && !curse[k]) { curse[k] = FOXX_MARK; badge[k] = "追放"; } if (p.mark && !curse[k]) { curse[k] = p.mark; badge[k] = p.mark; } });   // 呪殺された妖狐は、昼の議論中もずっと🦊の灰色（観戦・再入室でも同じ）   // 撃たれた人は銃痕（裏面）で示すので通常は札なし。ただし観戦者は全員のカードが表向きで銃痕が見えないため、観戦者（観戦ホスト含む）には「死亡」の札を出す（作者指摘 2026-12-06: 執行された人の見え方が観戦だと違った）
       if (g.settleFoxQuiet) (g.settleFox || []).forEach((id) => { const k = `p:${id}`; curse[k] = true; badge[k] = "呪殺"; }); if (g.settleFoxQuiet) (g.settleFoxChain || []).forEach((e) => { const k = `p:${e.id}`; curse[k] = e.label; badge[k] = e.label; }); if (g.settleTanukiQuiet) (g.settleTanuki || []).forEach((id) => { const k = `p:${id}`; curse[k] = TANUKI_MARK; badge[k] = "呪殺"; }); if (g.settleTanukiQuiet) (g.settleTanukiChain || []).forEach((e) => { const k = `p:${e.id}`; curse[k] = e.label; badge[k] = e.label; });   // 妖狸の呪殺も同じく、たぬきマークの灰色（再入室は演出なし） if (g.settleMadQuiet) (g.settleMad || []).forEach((e) => { const k = `p:${e.id}`; curse[k] = e.label; badge[k] = e.label; });   // 発狂も同じく（再入室は演出なしで灰色）   // 待機時間のうちに再入室: 演出なしで🦊の灰色
     }
     // 多重人格: 自分のカードは常に人格（村人/狂人）の面でめくれている（待機時間の反転演出が未再生の間は stageSettle に任せる。結果発表・観戦では出さない）

@@ -94,7 +94,7 @@
     g.patchStolenRole = g.patchStolenRole || {}; g.patchGraveIdx = g.patchGraveIdx || {};
     g.patchHadPartner = g.patchHadPartner || {}; g.patchFailReason = g.patchFailReason || {};
     if (partnersOf(g, id).length) { g.patchHadPartner[id] = true; return { type: "partner" }; }
-    if (ONW.keymaster.gate(g, id, [])) { g.patchFailReason[id] = "locked"; return { type: "locked" }; }   // 鍵師のロック: 自分の席がロック中なら🔒に弾かれて失敗
+    if (ONW.keymaster.gate(g, id, [])) { g.patchFailReason[id] = "locked"; (g.actSel = g.actSel || {})[id] = true; return { type: "locked" }; }   // 鍵師のロック: 自分の席がロック中なら🔒に弾かれて失敗（見張り番からは「動いていた」になる。作者指示 2026-12-06）
     if (!g.center || !g.center.length) { g.patchFailReason[id] = "no_center"; return { type: "no_center" }; }
     let idx = pickGrave(g, forced);
     idx = ONW.watcher.shiftGrave(g, idx);   // 静観者の札の墓地に当たったら、静観者でない別の墓地と交換する（墓荒らしと同じ）

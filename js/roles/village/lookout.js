@@ -8,16 +8,24 @@
  *   ONW.ROLE_BOUND_KEYS に登録してあるので、怪盗・いたずらっ子・墓荒らし・グレムリンなどで役職が動くと記録もカードについて移る
  *   （マイクラ版 transferRoleBoundSpecialData の lookoutTarget の "move" と同じ。グレムリンのコピーは "copy" で対象だけ複製し、
  *   lookoutBy は複製しない = マイクラ版で lookoutRoleMoved がコピーでは立たないのと同じ）。
- * ・「行動していた」判定（マイクラ版 lookoutTargetActed）: 対象が夜（と朝のうち）に能力を使った記録があり、かつ対象の実効役職が
- *   「情報を見るだけ・完全自動」の役職（下の PASSIVE_ONLY。マイクラ版 LOOKOUT_PASSIVE_ONLY_ROLES）でないこと。
- *   Web版の「使った記録」は ONW.observeNote の観測ログ（詩人・観測の人狼と同じ物差し）が本線。対象を選ばない行動
- *   （ホタルの変身選択・なのかの形態変化・コスプレイヤーのコスプレ）は観測ログに載らないので、各役職の記録で補う。
- *   実効役職はマイクラ版 roleForMimicEffect と同じ（クローンは思い込み先・模倣の人狼は模倣先・ドッペルはコピー先で判定）。
+ * ・「動いていた」判定（作者指示 2026-12-06 でマイクラ版 lookoutTargetActed から変更）: 対象が夜か朝のうちに
+ *   「カードを選択した」かどうかで決める。動ける役職だっただけでは「動いていた」にならない。細則も作者指示:
+ *   封印されていた → 動いていない / 鍵師にロックされて失敗した → 動いていた / 草むらに隠れた人を選んで失敗した → 動いていた /
+ *   そもそも選択していない・選択していたけど最終的にキャンセルした → 動いていない / そもそも選択できない役職 → 動いていない。
+ *   記録の置き場: 成功した選択は ONW.observeNote の観測ログ（詩人・観測の人狼と同じ物差し。観測には失敗した能力は載らない）。
+ *   失敗しても選んだ事実は、net.js（人間の夜・朝の入口）と cpu.js（CPUのロック失敗）が g.actSel に記録する。
+ *   テーブルに出たカードを選ぶCPU（ホタル・なのか）は観測ログへ pick の印で入る。コスプレイヤーの山札引き・
+ *   コピリストの候補選びは観測ログに載らないので各役職の記録で補う。
+ *   マイクラ版にあった「情報を見るだけ・完全自動の役職は数えない」（LOOKOUT_PASSIVE_ONLY_ROLES）の除外はしない。
+ *   ただし、そもそも夜・朝にカードを選ばない役職は当然「動いていない」: 感覚の占い師は昼能力なので夜・朝には選ばないし、
+ *   人狼（蜃気狼含む）は夜に仲間を見るだけでカードは選ばない。
  * ・通知（マイクラ版 announceLookoutNotificationsAtDayStart）: 待機時間に、実効役職が見張り番で、酔いが覚めていて、
  *   ハッキングされておらず、封印されていない持ち主へ1回だけ。「{対象}は行動していました。」/「{対象}は行動していませんでした。」
  *   情報確認（hold）にも同じ文が残る（第6バッチ共通指示）。
  * ・演出（作者メモ）: 待機時間に、対象が動いていたら対象のカードが踊りだして数秒後に止まる（見張り番本人の画面だけ。
- *   settleMsg の lookoutDance → stageSettle "settleLookoutDance"、CSS の .tb-dance）。動いていなければ演出なしで、情報確認にだけ載る。
+ *   settleMsg の lookoutDance、CSS の .tb-dance）。加えて作者指示 2026-12-06: 待機時間にパン屋のバナーのように、
+ *   本人の画面へ「〇〇は動いていました。」／「〇〇は動いていませんでした。」を出す（settleMsg の lookoutNote →
+ *   stageSettle "settleLookoutNote" が観測通知と同じ受け皿 stage.observe で表示する）。
  * ・酔っぱらっていた見張り番は、酔いが覚めても夜能力を使えない（マイクラ版 ROLE_INFO 明記）: noDayChain = true で
  *   酔い覚めの議論中連鎖には出さない。墓荒らし・ドッペルゲンガーで手にした朝のうちの連鎖は使える（morning）。
  *   対象を選べなかった場合の結果情報は、マイクラ版どおり「酔っ払っていたため見張るのを忘れていました。」の文になる。
@@ -45,38 +53,16 @@
   const nm = (g, id) => ((g.players || []).find((p) => p.id === id) || {}).name || "?";
   const eff = (g, id) => ONW.mimic.actRole(g, id, (g.currentRoles || {})[id]);
 
-  /** マイクラ版 LOOKOUT_PASSIVE_ONLY_ROLES: 夜に「選択を伴う能力行使」を一切行わず、情報を見るだけ・完全自動処理の役職。
-   *  これらは見張り番から見て「行動していた」とは扱わない（マイクラ版 vote.js / extraRoles.js の同名リストをそのまま転記） */
-  const PASSIVE_ONLY = new Set([
-    "werewolf", "big_wolf", "lone_wolf", "white_wolf", "tofu_wolf",
-    "negi_wolf", "mapo_wolf", "assassin", "wolf_dreamer", "wolf_king",
-    "observer_wolf", "forgetful_wolf", "yokai_tanuki", "silver_wolf",
-    "mirage_wolf", "curse_wolf", "sam", "command_wolf",
-    "merlin", "cultist", "demon_duke", "fanatic", "lawyer", "clone",
-    "poet", "newspaper", "mayor", "mad_mayor", "tough_guy", "penguin",
-    "chicken", "wolf_marked", "fox_marked", "cursed_one", "tenacious_madman",
-    "jester_madman", "black_cat", "cat_pumpkin", "straw_doll", "hunter",
-    "necromancer", "ren", "insomniac", "tanner", "cat_sidhe", "villager",
-    "opportunist", "amanojaku", "baker", "star", "winner", "loser",
-    "bounty_hunter", "fox", "sense_seer", "princess", "martyr",
-    "odd_one", "libra", "predictor", "queen",
-    "madman", "rebel_madman", "black_wolf_madman", "mad_exchanger", "mad_queen",
-    "profiler", "muzzle_madman", "mason", "god", "executioner", "servant",
-    "multi_personality",   // 多重人格: 夜能力は無く受動のみ（マイクラ版 LOOKOUT_PASSIVE_ONLY_ROLES と同じ扱い）
-  ]);
-
-  /** 対象が夜（と朝のうち）に「行動していた」か（マイクラ版 lookoutTargetActed） */
+  /** 対象が夜か朝のうちに「動いていた」か = カードを選択したか（作者指示 2026-12-06。マイクラ版の PASSIVE_ONLY 除外はしない） */
   function targetActed(g, targetId) {
     if (!g || !targetId) return false;
-    if (PASSIVE_ONLY.has(eff(g, targetId))) return false;   // 情報を見るだけ・自動の役職は、記録があっても「行動していない」
-    if ((g.observeLog || []).some((e) => e.from === targetId && !e.poetOnly)) return true;   // 対象を選ぶ能力を使った記録（夜・朝のうち）。poetOnly（ドーナツ配達のような自動処理）は数えない
-    const hc = (g.hotaruChoice || {})[targetId];   // ホタル: 変身する/しないを選んだ（hotaru_failed = 夜の途中で役職が変わって変身できなかった場合は除く）
-    if (hc === "sam" || hc === "hotaru") return true;
-    if ((g.nanokaMode || {})[targetId]) return true;   // なのか: 形態を選んで変化した（選ばなかった場合はマイクラ版でも actionDone が立たない）
-    const cd = (g.cosplayDraw || {})[targetId];   // コスプレイヤー: 夜に山札から選んでコスプレした（配役時コスプレイヤーで、今はコスプレイヤーでない）
+    if ((g.observeLog || []).some((e) => e.from === targetId && !e.poetOnly)) return true;   // 成功したカード選択の記録（夜・朝のうち。プレイヤー/墓地の選択は observeNote、CPUのホタル・なのかは pick の印）。poetOnly（ドーナツ配達のような自動処理）はカードを選んでいないので数えない
+    const cd = (g.cosplayDraw || {})[targetId];   // コスプレイヤー: 夜に山札からカードを選んでコスプレした（配役時コスプレイヤーで、今はコスプレイヤーでない）
     if (cd && cd.at === "night" && (g.initialRoles || {})[targetId] === "cosplayer" && (g.currentRoles || {})[targetId] !== "cosplayer") return true;
-    const cp = (g.copylistDraw || {})[targetId];   // コピリスト: 夜に候補から選んでコピーした（配役時コピリストで、今はコピー先の役職。コスプレイヤーと同じ考え方）
+    const cp = (g.copylistDraw || {})[targetId];   // コピリスト: 夜に候補からカードを選んでコピーした（配役時コピリストで、今はコピー先の役職。コスプレイヤーと同じ考え方）
     if (cp && cp.at === "night" && (g.initialRoles || {})[targetId] === "copylist" && (g.currentRoles || {})[targetId] !== "copylist") return true;
+    if (ONW.seal && ONW.seal.is(g, targetId)) return false;   // 封印されていた人は動いていない（成功した記録がある場合は上の分岐で先に「動いていた」になる）
+    if ((g.actSel || {})[targetId]) return true;   // 選んだけれど失敗した人（鍵師のロック・草むら）も「動いていた」。最終的にキャンセルした人は選択の記録が残らないので入らない
     return false;
   }
 
@@ -91,8 +77,10 @@
     if (!t || !(g.players || []).some((q) => q.id === t)) return null;
     return t;
   }
-  /** 通知の文（マイクラ版の見張り通知どおり） */
+  /** 通知の文（マイクラ版の見張り通知どおり。情報確認・結果に残る文） */
   const noticeText = (name, acted) => acted ? `${name}は行動していました。` : `${name}は行動していませんでした。`;
+  /** 待機時間に画面へ出す文（作者指示 2026-12-06: パン屋みたいに「〇〇は動いていました。」と出す） */
+  const popText = (name, acted) => acted ? `${name}は動いていました。` : `${name}は動いていませんでした。`;
   const pickText = (name) => `あなたは ${name} を見張ることにしました。結果は昼開始時に通知されます。`;
   const logText = (label, p, nameOf, t) => `${label} ${p.name} は ${nameOf(t)} を見張ることにしました。`;
 
@@ -121,7 +109,7 @@
     return out;
   }
 
-  const H = (ONW.lookout = { targetActed, targetOf, setTarget, lines, achievements, PASSIVE_ONLY, noticeText });
+  const H = (ONW.lookout = { targetActed, targetOf, setTarget, lines, achievements, noticeText, popText });
 
   // ---- CPUの夜の行動: 自分以外の1人をランダムに選ぶ（デバッグの指定があればそれ） ----
   function cpuRun(n, p, label, cur, rid) {
@@ -220,6 +208,7 @@
           f = pub[key] = { target: t, acted: Math.random() < 0.5 };   // マイクラ版の偽見張り通知: 対象は夜に選んだ（つもりの）相手、結果は 1/2
         }
         out.logs.push(noticeText(nm(g, f.target), f.acted));
+        out.lookoutNote = [popText(nm(g, f.target), f.acted)];   // 待機時間に画面へ出す（偽の結果でも本物と同じ見た目）
         if (f.acted) out.lookoutDance = [f.target];
         return out;
       }
@@ -234,20 +223,23 @@
       if (!(g.lookoutNotified || {})[p.id]) {
         (g.lookoutNotified = g.lookoutNotified || {})[p.id] = true;
         out.logs.push(noticeText(nm(g, t), acted));
+        out.lookoutNote = [popText(nm(g, t), acted)];   // 待機時間に画面へ出す（通知は1回だけ。再入室の再送では出さない）
       }
       return out;
     },
-    /** 待機時間の演出（作者メモ）: 見張り番本人の画面でだけ、動いていた対象のカードが踊りだして数秒後に止まる（カードはめくれない） */
+    /** 待機時間の演出: 見張り番本人の画面でだけ、「〇〇は動いていました。」を画面に出す（作者指示 2026-12-06。観測通知と同じ受け皿）。
+     *  動いていたら、対象のカードも踊りだして数秒後に止まる（作者メモ。カードはめくれない。対象は settleLookoutDance に入っている） */
     stageSettle: {
-      field: "settleLookoutDance", shown: "settleLookoutDanceShown",
-      run: { order: 28, run(ids, SK) {
-        const el = SK.$t(); if (!el) return;
-        ids.forEach((id) => {
+      field: "settleLookoutNote", shown: "settleLookoutNoteShown",
+      run: { order: 28, run(lines, SK) {
+        const g = SK.G(), el = SK.$t();
+        if (el) (g.settleLookoutDance || []).forEach((id) => {
           const seat = el.querySelector(`.tb-seat[data-k="p:${id}"]`); if (!seat) return;
           const card = seat.querySelector(".tb-card") || seat;
           card.classList.add("tb-dance");
           SK.later(() => card.classList.remove("tb-dance"), 3200);
         });
+        if (lines && lines.length && ONW.stage && ONW.stage.observe) SK.later(() => ONW.stage.observe(lines, { title: "👀 見張り通知" }), 600);
       } },
       end(SK) { const el = SK.$t(); if (el) el.querySelectorAll(".tb-dance").forEach((n) => n.classList.remove("tb-dance")); },   // 昼になったら踊りを止める（保険）
     },

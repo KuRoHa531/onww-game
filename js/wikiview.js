@@ -112,8 +112,23 @@ window.ONW = window.ONW || {};
   };
   const TEAM_TITLE = { village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" };
 
+  /** 観戦者（観戦ホスト含む）には全員の役職が specInfo で出ている。その場合は「現在の配役」も実際の役職で数える（作者指示 2026-12-06: 誰がどの役職か出た時点で、光の使徒などの変化後の役も見れてよい）。
+   *  夜が明けて cur が出ていれば変化・交換後の役職、出ていなければ配られた役職（変化後の姿）で数える。参加者には specInfo が届かないので影響しない */
+  function specActualCounts() {
+    const g = ONW.game, info = g.specInfo;
+    if (!info || !Array.isArray(info.players) || !info.players.length || !Array.isArray(info.center)) return null;
+    const useCur = info.players.every((p) => p.cur) && info.center.every((c) => c.cur);
+    const counts = {};
+    const add = (r) => { if (r) counts[r] = (counts[r] || 0) + 1; };
+    info.players.forEach((p) => add(useCur ? p.cur : p.ini));
+    info.center.forEach((c) => add(useCur ? c.cur : c.ini));
+    return Object.keys(counts).length ? { counts, cur: useCur } : null;
+  }
+
   function deckCounts() {
     const g = ONW.game; let counts = {};
+    const spec = specActualCounts();
+    if (spec) return spec.counts;   // 観戦者: 実際の役職で数える（変化役へのまとめ・変化公開の組での数え直しはしない）
     // アサイン設定ON: ロビーでは「候補」（配役設定の枚数）、試合中は抽選後の枚数（候補全部を出すと、欠けた役職が分かってしまう）
     const inGame = g.phase !== ONW.PHASE.LOBBY, src = (inGame && (g.deckCnt || (g.specInfo && g.specInfo.dcnt))) || g.roleCounts || {};
     Object.entries(src).forEach(([r, n]) => { if (n > 0) counts[r] = n; });
@@ -136,6 +151,8 @@ window.ONW = window.ONW || {};
   /** 「現在の配役」が本当の役職で数えられているか（変化公開ON かつ 昼の開始以降）。シナジー欄はこのときだけ出す（変化候補を並べている間に出すと、変化の結果が透けるため） */
   function deckIsRevealed() {
     const g = ONW.game, tf = g.tfView;
+    const spec = specActualCounts();
+    if (spec) return spec.cur;   // 観戦者: 夜明け後（cur が出ている）なら実際の配役で数えているので、シナジー欄も出す
     return !!(g.revealTransforms && afterDayStart() && tf && tf.mode === "reveal" && Array.isArray(tf.pairs));
   }
   /** 発動している闇鍋シナジー（現在の配役 counts に「出たら」の役職がいるもの）。新しい通信は作らず、画面に出している配役と ONW.roles.synergyRules() / ONW.SYNERGY_COUNT_RULES から計算する。
@@ -209,7 +226,7 @@ window.ONW = window.ONW || {};
         ${counts.drunk > 0 ? rowOf("drunk", `<span class="gd-n">×${counts.drunk}人</span><span class="gd-n gd-n--cand">${ONW.assign.dupText(g, "drunk", counts.drunk)}</span>`) : ""}${counts.lover > 0 ? rowOf("lover", `<span class="gd-n">×${counts.lover}組</span><span class="gd-n gd-n--cand">${ONW.assign.dupText(g, "lover", counts.lover)}</span>`) : ""}</section>` : "";
     return `
       <p class="gd-summary">${g.assignOn && g.phase === ONW.PHASE.LOBBY ? `アサイン設定ON <b>候補${totalRoles}枚 → ${Math.max(0, (g.villageSize || 0))}人村 / 墓地${grave}枚の${Math.max(0, (g.villageSize || 0)) + grave}枚を抽選</b>` : `現在の配役設定 <b>${Math.max(0, totalRoles - grave)}人村 / 墓地${grave}枚 / 役職${totalRoles}枚</b>`}</p>
-      <p class="gd-note">${g.assignOn && g.phase === ONW.PHASE.LOBBY ? "アサイン設定がONなので、ここに出ているのは配役の「候補」です（ゲーム開始のときに抽選され、選ばれなかった役職は結果で「欠け」になります）。" : "現在の配役に含まれる役職です。"}役職名を押すと説明が開きます。${!g.revealTransforms && cands.length ? "「変化候補」は、変化役の変化先として出る可能性がある役職です。" : ""}${g.revealTransforms && !afterDayStart() ? (g.revealManualRoles ? "手動配役を変化公開に表示する設定がONなので、各役職は変化役にまとめて表示しています。本当の役職は昼の開始時に反映されます。" : "変化公開がONなので、変化後の役職は昼の開始時に反映されます。") : ""}</p>
+      <p class="gd-note">${g.assignOn && g.phase === ONW.PHASE.LOBBY ? "アサイン設定がONなので、ここに出ているのは配役の「候補」です（ゲーム開始のときに抽選され、選ばれなかった役職は結果で「欠け」になります）。" : "現在の配役に含まれる役職です。"}役職名を押すと説明が開きます。${!g.revealTransforms && cands.length ? "「変化候補」は、変化役の変化先として出る可能性がある役職です。" : ""}${g.revealTransforms && !afterDayStart() && !specActualCounts() ? (g.revealManualRoles ? "手動配役を変化公開に表示する設定がONなので、各役職は変化役にまとめて表示しています。本当の役職は昼の開始時に反映されます。" : "変化公開がONなので、変化後の役職は昼の開始時に反映されます。") : ""}</p>
       ${["village", "wolf", "third"].map(teamBlock).join("")}${dupBlock()}${synergyHtml(baseCounts)}`;
   }
 

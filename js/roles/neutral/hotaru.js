@@ -62,6 +62,10 @@
   const samHolders = (g) => (g.players || []).filter((p) => (g.currentRoles || {})[p.id] === SAM).map((p) => p.id);
   const choiceOf = (g, id) => (g.hotaruChoice || {})[id] || null;
   const setChoice = (g, id, ch) => { (g.hotaruChoice = g.hotaruChoice || {})[id] = ch; };
+  /** カードを選んだ記録（見張り番の「動いていた」判定用。作者指示 2026-12-06: ホタルはカードを選んでいるので「動いていた」になる）。
+   *  対象の無い選択なので、観測ログへ pick の印で入れる（詩人・観測の人狼の文章には出ない）。
+   *  人間の選択は net.js が夜・朝の入口で一括して g.actSel に記録するので、ここはCPU専用 */
+  const markPick = (g, id) => { (g.observeLog = g.observeLog || []).push({ from: id, players: [], graves: [], role: ID, pick: true }); };
   /** サムへの変身を適用する: カードの上にサムを置く（ONW.cosplayPlace が記録の掃除・履歴・従者などの追随を見る） */
   function applySam(g, id) { ONW.cosplayPlace(g, id, SAM); setChoice(g, id, "sam"); if (ONW.magician) ONW.magician.trySteal(g, id, SAM, "sam", "auto"); }   // 魔法使い: サムへの変身も「自分の役職を変えた」ので奪われる（奪われた人は村人になる。変身したという結果文・演出はそのまま。docs/magician.md）
   /** 勝敗の物差し: ホタルは村人陣営・サムは人狼陣営。それ以外は魔法少女の物差し（無ければ静的な陣営）へ委ねる
@@ -103,6 +107,7 @@
   function cpuRun(n, p, label, cur, rid) {
     const g = n.g;
     if ((g.currentRoles || {})[p.id] !== ID) return;   // 変身済み（サム）・別役職のときは何もしない
+    markPick(g, p.id);   // CPUは必ずどちらかのカードを選ぶ（ロックで失敗しても「動いていた」になる。作者指示 2026-12-06）
     if (ONW.keymaster && ONW.keymaster.gate(g, p.id, [])) { setChoice(g, p.id, "hotaru"); n.hold(p.id, "自分の役職がロックされていたため、サムに変身できませんでした。"); return; }   // 鍵師のロック: 変身に失敗（マイクラ版 isRoleLocked）
     const f = n.forced(p) || {};
     const sam = f.hotaruChoice === "sam" ? true : f.hotaruChoice === "hotaru" ? false : Math.random() < 0.5;
@@ -275,10 +280,13 @@
         SK.later(() => { list.forEach((x) => { const k = `p:${x.id}`; if (!SK.held[k]) delete SK.up[k]; delete SK.glow[k]; }); SK.paint(SK.G()); }, 200 + list.length * 380 + 3200);
       },
     },
-    // 結果開示(COボタン)の流れ: 開拓者だった相手を選ぶ →「開拓者はXでした。」（マイクラ版のホタルCOと同じ）
+    // 結果開示(COボタン)の流れ: 開拓者だった相手を選ぶ →「開拓者はXでした。」（マイクラ版のホタルCOと同じ）。
+    // 開拓者がいない盤面では「開拓者はいませんでした。」も選べる（作者報告 2026-12-06: いないことを開示できなかった。CPUの発言には昔からあった形）
     coResult: {
       kind: "hotaru", targetLabel: "開拓者",
       pickPlayer: (id, K) => [`開拓者は${K.nameOf(id)}でした。`, { kind: "hotaru", target: id }, null, "disclose", `開拓者は${K.nameOf(id)}`],
+      noneLabel: "開拓者はいない",
+      pickNone: (K) => ["開拓者はいませんでした。", { kind: "hotaru" }, null, "disclose", "開拓者はいない"],
     },
     /** CPUの発言（マイクラ版 cpu.js）: ホタルのままのCPUは必ずホタルCOし、開拓者を正直に開示する（結果開示なので AI議論OFF でも出る） */
     cpuClaim(k, g, p, r, i, c) {
