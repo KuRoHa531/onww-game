@@ -2344,6 +2344,15 @@ window.ONW = window.ONW || {};
       return `<div class="bub${mine ? " bub--me" : ""}">${ONW.account && ONW.account.avatarHtml ? ONW.account.avatarHtml(c.name, null, "av--bub") : ""}<div class="bub__body">${nameRow(esc(c.name), c.achv || null, mine)}<div class="bub__text">${esc(c.text)}</div></div></div>`;
     }).join("");
   }
+  /** チャットログを一番下（最新）へ確実に合わせる。スマホでキーボードが開くと visualViewport の高さは段階的に変わり、1回合わせただけでは高さが確定したあとに最新が隠れることがあるため、即時＋次フレーム＋少し後の3回合わせ直す（タイマーは要素ごとに1本だけ持ち、連続更新で増殖させない。作者要望 2026-12-06: キーボードで画面がずれても一番最新のチャットが必ず見えること） */
+  function pinChatBottom(el) {
+    if (!el) return;
+    const pin = () => { if (el.isConnected !== false) el.scrollTop = el.scrollHeight; };
+    pin();
+    if (window.requestAnimationFrame) requestAnimationFrame(pin);
+    if (el._pinTimer) clearTimeout(el._pinTimer);
+    el._pinTimer = setTimeout(pin, 200);
+  }
   // ロビーチャットは常時表示ではなく、💬ボタンで背景透過のオーバーレイとして重ねて出す（作者指定 2026-11-26）
   let lobbyChatOpen = false;
   let lobbyDraft = "";   // ロビーチャットの下書き: 閉じても消えず、開き直すと途中から書ける（作者要望 2026-11-26）
@@ -2382,6 +2391,7 @@ window.ONW = window.ONW || {};
     document.body.appendChild(w);
     const li = document.getElementById("lobby-chat-in");
     if (li && lobbyDraft) li.value = lobbyDraft;   // 下書きを復元する
+    if (li) li.addEventListener("focus", () => { setTimeout(() => ui.fitLobbyChat(), 260); });   // 入力欄を押してキーボードが出きった頃にもう一度合わせ直し、最新を必ず見せる
     ui.lockPage(true);                 // 開いている間、ページ本体は動かさない（大きいチャットと同じ。キーボードで画面が上にずれるのを防ぐ）
     ui.fitLobbyChat();
   };
@@ -2391,13 +2401,14 @@ window.ONW = window.ONW || {};
     if (!w || !vv) return;
     w.style.top = vv.offsetTop + "px"; w.style.height = vv.height + "px"; w.style.bottom = "auto";
     if (window.scrollX || window.scrollY) window.scrollTo(0, 0);       // iOSがページを持ち上げた分を戻す（fitChat と同じ）
+    pinChatBottom(document.getElementById("lobby-chat-log"));          // 高さを合わせ直したら、最新メッセージが必ず見えるよう一番下へ戻す（今までロビーチャットだけこの処理が無く、キーボードで最新が隠れていた）
   };
   /** ロビーチャットのログだけ描き直す（入力欄には触らない） */
   ui.updateLobbyChat = function () {
     const el = document.getElementById("lobby-chat-log");
     if (!el || !ONW.game) return;
     el.innerHTML = lobbyChatHtml(ONW.game);
-    el.scrollTop = el.scrollHeight;
+    pinChatBottom(el);
   };
   let lobbyChatErrTimer = null;
   let lobbyChatSending = false;   // ホストの受信確認（ack）待ちの間は二重送信しない
@@ -2483,12 +2494,12 @@ window.ONW = window.ONW || {};
 
   ui.updateChat = function () {
     const big = document.getElementById("chat-log-big");
-    if (big) { big.classList.toggle("chat-log--bub", ONW.game.bubbleChat === true); big.innerHTML = chatHtml(ONW.game); big.scrollTop = big.scrollHeight; }
+    if (big) { big.classList.toggle("chat-log--bub", ONW.game.bubbleChat === true); big.innerHTML = chatHtml(ONW.game); pinChatBottom(big); }
     const el = document.getElementById("chat-log");
     if (!el) return !!big;
     el.classList.toggle("chat-log--bub", ONW.game.bubbleChat === true);
     el.innerHTML = chatHtml(ONW.game);
-    el.scrollTop = el.scrollHeight;
+    pinChatBottom(el);
     return true;
   };
   /** チャット欄を押すと、画面いっぱいの大きなチャットを開く（昼は入力欄つき・投票中は閲覧のみ） */
@@ -2509,7 +2520,7 @@ window.ONW = window.ONW || {};
     ui.updateChat();
     ui.syncTpUi();                     // 口封じ中（全体チャット不可）など、入力欄の有効・無効と表示を現在の送信先に合わせる
     const inp = document.getElementById("chat-in-big");
-    if (inp) { if (chatDraft) inp.value = chatDraft; if (document.activeElement && document.activeElement !== inp) document.activeElement.blur(); inp.focus({ preventScroll: true }); }
+    if (inp) { inp.addEventListener("focus", () => { setTimeout(() => ui.fitChat(), 260); }); if (chatDraft) inp.value = chatDraft; if (document.activeElement && document.activeElement !== inp) document.activeElement.blur(); inp.focus({ preventScroll: true }); }
   };
   /** 大きいチャットを開いている間、ページ本体のスクロール・ずれを止める */
   ui.lockPage = function (on) {
@@ -2523,10 +2534,14 @@ window.ONW = window.ONW || {};
     if (!w) return;
     if (vv) { w.style.top = vv.offsetTop + "px"; w.style.height = vv.height + "px"; w.style.bottom = "auto"; }
     if (window.scrollX || window.scrollY) window.scrollTo(0, 0);       // iOSがページを持ち上げた分を戻す
-    const log = document.getElementById("chat-log-big");
-    if (log) log.scrollTop = log.scrollHeight;
+    pinChatBottom(document.getElementById("chat-log-big"));
   };
-  if (window.visualViewport) { window.visualViewport.addEventListener("resize", () => { ONW.ui.fitChat(); ONW.ui.fitLobbyChat(); ONW.ui.fitInvite(); }); window.visualViewport.addEventListener("scroll", () => { ONW.ui.fitChat(); ONW.ui.fitLobbyChat(); ONW.ui.fitInvite(); }); }
+  if (window.visualViewport) {
+    let vvRefit = null;
+    const fitAllChats = () => { ONW.ui.fitChat(); ONW.ui.fitLobbyChat(); ONW.ui.fitInvite(); };
+    const onVvChange = () => { fitAllChats(); if (vvRefit) clearTimeout(vvRefit); vvRefit = setTimeout(fitAllChats, 220); };   // キーボードの開閉アニメーションが終わった後の最終の高さでもう一度合わせ直す（途中の高さで止まると最新が隠れたままになるため）
+    window.visualViewport.addEventListener("resize", onVvChange); window.visualViewport.addEventListener("scroll", onVvChange);
+  }
   let chatDraft = "";   // 大きいチャットの下書き: 閉じても消えず、開き直すと途中から書ける（作者要望 2026-11-26）
   ui.closeChat = function () { const bi = document.getElementById("chat-in-big"); if (bi) chatDraft = bi.value; const w = document.getElementById("chat-overlay"); if (w) w.remove(); ui.lockPage(false); };
 
