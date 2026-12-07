@@ -150,8 +150,8 @@
    */
   function lostIds(g) {
     const keep = new Set((g.sheriffShots || []).flatMap((e) => e.keepVictory || []));
-    const tomo = new Set((g.sheriffShots || []).flatMap((e) => e.tomo || []));   // ネコカボチャを撃った保安官（道連れで死ぬ）も、撃たれたときと同じく勝利条件を失う
-    return Object.keys(g.deadKind || {}).filter((id) => (g.deadIds || []).includes(id) && !keep.has(id) && (g.deadKind[id] === "shot" || (g.deadKind[id] === "tomo" && tomo.has(id))));
+    const shotBy = new Set((g.sheriffShots || []).flatMap((e) => [...(e.victims || []), ...(e.tomo || [])]));   // 保安官の銃撃で死んだ人だけ（ネコカボチャの道連れ含む）。ヴァニティの銃撃で死んだ人は含めない（死因 "shot" は共用なので、記録の victims/tomo で撃った人を区別する。2026-12-07 作者報告: ヴァニティの被弾者は勝利条件を失わない）
+    return Object.keys(g.deadKind || {}).filter((id) => (g.deadIds || []).includes(id) && !keep.has(id) && shotBy.has(id) && (g.deadKind[id] === "shot" || g.deadKind[id] === "tomo"));
   }
   /** 結果発表「昼行動結果」の1行（撃った瞬間に net.js hostSheriff が g.dayLogsAll へ足す。誰が誰を撃ったかだけ。執行か誤爆かは書かない） */
   function actText(byName, targetName) {

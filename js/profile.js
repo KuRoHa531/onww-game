@@ -177,8 +177,8 @@ window.ONW = window.ONW || {};
     const xp = `<span class="pf-xp">経験${x.play}回</span>`, wn = `<span class="pf-win">勝利${x.w}回</span>`, ls = `<span class="pf-lose">敗北${lose}回</span>`;
     if (r === "light_apostle" || r === "dark_avatar" || r === "silver_shadow")
       return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp}</span><b></b></div>`;   // 変化の素は、その役職のまま試合が終わることはあり得ないので経験のみ（作者決定 2026-11-29）
-    if (r === "doppelganger" || r === "loser")
-      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${ls}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;   // ドッペルゲンガーのままでは勝てない／負け組は最終役職だと必ず敗北するので、勝利は出さない（作者決定 2026-11-29）
+    if (r === "doppelganger" || r === "loser" || r === "nanoka")
+      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${ls}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;   // ドッペルゲンガーのままでは勝てない／負け組は最終役職だと必ず敗北するので、勝利は出さない（作者決定 2026-11-29）。なのかも、なのかのまま勝つことはないので同じ扱い（作者指示 2026-12-08）
     if (r === "winner")
       return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${wn}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;   // 勝ち組は最終役職だと必ず追加勝利するので、敗北は出さない（作者決定 2026-11-29）
     return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${wn} ・ ${ls}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;   // それ以外の役職は0回でも全部出す（作者決定 2026-11-29）
@@ -188,7 +188,9 @@ window.ONW = window.ONW || {};
   /** 陣営ボタン + 押した陣営の役職別の戦績。人狼陣営は「人狼系」「狂人系」に分けて見せる */
   function teamsHtml(st) {
     const groups = { village: [], wolf: [], mad: [], third: [], dup: [] };
-    Object.entries(st.roles).forEach(([r, x]) => groups[kindOf(r)].push([r, x]));
+    // 内部専用役職（配役されず、なることでのみ現れる形態）は、まだ記録が無くても戦績の行を常時出す（作者指示 2026-12-08）
+    const roles = { sam: { play: 0, fin: 0, w: 0 }, daughter: { play: 0, fin: 0, w: 0 }, mitsuki_nanoka: { play: 0, fin: 0, w: 0 }, long_night_moon: { play: 0, fin: 0, w: 0 }, rasetsu: { play: 0, fin: 0, w: 0 }, ...(st.roles || {}) };
+    Object.entries(roles).forEach(([r, x]) => groups[kindOf(r)].push([r, x]));
     Object.values(groups).forEach((g) => g.sort((a, b) => (b[1].fin || 0) - (a[1].fin || 0) || (b[1].play || 0) - (a[1].play || 0) || ONW.roleRank(a[0]) - ONW.roleRank(b[0])));
     groups.dup.sort((a, b) => DUP_ORDER.indexOf(a[0]) - DUP_ORDER.indexOf(b[0]));   // 重複役職は固定の並び（酔っ払い/恋人/反転/シャッフラー/キープ）
     const TABS = [["village", "村人陣営", ["village"]], ["wolf", "人狼陣営", ["wolf", "mad"]], ["third", "第三陣営", ["third"]], ["dup", "重複役職", ["dup"]]];

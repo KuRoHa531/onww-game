@@ -1167,7 +1167,8 @@ window.ONW = window.ONW || {};
       return true;                                                              // 追放 / 道連れ
     });
     const shotLostIds = [...(ONW.sheriff && ONW.sheriff.lostIds ? ONW.sheriff.lostIds(game) : []), ...(ONW.vanity && ONW.vanity.lostIds ? ONW.vanity.lostIds(game) : [])];   // 保安官・ヴァニティに撃たれて死に、勝利条件を失った人（身代わりで撃たれた従者は含まない）
-    const godAlive = gods.filter((id) => !executed.includes(id) && !shotLostIds.includes(id) && !copied(id));   // コピリストがコピーした神は「本物の神」に数えない（マイクラ版 genuineLivingGods: 神降臨は発動しない）   // 撃たれて死んだ神は降臨しない（マイクラ版 teamVictoryBreaks.god）
+    const vanityShotIds = ONW.vanity && ONW.vanity.shotIds ? ONW.vanity.shotIds(game) : [];   // ヴァニティに撃たれて死んだ人（勝利条件は失わないが、撃たれて死んだ神は降臨しない。マイクラ版 teamVictoryBreaks.god）
+    const godAlive = gods.filter((id) => !executed.includes(id) && !shotLostIds.includes(id) && !vanityShotIds.includes(id) && !copied(id));   // コピリストがコピーした神は「本物の神」に数えない（マイクラ版 genuineLivingGods: 神降臨は発動しない）   // 撃たれて死んだ神は降臨しない（マイクラ版 teamVictoryBreaks.god）
     // 神官・狂った神官（js/roles/village/priest.js・js/roles/wolf/mad/mad_priest.js・docs/priest.md・docs/mad-priest.md。マイクラ版 getGodOverrideResult）: 神の祝福（追放・道連れ）は無効にしない。神降臨（神が追放されなかった）だけが対象。
     //   最終盤面の神官・狂った神官が1人でも死んでいない → 神降臨は起きない / どちらかがいて全員死亡 → 神降臨で、死亡している神官がいれば村人陣営も・死亡している狂った神官がいれば人狼陣営も追加勝利（恋人・(+反転)・シャッフラーの印がついた人は除く）。神がいない盤面では何も起きない
     const priestHolders = ONW.priest ? ONW.priest.holders(game) : [];
@@ -1712,7 +1713,7 @@ window.ONW = window.ONW || {};
     const nm = (id) => (ONW.utils.playerById(game, id) || {}).name || "?";
     const dead = ONW.vote.deadSet(game);
     const loverWin = new Set(ONW.loverPairs(game).filter(([a, b]) => !dead.has(a) && !dead.has(b)).flat());
-    const shot = [...(ONW.sheriff && ONW.sheriff.lostIds ? ONW.sheriff.lostIds(game) : []), ...(ONW.vanity && ONW.vanity.lostIds ? ONW.vanity.lostIds(game) : [])];   // ヴァニティに撃たれて死んだ人も勝利条件を失っている（保安官と同じ）
+    const shot = [...(ONW.sheriff && ONW.sheriff.lostIds ? ONW.sheriff.lostIds(game) : []), ...(ONW.vanity && ONW.vanity.lostIds ? ONW.vanity.lostIds(game) : [])];   // ヴァニティ分は常に空（マイクラ版: ヴァニティに撃たれた人は勝利条件を失わない。2026-12-07 作者報告で修正）
     const noWin = new Set(ids.filter((id) => (ONW.isLover(game, id) && !loverWin.has(id) && game.currentRoles[id] !== R.WINNER) || (game.shufflerBan || []).includes(id) || (game.negiNoWinIds || []).includes(id) || (shot.includes(id) && game.currentRoles[id] !== R.MARTYR && !(game.currentRoles[id] === R.AGENT && ONW.agent && ONW.agent.commandOf(game, id) === "die")) || (game.kingdomIds || []).includes(id) || (game.queenFallen || []).includes(id) || (game.deadKind || {})[id] === "queen"));
     const before = new Set(game.winnerIds || []);
     const pIds = ids.filter((id) => game.currentRoles[id] === R.PRANKSTER);
@@ -1794,7 +1795,7 @@ window.ONW = window.ONW || {};
     const nm = (id) => (ONW.utils.playerById(game, id) || {}).name || "?";
     const dead = ONW.vote.deadSet(game);
     const loverWin = new Set(ONW.loverPairs(game).filter(([a, b]) => !dead.has(a) && !dead.has(b)).flat());
-    const shot = [...(ONW.sheriff && ONW.sheriff.lostIds ? ONW.sheriff.lostIds(game) : []), ...(ONW.vanity && ONW.vanity.lostIds ? ONW.vanity.lostIds(game) : [])];   // ヴァニティに撃たれて死んだ人も勝利条件を失っている（保安官と同じ）
+    const shot = [...(ONW.sheriff && ONW.sheriff.lostIds ? ONW.sheriff.lostIds(game) : []), ...(ONW.vanity && ONW.vanity.lostIds ? ONW.vanity.lostIds(game) : [])];   // ヴァニティ分は常に空（マイクラ版: ヴァニティに撃たれた人は勝利条件を失わない。2026-12-07 作者報告で修正）
     const noWin = new Set(ids.filter((id) => (ONW.isLover(game, id) && !loverWin.has(id) && game.currentRoles[id] !== R.WINNER) || (game.shufflerBan || []).includes(id) || (game.negiNoWinIds || []).includes(id) || shot.includes(id) || (game.kingdomIds || []).includes(id) || (game.queenFallen || []).includes(id) || (game.deadKind || {})[id] === "queen"));
     const hanged = B.hangedIds(game), blown = B.explodedIds(game);
     const w = new Set(game.winnerIds || []);

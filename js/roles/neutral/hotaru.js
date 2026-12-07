@@ -33,6 +33,10 @@
  *   逆にホタルと思い込むことはある: 偽の2枚（ホタル／サム）から選べて、偽の結果文
  *   「サムに変身しました。」／「変身しませんでした。」＋本物と同じ朝の演出が出る（silver_wolf.js の fakeResult / baseView）。
  *   本物のホタルがハッキングされることは無いので、裏で自動行動（autoReal）は発生しない。
+ *   思い込んだ人がホタルのまま（サムを選ばなかった）なら、待機時間に偽の開拓者通知も届く（作者指示 2026-12-07。
+ *   見張り番の偽通知と同じ作り: 内容は g.hackPub に1回だけ決めて保存し、本物と同じ見た目で出す）:
+ *   開拓者がいる可能性がある試合（配役に開拓者がいる／変化で出うる）でのみ出す。内容は絶対に真実にしない
+ *   （実在する開拓者は名指ししない・自分も名指ししない。開拓者が実在するときだけ、1/2で「開拓者はいません。」とも言う）。
  * 乞食: ホタルは取れる。サムは本物の人狼扱い（WOLF_KIND）なので取れない（マイクラ版の明示リストには両方とも
  *   入っていないが、SAM は isRealWolfRole で取れない。Web版 beggar.js の excludedTarget が WOLF_KIND で弾く）。
  * 状態:
@@ -89,6 +93,25 @@
   function samExists(g) { return samTargets(g).length > 0; }
   /** 開拓者の通知文（マイクラ版 game.js の昼通知どおり） */
   const tbText = (g) => { const tb = trailblazers(g); return tb.length ? `開拓者は${tb.map((x) => nm(g, x)).join("、")}です。` : "開拓者はいません。"; };
+  /** この試合に開拓者がいる可能性があるか（配役に開拓者がいる／変化役から開拓者が出うる）。偽の開拓者通知を出す条件（作者指示 2026-12-07） */
+  function tbPossible(g) {
+    const deck = g.selectedRoles || [];
+    if (deck.includes("trailblazer")) return true;
+    if ([...Object.values(g.initialRoles || {}), ...(g.center || [])].includes("trailblazer")) return true;
+    return deck.some((r) => (ONW.roles.enabledTargets(g, r) || []).includes("trailblazer"));
+  }
+  /** ハッキングでホタルと思い込んでいる人への偽の開拓者通知の中身（作者指示 2026-12-07）: 絶対に真実にしない。
+   *  実在する開拓者（実効役職が開拓者の人。本人・酔い・ハッキング状態を問わない）は名指しせず、自分も名指ししない。
+   *  開拓者が実在するときだけ、1/2で「開拓者はいません。」とも言う（いないのに言うのは真実になるのでしない）。
+   *  戻り値 { ids: [名指しした相手] | [], text } 。嘘が作れないときは null */
+  function fakeTb(g, selfId) {
+    const real = (g.players || []).filter((p) => eff(g, p.id) === "trailblazer").map((p) => p.id);
+    const others = (g.players || []).filter((p) => p.id !== selfId && !real.includes(p.id)).map((p) => p.id);
+    if (real.length && Math.random() < 0.5) return { ids: [], text: "開拓者はいません。" };
+    if (others.length) { const x = ONW.utils.randomChoice(others); return { ids: [x], text: `開拓者は${nm(g, x)}です。` }; }
+    if (real.length) return { ids: [], text: "開拓者はいません。" };
+    return null;
+  }
 
   const H = (ONW.hotaru = {
     ID, SAM, CARDS, holders, samHolders, choiceOf, teamOf, trailblazers, samTargets, samExists,
@@ -220,9 +243,24 @@
     },
     cpuNight: { order: 92, stage: "gremlin", chain: true, run: cpuRun },   // グレムリン(80)・マティアス(90)のあと・なのか(95)の前
     cpuChainResult,
-    /** 待機時間の知らせ: ホタルのままの人には開拓者を（カードのめくり＋文）、本物の銀狼にはサムの存在を（文＋サムのカードのめくり。作者決定 2026-11-26） */
-    settleMsg(c, p) {
+    /** 待機時間の知らせ: ホタルのままの人には開拓者を（カードのめくり＋文）、本物の銀狼にはサムの存在を（文＋サムのカードのめくり。作者決定 2026-11-26）。
+     *  ハッキングでホタルと思い込んでいる人には、偽の開拓者通知（作者指示 2026-12-07。見張り番の偽通知と同じ作り） */
+    settleMsg(c, p, mode) {
       const g = c.g, out = { logs: [] };
+      if (!p.isCpu && ONW.hack && ONW.hack.isFakeUi(g, p.id)) {   // 銀狼にハッキングされた人: 本当の通知は出ず、ホタルと思い込んでいれば偽の通知（その人にだけ）
+        if ((g.hackRole || {})[p.id] !== ID || (ONW.seal && ONW.seal.is(g, p.id))) return out;
+        if (((g.nightSels || {})[p.id] || {}).pick === 1) return out;   // サムに変身した（つもりの）人には出さない（本物のサムと同じ）
+        const pub = (g.hackPub = g.hackPub || {}), key = "hotaruFake:" + p.id;
+        let f = pub[key];
+        if (!f) {
+          if (mode !== "settle" || !tbPossible(g)) return out;   // 開拓者がいる可能性が無い試合では、偽の通知も出さない
+          f = pub[key] = fakeTb(g, p.id);   // 偽の内容は1回だけ決めて保存（再入室でも同じ内容）
+          if (!f) return out;
+        }
+        out.hotaruTb = f.ids;   // 名指しした相手のカードが、本物と同じく本人の画面でだけ開拓者の面でめくれる
+        out.logs.push(f.text);
+        return out;
+      }
       const role = eff(g, p.id);
       if (role === ID) {
         if (ONW.hiddenDrunk(g, p.id)) return out;   // 酔っ払い中は出さない（酔い覚めの soberReveal で届く）

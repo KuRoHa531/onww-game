@@ -5,7 +5,7 @@
 *
 * ・本人は自分を保安官だと思い込んでいる: 配られるカード・酔い覚め・墓荒らし/ドッペルで手にしたときの表示はすべて「保安官」
 * （groups.selfAsSheriff → ONW.SELF_AS_SHERIFF / ONW.shownRole。偽占い師の selfAsSeer と同じ仕組み）。
-* ・人外（村人陣営でない相手。保安官の ONW.sheriff.isHit と同じ判定）を撃った場合: その人は保安官の執行と同じく死に（kind "shot"・勝利条件と投票権を失う）、
+* ・人外（村人陣営でない相手。保安官の ONW.sheriff.isHit と同じ判定）を撃った場合: その人は保安官の執行と同じく死に（kind "shot"・投票権を失う。勝利条件は失わない（保安官の執行とは違う。マイクラ版準拠））、
 * ヴァニティは村人陣営が勝てば追加勝利する。
 * ・村人陣営を撃った場合（作者確認済みの仕様）: **対象は死ぬ（保安官の執行と同じ死）。ヴァニティ自身は死なず、それによって自分の正体（ヴァニティ）に気づく。**
 * 保安官なら誤爆で自分が死ぬはずなのに死ななかったことで気づく、という筋。気づいた瞬間に、本人の画面で自分のカードがヴァニティとしてめくれて数秒後に裏に戻る
@@ -26,7 +26,7 @@
 * 通信は保安官と共用: act "dictopen" → "sheriffok" → カード選択(stage.js mode "shoot") → act "shoot" → ホストがヴァニティなら hostVanity に振り分ける。
 * 撃った本人には "sheriffdone"（保安官と同じ文言）＋気づいたときだけ "vanityaware"。
 * 勝敗: vote.js の set() が ONW.vanity.wins を見て追加勝利に足す（優先度の表に新しい行は作らない。追加勝利は対象外）。
-* 撃たれて死んだ人は ONW.vanity.lostIds を保安官の lostIds と合算して勝利条件を失う（vote.js / state.js の deathFollowers は followsShot も見る）。
+* 撃たれて死んだ人は勝利条件を失わない（ONW.vanity.lostIds は常に空。マイクラ版でヴァニティの対象は noVictoryIds に入らないため。vote.js / state.js の deathFollowers は followsShot も見る）。
 * 銀狼ハッキング: 初期役職ヴァニティは NO_HACK でハッキングされない（silver_wolf.js に登録済み）。
 * ハッキングで「ヴァニティ」を思い込んだ人は、shownRole で「保安官」と見える（思い込みの二重構造が保安官に畳まれる）ので、
 * 偽の昼能力は silver_wolf.js の DAY.vanity（保安官と同じ sheriffok 画面・偽の結果文）で処理される。
@@ -97,12 +97,15 @@ function becomeAware(g, id) {
 function followsShot(g, id) {
 return (g.vanityShots || []).some((e) => (e.followIds || []).includes(id));
 }
-/** ヴァニティに撃たれて死んで「勝利条件を失う」人のID（保安官の lostIds と同じ規則。vote.js が保安官の分と合算する） */
-function lostIds(g) {
+/** ヴァニティに撃たれて死んだ人のID（勝利条件の判定ではなく、神降臨の可否など「撃たれて死んだ」事実が要る場所用） */
+function shotIds(g) {
 const keep = new Set((g.vanityShots || []).flatMap((e) => e.keepVictory || []));
-const tomo = new Set((g.vanityShots || []).flatMap((e) => e.tomo || []));
-return Object.keys(g.deadKind || {}).filter((id) => (g.deadIds || []).includes(id) &&!keep.has(id) && (g.deadKind[id] === "shot" || (g.deadKind[id] === "tomo" && tomo.has(id))));
+const shotBy = new Set((g.vanityShots || []).flatMap((e) => [...(e.victims || []), ...(e.tomo || [])]));   // ヴァニティの銃撃で死んだ人だけ（死因 "shot" は保安官と共用なので、記録の victims/tomo で区別する）
+return Object.keys(g.deadKind || {}).filter((id) => (g.deadIds || []).includes(id) &&!keep.has(id) && shotBy.has(id) && (g.deadKind[id] === "shot" || g.deadKind[id] === "tomo"));
 }
+/** ヴァニティに撃たれて「勝利条件を失う」人: いない。マイクラ版では、ヴァニティの銃撃の対象は noVoteIds（投票権喪失）と preVoteDeadIds（死亡）に入るだけで
+*  noVictoryIds には入らない（保安官の執行とは違う。main.js のヴァニティ分岐）。つまり撃たれた人は、自分の陣営が勝てば一緒に勝利する（作者報告 2026-12-07 の修正） */
+function lostIds(g) { return []; }
 /**
 * 追加勝利するか（vote.js の set() が、最終盤面でヴァニティを持つ人について呼ぶ）。
 * 人外を撃った → 村人陣営が勝てば勝利 / 村人陣営を撃った → 村人陣営が勝たなければ勝利 / 撃っていない → 敗北。
@@ -135,10 +138,10 @@ const by = nm(e.by), tg = nm(e.target), sub = e.sub? nm(e.sub): "";
 let info = "";
 if (e.mode === "hit" && e.msub) info = `${by} はヴァニティです。${tg} はマティアスでしたが、娘ちゃん ${sub} が犠牲になって執行を回避しました（${tg} は無傷）。`;
 else if (e.mode === "hit" && e.sub) info = `${by} はヴァニティです。${tg} は村人陣営ではない人でしたが、従者 ${sub} が身代わりに撃たれました（${tg} は無傷・${sub} は勝利条件を失いません）。`;
-else if (e.mode === "hit") info = `${by} はヴァニティです。${tg} は村人陣営ではない人でした。${tg} が撃たれ、勝利条件と投票権を失いました。`;
+else if (e.mode === "hit") info = `${by} はヴァニティです。${tg} は村人陣営ではない人でした。${tg} が撃たれて死亡し、投票権を失いました。`;
 else if (e.mode === "aware" && e.sub) info = `${by} はヴァニティです。${tg} は村人陣営でしたが、従者 ${sub} が身代わりに撃たれました。${by} は自分の正体がヴァニティだと気づきました。`;
 else if (e.mode === "aware") info = `${by} はヴァニティです。${tg} は村人陣営でした。${tg} が撃たれ、${by} は自分の正体がヴァニティだと気づきました。`;
-else if (e.mode === "pumpkin") info = `${tg} はネコカボチャでした。${tg} が撃たれ、道連れで ${by} も死に、2人とも勝利条件と投票権を失いました。`;
+else if (e.mode === "pumpkin") info = `${tg} はネコカボチャでした。${tg} が撃たれ、道連れで ${by} も死に、2人とも投票権を失いました。`;
 else if (e.mode === "guarded") info = `${tg} は他に人狼判定の人がいる人狼王だったため、何も起きませんでした。`;
 else if (e.mode === "cat") info = `${tg} はシュレディンガーの猫でした。誰も死なず、${tg} は${e.catTeam === "wolf"? "人狼陣営": e.catTeam === "vanity"? "ヴァニティ陣営": "村人陣営"}に固定されました。`;
 else info = `${tg} はシュレディンガーの猫でしたが、すでに陣営が固定されていたため、何も起きませんでした。`;
@@ -169,7 +172,7 @@ if (won && rawTeam && rawTeam !== ONW.TEAM.VILLAGE) out.push("vanity_second_sher
 }
 return out;
 }
-ONW.vanity = { canUse, targets, used, aware, judge, record, becomeAware, followsShot, lostIds, wins, actText, doneText, awareText, lines, achievements};
+ONW.vanity = { canUse, targets, used, aware, judge, record, becomeAware, followsShot, lostIds, shotIds, wins, actText, doneText, awareText, lines, achievements};
 
 // ======================================================================
 // 保安官のCPUと同じ考え方（自分を保安官だと思い込んでいるので、発言・COも保安官そのまま）。

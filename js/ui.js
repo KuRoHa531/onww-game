@@ -643,6 +643,10 @@ window.ONW = window.ONW || {};
             ${isHost ? `<button class="btn" onclick="ONW.net.toggleOpt('bubbleChat')">${game.bubbleChat === true ? "ON" : "OFF"}</button>` : `<span>${game.bubbleChat === true ? "ON" : "OFF"}</span>`}
           </div>
           <p class="night-step__hint">ON: チャットの発言を、アイコンと名前つきの吹き出しで表示します（自分の発言は右側）。OFF: 今までの「名前: 発言」の表示です。</p>
+          <div class="field-row"><label>中継サーバー</label>
+            ${isHost ? `<button class="btn" onclick="ONW.net.toggleTurnRelay()">${game.turnRelay === "metered" ? "Metered" : "Cloudflare"}</button>` : `<span>${game.turnRelay === "metered" ? "Metered" : "Cloudflare"}</span>`}
+          </div>
+          <p class="night-step__hint">直接つながらない相手同士をつなぐ中継サーバーです。Cloudflare は無料枠が大きく推奨（資格情報が取れないときは自動で Metered に落ちます）。切り替えは、新しくつなぐ接続と再接続から効きます。</p>
           ${ONW.sound ? `<div class="field-row"><label>サウンド</label>
             <button class="btn" onclick="ONW.sound.toggleMute()">${ONW.sound.muted() ? "ミュート中" : "ON"}</button>
           </div>

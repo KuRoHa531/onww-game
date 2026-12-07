@@ -86,7 +86,7 @@
    */
   function makeDaughter(g, holder, target) {
     if (!target || target === holder || !(g.players || []).some((p) => p.id === target)) return false;
-    if (ONW.keymaster && ONW.keymaster.blocks(g, target)) { (g.matthiasFailed = g.matthiasFailed || {})[holder] = "target_locked"; return false; }
+    if (ONW.keymaster && ONW.keymaster.blocks(g, target)) { (g.matthiasFailed = g.matthiasFailed || {})[holder] = "target_locked"; (g.keyFails = g.keyFails || {})[ONW.cardAt ? ONW.cardAt(g, holder) : "P:" + holder] = { kind: "target", verb: "娘ちゃんに", targets: [target], locked: [target] }; (g.keyBlockedActors = g.keyBlockedActors || {})[holder] = true; return false; }   // 鍵師の失敗記録も残す（keymaster.fail と同じ形）。これが無いと failRev が null になり、朝の「🔒に弾かれる」演出が出なかった（作者報告 2026-12-07）
     ONW.setRoleBound(g, "matthiasDaughters", holder, []);   // 前の娘との関係だけ切る（前の娘は娘ちゃんのまま。マイクラ版 rememberMatthiasDaughter）
     if ((g.currentRoles || {})[target] !== DID) {
       g.currentRoles[target] = DID;

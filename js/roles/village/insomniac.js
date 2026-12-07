@@ -99,7 +99,9 @@
       // ※既存の挙動を保持: 通常は insom に「生の役職」、再入室(resync)は「本人に見える役職(shownRole)」を入れる
       return { logs: tx ? [tx] : [], insom: tx ? (mode === "settle" ? g.currentRoles[p.id] : ONW.shownRole(g.currentRoles[p.id])) : null };
     } },
-    /** 昼に役職が入れ替わって、後覚者から別の役職になった / 別の役職から後覚者になった人は、その瞬間に後覚者の能力が発動し、最終的な役職を知る */
+    /** 昼に役職が入れ替わって、後覚者から別の役職になった / 別の役職から後覚者になった人は、その瞬間に後覚者の能力が発動し、最終的な役職を知る。
+     *  通知するのは入れ替わった本人だけ（交換関係者。作者指示 2026-12-07）。同じ内容は繰り返さない（g.insomDayRole に最後に伝えた役職を残し、
+     *  dayShift が複数の経路から呼ばれても1回だけにする） */
     dayShift(c, before) {
       const g = c.g;
       g.players.forEach((p) => {
@@ -107,6 +109,8 @@
         if (b === a || (b !== "insomniac" && a !== "insomniac")) return;
         if (c.isDead(p.id) || ONW.hiddenDrunk(g, p.id) || (ONW.hack && ONW.hack.isFakeUi(g, p.id))) return;   // 酔いが覚める前の人は、覚めたときに最終役職を知る / ハッキングされた人には本当の最終役職は出さない
         const shown = ONW.shownRole(g.currentRoles[p.id]);   // 本人に見せる最終役職はカードそのもの（模倣の人狼なら「模倣の人狼」）
+        if ((g.insomDayRole || {})[p.id] === shown) return;   // 同じ内容は繰り返さない
+        (g.insomDayRole = g.insomDayRole || {})[p.id] = shown;
         if (p.isCpu) { ONW.cpu.notifyInsom(g, p.id); return; }
         const text = `あなたの最終的な役職は「${c.rn(shown)}」になりました。`;
         c.hold(p.id, text);

@@ -595,6 +595,7 @@ window.ONW.CPU_AUTO_DAY = window.ONW.CPU_AUTO_DAY || {};   // 例: { sheriff: tr
       villageSize: 4,                 // 何人村（参加者＋CPUの定員。超えて入った人は観戦側）
       cpuCount: 0,                    // CPU人数（定員に含む）
       fakeWolfWhenNoWolf: true,       // 狂人代用人狼（人狼不在時に狂人を1人人狼判定へ昇格）
+      turnRelay: "cf",                // 中継サーバー（ルーム設定で切替）: "cf"=Cloudflare（推奨） / "metered"=Metered
       promotedWolfIds: [],            // 昇格した狂人のID
       playerCount: 3,                 // 実プレイヤー人数（墓地カードは自動で +3）
       selectedRoles: [                // 使用する役職（枚数 = playerCount + 3 になるよう選ぶ）

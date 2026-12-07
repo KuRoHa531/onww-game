@@ -3266,11 +3266,6 @@ window.ONW_WIKI_ROLES = [
         "desc": "豆腐の人狼でメンタル崩壊する。"
       },
       {
-        "id": "tofu_mapo_complete",
-        "name": "麻婆豆腐完成",
-        "desc": "豆腐の人狼で麻婆豆腐を完成させる。"
-      },
-      {
         "id": "first_tofu_wolf",
         "name": "ぷるぷるメンタル",
         "desc": "初めて豆腐の人狼になる。"
@@ -3511,7 +3506,7 @@ window.ONW_WIKI_ROLES = [
     "achievements": [
       {
         "id": "mapo_no_tofu",
-        "name": "豆腐不在の麻婆",
+        "name": "麻婆定食豆腐抜き",
         "desc": "麻婆の人狼で豆腐の人狼がいないまま試合を終える。"
       },
       {
