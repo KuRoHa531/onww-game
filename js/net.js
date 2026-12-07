@@ -1353,15 +1353,26 @@ window.ONW = window.ONW || {};
     p.on("open", () => fin(true));
     p.on("error", (e) => fin(false, e.type));
   }
+  // PeerJSのエラー種別を、表示・引き継ぎ判断用の失敗理由に振り分ける（2026-12-07 接続失敗の切り分け表示）
+  // "signal" = 仲介サーバー（シグナリング）に届いていない / "ice" = 部屋は見つかったが WebRTC の経路（中継含む）が確立しなかった
+  const SIGNAL_ERRS = ["network", "server-error", "socket-error", "socket-closed", "ssl-unavailable", "invalid-id", "invalid-key"];
+  const whyOfPeerError = (t) => (t === "peer-unavailable" ? "peer-unavailable" : t === "webrtc" ? "ice" : SIGNAL_ERRS.includes(t) ? "signal" : t || "unknown");
   function dial(o, cb) {
     const peer = new Peer(PEER_OPTS);
-    let done = false, conn = null;
+    let done = false, conn = null, sigOk = false;
     const fin = (ok, why) => { if (done) return; done = true; clearTimeout(to); if (!ok) { try { peer.destroy(); } catch (e) {} } cb(ok ? { peer, conn } : null, why); };
-    const to = setTimeout(() => fin(false, "timeout"), 10000);
-    peer.on("error", (e) => fin(false, e.type));
+    const to = setTimeout(() => fin(false, sigOk ? "ice" : "signal"), 10000);   // 仲介に届いていないなら signal、届いたのに繋がらないなら経路（ice）側
+    peer.on("error", (e) => fin(false, whyOfPeerError(e && e.type)));
     peer.on("open", () => {
+      sigOk = true;
       conn = peer.connect(PREFIX + o.code, { reliable: true });
-      conn.on("error", () => fin(false, "conn"));
+      conn.on("error", () => fin(false, "ice"));
+      const pc = conn.peerConnection;   // 経路の状態を直接見る: failed になったら中継・経路側の失敗として即座に切り分ける（disconnected のまま回復しない場合は上のタイムアウトが ice になる）
+      if (pc) {
+        const onIce = () => { if (pc.iceConnectionState === "failed" || pc.connectionState === "failed") fin(false, "ice"); };
+        pc.addEventListener("iceconnectionstatechange", onIce);
+        pc.addEventListener("connectionstatechange", onIce);
+      }
       conn.on("open", () => {
         conn.send({ t: "join", name: o.name, key: net.myKey, resume: o.resume || "", ...ONW.account.me() });
         fin(true);
@@ -1391,7 +1402,7 @@ window.ONW = window.ONW || {};
         if (!failSince) failSince = Date.now();
         if (why === "peer-unavailable") { if (!goneSince) goneSince = Date.now(); } else goneSince = 0;
         if (goneSince && Date.now() - goneSince > GONE_GIVEUP_MS && !(hasSnap && rank >= 0)) return o.onFail("gone");   // ホストを引き継げない人は、ルームが無いまま長く「再接続しています…」を出し続けない
-        if (hasSnap && rank >= 0 && el >= 1500 + rank * 3500 && (why === "peer-unavailable" || why === "timeout" || Date.now() - failSince > 10000)) {   // ホストがいない: 先に参加した人から順に引き継ぐ。失敗理由が上記以外でも、10秒以上つながらなければ引き継ぎを試す（2026-11-29）
+        if (hasSnap && rank >= 0 && el >= 1500 + rank * 3500 && (why === "peer-unavailable" || why === "timeout" || why === "ice" || Date.now() - failSince > 10000)) {   // ホストがいない: 先に参加した人から順に引き継ぐ。失敗理由が上記以外でも、10秒以上つながらなければ引き継ぎを試す（2026-11-29）。経路の確立失敗(ice)もホスト不在と同じ扱い（2026-12-07）
           return tryRegister(o.code, (peer) => (peer ? hosted(peer) : setTimeout(loop, 1000)));
         }
         setTimeout(loop, 1200);
@@ -1476,6 +1487,8 @@ window.ONW = window.ONW || {};
   const failText = (why) => (why === "peer-unavailable" ? "ルームが見つかりません。コードを確認してください。"
     : why === "full" ? "このルームには参加できません（満員または開始済み）。"
     : why === "busy" ? "ホストを交代しているところです。少し待ってからやり直してください。"
+    : why === "ice" ? "部屋は見つかりましたが、接続を確立できませんでした。中継サーバーの不調や利用枠切れの可能性があります。時間をおいて、もう一度試してください。"
+    : why === "signal" ? "接続サーバーに接続できませんでした。通信環境を確認して、もう一度試してください。"
     : why === "timeout" || why === "conn" ? "ルームに接続できませんでした。"
     : "接続に失敗しました: " + why);
 
@@ -1502,7 +1515,7 @@ window.ONW = window.ONW || {};
       if (net.peer === peer) return;                      // 開いたあとのエラーは startHosting 側で扱う
       if (gen !== net.gen) return;
       if (e.type === "unavailable-id") { try { peer.destroy(); } catch (x) {} net.createRoom(name, onError); }
-      else onError("接続に失敗しました: " + e.type);
+      else onError(failText(whyOfPeerError(e.type)));   // ホスト作成側も同じ切り分け文言で出す（2026-12-07）
     });
   };
   net.joinRoom = function (code, name, onError) {
@@ -1512,7 +1525,7 @@ window.ONW = window.ONW || {};
     clientStart({ code, name, resume: "", retry: false, onFail: (why) => {
       const snap = loadLocalSnap();   // この端末がそのルームのホストだった記録が残っていれば、参加ではなくホスト復元へ案内する（作者報告 2026-11-29「部屋コードを打っても見つからない・戻るボタンも出ない」対策）
       net.leave();
-      if (snap && snap.code === code) { net.hostResume = { code: snap.code, at: snap.at }; onError("ルームが見つかりませんでした。この端末にはこのルームのホスト記録が残っています。下の「前回のルームを再開」から、ホストとして復帰できます。"); return; }
+      if (why === "peer-unavailable" && snap && snap.code === code) { net.hostResume = { code: snap.code, at: snap.at }; onError("ルームが見つかりませんでした。この端末にはこのルームのホスト記録が残っています。下の「前回のルームを再開」から、ホストとして復帰できます。"); return; }   // ホスト記録の案内は「部屋が無い」場合だけ（経路・接続サーバー側の失敗では部屋はあるので出さない。2026-12-07）
       onError(failText(why));
     } });
   };
