@@ -3,7 +3,8 @@
  * ------------------------------------------------------------
  * 役職を追加するとき:
  *   1) js/roles/<village|wolf/wolf|wolf/mad|neutral>/<役職ID>.js を1つ作り(村人陣営=village / 人狼陣営の人狼系=wolf/wolf・狂人系=wolf/mad / 第三陣営=neutral)、ONW.defineRole("<役職ID>", { ... }) で登録する
- *   2) index.html の「役職ファイル」の並びに <script src="js/roles/<陣営>/<役職ID>.js"></script> を1行足す
+ *      新役職はベータ役職として js/roles/beta/<陣営>/<役職ID>.js に置く（手順は docs/addon.md）
+ *   2) index.html の「役職ファイル」の並びに <script src="js/roles/<陣営>/<役職ID>.js"></script> を1行足す（ベータ役職は「ベータ役職」の並びへ）
  *   これだけで、夜の能力・夜の画面の説明・朝/昼の通知が net.js から呼ばれる(net.js は触らなくてよい)。
  *
  * 【役職の処理順】ユーザー指定の全順序(まだない役職も含む)は docs/role-process-order.md。night.kind / night.order を決めるときは必ず参照すること。
