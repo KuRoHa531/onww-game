@@ -1873,12 +1873,13 @@ window.ONW = window.ONW || {};
     net.returnToRoom();
   };
 
-  /** ゲームモードの切り替え（ルーム設定）: "onw"=ワンナイト人狼 / "ww"=人狼モード。人狼モードは5〜15人なので、人数が範囲外なら9人に寄せる */
+  /** ゲームモードの切り替え（ルーム設定）: "onw"=ワンナイト人狼 / "ww"=人狼モード。人数設定・タイマー設定はモードごとに保存されるので、今のモードの値をしまってから、切り替え先のモードで最後に使った値を復元する */
   net.toggleGameMode = function () {
     if (!net.isHost) return;
     const g = G();
+    ONW.settings.stashMode(g);
     g.gameMode = g.gameMode === "ww" ? "onw" : "ww";
-    if (g.gameMode === "ww" && (g.villageSize < 5 || g.villageSize > 15)) g.villageSize = 9;
+    ONW.settings.restoreMode(g);
     persist(); broadcastLobby();
   };
   /** 人狼モードの ON/OFF 設定（ルーム設定） */

@@ -168,7 +168,20 @@ const ROLES = [...ROLES_V153, "psychologist"];   // 現在(ONW154)。末尾に�
   const S = {};
 
   S.ROLES = ROLES;
-  S.snapshot = (g) => ({ roleCounts: { ...g.roleCounts }, villageSize: g.villageSize, graveCount: g.graveCount, seerGrave: g.seerGraveCount, fakeSeerGrave: g.fakeSeerGraveCount ?? g.seerGraveCount, madSeerGrave: g.madSeerGraveCount ?? g.seerGraveCount, mayorVote: g.mayorVoteCount ?? 2, madMayorVote: g.madMayorVoteCount ?? 2, drunk: g.drunkCount || 0, drunkp: g.drunkChance ?? 100, drunkps: [...(g.drunkChances || [])], lover: g.loverCount || 0, loverp: g.loverChance ?? 100, loverps: [...(g.loverChances || [])], cpuCount: g.cpuCount, timers: { ...g.timers }, fake: !!g.fakeWolfWhenNoWolf, turn: g.turnRelay === "metered" ? "metered" : "cf", reveal: g.revealTransforms !== false, revm: !!g.revealManualRoles, wlf: g.winLadderFx !== false, smkA: g.smokeHideAbility === true, smkV: g.smokeHideVote === true, cand: g.transformCandidates !== false, off: [...(g.transformOff || [])], cpuNames: [...(g.cpuNames || [])], asg: ONW.assign ? ONW.assign.pack(g) : undefined, mode: g.gameMode === "ww" ? "ww" : "onw", ww: { comm: g.wwComm !== false, selfBite: g.wwSelfBite === true, noBite: g.wwNoBite !== false, firstDivine: ["none", "normal", "random"].includes(g.wwFirstDivine) ? g.wwFirstDivine : "random", repeatGuard: g.wwRepeatGuard === true, runoff: g.wwRunoff !== false, runoffSpeech: g.wwRunoffSpeech === true, defenseStyle: g.wwDefenseStyle === "all" ? "all" : "solo", tieLimit: clamp(g.wwTieLimit, 1, 5, 2), tieAction: g.wwTieAction === "random" ? "random" : "none", voteReveal: g.wwVoteReveal !== false, voteStyle: ["simul", "handFree", "handOrder", "maxTournament"].includes(g.wwVoteStyle) ? g.wwVoteStyle : "simul", voteReason: g.wwVoteReason === true } });
+  // ---- 人数設定・タイマー設定のモード別保存 ----
+  // 人数（何人村・墓地・CPU人数）とタイマーは、ワンナイト人狼と人狼モードで別々に覚える。
+  // 保存データには modeSaved: { onw: スロット, ww: スロット } を持ち、今のモードのスロットは現在の値と常に一致させる。
+  // スロットが無いモードは「まだそのモードで保存していない」= 初回切替時に現在の値をコピーして始める。
+  const sanTimers = (t) => { t = t && typeof t === "object" ? t : {}; return { deal: clamp(t.deal, 0, 600, 5), night: clamp(t.night, 5, 600, 45), morning: clamp(t.morning, 5, 600, 10), settle: clamp(t.settle, 1, 60, 5), day: clamp(t.day, 5, 600, 120), vote: clamp(t.vote, 5, 600, 30) }; };   // 起こる順（役職配布 → 夜 → 朝 → 待機時間 → 昼 → 投票）
+  const sanSlot = (s, mode) => (!s || typeof s !== "object" ? null : { villageSize: mode === "ww" ? clamp(s.villageSize, 5, 15, 9) : clamp(s.villageSize, 3, 10, 4), graveCount: clamp(s.graveCount, 0, 10, 2), cpuCount: mode === "ww" ? clamp(s.cpuCount, 0, 14, 0) : clamp(s.cpuCount, 0, 10, 0), timers: sanTimers(s.timers) });
+  const cloneSlot = (s) => (s ? { villageSize: s.villageSize, graveCount: s.graveCount, cpuCount: s.cpuCount, timers: { ...s.timers } } : null);
+  const numsOf = (villageSize, graveCount, cpuCount, timers) => ({ villageSize, graveCount, cpuCount, timers: { ...timers } });
+
+  S.snapshot = (g) => {
+    const snapMode = g.gameMode === "ww" ? "ww" : "onw", prevMs = g.modeSaved && typeof g.modeSaved === "object" ? g.modeSaved : {};
+    const curNums = numsOf(g.villageSize, g.graveCount, g.cpuCount, g.timers);
+    return { roleCounts: { ...g.roleCounts }, villageSize: g.villageSize, graveCount: g.graveCount, seerGrave: g.seerGraveCount, fakeSeerGrave: g.fakeSeerGraveCount ?? g.seerGraveCount, madSeerGrave: g.madSeerGraveCount ?? g.seerGraveCount, mayorVote: g.mayorVoteCount ?? 2, madMayorVote: g.madMayorVoteCount ?? 2, drunk: g.drunkCount || 0, drunkp: g.drunkChance ?? 100, drunkps: [...(g.drunkChances || [])], lover: g.loverCount || 0, loverp: g.loverChance ?? 100, loverps: [...(g.loverChances || [])], cpuCount: g.cpuCount, timers: { ...g.timers }, fake: !!g.fakeWolfWhenNoWolf, turn: g.turnRelay === "metered" ? "metered" : "cf", reveal: g.revealTransforms !== false, revm: !!g.revealManualRoles, wlf: g.winLadderFx !== false, smkA: g.smokeHideAbility === true, smkV: g.smokeHideVote === true, cand: g.transformCandidates !== false, off: [...(g.transformOff || [])], cpuNames: [...(g.cpuNames || [])], asg: ONW.assign ? ONW.assign.pack(g) : undefined, mode: g.gameMode === "ww" ? "ww" : "onw", ww: { comm: g.wwComm !== false, selfBite: g.wwSelfBite === true, noBite: g.wwNoBite !== false, firstDivine: ["none", "normal", "random"].includes(g.wwFirstDivine) ? g.wwFirstDivine : "random", repeatGuard: g.wwRepeatGuard === true, runoff: g.wwRunoff !== false, runoffSpeech: g.wwRunoffSpeech === true, defenseStyle: g.wwDefenseStyle === "all" ? "all" : "solo", tieLimit: clamp(g.wwTieLimit, 1, 5, 2), tieAction: g.wwTieAction === "random" ? "random" : "none", voteReveal: g.wwVoteReveal !== false, voteStyle: ["simul", "handFree", "handOrder", "maxTournament"].includes(g.wwVoteStyle) ? g.wwVoteStyle : "simul", voteReason: g.wwVoteReason === true }, modeSaved: { onw: snapMode === "onw" ? curNums : cloneSlot(prevMs.onw), ww: snapMode === "ww" ? curNums : cloneSlot(prevMs.ww) } };
+  };
 
   /** 壊れた/古いデータでも安全な値に直す */
   S.sanitize = function (raw) {
@@ -180,13 +193,19 @@ const ROLES = [...ROLES_V153, "psychologist"];   // 現在(ONW154)。末尾に�
     if ("sam" in rc) rc.sam = 0;   // サムも内部専用役職（ホタルが変身した人だけがなる）: 同じく直接配役はしない
     if ("wraith" in rc) rc.wraith = 0;   // 死霊も内部専用役職（ネクロマンサーに死霊化された人だけがなる）: 同じく直接配役はしない
     const wwRaw = raw.ww && typeof raw.ww === "object" ? raw.ww : {}, mode = raw.mode === "ww" ? "ww" : "onw";
+    const timers = sanTimers(raw.timers);
+    const flatNums = { villageSize: mode === "ww" ? clamp(raw.villageSize, 5, 15, 9) : clamp(raw.villageSize ?? (Object.values(rc).reduce((a, b) => a + b, 0) - clamp(raw.graveCount, 0, 10, 2)), 3, 10, 4), graveCount: clamp(raw.graveCount, 0, 10, 2), cpuCount: mode === "ww" ? clamp(raw.cpuCount, 0, 14, 0) : clamp(raw.cpuCount, 0, 10, 0), timers };
+    const msRaw = raw.modeSaved && typeof raw.modeSaved === "object" ? raw.modeSaved : {};
+    let msOnw = sanSlot(msRaw.onw, "onw"), msWw = sanSlot(msRaw.ww, "ww");
+    if (mode === "ww") msWw = numsOf(flatNums.villageSize, flatNums.graveCount, flatNums.cpuCount, timers); else msOnw = numsOf(flatNums.villageSize, flatNums.graveCount, flatNums.cpuCount, timers);   // 今のモードの保存値は flat の値と一致させる
+    if (!msOnw) msOnw = sanSlot(flatNums, "onw");   // 移行: モード別保存が無い旧データは、共有されていた値をONW側が引き継ぐ（人狼モード側は初回切替時に現在の値をコピーして始める）
     return {
-      mode, ww: { comm: wwRaw.comm !== false, selfBite: wwRaw.selfBite === true, noBite: wwRaw.noBite !== false, firstDivine: ["none", "normal", "random"].includes(wwRaw.firstDivine) ? wwRaw.firstDivine : "random", repeatGuard: wwRaw.repeatGuard === true, runoff: wwRaw.runoff !== false, runoffSpeech: wwRaw.runoffSpeech === true, defenseStyle: wwRaw.defenseStyle === "all" ? "all" : "solo", tieLimit: clamp(wwRaw.tieLimit, 1, 5, 2), tieAction: wwRaw.tieAction === "random" ? "random" : "none", voteReveal: wwRaw.voteReveal !== false, voteStyle: ["simul", "handFree", "handOrder", "maxTournament"].includes(wwRaw.voteStyle) ? wwRaw.voteStyle : "simul", voteReason: wwRaw.voteReason === true },
-      roleCounts: rc, villageSize: mode === "ww" ? clamp(raw.villageSize, 5, 15, 9) : clamp(raw.villageSize ?? (Object.values(rc).reduce((a, b) => a + b, 0) - clamp(raw.graveCount, 0, 10, 2)), 3, 10, 4), graveCount: clamp(raw.graveCount, 0, 10, 2), seerGrave: clamp(raw.seerGrave, 0, 10, 2), fakeSeerGrave: clamp(raw.fakeSeerGrave ?? raw.seerGrave, 0, 10, 2), madSeerGrave: clamp(raw.madSeerGrave ?? raw.seerGrave, 0, 10, 2), mayorVote: clamp(raw.mayorVote, 2, 10, 2), madMayorVote: clamp(raw.madMayorVote, 2, 10, 2), drunk: clamp(raw.drunk, 0, 10, 0), drunkp: clamp(raw.drunkp, 0, 100, 100), drunkps: ONW.assign.sanitizeDup(raw.drunkps, "drunk"), lover: clamp(raw.lover, 0, 5, 0), loverp: clamp(raw.loverp, 0, 100, 100), loverps: ONW.assign.sanitizeDup(raw.loverps, "lover"), cpuCount: clamp(raw.cpuCount, 0, 10, 0), fake: raw.fake !== false, turn: raw.turn === "metered" ? "metered" : "cf", reveal: raw.reveal !== false, revm: raw.revm === true, smkA: raw.smkA === true, smkV: raw.smkV === true, cand: raw.cand !== false,
+      mode, modeSaved: { onw: msOnw, ww: msWw }, ww: { comm: wwRaw.comm !== false, selfBite: wwRaw.selfBite === true, noBite: wwRaw.noBite !== false, firstDivine: ["none", "normal", "random"].includes(wwRaw.firstDivine) ? wwRaw.firstDivine : "random", repeatGuard: wwRaw.repeatGuard === true, runoff: wwRaw.runoff !== false, runoffSpeech: wwRaw.runoffSpeech === true, defenseStyle: wwRaw.defenseStyle === "all" ? "all" : "solo", tieLimit: clamp(wwRaw.tieLimit, 1, 5, 2), tieAction: wwRaw.tieAction === "random" ? "random" : "none", voteReveal: wwRaw.voteReveal !== false, voteStyle: ["simul", "handFree", "handOrder", "maxTournament"].includes(wwRaw.voteStyle) ? wwRaw.voteStyle : "simul", voteReason: wwRaw.voteReason === true },
+      roleCounts: rc, villageSize: flatNums.villageSize, graveCount: flatNums.graveCount, seerGrave: clamp(raw.seerGrave, 0, 10, 2), fakeSeerGrave: clamp(raw.fakeSeerGrave ?? raw.seerGrave, 0, 10, 2), madSeerGrave: clamp(raw.madSeerGrave ?? raw.seerGrave, 0, 10, 2), mayorVote: clamp(raw.mayorVote, 2, 10, 2), madMayorVote: clamp(raw.madMayorVote, 2, 10, 2), drunk: clamp(raw.drunk, 0, 10, 0), drunkp: clamp(raw.drunkp, 0, 100, 100), drunkps: ONW.assign.sanitizeDup(raw.drunkps, "drunk"), lover: clamp(raw.lover, 0, 5, 0), loverp: clamp(raw.loverp, 0, 100, 100), loverps: ONW.assign.sanitizeDup(raw.loverps, "lover"), cpuCount: flatNums.cpuCount, fake: raw.fake !== false, turn: raw.turn === "metered" ? "metered" : "cf", reveal: raw.reveal !== false, revm: raw.revm === true, smkA: raw.smkA === true, smkV: raw.smkV === true, cand: raw.cand !== false,
       cpuNames: (Array.isArray(raw.cpuNames) ? raw.cpuNames : []).slice(0, 10).map((n) => (typeof n === "string" ? n.trim().slice(0, 12) : "")),
       off: (Array.isArray(raw.off) ? raw.off : []).filter((k) => typeof k === "string" && Object.keys(ONW.TRANSFORM_GROUPS).some((b) => (ONW.TRANSFORM_GROUPS[b] || []).some((t) => k === `${b}:${t}`))),
       asg: ONW.assign.sanitize(raw.asg, (k) => ROLES.includes(k)),   // アサイン設定（古いルール・ルールコードには無いので、無ければOFF）
-      timers: { deal: clamp(t.deal, 0, 600, 5), night: clamp(t.night, 5, 600, 45), morning: clamp(t.morning, 5, 600, 10), settle: clamp(t.settle, 1, 60, 5), day: clamp(t.day, 5, 600, 120), vote: clamp(t.vote, 5, 600, 30) },   // 起こる順（役職配布 → 夜 → 朝 → 待機時間 → 昼 → 投票）
+      timers,   // 起こる順（役職配布 → 夜 → 朝 → 待機時間 → 昼 → 投票）
     };
   };
 
@@ -196,6 +215,27 @@ const ROLES = [...ROLES_V153, "psychologist"];   // 現在(ONW154)。末尾に�
     { const a = x.asg || ONW.assign.defaults(); g.assignOn = a.on === true; g.assignRange = JSON.parse(JSON.stringify(a.range)); g.assignChance = JSON.parse(JSON.stringify(a.chance)); }   // アサイン設定（sanitize の形: { on, range, chance }）
     g.gameMode = x.mode === "ww" ? "ww" : "onw";   // ゲームモードと人狼モードの設定（sanitize の形: mode / ww{...}）
     { const w = x.ww || {}; g.wwComm = w.comm !== false; g.wwSelfBite = w.selfBite === true; g.wwNoBite = w.noBite !== false; g.wwFirstDivine = ["none", "normal", "random"].includes(w.firstDivine) ? w.firstDivine : "random"; g.wwRepeatGuard = w.repeatGuard === true; g.wwRunoff = w.runoff !== false; g.wwRunoffSpeech = w.runoffSpeech === true; g.wwDefenseStyle = w.defenseStyle === "all" ? "all" : "solo"; g.wwTieLimit = clamp(w.tieLimit, 1, 5, 2); g.wwTieAction = w.tieAction === "random" ? "random" : "none"; g.wwVoteReveal = w.voteReveal !== false; g.wwVoteStyle = ["simul", "handFree", "handOrder", "maxTournament"].includes(w.voteStyle) ? w.voteStyle : "simul"; g.wwVoteReason = w.voteReason === true; }
+    { const ms = x.modeSaved && typeof x.modeSaved === "object" ? x.modeSaved : {};   // モード別の人数・タイマー保存。読み込む側に無いモード分は、今の端末に残っている保存値を消さない（ルールコード読み込み時など）
+      g.modeSaved = { onw: ms.onw ? cloneSlot(ms.onw) : numsOf(x.villageSize, x.graveCount, x.cpuCount, x.timers), ww: ms.ww ? cloneSlot(ms.ww) : (g.modeSaved && g.modeSaved.ww ? cloneSlot(g.modeSaved.ww) : null) }; }
+  };
+
+  /** モードを切り替える前に、今のモードの人数設定・タイマー設定をそのモードの保存スロットへしまっておく */
+  S.stashMode = function (g) {
+    if (!g.modeSaved || typeof g.modeSaved !== "object") g.modeSaved = { onw: null, ww: null };
+    g.modeSaved[g.gameMode === "ww" ? "ww" : "onw"] = numsOf(g.villageSize, g.graveCount, g.cpuCount, g.timers);
+  };
+  /** g.gameMode のモードで最後に使った人数設定・タイマー設定を復元する。そのモードの保存がまだ無い場合は、現在の値をコピーして始める（人数がそのモードの範囲外なら既定値に寄せる） */
+  S.restoreMode = function (g) {
+    const mode = g.gameMode === "ww" ? "ww" : "onw";
+    if (!g.modeSaved || typeof g.modeSaved !== "object") g.modeSaved = { onw: null, ww: null };
+    let s = g.modeSaved[mode];
+    if (!s) {
+      s = numsOf(g.villageSize, g.graveCount, g.cpuCount, g.timers);
+      if (mode === "ww" && (s.villageSize < 5 || s.villageSize > 15)) s.villageSize = 9;
+      if (mode === "onw" && (s.villageSize < 3 || s.villageSize > 10)) s.villageSize = 4;
+      g.modeSaved[mode] = s;
+    }
+    g.villageSize = s.villageSize; g.graveCount = s.graveCount; g.cpuCount = s.cpuCount; g.timers = { ...s.timers };
   };
 
   // ---- ルールコード（共有用の文字列）----

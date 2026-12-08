@@ -622,7 +622,7 @@ window.ONW = window.ONW || {};
         ${isHost ? `<button class="btn" onclick="ONW.net.cycleWw('wwVoteStyle')">${{ simul: "一斉投票", handFree: "挙手制自由投票", handOrder: "挙手制順番投票", maxTournament: "最大トーナメントルール" }[game.wwVoteStyle] || "一斉投票"}</button>` : `<span>${{ simul: "一斉投票", handFree: "挙手制自由投票", handOrder: "挙手制順番投票", maxTournament: "最大トーナメントルール" }[game.wwVoteStyle] || "一斉投票"}</span>`}
       </div>
       <p class="night-step__hint">挙手制は、挙手した順（自由）またはランダムな起点から番号順（順番）に、1人ずつ投票します。最大トーナメントルールは、番号順に1人ずつ、投票前に質疑応答をしてから投票します。</p>` : "";
-    // ゲームモードの切替（ルール設定の一番下に置く）
+    // ゲームモードの切替（モード設定セクションの中身。設定メニューの並びではルール設定の直下に置く）
     const modeBlock = `
       <h3 class="set-sub">ゲームモード</h3>
       <div class="field-row"><label>ゲームモード</label>
@@ -652,8 +652,10 @@ window.ONW = window.ONW || {};
         <button class="btn" onclick="ONW.net.importCode()">読み込む</button>
       </div>
       ${game.codeMsg ? `<p class="night-step__hint">${esc(game.codeMsg)}</p>` : ""}` : "";
-    // 設定は「人数 / 役職 / タイマー / システム / ルール」に分け、見出しを押すと開く（役職設定の中の 配役設定 / 詳細設定 / アサイン設定 は、上に重なるメニューで開く）
-    const page = game.setPage === "secMode" || (game.setPage === "secRoles" && game.gameMode === "ww") ? null : (game.setPage || null), sub = game.roleSetPage || null, PT = { secPeople: "人数設定", secRoles: "役職設定", secTimer: "タイマー設定", secSys: "システム設定", secRule: "ルール設定" };
+    // 設定は「人数 / 役職 / タイマー / システム / ルール / モード」に分け、見出しを押すと開く（役職設定の中の 配役設定 / 詳細設定 / アサイン設定 は、上に重なるメニューで開く）
+    const page = game.setPage || null, sub = game.roleSetPage || null, PT = { secPeople: "人数設定", secRoles: "役職設定", secTimer: "タイマー設定", secSys: "システム設定", secRule: "ルール設定", secMode: "モード設定" };
+    // 人狼モードの配役一覧（役職設定セクションで出す。配役は人数で決まる）
+    const wwDeckList = game.gameMode === "ww" && ONW.wwDeckFor ? (() => { const d = ONW.wwDeckFor(game.villageSize) || []; return ["werewolf", "madman", "seer", "medium", "knight", "villager"].map((r) => ({ name: ONW.wwRoleName(r), n: d.filter((x) => x === r).length })).filter((x) => x.n > 0); })() : [];
     const pageTitle = PT[page] || "";
     const sec = (key, title, summary, inner) => {
       if (!page) return `<button class="set-tab" onclick="ONW.ui.setPage('${key}')"><span>${title}</span><span class="rg-count">${summary}</span><span class="set-tab__go">›</span></button>`;
@@ -666,15 +668,16 @@ window.ONW = window.ONW || {};
         ${page ? "" : `<p class="night-step__hint">${isHost ? "変更したルールは自動で保存され、次回のルーム作成時に復元されます。" : "ホストが設定を変更できます。"}</p>`}
         ${sec("secPeople", "人数設定", game.gameMode === "ww" ? `${game.villageSize}人村 / CPU${game.cpuCount}人` : `${game.villageSize}人村 / 墓地${game.graveCount}枚 / CPU${game.cpuCount}人`, game.gameMode === "ww" ? `
           ${row("何人村", game.villageSize, "ONW.net.changeSetting('villageSize',-1)", "ONW.net.changeSetting('villageSize',1)")}
-          <p class="night-step__hint">人狼モードは5〜15人です。参加者（CPUも含む）が${game.villageSize}人まで入れます。定員を超えて入った人は観戦側になります。</p>
-          <h3 class="set-sub">配役（${game.villageSize}人）</h3>
-          <p class="night-step__hint">${ONW.wwDeckFor ? ["werewolf", "madman", "seer", "medium", "knight", "villager"].map((r) => { const d = ONW.wwDeckFor(game.villageSize) || [], n = d.filter((x) => x === r).length; return n ? `${ONW.wwRoleName(r)}${n}` : null; }).filter(Boolean).join("・") : ""}</p>
+          <p class="night-step__hint">人狼モードは5〜15人です。参加者（CPUも含む）が${game.villageSize}人まで入れます。定員を超えて入った人は観戦側になります。配役は「役職設定」で確認できます。</p>
           ${row("CPU人数", game.cpuCount, "ONW.net.changeSetting('cpuCount',-1)", "ONW.net.changeSetting('cpuCount',1)")}` : `
           ${row("何人村", game.villageSize, "ONW.net.changeSetting('villageSize',-1)", "ONW.net.changeSetting('villageSize',1)")}
           <p class="night-step__hint">参加者（CPUも含む）が${game.villageSize}人まで入れます。定員を超えて入った人は観戦側になります。</p>
           ${row("墓地の枚数", game.graveCount, "ONW.net.changeSetting('graveCount',-1)", "ONW.net.changeSetting('graveCount',1)")}
           ${row("CPU人数", game.cpuCount, "ONW.net.changeSetting('cpuCount',-1)", "ONW.net.changeSetting('cpuCount',1)")}`)}
-        ${game.gameMode === "ww" ? "" : sec("secRoles", "役職設定", game.assignOn ? `アサインON ${have}→${need}枚` : `${have}/${need}枚`, `
+        ${sec("secRoles", "役職設定", game.gameMode === "ww" ? `${game.villageSize}人村の配役` : (game.assignOn ? `アサインON ${have}→${need}枚` : `${have}/${need}枚`), game.gameMode === "ww" ? `
+          <h3 class="set-sub">配役（${game.villageSize}人）</h3>
+          ${wwDeckList.map((x) => `<div class="result-role"><span>${x.name}</span><span>${x.n}人</span></div>`).join("")}
+          <p class="night-step__hint">人狼モードの配役は人数で決まります。人数は「人数設定」で変えられます。</p>` : `
           <p class="night-step__hint">押すと、画面の上に重なってメニューが出ます。</p>
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('deck')"><span>配役設定</span><span class="rg-count">${have}/${need}枚</span><span class="set-tab__go">›</span></button>
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('detail')"><span>詳細設定</span><span class="rg-count">役職ごとの設定</span><span class="set-tab__go">›</span></button>
@@ -721,7 +724,8 @@ window.ONW = window.ONW || {};
             <button class="btn" onclick="ONW.debug.toggle()">${game.debugOn ? "ON" : "OFF"}</button>
           </div>
           <p class="night-step__hint">ON: ホストが役職の固定・CPUの能力先・投票先の指定などを行えます。ONの間は参加者全員の画面に「デバッグモード中」と表示されます。</p>` : ""}`)}
-        ${sec("secRule", "ルール設定", game.gameMode === "ww" ? "人狼モードのルール" : "マイルール・コード", `${wwRules}${presetUi}${modeBlock}`)}
+        ${sec("secRule", "ルール設定", game.gameMode === "ww" ? "人狼モードのルール" : "マイルール・コード", `${wwRules}${presetUi}`)}
+        ${sec("secMode", "モード設定", game.gameMode === "ww" ? "人狼モード" : "ワンナイト人狼", modeBlock)}
       </div>
       </div>`;
   }
