@@ -2630,7 +2630,7 @@ window.ONW = window.ONW || {};
   document.addEventListener("focusout", (e) => {
     if (!kbChatInput || e.target !== kbChatInput) return;
     kbChatInput = null;
-    setTimeout(() => { if (!kbChatInput) restoreAppH(); }, 150);   // 送信ボタン→再フォーカスのような一瞬の外れでは戻さない
+    setTimeout(() => { if (!kbChatInput) { restoreAppH(); if (document.body.classList.contains("menu-fit")) { ONW.ui.fitMenu(); if (ONW.game && ONW.game.phase === ONW.PHASE.LOBBY) ONW.ui.fitLobbyScroll(); } } }, 150);   // 送信ボタン→再フォーカスのような一瞬の外れでは戻さない。高さを戻したらロビーの大きさも測り直す（キーボードで圧縮された間に fitMenu が縮めた --mk が残り、チャットを閉じたあともボタンが小さいままになるため。作者報告 2026-12-08）
   });
   let chatDraft = "";   // 大きいチャットの下書き: 閉じても消えず、開き直すと途中から書ける（作者要望 2026-11-26）
   ui.closeChat = function () { const bi = document.getElementById("chat-in-big"); if (bi) chatDraft = bi.value; const w = document.getElementById("chat-overlay"); if (w) w.remove(); ui.lockPage(false); refreshChatPill(); };

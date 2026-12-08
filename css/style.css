@@ -1038,7 +1038,8 @@ body.chat-mode .tb-badge { font-size: 9px; top: -7px; right: -8px; }
 @keyframes ex-stamp { from { opacity: 0; transform: scale(2.4) rotate(-6deg); } to { opacity: 1; transform: none; } }
 
 /* ---- 変化公開: 古びた紙 ---- */
-.tfp-wrap { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; cursor: pointer; }
+/* 紙の演出（変化公開・新聞・暴露・麻婆・冷奴・勝負師・探偵の亡霊）は全画面チャット(900)より下に置く: チャット入力中に紙が上がってきてチャットが見えなくなるのを防ぐ（作者報告 2026-12-08）。内容は盤面の欄と情報確認で見返せる */
+.tfp-wrap { position: fixed; inset: 0; z-index: 850; display: flex; align-items: center; justify-content: center; padding: 20px; cursor: pointer; }
 .tfp-dim { position: absolute; inset: 0; background: rgba(5, 6, 12, .8); transition: opacity .9s ease; animation: tfp-dim-in .2s ease both; }
 @keyframes tfp-dim-in { from { opacity: 0; } to { opacity: 1; } }
 .tfp-paper {
@@ -1061,7 +1062,7 @@ body.chat-mode .tb-badge { font-size: 9px; top: -7px; right: -8px; }
 .tfp-hint { margin-top: calc(var(--tfp-fs, 26px) * .5); font-family: var(--font-body); font-size: 11px; color: rgba(60, 34, 12, .55); }
 
 /* ---- 勝負師: 結果発表の紙（全員がめくれたあと・勝利陣営が出る前に、予想した勝負師の分だけ横に並ぶ。文字は全紙同時に1文字ずつ出る） ---- */
-.wgr-wrap { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; }
+.wgr-wrap { position: fixed; inset: 0; z-index: 850; display: flex; align-items: center; justify-content: center; }
 .wgr-wrap.wgr-out { opacity: 0; transition: opacity .6s ease; }
 .wgr-dim { position: absolute; inset: 0; background: rgba(10, 8, 20, .45); animation: tfp-dim-in .2s ease both; }
 .wgr-papers { position: relative; display: flex; gap: 14px; align-items: stretch; justify-content: center; flex-wrap: wrap; max-width: min(96vw, 920px); padding: 12px; }
@@ -1082,7 +1083,7 @@ body.chat-mode .tb-badge { font-size: 9px; top: -7px; right: -8px; }
 @keyframes res-appear { from { opacity: 0; } to { opacity: 1; } }
 
 /* ---- 新聞配達員: 新聞紙の紙（変化公開のあとに出る） ---- */
-.nwp-wrap { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; cursor: default; }
+.nwp-wrap { position: fixed; inset: 0; z-index: 850; display: flex; align-items: center; justify-content: center; padding: 20px; cursor: default; }
 .nwp-dim { position: absolute; inset: 0; background: rgba(5, 6, 12, .8); transition: opacity .9s ease; animation: tfp-dim-in .2s ease both; }
 .nwp-paper {
   position: relative; width: min(88vw, 430px); padding: calc(var(--nwp-fs, 24px) * .92) 24px calc(var(--nwp-fs, 24px) * 1.08); text-align: center; color: #1b1a17;
@@ -2082,7 +2083,7 @@ body:has(.gx-blow) { overflow-x: hidden; }   /* 画面の外へ飛ぶあいだ�
 .rb-orb.rb-red { background: radial-gradient(circle, #ffe3df 0%, #ff5a4a 45%, rgba(220,30,20,0) 75%); box-shadow: 0 0 18px 8px rgba(255,60,50,.95); }
 
 /* ---- 麻婆の人狼: 麻婆豆腐の完成演出（変化公開 → 新聞 → 麻婆豆腐 → 昼タイマー開始） ---- */
-.mpo-wrap { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; cursor: default; animation: mpo-out .4s ease 3.4s forwards; }
+.mpo-wrap { position: fixed; inset: 0; z-index: 850; display: flex; align-items: center; justify-content: center; padding: 20px; cursor: default; animation: mpo-out .4s ease 3.4s forwards; }
 .mpo-wrap--late { pointer-events: none; }
 .mpo-dim { position: absolute; inset: 0; background: radial-gradient(circle at 50% 46%, rgba(120, 28, 10, .78), rgba(18, 6, 4, .9) 70%); animation: tfp-dim-in .2s ease both; }
 .mpo-wrap--late .mpo-dim { background: rgba(18, 6, 4, .55); }
@@ -2111,7 +2112,7 @@ body:has(.gx-blow) { overflow-x: hidden; }   /* 画面の外へ飛ぶあいだ�
 @keyframes mpo-title { 0%, 56% { opacity: 0; transform: scale(.4); } 66% { opacity: 1; transform: scale(1.18); } 74%, 100% { opacity: 1; transform: scale(1); } }
 @keyframes mpo-out { to { opacity: 0; } }
 /* 葱の人狼: 冷奴の完成演出（麻婆豆腐の .mpo-* と対。図形は stage.js の HYK_NEGI_SVG / HYK_DISH_SVG） */
-.hyk-wrap { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; cursor: default; animation: hyk-out .4s ease 3.4s forwards; }
+.hyk-wrap { position: fixed; inset: 0; z-index: 850; display: flex; align-items: center; justify-content: center; padding: 20px; cursor: default; animation: hyk-out .4s ease 3.4s forwards; }
 .hyk-wrap--late { pointer-events: none; }
 .hyk-dim { position: absolute; inset: 0; background: radial-gradient(circle at 50% 46%, rgba(24, 68, 54, .78), rgba(4, 16, 14, .9) 70%); animation: tfp-dim-in .2s ease both; }
 .hyk-wrap--late .hyk-dim { background: rgba(4, 16, 14, .55); }
@@ -2151,7 +2152,7 @@ body:has(.gx-blow) { overflow-x: hidden; }   /* 画面の外へ飛ぶあいだ�
 @keyframes obs-line-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* ---- 暴露狂人: 昼の始まりに出る「暴露通知」の紙（誰かは出さず、最終役職だけ）。順番: 変化公開 → 新聞 → 暴露 → 麻婆豆腐 ---- */
-.exp-wrap { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; cursor: default; animation: exp-out .35s ease var(--exp-total, 3s) forwards; }
+.exp-wrap { position: fixed; inset: 0; z-index: 850; display: flex; align-items: center; justify-content: center; padding: 20px; cursor: default; animation: exp-out .35s ease var(--exp-total, 3s) forwards; }
 .exp-wrap--late { pointer-events: none; }
 .exp-dim { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, rgba(70, 20, 90, .72), rgba(8, 4, 14, .9) 72%); animation: tfp-dim-in .2s ease both; }
 .exp-paper {
@@ -2578,7 +2579,7 @@ body.chat-mode .chat-log:not(.result-chat) { min-height: 110px; }
 .dg-ask__ok:disabled { opacity: .5; }
 
 /* 探偵の亡霊: 結果発表の血文字の紙（全員がめくれたあと・吹っ飛ぶ前。ダイイングメッセージ風。js/roles/neutral/detective_ghost.js の runPapers） */
-.dgp-wrap { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; }
+.dgp-wrap { position: fixed; inset: 0; z-index: 850; display: flex; align-items: center; justify-content: center; }
 .dgp-wrap.dgp-out { opacity: 0; transition: opacity .6s ease; }
 .dgp-dim { position: absolute; inset: 0; background: rgba(12, 4, 6, .55); animation: tfp-dim-in .2s ease both; }
 .dgp-papers { position: relative; display: flex; gap: 14px; align-items: stretch; justify-content: center; flex-wrap: wrap; max-width: min(96vw, 920px); padding: 12px; }
