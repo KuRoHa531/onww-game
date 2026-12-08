@@ -110,49 +110,116 @@ window.ONW = window.ONW || {};
   }
 
   png.render = function (res) { return png.renderLines(png.buildLines(res)); };
-  png.renderLines = function (lines, title) {
-    const W0 = 720, PAD = 28, LH = 32, SC = 2, W_MAX = 2400;   // W0: 基本の幅 / 1人ぶんの行が長いときは、画像の横幅を広げて1行に収める(上限 W_MAX)
-    const fontFor = (s, big) => `${s.b || big ? "700 " : ""}${big ? 28 : 20}px ${FONT}`;
+  /**
+   * 行リスト → PNG用Canvasの配列（なるべく高解像度で1枚にまとめ、収まらない場合は複数枚に分割する）。
+   * 以前は全行を1枚の巨大なCanvasに描いていたため、長いチャットではブラウザのCanvas上限
+   * （モバイルSafariは面積 約1677万px・一辺にも上限がある）を超えて、下の方が切れたり、
+   * 全体が縮小されて文字がぼやけたりしていた。
+   * 現在の方式: まず通常メトリクス・SC=3 で1枚に収まるか試し、収まらなければ行間を詰めた
+   * コンパクトな行組み＋スケールを段階的に落として「1枚モード」を試す（下限SC=2.0）。
+   * それでも収まらない非常に長い場合だけ、通常メトリクス・SC=3 のページ分割に落とす（1行も落とさない）。
+   */
+  png.renderLines = function (lines) {
+    const W0 = 720, PAD = 28, W_MAX = 2400;   // W0: 基本の幅 / 1人ぶんの行が長いときは、画像の横幅を広げて1行に収める(上限 W_MAX)
+    const SC0 = 3, MAX_DIM = 8000, MAX_AREA = 15000000;   // SC0: 描画スケール（従来の2倍→3倍で文字をくっきり） / MAX_DIM・MAX_AREA: 物理pxの安全上限
     const probe = document.createElement("canvas").getContext("2d");
-    const rows = [];                                  // 描画する行: { segs, center, big } / { sep }
-    // 1人ぶんの役職履歴・墓地の行（fit）が1行に収まるよう、いちばん長い行に合わせて画像の横幅を決める（文字の大きさは変えない）
-    let W = W0;
-    lines.forEach((ln) => {
-      if (!ln.fit) return;
-      let tw = 0; ln.segs.forEach((sg) => { probe.font = fontFor(sg, ln.big); tw += probe.measureText(sg.t).width; });
-      W = Math.max(W, Math.min(W_MAX, Math.ceil(tw + PAD * 2 + 4)));
-    });
-    lines.forEach((ln) => {
-      if (ln.sep) return rows.push({ sep: true, h: 18 });
-      if (ln.gsep) return rows.push({ gsep: true, h: 12 });   // 役職ごとの薄い区切り
-      wrap(probe, ln.segs, W - PAD * 2, (s) => fontFor(s, ln.big)).forEach((segs) => rows.push({ segs, center: ln.center, big: ln.big, h: ln.big ? 44 : LH }));
-    });
-    const H = PAD + rows.reduce((a, r) => a + r.h, 0) + 56;
-    const cv = document.createElement("canvas");
-    cv.width = W * SC; cv.height = H * SC;
-    const ctx = cv.getContext("2d");
-    ctx.scale(SC, SC);
-    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
-    ctx.textBaseline = "middle";
-    let y = PAD;
-    rows.forEach((r) => {
-      if (r.gsep) { ctx.globalAlpha = 0.45; ctx.fillStyle = C.sep; ctx.fillRect(PAD, y + r.h / 2, W - PAD * 2, 1); ctx.globalAlpha = 1; y += r.h; return; }
-      if (r.sep) { ctx.fillStyle = C.sep; ctx.fillRect(PAD, y + r.h / 2, W - PAD * 2, 1); y += r.h; return; }
-      let total = 0;
-      r.segs.forEach((s) => { ctx.font = fontFor(s, r.big); total += ctx.measureText(s.t).width; });
-      let x = r.center ? (W - total) / 2 : PAD;
-      r.segs.forEach((s) => { ctx.font = fontFor(s, r.big); ctx.fillStyle = s.c; ctx.fillText(s.t, x, y + r.h / 2); x += ctx.measureText(s.t).width; });
-      y += r.h;
-    });
-    ctx.font = `14px ${FONT}`; ctx.fillStyle = C.dim; ctx.textAlign = "right";
-    ctx.fillText(`ワンナイト人狼 ${new Date().toLocaleString("ja-JP")}`, W - PAD, H - 26);
-    return cv;
+    // メトリクス m を適用して行組みする: { W, rows, fontFor, totalH }
+    const layout = (m) => {
+      const fontFor = (s, big) => `${s.b || big ? "700 " : ""}${big ? m.big : m.font}px ${FONT}`;
+      // 1人ぶんの役職履歴・墓地の行（fit）が1行に収まるよう、いちばん長い行に合わせて画像の横幅を決める（文字の大きさは変えない）
+      let W = W0;
+      lines.forEach((ln) => {
+        if (!ln.fit) return;
+        let tw = 0; ln.segs.forEach((sg) => { probe.font = fontFor(sg, ln.big); tw += probe.measureText(sg.t).width; });
+        W = Math.max(W, Math.min(W_MAX, Math.ceil(tw + PAD * 2 + 4)));
+      });
+      const rows = [];                                  // 描画する行: { segs, center, big } / { sep }
+      lines.forEach((ln) => {
+        if (ln.sep) return rows.push({ sep: true, h: m.sep });
+        if (ln.gsep) return rows.push({ gsep: true, h: m.gsep });   // 役職ごとの薄い区切り
+        wrap(probe, ln.segs, W - PAD * 2, (s) => fontFor(s, ln.big)).forEach((segs) => rows.push({ segs, center: ln.center, big: ln.big, h: ln.big ? m.bigH : m.lh }));
+      });
+      return { W, rows, fontFor, totalH: rows.reduce((a, r) => a + r.h, 0) };
+    };
+    // ページ分割: 1枚の物理サイズ（縦・面積）が上限に収まるぶんだけ行を詰める
+    const paginate = (lay, SC) => {
+      const budget = Math.max(600, Math.floor(Math.min(MAX_DIM / SC, MAX_AREA / (lay.W * SC * SC))) - PAD - 56);
+      const pages = [[]];
+      let used = 0;
+      lay.rows.forEach((r) => {
+        if (used + r.h > budget && pages[pages.length - 1].length) { pages.push([]); used = 0; }
+        if (!pages[pages.length - 1].length && pages.length > 1 && (r.sep || r.gsep)) return;   // ページ先頭に区切り行だけが来ないようにする
+        pages[pages.length - 1].push(r); used += r.h;
+      });
+      pages.forEach((pg) => { while (pg.length && (pg[pg.length - 1].sep || pg[pg.length - 1].gsep)) pg.pop(); });   // ページ末尾の区切り行も出さない
+      return pages.filter((pg) => pg.length);
+    };
+    const stamp = new Date().toLocaleString("ja-JP");
+    const draw = (lay, SC, pg, idx, total) => {
+      const W = lay.W, fontFor = lay.fontFor;
+      const H = PAD + pg.reduce((a, r) => a + r.h, 0) + 56;
+      const cv = document.createElement("canvas");
+      cv.width = Math.round(W * SC); cv.height = Math.round(H * SC);
+      const ctx = cv.getContext("2d");
+      ctx.scale(SC, SC);
+      ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+      ctx.textBaseline = "middle";
+      let y = PAD;
+      pg.forEach((r) => {
+        if (r.gsep) { ctx.globalAlpha = 0.45; ctx.fillStyle = C.sep; ctx.fillRect(PAD, y + r.h / 2, W - PAD * 2, 1); ctx.globalAlpha = 1; y += r.h; return; }
+        if (r.sep) { ctx.fillStyle = C.sep; ctx.fillRect(PAD, y + r.h / 2, W - PAD * 2, 1); y += r.h; return; }
+        let totalW = 0;
+        r.segs.forEach((s) => { ctx.font = fontFor(s, r.big); totalW += ctx.measureText(s.t).width; });
+        let x = r.center ? (W - totalW) / 2 : PAD;
+        r.segs.forEach((s) => { ctx.font = fontFor(s, r.big); ctx.fillStyle = s.c; ctx.fillText(s.t, x, y + r.h / 2); x += ctx.measureText(s.t).width; });
+        y += r.h;
+      });
+      ctx.font = `14px ${FONT}`; ctx.fillStyle = C.dim; ctx.textAlign = "right";
+      ctx.fillText(`ワンナイト人狼 ${stamp}${total > 1 ? ` (${idx + 1}/${total})` : ""}`, W - PAD, H - 26);
+      return cv;
+    };
+    // 1) 通常メトリクス・SC=3 で1枚に収まるならそのまま（従来どおり）
+    const layN = layout({ font: 20, big: 28, lh: 32, bigH: 44, sep: 18, gsep: 12 });
+    const scN = Math.min(SC0, MAX_DIM / layN.W);   // 横幅が広い画像では、一辺の上限に収まるようスケールを落とす
+    const pagesN = paginate(layN, scN);
+    if (pagesN.length <= 1) return [draw(layN, scN, pagesN[0] || [], 0, 1)];
+    // 2) 1枚モード: コンパクトな行組みで、全体が上限に収まる最大のスケール（2.8→2.0）を探して1枚にまとめる
+    const layC = layout({ font: 18, big: 25, lh: 28, bigH: 38, sep: 16, gsep: 10 });
+    const rowsC = layC.rows.slice();
+    while (rowsC.length && (rowsC[rowsC.length - 1].sep || rowsC[rowsC.length - 1].gsep)) rowsC.pop();   // 末尾の区切り行は出さない
+    const totalC = rowsC.reduce((a, r) => a + r.h, 0);
+    for (const cand of [2.8, 2.6, 2.4, 2.2, 2.0]) {
+      const SC = Math.min(cand, MAX_DIM / layC.W);
+      const pw = layC.W * SC, ph = (PAD + totalC + 56) * SC;
+      if (pw <= MAX_DIM && ph <= MAX_DIM && pw * ph <= MAX_AREA) return [draw(layC, SC, rowsC, 0, 1)];
+    }
+    // 3) それでも収まらない非常に長い場合: 通常メトリクス・SC=3 のページ分割（欠けなし）
+    return pagesN.map((pg, i) => draw(layN, scN, pg, i, pagesN.length));
   };
 
-  /** canvas をPNGファイルとして保存する（prefix: onw-result / onw-info / onw-chat） */
-  png.download = function (cv, prefix) {
+  /** 保存時の小さなお知らせ（分割保存の枚数など）。png.js 単体で完結させる */
+  png.note = function (text) {
+    try {
+      const el = document.createElement("div");
+      el.textContent = text;
+      el.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20000;background:rgba(10,10,18,.92);color:#e7e4f0;border:1px solid #3f6b49;border-radius:10px;padding:10px 16px;font-size:14px;max-width:88vw;text-align:center;pointer-events:none";
+      document.body.appendChild(el);
+      setTimeout(() => { try { el.remove(); } catch (e) {} }, 4000);
+    } catch (e) {}
+  };
+
+  /** canvas（またはその配列）をPNGファイルとして保存する（prefix: onw-result / onw-info / onw-chat）。複数枚は連番ファイル名で順に保存する */
+  png.download = function (cvs, prefix) {
+    const list = Array.isArray(cvs) ? cvs : [cvs];
     const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
-    const name = `${prefix}-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.png`;
+    const base = `${prefix}-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}`;
+    if (list.length > 1) png.note(`画像を ${list.length} 枚に分けて保存します`);
+    list.forEach((cv, i) => {
+      const save = () => png.downloadOne(cv, list.length > 1 ? `${base}-${i + 1}.png` : `${base}.png`);
+      if (i) setTimeout(save, i * 450); else save();   // 複数のダウンロードがブラウザに弾かれにくいよう、少しずつずらす
+    });
+  };
+  png.downloadOne = function (cv, name) {
     cv.toBlob((blob) => {
       if (!blob) {
         const a = document.createElement("a");

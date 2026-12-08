@@ -59,14 +59,15 @@ window.ONW = window.ONW || {};
 
     if (game.gameMode === "ww" && game.inGame && ONW.wwUi && (game.wwView || game.wwState)) {   // 人狼モード: 専用画面（js/ww/ui_werewolf.js）。ONWの盤面・COドックは使わない
       const draftEl = document.getElementById("chat-in");
-      const draft = draftEl ? draftEl.value : null, hadFocus = !!draftEl && document.activeElement === draftEl;
+      const hadFocus = !!draftEl && document.activeElement === draftEl;
+      if (draftEl) chatDraft = draftEl.value;   // 下書きは大きいチャットと共有の1つ（人狼モードも同じ置き場）
       const htmlW = ONW.wwUi.html(game);
       if (ui._lastHtml !== htmlW) $app().innerHTML = htmlW;
       ui._lastHtml = htmlW; ui._lastPhase = game.phase;
       document.body.classList.toggle("chat-mode", true);
       document.body.classList.toggle("menu-fit", false);
       document.body.classList.toggle("deal-fit", false);
-      if (draft !== null) { const ni = document.getElementById("chat-in"); if (ni) { ni.value = draft; if (hadFocus) ni.focus({ preventScroll: true }); } }
+      { const ni = document.getElementById("chat-in"); if (ni) { if (ni.value !== chatDraft) ni.value = chatDraft; if (hadFocus) ni.focus({ preventScroll: true }); } }
       ui.updateTimer();
       ui.updateSkip(game);
       ui.updateChat();
@@ -115,12 +116,17 @@ window.ONW = window.ONW || {};
     // ロビーチャットの入力途中は、再描画で消えないように下書きとフォーカスを保つ
     const lcIn = game.phase === ONW.PHASE.LOBBY ? document.getElementById("lobby-chat-in") : null;
     const lcDraft = lcIn ? lcIn.value : null, lcFocus = !!lcIn && document.activeElement === lcIn;
+    // 通常チャット欄(#chat-in)も同じく、作り直しの前に下書き（共有の置き場）とフォーカスを拾う
+    const ciIn = document.getElementById("chat-in");
+    const ciFocus = !!ciIn && document.activeElement === ciIn;
+    if (ciIn) chatDraft = ciIn.value;
     // 通常チャット欄は作り直される前に、遡り読みの状態（張り付きか・スクロール位置）を引き継ぐ（新着のたびの再描画で最新へ戻されないように）
     const oldChatLog = !sameResult ? document.getElementById("chat-log") : null;
     if (oldChatLog) chatLogView = { stick: oldChatLog._stickBottom !== undefined ? oldChatLog._stickBottom : chatNearBottom(oldChatLog), top: oldChatLog.scrollTop, count: oldChatLog._count || 0, countInit: !!oldChatLog._countInit, unseen: oldChatLog._unseen || 0 };
     if (!sameResult) $app().innerHTML = html;
     ui._lastHtml = html;
     if (lcDraft !== null) { const ni = document.getElementById("lobby-chat-in"); if (ni) { ni.value = lcDraft; if (lcFocus) ni.focus(); } }
+    { const ni = document.getElementById("chat-in"); if (ni && ni.value !== chatDraft) ni.value = chatDraft; if (ni && ciFocus) ni.focus({ preventScroll: true }); }   // フェーズ移動で入力欄が新しく出たときも、共有の下書きを引き継ぐ
     if (game.phase === ONW.PHASE.LOBBY) { ui.syncLobbyChatOverlay(); ui.syncInviteOverlay(); ui.updateLobbyChat(); ui.updateLobbyTyping(); ui.fitLobbyScroll(); }
     else { ui.closeLobbyChatOverlay(); ui.closeInviteOverlay(); }
     if (keepY && !sameResult) window.scrollTo(0, keepY);
@@ -309,7 +315,19 @@ window.ONW = window.ONW || {};
     const village = ONW.sortByRoleOrder(["light_apostle", "villager", "seer", "robber", "relic_robber", "troublemaker", "insomniac", "mason", "merlin", "wolf_dreamer", "spy", "cosplayer", "wolf_marked", "fox_marked", "keymaster", "straw_doll", "cat_sidhe", "baker", "star", "newspaper", "chicken", "mayor", "visitor", "queen", "tough_guy", "dictator", "exchanger", "penguin", "watchdog", "sheriff", "cursed_one", "thief", "sense_seer", "princess", "libra", "fake_seer", "poet", "major", "finger_reader", "gambler", "priest", "fairy", "aa", "goranshin", "steve", "icarus", "election_manager", "moses", "yomi", "carmen", "knight", "trailblazer", "hokma", "bartender", "psychologist", "clone", "whimsical_seer", "medium", "apprentice_seer", "lookout", "agitator", "bell_miko", "donut_shop", "hayatochiri", "screw_gum", "hunter", "necromancer", "counselor", "ren", "trap_master"]);
     const wolfLike = ONW.sortByRoleOrder(["werewolf", "big_wolf", "lone_wolf", "white_wolf", "tofu_wolf", "forgetful_wolf", "assassin", "wolf_king", "mapo_wolf", "cat_pumpkin", "observer_wolf", "mind_wolf", "mimic_wolf", "eraser_wolf", "mirage_wolf", "silver_wolf", "command_wolf", "curse_wolf", "negi_wolf", "patch"]), madLike = ONW.sortByRoleOrder(["madman", "mad_seer", "cultist", "black_cat", "exposed_madman", "muzzle_madman", "rebel_madman", "mad_queen", "black_wolf_madman", "mad_mayor", "seal_madman", "mad_exchanger", "tenacious_madman", "jester_madman", "smoke_madman", "mad_priest", "rat_madman", "ox_madman", "tiger_madman", "rabbit_madman", "dragon_madman", "snake_madman", "horse_madman", "sheep_madman", "monkey_madman", "rooster_madman", "dog_madman", "boar_madman", "mad_agitator", "crazy_donut_shop"]), dark = ["dark_avatar"];
     const third = ONW.sortByRoleOrder(["silver_shadow", "tanner", "love_tanner", "god", "opportunist", "amanojaku", "freeter", "servant", "winner", "loser", "doppelganger", "schrodinger_cat", "executioner", "gremlin", "pure_lover", "evil_woman", "cupid", "heartbreaker", "shuffler", "bounty_hunter", "fox", "fanatic", "balancer", "avenger", "prankster", "jester_bomber", "detective", "demon_duke", "martyr", "predictor", "reverser", "lawyer", "watcher", "vanity", "beggar", "magical_girl", "matthias", "chesed", "yokai_tanuki", "nanoka", "agent", "elfrinde", "hotaru", "mercenary", "thread_spinner", "magician", "wagerer", "persona", "multi_personality", "odd_one", "even_one", "jester_ghost", "telepathist", "copylist", "detective_ghost"]);   // 娘ちゃん(daughter)と なのかの形態3種・サム(sam)は内部専用役職なので配役設定の一覧には出さない
-    return { village, wolfLike, madLike, dark, third };
+    const lists = { village, wolfLike, madLike, dark, third };
+    // アドオンのベータ役職（js/addons.js）: OFFのものは一覧に出さない。ONで、まだ上の固定の一覧に無いものは、陣営の欄の末尾に足す（wiki順に並べ直す）
+    if (ONW.addons) {
+      const g = ONW.game;
+      Object.keys(lists).forEach((k) => { lists[k] = lists[k].filter((r) => ONW.addons.roleEnabled(g, r)); });
+      ONW.addons.betaRoles().forEach((r) => {
+        if (!ONW.addons.roleEnabled(g, r) || Object.values(lists).some((l) => l.includes(r))) return;
+        const info = ONW.ROLE_INFO[r] || {};
+        const key = info.team === ONW.TEAM.WOLF ? ((ONW.MAD_KIND || []).includes(r) ? "madLike" : "wolfLike") : info.team === ONW.TEAM.THIRD ? "third" : "village";
+        lists[key] = ONW.sortByRoleOrder([...lists[key], r]);
+      });
+    }
+    return lists;
   }
 
   // ---- 役職設定 > 詳細設定: 役職ごとの設定 ----
@@ -323,7 +341,8 @@ window.ONW = window.ONW || {};
   /** 変化先のON/OFFのチップ（変化役 b が変化できる役職 list） */
   const tfChipsHtml = (game, isHost, b, list) => {
     const offList = game.transformOff || [];
-    return `<div class="tf-set__chips">${list.map((t) => {
+    const usable = (list || []).filter((t) => !ONW.addons || ONW.addons.roleEnabled(game, t));   // OFFのベータ役職は変化候補設定にも出さない（js/addons.js）
+    return `<div class="tf-set__chips">${usable.map((t) => {
       const on = !offList.includes(`${b}:${t}`);
       const label = `${esc(ONW.roles.getInfo(t).name)} ${on ? "ON" : "OFF"}`;
       return isHost ? `<button class="btn tf-chip ${on ? "tf-on" : "tf-off"}" onclick="ONW.net.toggleTarget('${b}','${t}')">${label}</button>` : `<span class="tf-chip ${on ? "tf-on" : "tf-off"}">${label}</span>`;
@@ -654,8 +673,19 @@ window.ONW = window.ONW || {};
         <button class="btn" onclick="ONW.net.importCode()">読み込む</button>
       </div>
       ${game.codeMsg ? `<p class="night-step__hint">${esc(game.codeMsg)}</p>` : ""}` : "";
-    // 設定は「人数 / 役職 / タイマー / システム / ルール / モード」に分け、見出しを押すと開く（役職設定の中の 配役設定 / 詳細設定 / アサイン設定 は、上に重なるメニューで開く）
-    const page = game.setPage === "secMode" && ONW.WW_LOCKED ? null : (game.setPage || null), sub = game.roleSetPage || null, PT = { secPeople: "人数設定", secRoles: "役職設定", secTimer: "タイマー設定", secSys: "システム設定", secRule: "ルール設定", secMode: "モード設定" };
+    // 設定は「人数 / 役職 / タイマー / システム / アドオン / ルール / モード」に分け、見出しを押すと開く（役職設定の中の 配役設定 / 詳細設定 / アサイン設定 は、上に重なるメニューで開く）
+    // アドオン設定セクションの中身（js/addons.js の登録表から描く。カテゴリ・項目は登録を足すだけで増える）
+    const addonBlock = ONW.addons ? ONW.addons.categories.map((cat) => {
+      const defs = ONW.addons.defsIn(cat.id);
+      return `<h3 class="set-sub">${esc(cat.name)}</h3>
+      ${cat.desc ? `<p class="night-step__hint">${esc(cat.desc)}</p>` : ""}
+      ${defs.length ? defs.map((d) => `
+      <div class="field-row"><label>${esc(ONW.addons.label(d))}</label>
+        ${isHost ? `<button class="btn" onclick="ONW.net.toggleAddon('${d.id}')">${ONW.addons.isOn(game, d.id) ? "ON" : "OFF"}</button>` : `<span>${ONW.addons.isOn(game, d.id) ? "ON" : "OFF"}</span>`}
+      </div>${d.desc ? `<p class="night-step__hint">${esc(d.desc)}</p>` : ""}`).join("") : `<p class="night-step__hint">${cat.id === "beta_roles" ? "ベータ役職はまだありません。" : "項目はまだありません。"}</p>`}`;
+    }).join("") : "";
+    const addonOnCount = ONW.addons ? ONW.addons.enabledIds(game).length : 0;
+    const page = game.setPage === "secMode" && ONW.WW_LOCKED ? null : (game.setPage || null), sub = game.roleSetPage || null, PT = { secPeople: "人数設定", secRoles: "役職設定", secTimer: "タイマー設定", secSys: "システム設定", secAddon: "アドオン設定", secRule: "ルール設定", secMode: "モード設定" };
     // 人狼モードの配役一覧（役職設定セクションで出す。配役は人数で決まる）
     const wwDeckList = game.gameMode === "ww" && ONW.wwDeckFor ? (() => { const d = ONW.wwDeckFor(game.villageSize) || []; return ["werewolf", "madman", "seer", "medium", "knight", "villager"].map((r) => ({ name: ONW.wwRoleName(r), n: d.filter((x) => x === r).length })).filter((x) => x.n > 0); })() : [];
     const pageTitle = PT[page] || "";
@@ -726,6 +756,7 @@ window.ONW = window.ONW || {};
             <button class="btn" onclick="ONW.debug.toggle()">${game.debugOn ? "ON" : "OFF"}</button>
           </div>
           <p class="night-step__hint">ON: ホストが役職の固定・CPUの能力先・投票先の指定などを行えます。ONの間は参加者全員の画面に「デバッグモード中」と表示されます。</p>` : ""}`)}
+        ${sec("secAddon", "アドオン設定", addonOnCount ? `${addonOnCount}件ON` : "", addonBlock)}
         ${sec("secRule", "ルール設定", game.gameMode === "ww" ? "人狼モードのルール" : "マイルール・コード", `${wwRules}${presetUi}`)}
       </div>
       </div>`;
@@ -764,7 +795,7 @@ window.ONW = window.ONW || {};
       <section class="panel night-step lobby-panel">
         <button type="button" class="lobby-corner lobby-corner--exit" onclick="ONW.main.goToTitle()" aria-label="退出"><span class="lobby-corner__ic">↩</span><span class="lobby-corner__tx">退出</span></button>
         <div class="lobby-corner-group">
-          ${ONW.net.code ? `<button type="button" class="lobby-corner" onclick="ONW.ui.toggleLobbyChat()"><span class="lobby-corner__ic">💬</span><span class="lobby-corner__tx">チャット</span></button>` : ""}
+          ${ONW.net.code ? `<button type="button" class="lobby-corner" onclick="ONW.ui.tapLobbyChat()"><span class="lobby-corner__ic">💬</span><span class="lobby-corner__tx">チャット</span></button>` : ""}
           ${canInvite ? `<button type="button" class="lobby-corner" onclick="ONW.ui.toggleInvite()"><span class="lobby-corner__ic">👥</span><span class="lobby-corner__tx">招待</span></button>` : ""}
         </div>
         <p class="lede">部屋コード（友達に教えてください）</p>
@@ -2493,6 +2524,23 @@ window.ONW = window.ONW || {};
   // ロビーチャットは常時表示ではなく、💬ボタンで背景透過のオーバーレイとして重ねて出す（作者指定 2026-11-26）
   let lobbyChatOpen = false;
   let lobbyDraft = "";   // ロビーチャットの下書き: 閉じても消えず、開き直すと途中から書ける（作者要望 2026-11-26）
+  /* 全画面チャット（大きいチャット・ロビーチャット・結果のチャット）は誤操作防止のため、同じ導線への
+     2回連続の短い間隔の操作（スマホはダブルタップ、PCはダブルクリック）でのみ開く（作者要望 2026-12-09）。
+     閉じる操作は従来どおり1回で効く。判定は時刻比較のみで、タイマーは使わない */
+  const DBL_OPEN_MS = 350;
+  let lastOpenGate = { key: "", at: 0 };
+  ui.dblOpenGate = function (key) {
+    const now = Date.now();
+    const ok = lastOpenGate.key === key && now - lastOpenGate.at <= DBL_OPEN_MS;
+    lastOpenGate = ok ? { key: "", at: 0 } : { key, at: now };   // 開いたら消費する（閉じた直後の1回の操作でまた開いてしまわないように）
+    return ok;
+  };
+  /** ロビーの💬ボタン用: 開くときだけ上のダブル操作を要求する（開いている間のボタン操作＝閉じるは従来どおり1回で効く） */
+  ui.tapLobbyChat = function () {
+    if (lobbyChatOpen) { ui.toggleLobbyChat(false); return; }
+    if (!ui.dblOpenGate("lobby")) return;
+    ui.toggleLobbyChat(true);
+  };
   ui.toggleLobbyChat = function (force) {
     lobbyChatOpen = typeof force === "boolean" ? force : !lobbyChatOpen;
     ui.syncLobbyChatOverlay();
@@ -2657,6 +2705,8 @@ window.ONW = window.ONW || {};
   ui.openChat = function () {
     if (document.getElementById("chat-overlay")) return;
     if (ui.isPc()) return;   // PC版はチャット欄が最初から大きいので、全画面にしない
+    if (!ui.dblOpenGate("big")) return;   // 全画面チャットはダブルタップでのみ開く（誤タップ防止。作者要望 2026-12-09）
+    const ciPre = document.getElementById("chat-in"); if (ciPre) chatDraft = ciPre.value;   // 簡易表示の下書きを拾ってから開く（下書きは共有で1つ）
     const g = ONW.game, day = g.phase === ONW.PHASE.ONLINE_DAY, canGhost = ui.canGhost(), canSend = canGhost || (day && !g.isSpectator && (!g.muzzled || (g.myTelepathy && g.myTelepathy.length > 1)));   // 観戦者・死亡者はいつでも書ける（霊界チャットになる）。口封じ中でもテレパシーの成分に入っていれば、テレパシー送信のために開ける（口封じはテレパシーに効かない）
     const wrap = document.createElement("div");
     wrap.id = "chat-overlay";
@@ -2690,7 +2740,7 @@ window.ONW = window.ONW || {};
   if (window.visualViewport) {
     let vvRefit = null;
     const fitAllChats = () => { ONW.ui.fitChat(); ONW.ui.fitLobbyChat(); ONW.ui.fitInvite(); };
-    const onVvChange = () => { syncKbAppH(); fitAllChats(); if (vvRefit) clearTimeout(vvRefit); vvRefit = setTimeout(() => { syncKbAppH(); fitAllChats(); }, 220); };   // キーボードの開閉アニメーションが終わった後の最終の高さでもう一度合わせ直す（途中の高さで止まると最新が隠れたままになるため）
+    const onVvChange = () => { syncKbAppH(); fitAllChats(); if (document.body.classList.contains("kb-chat")) ONW.ui.fitBoard(); if (vvRefit) clearTimeout(vvRefit); vvRefit = setTimeout(() => { syncKbAppH(); fitAllChats(); if (document.body.classList.contains("kb-chat")) ONW.ui.fitBoard(); }, 220); };   // キーボードの開閉アニメーションが終わった後の最終の高さでもう一度合わせ直す（途中の高さで止まると最新が隠れたままになるため）
     window.visualViewport.addEventListener("resize", onVvChange); window.visualViewport.addEventListener("scroll", onVvChange);
   }
   /* スマホのキーボード対策（根本側）: --app-h は index.html 側で「キーボードが無い時の高さ」に固定されているため、議論画面そのままのチャット入力欄はキーボードの裏に隠れたままになる（作者報告 2026-12-06: キーボードを開くとチャットが隠れる）。
@@ -2704,20 +2754,49 @@ window.ONW = window.ONW || {};
   function restoreAppH() {
     document.documentElement.style.setProperty("--app-h", window.innerHeight + "px");   // index.html の保持値（キーボードが無い時の高さ = innerHeight）に戻す
   }
+  /* 議論・投票・観戦画面の「そのままのチャット入力欄」(#chat-in) にフォーカスがある間だけ body.kb-chat を付ける（css/style.css の kb-chat ルールで、
+     テーブルを畳み・COボード（変化公開・CO状況）を細くして、チャットのログと入力欄がキーボード表示時に潰れたりボードの下に隠れたりしないようにする。
+     作者再報告 2026-12-09: キーボードを開くと変化公開でチャットが見えない）。
+     大きいチャット(#chat-in-big)・ロビーチャットは専用のフィット処理があるので対象外。人狼モードは盤面の作りが違うので対象外 */
+  function syncKbChatClass() {
+    const on = !!kbChatInput && kbChatInput.id === "chat-in" && document.body.classList.contains("chat-mode") && !(ONW.game && ONW.game.gameMode === "ww");
+    const had = document.body.classList.contains("kb-chat");
+    document.body.classList.toggle("kb-chat", on);
+    if (on !== had) ONW.ui.fitBoard();   // ボードの高さが変わったら、文字の縮み具合(--cb-s)も合わせ直す
+  }
   document.addEventListener("focusin", (e) => {
     const id = e.target && e.target.id;
     if (id !== "chat-in" && id !== "chat-in-big" && id !== "lobby-chat-in") return;
     kbChatInput = e.target;
+    syncKbChatClass();
     syncKbAppH();
-    [300, 700].forEach((ms) => setTimeout(() => { if (kbChatInput) { syncKbAppH(); ONW.ui.fitChat(); ONW.ui.fitLobbyChat(); } }, ms));   // キーボードが出きった頃に再圧縮＆再フィット（vvイベントが来ない端末向けの保険）
+    [300, 700].forEach((ms) => setTimeout(() => { if (kbChatInput) { syncKbAppH(); ONW.ui.fitChat(); ONW.ui.fitLobbyChat(); if (document.body.classList.contains("kb-chat")) ONW.ui.fitBoard(); } }, ms));   // キーボードが出きった頃に再圧縮＆再フィット（vvイベントが来ない端末向けの保険）
   });
   document.addEventListener("focusout", (e) => {
     if (!kbChatInput || e.target !== kbChatInput) return;
     kbChatInput = null;
-    setTimeout(() => { if (!kbChatInput) { restoreAppH(); if (document.body.classList.contains("menu-fit")) { ONW.ui.fitMenu(); if (ONW.game && ONW.game.phase === ONW.PHASE.LOBBY) ONW.ui.fitLobbyScroll(); } } }, 150);   // 送信ボタン→再フォーカスのような一瞬の外れでは戻さない。高さを戻したらロビーの大きさも測り直す（キーボードで圧縮された間に fitMenu が縮めた --mk が残り、チャットを閉じたあともボタンが小さいままになるため。作者報告 2026-12-08）
+    setTimeout(() => { if (!kbChatInput) { restoreAppH(); syncKbChatClass(); if (document.body.classList.contains("menu-fit")) { ONW.ui.fitMenu(); if (ONW.game && ONW.game.phase === ONW.PHASE.LOBBY) ONW.ui.fitLobbyScroll(); } } }, 150);   // 送信ボタン→再フォーカスのような一瞬の外れでは戻さない。高さを戻したらロビーの大きさも測り直す（キーボードで圧縮された間に fitMenu が縮めた --mk が残り、チャットを閉じたあともボタンが小さいままになるため。作者報告 2026-12-08）
   });
-  let chatDraft = "";   // 大きいチャットの下書き: 閉じても消えず、開き直すと途中から書ける（作者要望 2026-11-26）
-  ui.closeChat = function () { const bi = document.getElementById("chat-in-big"); if (bi) chatDraft = bi.value; const w = document.getElementById("chat-overlay"); if (w) w.remove(); ui.lockPage(false); refreshChatPill(); };
+  /* チャットの下書きは1つだけ: 議論画面のそのままの入力欄(#chat-in)と大きいチャット(#chat-in-big)で共有する。
+     どちらに入力してももう片方へ即反映され、どちらから送っても両方消える。閉じても・画面が作り直されても消えない
+     （作者指摘 2026-12-09: 全画面と簡易表示で下書きが分かれていた。以前は大きいチャット専用の置き場だった） */
+  let chatDraft = "";
+  const chatDraftEls = () => ["chat-in", "chat-in-big"].map((id) => document.getElementById(id)).filter(Boolean);
+  function syncChatDraftFrom(el) {   // 入力された側 → 下書き置き場 → もう片方の入力欄へ即反映
+    if (!el) return;
+    chatDraft = el.value;
+    chatDraftEls().forEach((o) => { if (o !== el && o.value !== chatDraft) o.value = chatDraft; });
+  }
+  document.addEventListener("input", (e) => {
+    const id = e.target && e.target.id;
+    if (id === "chat-in" || id === "chat-in-big") syncChatDraftFrom(e.target);
+  });
+  ui.getChatDraft = function () { return chatDraft; };
+  ui.setChatDraft = function (v) {   // 送信後のクリアなど: 下書き置き場と両方の入力欄をまとめて書き換える
+    chatDraft = String(v == null ? "" : v);
+    chatDraftEls().forEach((o) => { if (o.value !== chatDraft) o.value = chatDraft; });
+  };
+  ui.closeChat = function () { const bi = document.getElementById("chat-in-big"); if (bi) syncChatDraftFrom(bi); const w = document.getElementById("chat-overlay"); if (w) w.remove(); ui.lockPage(false); refreshChatPill(); };
 
   /** 朝（墓荒らしの交換後）と、昼（酔いが覚めたあと）に使う能力の操作欄。late=昼 */
   ui.chainBlock = function (game, late) {
@@ -2994,6 +3073,7 @@ window.ONW = window.ONW || {};
   };
   ui.openResultChat = function () {
     if (document.getElementById("rchat-overlay")) return;
+    if (!ui.dblOpenGate("result")) return;   // 全画面チャットはダブルタップ／ダブルクリックでのみ開く（誤操作防止。作者要望 2026-12-09）
     // 結果画面では、霊界チャットも含めて全員が読める。場所は分けず、発言順に並べる（霊界の発言は 👻 付き）
     const names = ONW.utils.playerNames();
     const lines = mergedChat(ONW.game).map((c) => c.ghost

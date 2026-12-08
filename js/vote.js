@@ -1631,6 +1631,62 @@ window.ONW = window.ONW || {};
     return game.winners;
   };
 
+  /** 追加勝利の経路判定（作者指示 2026-12-09。docs/extra-win-fx.md / docs/stats.md）:
+   *  勝者 id が「どの経路で勝ったか」を返す。対象外（通常の勝ち・敗北・廃村・愉快犯が変えた結果）は null。
+   *   "rasetsu"  羅刹の愛する人として勝利（愛する人が死亡し、羅刹と一緒に勝った。陣営の勝者ではないとき）
+   *   "love"     一目惚れしてるてるの無理心中に巻き込まれて死亡し、てるてる系と一緒に勝利
+   *   "shuffled" シャッフラーで追加勝利の第三陣営役職に変化させられて追加勝利
+   *   "reversed" 反転のおかげで新しく勝利（反転された人・反転者。reverser.apply の reversalAddIds）
+   *   "lover"    恋人陣営勝利で、恋人として勝利
+   *  複数に当てはまるときは上の順（特殊な身分・仕組みの順）に1つだけ返す。表示（displayTeams）と戦績（stats.js の xwin 印）の両方が使う */
+  vote.extraWinRoute = function extraWinRoute(game, id) {
+    try {
+      if (!game || game.abandoned || game.pranksterFx) return null;
+      const winIds = game.winnerIds || [], base = new Set(game.winBaseIds || []);
+      if (!winIds.includes(id)) return null;
+      const role = (game.currentRoles || {})[id];
+      try {   // 羅刹の愛する人（愛する人の勝ちは、羅刹本人ではなく「愛する人」という身分で数える）
+        if (!base.has(id) && ONW.nanoka && ONW.nanoka.extraWins && ONW.nanoka.extraWins(game, ONW.vote.deadSet(game)).rasetsuBeloved.includes(id)) return "rasetsu";
+      } catch (e) { /* 形態の記録が無い盤面では判定しない */ }
+      // 無理心中: 巻き込んだ一目惚れしてるてる本人も勝者に入っているときだけ「一緒に勝った」扱い（本人の陣営で勝っただけの巻き込まれは数えない）
+      const by = (game.chainBy || {})[id];
+      if ((game.chainKind || {})[id] === "love" && by && (game.currentRoles || {})[by] === ONW.ROLE.LOVE_TANNER && winIds.includes(by)) return "love";
+      if (!base.has(id) && role && ONW.shuffler && ONW.shuffler.picks) {   // シャッフラーで変化させられて、最終盤面でも引いた役職（第三陣営）のまま追加勝利
+        const inf = ONW.roles.getInfo(role);
+        if (inf && inf.team === ONW.TEAM.THIRD && ONW.shuffler.picks(game).some((pk) => pk[2] && pk[1] === id && pk[2] === role)) return "shuffled";
+      }
+      if ((game.reversalAddIds || []).includes(id)) return "reversed";   // 反転で新しく勝った人（反転された人と反転者）
+      if (game.winTitle === "恋人陣営勝利" && ONW.isLover && ONW.isLover(game, id)) return "lover";   // 恋人として勝った（恋人陣営勝利の組の2人）
+      return null;
+    } catch (e) { return null; }
+  };
+
+  /** 結果表示用の勝利陣営（game.winTeams を表示用に絞ったもの。結果シート・共有画像の「勝利陣営:」に使う。docs/extra-win-fx.md）:
+   *  追加勝利の経路（extraWinRoute）でしか勝っていない役職名は、勝利陣営に載せない（作者指示 2026-12-09。シャッフラー変化分が ?v=211、反転・無理心中・羅刹の愛する人・恋人への拡張が今回）。
+   *  勝敗そのもの（winnerIds / winBaseIds / winTeams）・勝者欄・追加勝利の表示（res.extraWin）は変えない、あくまで表示だけの絞り込み。
+   *  その役職名に紐づく勝者（持ち主＋経路で名前を担う人: 反転者←反転経路 / 羅刹←愛する人）に、経路なしで勝った人や陣営の勝者が1人でもいれば、従来どおり載せる */
+  vote.displayTeams = function displayTeams(game) {
+    const teams = [...(game.winTeams || [])];
+    try {
+      if (!teams.length || game.abandoned || game.pranksterFx) return teams;
+      const winIds = game.winnerIds || [], base = new Set(game.winBaseIds || []);
+      if (!winIds.length) return teams;
+      const routeCache = {};
+      const routeOf = (id) => (id in routeCache ? routeCache[id] : (routeCache[id] = vote.extraWinRoute(game, id)));
+      if (!winIds.some((id) => routeOf(id))) return teams;
+      return teams.filter((name) => {
+        const rids = Object.keys(ONW.ROLE_INFO || {}).filter((r) => { const inf = ONW.roles.getInfo(r); return inf && inf.name === name && inf.team === ONW.TEAM.THIRD; });
+        if (!rids.length) return true;   // 陣営名など、第三陣営の役職名でないものはそのまま載せる
+        const carriers = new Set(winIds.filter((id) => rids.includes((game.currentRoles || {})[id])));   // その役職の持ち主の勝者
+        if (name === "反転者") winIds.forEach((id) => { if (routeOf(id) === "reversed") carriers.add(id); });   // 反転経路の勝者は「反転者」の名前を担う
+        if (name === "羅刹") winIds.forEach((id) => { if (routeOf(id) === "rasetsu") carriers.add(id); });   // 羅刹の愛する人は「羅刹」の名前を担う
+        if (!carriers.size) return true;
+        if ([...carriers].some((id) => base.has(id) && !routeOf(id))) return true;   // 陣営の勝者としてその名前で勝った人がいる
+        return ![...carriers].every((id) => routeOf(id));   // 紐づく勝者全員が経路つきの勝ちなら載せない
+      });
+    } catch (e) { return teams; }
+  };
+
   /**
    * 勝敗を判定する（チキン・鶏の狂人の逆転つき）。
    * まず通常どおり判定し、村人陣営が勝っていない（他陣営・第三陣営・恋人・神などが勝った）のに、

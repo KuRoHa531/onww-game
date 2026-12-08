@@ -570,6 +570,7 @@ window.ONW.WW_LOCKED = true;
   revealManualRoles: false,       // 配役した役職(変化していないカード)も変化公開に出す（マイクラ版 revealManualRolesAsTransforms）。変化公開がONのときだけ有効
       transformOff: [], cpuNames: [], specRoster: [], hostSpec: false,                // 変化先の有無設定: OFFにした「変化役:変化先」の一覧
       transformCandidates: true,      // 変化先の候補をCOの役職一覧に出す（変化公開OFFのとき）
+      addonsOn: [],                   // アドオン設定でONにしたアドオンIDの一覧（js/addons.js。ベータ役職など。モード共通で、ルーム設定と同じ経路で保存・同期される）
       transformFrom: {}, centerTransformFrom: {}, winnerIds: null, // ルーム設定の配役枚数
       debugOn: false, dbg: null, dbgWarn: [], dbgVotes: {}, dbgFoxVotes: {}, dbgDukeVotes: {},   // デバッグモード（debug.js）
       inGame: false,                  // 試合中か（ホストがルームに戻るまで true）

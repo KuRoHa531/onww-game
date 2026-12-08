@@ -125,6 +125,7 @@ window.ONW = window.ONW || {};
     Object.entries(g.roleCounts || {}).forEach(([role, n]) => {
       if (role === "daughter") return;   // 娘ちゃんは内部専用役職（マティアスに選ばれた人だけがなる）: 候補の札に入れない
       if (role === "wraith") return;   // 死霊は内部専用役職（ネクロマンサーに死霊化された人だけがなる）: 候補の札に入れない
+      if (ONW.addons && !ONW.addons.roleEnabled(g, role)) return;   // OFFのベータ役職（アドオン設定）は候補の札に入れない（js/addons.js）
       for (let k = 0; k < (n || 0); k++) out.push({ role, k, team: A.teamOf(role), p: A.chance(g, role, k) });
     });
     return out;

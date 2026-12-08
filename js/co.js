@@ -40,7 +40,7 @@ window.ONW = window.ONW || {};
     const el = document.getElementById("chat-in-big") || document.getElementById("chat-in");   // 大きいチャットが開いていればそちらを優先
     if (!el) return;
     ONW.net.sendChat(el.value);
-    el.value = "";
+    if (ONW.ui && ONW.ui.setChatDraft) ONW.ui.setChatDraft(""); else el.value = "";   // 下書きは全画面と簡易表示で共有: どちらから送っても両方の入力欄と下書き置き場をクリアする
     if (ONW.ui && ONW.ui.chatStickBottom) ONW.ui.chatStickBottom();   // 自分の発言は最新で見る（遡り読み中でも、送信したら一番下へ戻る）
     if (el.id === "chat-in-big") el.focus({ preventScroll: true });   // 送信してもキーボードを閉じない（画面がずれない）
   };

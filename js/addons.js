@@ -1,0 +1,59 @@
+/**
+ * addons.js — アドオンシステムの基盤（docs/addon.md）
+ * ------------------------------------------------------------
+ * ルーム設定の「アドオン設定」に出る項目は、すべてここの登録表（カテゴリと項目）から描く。
+ * 項目の ON/OFF は g.addonsOn（有効なアドオンIDの配列）に持ち、ルーム設定と同じ経路で
+ * 保存・同期される（端末保存・マイルール・ルールコード・ロビー同期・ホスト引き継ぎ）。
+ *
+ * いまあるカテゴリは「ベータ役職」(beta_roles) だけ。今後の新役職はベータ役職として
+ * 実装し、下の登録欄に1行足す。ON のときだけ通常の役職と同じに扱われ、OFF（初期値）の
+ * ときは配役・変化候補・変化先の有無設定・デッキ外から役職が湧く経路のすべてから外れる。
+ * 役職以外のアドオンを足すときは、カテゴリを registerCategory で足し、項目を register で足す。
+ */
+window.ONW = window.ONW || {};
+(function (ONW) {
+  const A = { categories: [], defs: [] };
+  const byId = (id) => A.defs.find((d) => d.id === id) || null;
+  const catById = (id) => A.categories.find((c) => c.id === id) || null;
+
+  /** カテゴリの登録（id は重複不可。name はアドオン設定の見出し、desc はその下の説明） */
+  A.registerCategory = function (c) {
+    if (!c || !c.id || catById(c.id)) return;
+    A.categories.push({ id: c.id, name: c.name || c.id, desc: c.desc || "" });
+  };
+  /** 項目の登録（id は重複不可。role は対象の役職ID（役職と結びつかない項目は null） */
+  A.register = function (d) {
+    if (!d || !d.id || byId(d.id)) return null;
+    const def = { id: d.id, category: d.category || "", name: d.name || "", role: d.role || null, desc: d.desc || "" };
+    A.defs.push(def);
+    return def;
+  };
+  /** ベータ役職の登録（カテゴリは beta_roles 固定、ID は "beta:<役職ID>" になる） */
+  A.registerBetaRole = function (role, opts) {
+    opts = opts || {};
+    return A.register({ id: "beta:" + role, category: "beta_roles", name: opts.name || "", role, desc: opts.desc || "" });
+  };
+  A.byId = byId;
+  A.catById = catById;
+  A.defsIn = (catId) => A.defs.filter((d) => d.category === catId);
+  /** ベータ役職として登録された役職IDの一覧 */
+  A.betaRoles = () => A.defs.filter((d) => d.category === "beta_roles" && d.role).map((d) => d.role);
+  A.isBetaRole = (role) => A.defs.some((d) => d.category === "beta_roles" && d.role === role);
+  /** そのアドオンIDが ON か（ids = 有効なアドオンIDの配列。未登録のIDは常に OFF） */
+  A.isOnIn = (ids, id) => !!byId(id) && Array.isArray(ids) && ids.includes(id);
+  A.isOn = (g, id) => A.isOnIn(g && g.addonsOn, id);
+  /** いま有効なアドオンID（g.addonsOn のうち登録済みのものだけ） */
+  A.enabledIds = (g) => A.defs.filter((d) => A.isOn(g, d.id)).map((d) => d.id);
+  /** その役職をいまの設定で使えるか（ベータ役職でなければ常に true。ベータ役職はアドオン ON のときだけ true） */
+  A.roleEnabledIn = (ids, role) => { const d = A.defs.find((x) => x.category === "beta_roles" && x.role === role); return !d || A.isOnIn(ids, d.id); };
+  A.roleEnabled = (g, role) => A.roleEnabledIn(g && g.addonsOn, role);
+  /** アドオン設定に出す名前（役職と結びつく項目は役職名を優先する） */
+  A.label = (d) => (d.role && ONW.ROLE_INFO && ONW.ROLE_INFO[d.role] ? ONW.ROLE_INFO[d.role].name : d.name || d.id);
+  ONW.addons = A;
+
+  // ---- カテゴリ ----
+  A.registerCategory({ id: "beta_roles", name: "ベータ役職", desc: "新しく追加された役職です。ONにした役職だけが、配役や変化の候補に入ります。" });
+
+  // ---- ベータ役職の登録（今後の新役職は、役職の実装に加えてここへ1行足す） ----
+  // 例: A.registerBetaRole("role_id");
+})(window.ONW);

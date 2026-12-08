@@ -15,6 +15,9 @@ window.ONW = window.ONW || {};
 (function (ONW) {
   const stats = {};
   const done = new Set();
+  /** 追加勝利の経路キー（ONW.vote.extraWinRoute の返り値。結果履歴の xwin 印と対応。docs/stats.md） */
+  const XWIN_ROUTES = ["shuffled", "reversed", "love", "rasetsu", "lover"];
+  stats.XWIN_ROUTES = XWIN_ROUTES;
   const teamOf = (role) => { try { return ONW.roles.getInfo(role).team; } catch (e) { return "village"; } };
   const rate = (w, n) => (n ? Math.round((w * 1000) / n) / 10 : 0);
   /** 役職別カウンタの形を {play, fin, w} にそろえる（旧形式 {n,w,ex} = 配られた役職で数えた分は、なった回数・最終回数とも n として近似する） */
@@ -103,6 +106,10 @@ window.ONW = window.ONW || {};
       if ((me.rev || 0) > 0) became.push("dup_reverse");
       if (me.shuf) became.push("dup_shuffled");
       if (me.keep) became.push("dup_keep");
+      // 追加勝利の経路（作者指示 2026-12-09）: 経路つきで勝った試合は xwin_<経路> の疑似IDを混ぜる。
+      // カウンタ側（setup.sql「13.」）は xwin_* に「その経路で勝った回数」だけを w として数え、その試合の最終役職には
+      // 経験（play）だけを付ける（その役職としては勝利にも敗北にも入れない）。dup_* の勝利も xwin 側で数えるので付けない
+      if (me.win && XWIN_ROUTES.includes(me.xwin)) became.push("xwin_" + me.xwin);
       const row = {
         user_id: A.user.id, match_key: String(key).slice(0, 64), initial_role: me.ini, final_role: me.role,
         team: turned ? "wolf" : teamOf(me.role), won: !!me.win, executed: !!me.dead, players: Math.max(1, Math.min(30, result.history.length)),
@@ -141,12 +148,15 @@ window.ONW = window.ONW || {};
       const became = Array.isArray(r.roles_became) && r.roles_became.length
         ? [...new Set(r.roles_became.filter((x) => typeof x === "string" && x))]
         : [...new Set([r.initial_role, r.final_role].filter(Boolean))];
+      const hasX = became.some((role) => role.indexOf("xwin_") === 0);   // 追加勝利の経路つきで勝った試合（カウンタ側 setup.sql「13.」と同じ扱い）
       became.forEach((role) => {
-        const x = (roles[role] = roles[role] || { play: 0, fin: 0, w: 0 }); x.play++;
+        const x = (roles[role] = roles[role] || { play: 0, fin: 0, w: 0 });
+        if (role.indexOf("xwin_") === 0) { if (r.won) x.w++; return; }   // 専用カウンタは「その経路で勝った回数」だけを数える（play・fin は付けない＝勝利率外）
+        x.play++;
       });
       const f = r.final_role || r.initial_role;
-      if (f) { const x = (roles[f] = roles[f] || { play: 0, fin: 0, w: 0 }); x.fin++; if (r.won) x.w++; }
-      became.filter((role) => role.indexOf("dup_") === 0).forEach((role) => { const x = roles[role]; x.fin++; if (r.won) x.w++; });   // 重複役職は「その状態だった試合数」が fin（カウンタ側の「12.」と同じ扱い）
+      if (f && !hasX) { const x = (roles[f] = roles[f] || { play: 0, fin: 0, w: 0 }); x.fin++; if (r.won) x.w++; }   // xwin の試合は、最終役職には経験（play）だけ（勝利にも敗北にも入れない）
+      became.filter((role) => role.indexOf("dup_") === 0).forEach((role) => { const x = roles[role]; x.fin++; if (r.won && !hasX) x.w++; });   // 重複役職は「その状態だった試合数」が fin（カウンタ側の「12.」と同じ扱い）。xwin の試合の勝利は専用カウンタ側で数えるので dup には付けない
     });
     return {
       total, wins, losses: total - wins, rate: rate(wins, total), executed: rows.filter((r) => r.executed).length,

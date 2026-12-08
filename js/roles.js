@@ -134,10 +134,10 @@ window.ONW = window.ONW || {};
    * 変化役（光の使徒・闇の化身・銀色の影）は試合開始時に、同じ陣営の役職へランダムに変化する。
    * プレイヤーの手札も墓地の札も変化する。変化前は transformFrom / centerTransformFrom に残す。
    */
-  /** 変化先の有無設定(OFFのものを除いた変化先)。全部OFFなら空 = 変化しない */
+  /** 変化先の有無設定(OFFのものを除いた変化先)。全部OFFなら空 = 変化しない。OFFのベータ役職（アドオン設定）も変化先にならない */
   roles.enabledTargets = function enabledTargets(game, base) {
     const off = game.transformOff || [];
-    return (ONW.TRANSFORM_GROUPS[base] || []).filter((t) => !off.includes(`${base}:${t}`));
+    return (ONW.TRANSFORM_GROUPS[base] || []).filter((t) => !off.includes(`${base}:${t}`) && (!ONW.addons || ONW.addons.roleEnabled(game, t)));
   };
 
   // ---- 前の試合の変化先を避ける（連戦で同じ役職が続かないように）----

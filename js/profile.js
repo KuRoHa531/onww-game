@@ -13,6 +13,10 @@ window.ONW = window.ONW || {};
   /** 重複役職（状態）の疑似IDと表示名・並び順（作者要望 2026-11-29: 酔っ払い/恋人/反転/シャッフラー/キープの経験・勝利・敗北も出す） */
   const DUP_NAMES = { dup_drunk: "酔っ払い", dup_lover: "恋人", dup_reverse: "反転", dup_shuffled: "シャッフラー", dup_keep: "キープ" };
   const DUP_ORDER = Object.keys(DUP_NAMES);
+  /** 追加勝利の専用カウント（作者指示 2026-12-09）: 経路つきで勝った回数だけを別に数える。勝率は出さない（勝利率外）。
+   *  その役職としての戦績は経験のみに入り、勝利はこちらのカウンタが担う（docs/stats.md / setup.sql「13.」） */
+  const XWIN_NAMES = { xwin_shuffled: "シャッフラーで変化させられて勝利", xwin_reversed: "反転つきで勝利", xwin_love: "一目惚れの無理心中で勝利", xwin_rasetsu: "羅刹の愛する人として勝利", xwin_lover: "恋人として勝利" };
+  const XWIN_ORDER = Object.keys(XWIN_NAMES);
   let token = 0, cur = null, frMsg = "", lastSt = null, openTeam = null; let openDeaths = false;   // 死亡回数セクションの開閉（役職別と同じ押して開く式。作者要望 2026-11-29）   // openTeam: 戦績で開いている陣営（village / wolf / third / null=閉じている）
   let pfTab = "stats";   // プロフィールのタブ（stats=戦績 / achv=実績）。別の人を開いたら戦績に戻す。同じ人の開き直し（実績の装備など）では維持する
 
@@ -165,8 +169,9 @@ window.ONW = window.ONW || {};
     if (r.ok) { refreshChip(); em.msg = "アイコンを削除しました。"; em.ok = true; shell(editHtml()); } else emsg(r.msg);
   };
 
-  /** 役職IDが属する区分: village / wolf(人狼系) / mad(狂人系) / third */
+  /** 役職IDが属する区分: village / wolf(人狼系) / mad(狂人系) / third / dup / xwin（追加勝利の専用カウント。役職グループには混ぜない） */
   function kindOf(r) {
+    if (String(r).indexOf("xwin_") === 0) return "xwin";
     if (String(r).indexOf("dup_") === 0) return "dup";
     let team = "village"; try { team = ONW.roles.getInfo(r).team; } catch (e) {}
     if (team !== "wolf") return team === "third" ? "third" : "village";
@@ -190,7 +195,7 @@ window.ONW = window.ONW || {};
     const groups = { village: [], wolf: [], mad: [], third: [], dup: [] };
     // 内部専用役職（配役されず、なることでのみ現れる形態）は、まだ記録が無くても戦績の行を常時出す（作者指示 2026-12-08）
     const roles = { sam: { play: 0, fin: 0, w: 0 }, daughter: { play: 0, fin: 0, w: 0 }, mitsuki_nanoka: { play: 0, fin: 0, w: 0 }, long_night_moon: { play: 0, fin: 0, w: 0 }, rasetsu: { play: 0, fin: 0, w: 0 }, ...(st.roles || {}) };
-    Object.entries(roles).forEach(([r, x]) => groups[kindOf(r)].push([r, x]));
+    Object.entries(roles).forEach(([r, x]) => { const k = kindOf(r); if (k !== "xwin") groups[k].push([r, x]); });   // xwin_* は追加勝利カウントの専用セクションで出す
     Object.values(groups).forEach((g) => g.sort((a, b) => (b[1].fin || 0) - (a[1].fin || 0) || (b[1].play || 0) - (a[1].play || 0) || ONW.roleRank(a[0]) - ONW.roleRank(b[0])));
     groups.dup.sort((a, b) => DUP_ORDER.indexOf(a[0]) - DUP_ORDER.indexOf(b[0]));   // 重複役職は固定の並び（酔っ払い/恋人/反転/シャッフラー/キープ）
     const TABS = [["village", "村人陣営", ["village"]], ["wolf", "人狼陣営", ["wolf", "mad"]], ["third", "第三陣営", ["third"]], ["dup", "重複役職", ["dup"]]];
@@ -213,6 +218,14 @@ window.ONW = window.ONW || {};
     }
     return `<div class="pf-teams">${tabs}</div>${body}`;
   }
+  /** 追加勝利カウント（専用カウンタ）: 経路つきで勝った回数があるものだけを、勝った回数だけ出して並べる（勝率・敗北は出さない） */
+  function xwinHtml(st) {
+    const rows = XWIN_ORDER.filter((k) => (st.roles || {})[k] && ((st.roles[k].w || 0) > 0));
+    if (!rows.length) return "";
+    return `<h2>追加勝利カウント</h2><div class="pf-roles">` + rows.map((k) =>
+      `<div class="pf-row"><span class="t-third">${esc(XWIN_NAMES[k])}</span><span><span class="pf-win">勝利${st.roles[k].w}回</span></span><b></b></div>`).join("") + `</div>`;
+  }
+
   /** 死亡回数（マイクラ版 showDeathStats と同じ: 生存 / 全体死亡回数 / 死因別をマイクラ版の並びで全種出す）。
    *  集計カウンタ（setup.sql「11.」）が無いDBでは st.deaths が null なので、その間はセクション自体を出さない */
   function deathsHtml(st) {
@@ -268,6 +281,7 @@ window.ONW = window.ONW || {};
       </div>
       <h2>陣営別・役職別（最終役職）</h2>
       <div id="pf-teams">${teamsHtml(st)}</div>
+      <div id="pf-xwin">${xwinHtml(st)}</div>
       <div id="pf-deaths">${deathsHtml(st)}</div>
       <h2>直近の戦い</h2><div class="pf-recent">${recent}</div>`;
   }

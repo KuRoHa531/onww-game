@@ -61,9 +61,9 @@
     "telepathist",   // テレパシスト（マイクラ版 shufflerEligibleRoles の除外どおり。夜に接続先を選ぶ役職）
     "copylist",   // コピリスト（マイクラ版 shufflerEligibleRoles の除外どおり。夜にコピー先を選ぶ役職）
   ];
-  /** 山札（引ける役職の一覧）。重複役職（酔っ払い・恋人）は役職ではないので入らない */
+  /** 山札（引ける役職の一覧）。重複役職（酔っ払い・恋人）は役職ではないので入らない。OFFのベータ役職（アドオン設定）も引けない */
   function pool() {
-    return Object.keys(ONW.ROLE_INFO || {}).filter((r) => !BLOCKED.includes(r) && r !== ONW.ROLE.DRUNK && r !== ONW.ROLE.LOVER);
+    return Object.keys(ONW.ROLE_INFO || {}).filter((r) => !BLOCKED.includes(r) && r !== ONW.ROLE.DRUNK && r !== ONW.ROLE.LOVER && (!ONW.addons || ONW.addons.roleEnabled(ONW.game, r)));
   }
   /** 山札から1枚引く（乱数は ONW.utils.randomChoice。テストでは差し替える）。
    *  裏ルール（2026-10-16）: ①変化させる人の「いまの役職」と同じ役職は引かない（from）。②自分自身を変化させるときは、人狼陣営の役職は引かない（自分が人狼陣営になると人狼陣営の負けが確定してしまうため）。

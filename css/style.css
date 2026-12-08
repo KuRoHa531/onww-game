@@ -863,6 +863,18 @@ body.chat-mode .co-dock { margin-top: 0; position: relative; flex: 0 0 auto; }
 body.chat-mode .chat-log:not(.result-chat) { flex: 1 1 0; }
 body.chat-mode .panel > * { flex-shrink: 0; } body.chat-mode .panel > .chat-log { flex-shrink: 1; }
 
+/* キーボードを開いている間（議論・投票・観戦のそのままのチャット入力欄にフォーカスがある間。js/ui.js が body.kb-chat を付け外しする）:
+   --app-h が見えている範囲まで縮むのに、テーブルと COボード（変化公開・CO状況）は元の大きさのまま残るため、チャットのログが潰れ、
+   入力欄がボードの下に隠れてしまう（作者再報告 2026-12-09）。打っている間だけテーブルを畳み、ボードを細くして、ログと入力欄の場所を空ける。
+   フォーカスが外れたらクラスが外れて全部元に戻る。ボードは細くなるだけで消えないので、中はスクロールして見られる */
+@media (max-width: 999px) and (orientation: portrait) {
+  body.chat-mode.kb-chat #stage-col { display: none; }
+  body.chat-mode.kb-chat .co-board { max-height: calc(var(--app-h, 100dvh) * 0.16); }
+}
+@media (max-width: 999px) and (orientation: landscape) and (max-height: 640px) {
+  body:has(#table.on).chat-mode.kb-chat .co-board { max-height: calc(var(--app-h, 100dvh) * 0.22); }
+}
+
 /* 役職アイコン（背景透過PNGを陣営色の地に載せる） */
 .role-icon { display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; overflow: hidden; }
 .role-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -1121,7 +1133,7 @@ body.chat-mode .tb-badge { font-size: 9px; top: -7px; right: -8px; }
 
 
 /* ---- チャットを押すと開く、画面いっぱいのチャット ---- */
-.chat-log { cursor: pointer; }
+.chat-log { cursor: pointer; touch-action: manipulation; }   /* manipulation: ダブルタップ拡大を止め、全画面チャットを開くダブルタップが2回のクリックとして素直に届くようにする（スクロールは従来どおり） */
 #chat-overlay { position: fixed; left: 0; right: 0; top: 0; bottom: 0; overscroll-behavior: contain; z-index: 900; display: flex; flex-direction: column; gap: 8px; padding: calc(10px + env(safe-area-inset-top, 0px)) 10px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--bg-night, #12131c); }
 /* 遡り読み中の新着ピル: 勝手に最新へは飛ばさず、来たことだけ知らせる。押すと最新へ移動（位置はJSが visualViewport に合わせる） */
 #chat-new-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: 96px; z-index: 1300; display: none; padding: 7px 16px; border-radius: 999px; border: 1px solid var(--gold-dim, #8a7648); background: rgba(43, 36, 20, .96); color: var(--gold, #e8c268); font-size: 13px; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,.55); cursor: pointer; }
@@ -3244,7 +3256,7 @@ body.menu-tight .lobby-list .result-role { padding-top: 14px; }
 .lobby-scroll.spec-scroll { height: 112px; }
 .spec-none { visibility: hidden; }   /* 観戦者0人のとき: 「観戦者 0」も「（いません）」も出さない。ただし見出しの箱は残して高さを固定し、ボタンや画面の大きさが変わらないようにする（作者要望 2026-11-29） */   /* 観戦者リスト: 高さ固定（JSが2行ぶんにそろえる）。観戦の付け外しで画面の大きさが変わらないように */
 .lobby-panel > .lede { padding: 0 56px; }
-.lobby-corner { width: 48px; padding: 5px 0 3px; display: flex; flex-direction: column; align-items: center; gap: 0; background: var(--bg-panel-raised); border: 1px solid var(--gold-dim); border-radius: 10px; color: var(--ink); cursor: pointer; }
+.lobby-corner { width: 48px; padding: 5px 0 3px; display: flex; flex-direction: column; align-items: center; gap: 0; background: var(--bg-panel-raised); border: 1px solid var(--gold-dim); border-radius: 10px; color: var(--ink); cursor: pointer; touch-action: manipulation; }
 .lobby-corner--exit { position: absolute; top: 10px; left: 10px; z-index: 2; }
 .lobby-corner-group { position: absolute; top: 10px; right: 10px; z-index: 2; display: flex; flex-direction: column; gap: 8px; }
 .lobby-corner__ic { font-size: 17px; line-height: 1.15; }
