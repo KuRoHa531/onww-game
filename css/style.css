@@ -3299,3 +3299,16 @@ body.menu-tight .lobby-list .result-role { padding-top: 14px; }
 @keyframes rt-bob { 0%, 100% { transform: translate(-50%, -30%); } 50% { transform: translate(-50%, -21%); } }
 .tb-seat.ratpeek .rt-ear.l { animation: rt-twitch 4.6s ease-in-out infinite; transform-origin: 72% 88%; }
 @keyframes rt-twitch { 0%, 88%, 100% { transform: rotate(0deg); } 91% { transform: rotate(-13deg); } 94% { transform: rotate(5deg); } 97% { transform: rotate(0deg); } }
+
+/* 人狼モード（js/ww/）: プレイヤー一覧・発表欄・候補ボタン */
+.ww-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin: 8px 0; }
+.ww-player { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--hatch-widget-border, #ccc); border-radius: 8px; background: var(--hatch-widget-surface, rgba(127, 127, 127, .08)); }
+.ww-player--dead { opacity: .55; }
+.ww-player__name { font-weight: 600; }
+.ww-player__st { font-size: .8em; opacity: .75; }
+.ww-role { font-weight: 700; }
+.ww-role--wolf { color: #d42a2a; }
+.ww-role--village { color: #149a3c; }
+.ww-box { border: 1px solid var(--hatch-widget-border, #ccc); border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
+.ww-box__t { font-weight: 700; margin-bottom: 2px; }
+.ww-cands { flex-wrap: wrap; }

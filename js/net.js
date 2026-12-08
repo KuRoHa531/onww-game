@@ -258,10 +258,11 @@ window.ONW = window.ONW || {};
   function onMsg(d, quiet) {
     const g = G();
     if (d.t === "batch") { (d.msgs || []).forEach((m) => onMsg(m, true)); rerender(); return; }   // 再入室: 複数のメッセージをまとめて反映（途中の画面を出さない）
+    if (d.t && d.t.indexOf("ww") === 0 && ONW.ww && ONW.ww.onMsg) { if (ONW.ww.onMsg(g, d)) return; }   // 人狼モード: 専用メッセージは js/ww/werewolf.js が処理する
     if (d.t === "spectate") { if (d.phase === PH().ONLINE_ROLE) g.dealStart = Date.now(); Object.assign(g, { tfShown: true, tfIntro: false, isSpectator: true, isDead: false, specInfo: null, ghostLog: d.ghost || [], chatTab: "main", debugOn: !!d.dbg, specPhase: d.phase, chatLog: d.log || [], boardView: d.board || [], tfView: d.tf || null, remain: d.remain, phase: PH().ONLINE_SPECTATE }); }
     if (d.t === "specphase") { if (g.phase === PH().ONLINE_RESULT) return; g.specPhase = d.phase; g.remain = null; g.phase = PH().ONLINE_SPECTATE; }
     // CPU AI議論(β版)は作者指示（2026-11-26）で廃止: 下のロビー受信では d.cai を読まず、g.cpuAi を常に false にする（ONを持ち込ませない）
-    if (d.t === "lobby") { g.deckCnt = null; g.smokeOn = false; g.dukeIds = null; g.isSpectator = false; g.isDead = false; g.specInfo = null; g.chatTab = "main"; g.lobbyPlayers = ONW.account.sanitizePlayers(d.players); g.lobbyChat = d.lchat || []; if (ONW.ui && ONW.ui.lobbyChatSeen) ONW.ui.lobbyChatSeen(); ONW.account.setAvatarMap(g.lobbyPlayers); g.meIndex = d.me; g.roleCounts = d.counts; g.fakeWolfWhenNoWolf = d.fake; g.turnRelay = d.turn === "metered" ? "metered" : "cf"; g.villageSize = d.vsize || 4; g.cpuCount = d.cpu; g.graveCount = d.grave; g.seerGraveCount = d.sgrave; g.fakeSeerGraveCount = d.fsgrave ?? d.sgrave; g.madSeerGraveCount = d.msgrave ?? d.sgrave; g.mayorVoteCount = d.mvote ?? 2; g.madMayorVoteCount = d.mmvote ?? 2; g.drunkCount = d.drunk || 0; g.drunkChance = d.drunkp ?? 100; g.drunkChances = ONW.assign.sanitizeDup(d.drunkps, "drunk"); g.loverCount = d.lover || 0; g.loverChance = d.loverp ?? 100; g.loverChances = ONW.assign.sanitizeDup(d.loverps, "lover"); g.timers = { deal: 5, settle: 5, ...d.timers }; g.revealTransforms = d.reveal; g.revealManualRoles = !!d.revm; g.winLadderFx = d.wlf !== false; g.bubbleChat = d.bub === true; g.cpuAi = false; g.smokeHideAbility = !!(d.smk && d.smk[0]); g.smokeHideVote = !!(d.smk && d.smk[1]); g.transformCandidates = d.cand; g.transformOff = d.off || []; g.cpuNames = d.cpuNames || []; ONW.assign.unpack(g, d.asg); g.debugOn = !!d.dbg; const keepRes = g.phase === PH().ONLINE_RESULT && net.rejoinedAt && Date.now() - net.rejoinedAt < 8000 && ONW.ui.hasLastResult(g); g.phase = PH().LOBBY; g.remain = null; if (keepRes) g.viewResult = true; }   // 結果画面のまま切れて、戻ったらもうロビーだった: 結果画面を開いたままにする（「ロビーに戻る」を押すまで）
+    if (d.t === "lobby") { g.deckCnt = null; g.smokeOn = false; g.dukeIds = null; g.isSpectator = false; g.isDead = false; g.specInfo = null; g.chatTab = "main"; g.lobbyPlayers = ONW.account.sanitizePlayers(d.players); g.lobbyChat = d.lchat || []; if (ONW.ui && ONW.ui.lobbyChatSeen) ONW.ui.lobbyChatSeen(); ONW.account.setAvatarMap(g.lobbyPlayers); g.meIndex = d.me; g.roleCounts = d.counts; g.fakeWolfWhenNoWolf = d.fake; g.turnRelay = d.turn === "metered" ? "metered" : "cf"; g.gameMode = d.mode === "ww" ? "ww" : "onw"; if (d.ww) { g.wwComm = d.ww.comm !== false; g.wwSelfBite = d.ww.selfBite === true; g.wwNoBite = d.ww.noBite !== false; g.wwFirstDivine = ["none", "normal", "random"].includes(d.ww.firstDivine) ? d.ww.firstDivine : "random"; g.wwRepeatGuard = d.ww.repeatGuard === true; g.wwRunoff = d.ww.runoff !== false; g.wwRunoffSpeech = d.ww.runoffSpeech === true; g.wwDefenseStyle = d.ww.defenseStyle === "all" ? "all" : "solo"; g.wwTieLimit = Math.max(1, Math.min(5, d.ww.tieLimit || 2)); g.wwTieAction = d.ww.tieAction === "random" ? "random" : "none"; g.wwVoteReveal = d.ww.voteReveal !== false; g.wwVoteStyle = ["simul", "handFree", "handOrder", "maxTournament"].includes(d.ww.voteStyle) ? d.ww.voteStyle : "simul"; g.wwVoteReason = d.ww.voteReason === true; } g.wwView = null; g.wwWolfLog = []; g.wwChannel = "main"; g.villageSize = d.vsize || 4; g.cpuCount = d.cpu; g.graveCount = d.grave; g.seerGraveCount = d.sgrave; g.fakeSeerGraveCount = d.fsgrave ?? d.sgrave; g.madSeerGraveCount = d.msgrave ?? d.sgrave; g.mayorVoteCount = d.mvote ?? 2; g.madMayorVoteCount = d.mmvote ?? 2; g.drunkCount = d.drunk || 0; g.drunkChance = d.drunkp ?? 100; g.drunkChances = ONW.assign.sanitizeDup(d.drunkps, "drunk"); g.loverCount = d.lover || 0; g.loverChance = d.loverp ?? 100; g.loverChances = ONW.assign.sanitizeDup(d.loverps, "lover"); g.timers = { deal: 5, settle: 5, ...d.timers }; g.revealTransforms = d.reveal; g.revealManualRoles = !!d.revm; g.winLadderFx = d.wlf !== false; g.bubbleChat = d.bub === true; g.cpuAi = false; g.smokeHideAbility = !!(d.smk && d.smk[0]); g.smokeHideVote = !!(d.smk && d.smk[1]); g.transformCandidates = d.cand; g.transformOff = d.off || []; g.cpuNames = d.cpuNames || []; ONW.assign.unpack(g, d.asg); g.debugOn = !!d.dbg; const keepRes = g.phase === PH().ONLINE_RESULT && net.rejoinedAt && Date.now() - net.rejoinedAt < 8000 && ONW.ui.hasLastResult(g); g.phase = PH().LOBBY; g.remain = null; if (keepRes) g.viewResult = true; }   // 結果画面のまま切れて、戻ったらもうロビーだった: 結果画面を開いたままにする（「ロビーに戻る」を押すまで）
     if (d.t === "noop") return;   // 何も出さない人へ送る空のメッセージ（ハッキングされた人にだけ出す公開演出で、その人の目線では何もないとき）
     if (d.t === "tfskip") { ONW.stage.skipPaper(); return; }   // ホストが変化公開をスキップした → 全員の紙を飛ばす
     if (d.t === "tick") { g.remain = d.sec; tkAuth = d.sec; tkAt = Date.now(); tkOff = 0; ONW.ui.updateTimer(); try { if (ONW.sound && (g.phase === PH().ONLINE_DAY || (g.phase === PH().ONLINE_SPECTATE && g.specPhase === PH().ONLINE_DAY)) && d.sec >= 1 && d.sec <= 20) ONW.sound.se("tick"); } catch (e) {}   // 作者要望（2026-11-26）: 議論の残り20秒からは秒針の音を1秒ごとに鳴らす
@@ -793,7 +794,7 @@ window.ONW = window.ONW || {};
     return {
       t: "lobby", code: net.code, me: humans.findIndex((p) => p.id === forId),
       players: humans.map((p) => { const m = net.meta[p.id] || {}; return { name: p.name, status: p.id === HS() ? "host" : p.off ? "offline" : p.status, spec: !!p.spectate, uid: m.uid || null, av: m.av || 0, achv: m.achv || null }; }),
-      lchat: g.lobbyChat || [], counts: g.roleCounts, fake: g.fakeWolfWhenNoWolf, turn: g.turnRelay === "metered" ? "metered" : "cf", vsize: g.villageSize, cpu: g.cpuCount, grave: g.graveCount, sgrave: g.seerGraveCount, fsgrave: g.fakeSeerGraveCount ?? g.seerGraveCount, msgrave: g.madSeerGraveCount ?? g.seerGraveCount, mvote: g.mayorVoteCount ?? 2, mmvote: g.madMayorVoteCount ?? 2, drunk: g.drunkCount || 0, drunkp: g.drunkChance ?? 100, drunkps: g.drunkChances || [], lover: g.loverCount || 0, loverp: g.loverChance ?? 100, loverps: g.loverChances || [], timers: g.timers, reveal: g.revealTransforms, revm: !!g.revealManualRoles, wlf: g.winLadderFx !== false, bub: g.bubbleChat === true, cai: g.cpuAi === true, smk: [g.smokeHideAbility ? 1 : 0, g.smokeHideVote ? 1 : 0], cand: g.transformCandidates, off: g.transformOff || [], cpuNames: g.cpuNames || [], asg: ONW.assign.pack(g), dbg: !!g.debugOn,
+      lchat: g.lobbyChat || [], counts: g.roleCounts, fake: g.fakeWolfWhenNoWolf, turn: g.turnRelay === "metered" ? "metered" : "cf", mode: g.gameMode === "ww" ? "ww" : "onw", ww: { comm: g.wwComm !== false, selfBite: g.wwSelfBite === true, noBite: g.wwNoBite !== false, firstDivine: ["none", "normal", "random"].includes(g.wwFirstDivine) ? g.wwFirstDivine : "random", repeatGuard: g.wwRepeatGuard === true, runoff: g.wwRunoff !== false, runoffSpeech: g.wwRunoffSpeech === true, defenseStyle: g.wwDefenseStyle === "all" ? "all" : "solo", tieLimit: Math.max(1, Math.min(5, g.wwTieLimit || 2)), tieAction: g.wwTieAction === "random" ? "random" : "none", voteReveal: g.wwVoteReveal !== false, voteStyle: ["simul", "handFree", "handOrder", "maxTournament"].includes(g.wwVoteStyle) ? g.wwVoteStyle : "simul", voteReason: g.wwVoteReason === true }, vsize: g.villageSize, cpu: g.cpuCount, grave: g.graveCount, sgrave: g.seerGraveCount, fsgrave: g.fakeSeerGraveCount ?? g.seerGraveCount, msgrave: g.madSeerGraveCount ?? g.seerGraveCount, mvote: g.mayorVoteCount ?? 2, mmvote: g.madMayorVoteCount ?? 2, drunk: g.drunkCount || 0, drunkp: g.drunkChance ?? 100, drunkps: g.drunkChances || [], lover: g.loverCount || 0, loverp: g.loverChance ?? 100, loverps: g.loverChances || [], timers: g.timers, reveal: g.revealTransforms, revm: !!g.revealManualRoles, wlf: g.winLadderFx !== false, bub: g.bubbleChat === true, cai: g.cpuAi === true, smk: [g.smokeHideAbility ? 1 : 0, g.smokeHideVote ? 1 : 0], cand: g.transformCandidates, off: g.transformOff || [], cpuNames: g.cpuNames || [], asg: ONW.assign.pack(g), dbg: !!g.debugOn,
     };
   }
   /** ロビーを見ている人（結果確認中の人を除く）へ送る */
@@ -835,17 +836,17 @@ window.ONW = window.ONW || {};
   };
   /** ホストだけが持つ「進行状態」。これをスナップショットにして後継者へ送る */
   const AUTH_KEYS = [
-    "roleCounts", "villageSize", "graveCount", "seerGraveCount", "fakeSeerGraveCount", "madSeerGraveCount", "mayorVoteCount", "madMayorVoteCount", "cpuCount", "timers", "fakeWolfWhenNoWolf", "turnRelay", "revealTransforms", "revealManualRoles", "winLadderFx", "bubbleChat", "cpuAi", "smokeHideAbility", "smokeHideVote", "transformCandidates", "transformOff", "cpuNames", "assignOn", "assignRange", "assignChance", "missingRoles", "deckCnt", "debugOn", "dbg", "dbgWarn",
-    "players", "inGame", "spectators", "specNames", "specRoster", "hostSpec", "playerCount", "selectedRoles",
+    "roleCounts", "villageSize", "graveCount", "seerGraveCount", "fakeSeerGraveCount", "madSeerGraveCount", "mayorVoteCount", "madMayorVoteCount", "cpuCount", "timers", "fakeWolfWhenNoWolf", "turnRelay", "gameMode", "wwComm", "wwSelfBite", "wwNoBite", "wwFirstDivine", "wwRepeatGuard", "wwRunoff", "wwRunoffSpeech", "wwDefenseStyle", "wwTieLimit", "wwTieAction", "wwVoteReveal", "wwVoteStyle", "wwVoteReason", "revealTransforms", "revealManualRoles", "winLadderFx", "bubbleChat", "cpuAi", "smokeHideAbility", "smokeHideVote", "transformCandidates", "transformOff", "cpuNames", "assignOn", "assignRange", "assignChance", "missingRoles", "deckCnt", "debugOn", "dbg", "dbgWarn",
+    "players", "wwState", "inGame", "spectators", "specNames", "specRoster", "hostSpec", "playerCount", "selectedRoles",
     "initialRoles", "currentRoles", "center", "center0", "transformFrom", "centerTransformFrom", "coDeck", "votes", "nightSels", "morningReveals", "deadIds", "ghostLog", "nightResolved", "dbgVotes", "dbgFoxVotes", "dbgDukeVotes", "nightResults",
     "coBoard", "tfLines", "tfPairs", "chatLog", "deathNotes", "coState", "nightLogsAll", "mimicInfo", "trailInfo", "eraserWolfTarget", "mirageInspections", "eraserWolfResults", "eraserWolfFailed", "dayLogsAll", "infoDay", "cpuClaims", "tmQueue", "roleTrail", "centerTrail", "cards", "morningAct", "morningDone", "morningAck", "loveTargets", "freeterTargets", "freeterHist", "freeterCutSeen", "mindWolfTarget", "mindWolfSeen", "senseSeerTarget", "senseSeerSeen", "mimicRole", "mimicTrailFate", "mediumPack", "cloneThoughtRole", "initialCloneThoughtRole", "cloneInfo", "personaMaskRole", "personaFakeMask", "visitorTargets", "majorTargets", "majorResults", "majorFailed", "fingerReaderTargets", "fingerReaderResults", "carmenTarget", "carmenVillage", "carmenOutsider", "carmenFx", "carmenPending", "carmenSettle", "carmenNight", "carmenNightOpen", "gamblerWeights", "pureLoverTargets", "akujoHonmei", "akujoKeep", "cupidPair", "breakerTargets", "keyTargets", "avengerTargets", "avengerSeen", "avengerSettle", "jesterGhostTarget", "jesterGhostSeen", "jesterGhostSettle", "jesterGhostSuccess", "jesterGhostKills", "jesterGhostFiltered", "telepathistTarget", "copylistTarget", "copylistDraw", "telepathistSeen", "telepathistTold", "telepathistDisconnected", "telepathistFollows", "pranksterPicks", "watchdogOwners", "dogMadmanOwners", "dogMadmanSaved", "boarMadmanTarget", "boarMadmanAuto", "keyLocks", "sealIntent", "sealedBy", "sealTargets", "sealFails", "sealByRole", "elfrindeTarget", "elfrindeTargetTeam", "elfrindeCorrupted", "elfrindeCutByYomi", "elfrindeVoteShift", "keyActs", "keyLog", "keyFails", "brokenKeys", "breakerShow", "breakerSuccess", "breakerSeen", "breakerBelief", "breakerApplied", "breakerSettle", "cosplayDraw", "shufflerMarks", "shufflerStamp", "reverserHist", "shufflerSettle", "shufflerTold", "loveLostD", "cupidSeen", "cupidTold", "cupidSettle", "akujoSeen", "akujoTold", "evilSettle", "fanaticConv", "fanaticLocked", "madPending", "madSettleIds", "madChainSettle", "madLate", "fanFollowPending", "foxVote", "foxInspected", "foxCursed", "foxPending", "foxSettleIds", "tanukiCursed", "tanukiPending", "tanukiSettleIds", "tanukiChainSettle", "deadKind", "deadBy", "deadStep", "pureLoverPairs", "pureLoverSeen", "pureLoverSettle", "pureLoverTold", "pureLoverNo", "pureLoverNoU", "pureLoverGen", "loveHist", "loveLast", "executed", "chainIds", "chainBy", "chainKind", "dogBites", "bombs", "bomberResult", "chainSub", "chainLate", "mentalIds", "shockIds", "negiCollapseIds", "negiNoWinIds", "curseWolfKills", "curseKillIds", "snakeMadmanKills", "poisonKillIds", "chickenReverse", "chickenRoosterReverseSide", "balancerFx", "detectiveGuesses", "detectiveSuccess", "detectiveDone", "detAsk", "detectiveGhostTarget", "detectiveGhostGuessText", "detectiveGhostSuccess", "ghostAsk", "catPicks", "tigerPicks", "catSources", "catBitePick", "catInfo", "cursedWolfIds", "strawTargets", "strawAsk", "hunterTargets", "hunterChain", "assassinTargets", "assassinList", "assassinResult", "bountyTargets", "bountyList", "bountyResult", "toughBounces", "toughBlocks", "kingGuards", "knightUsed", "knightLog", "knightGuards", "mercenaryTarget", "mercenaryProtected", "mercenaryProtectionLog", "mercenaryLog", "mercenaryGuards", "threadPair", "threadPairNo", "threadPairNext", "threadRolls", "threadRemovedOwners", "threadFollowDeaths", "threadEvents", "threadSeen", "magicianStolenRole", "magicianStolenFrom", "magicianStealLog", "ratHideTarget", "ratHideLog", "ratProtected", "ratFollowPending", "ratWasExecuted", "rabbitHiddenTarget", "rabbitNoticeDone", "rabbitDayFails", "dragonTouchedLog", "dragonTok", "monkeyRedirects", "oxMarks", "oxClash", "oxFlipCache", "sheriffShots", "vanityShots", "vanityAware", "beggarResults", "beggarUsedIds", "beggarUsedTargets", "mgDarkFallen", "matthiasDaughters", "matthiasSubs", "matthiasFailed", "chesedTarget", "chesedRecipient", "chesedResultRole", "coffeeMute", "chesedTold", "bartenderTarget", "cocktailDrunk", "nanokaMode", "nanokaLongNightTarget", "nanokaLoveTarget", "nanokaPhotoTarget", "nanokaPhotoSeen", "hotaruChoice", "hotaruTbTold", "hotaruSamTold", "hokmaUseCount", "agentCommand", "agentProtectTarget", "agentProtectTold", "agentDayUsed", "thiefSteals", "fairyBarriers", "icarusGrants", "emSnap", "emClosed", "emObserved", "emOwnChange", "emSawChange", "goranshins", "goranshinRandom", "sheepTarget", "sheepLog", "sheepRandom", "mediumTarget", "mediumResult", "mediumLog", "dayDeathIds", "steveUsed", "steveResult", "steveLog", "sheriffCatFix", "sheriffCatTeam", "dictator", "dukeMeeting", "dukeResult", "dukeJudged", "dukeDead", "mainVotes",
     "masterPick", "masterCard", "cpuVotePlan", "cpuRealVote", "cpuInfo", "announced", "holdUntil", "remain", "settling", "smokeOn", "smokeLate", "promotedWolfIds", "queenSeen", "madQueenSeen", "princessUp", "formerQueens", "formerGen", "crownShield", "crownPending", "kingdomIds", "queenFallen", "eliminated", "winners", "winnerIds", "winBaseIds", "winLadder", "winTitle", "winDetail", "winTeams", "dealStart", "resultObj", "drunkCount", "drunkChance", "drunkChances", "drunkOverlay", "drunkRevealed", "drunkSober", "drunkHist", "soberLines", "loverCount", "loverChance", "loverChances", "loverOf", "servantMasters", "servantSubs", "servantNotified", "execTargets", "gremlinPicks", "newsRoles", "newsLines", "newsAnnounced", "mapoAnnounced", "hiyayakkoAnnounced", "pranksterAnnounced", "pranksterAppliedId", "pranksterResult", "pranksterFx", "observeLog", "actSel", "observerSeen", "poetSeen", "exposeTargets", "exposeAnnounced", "exposeLines", "muzzleTargets", "muzzleNotified", "hackRole", "hackSource", "hackTarget", "hackFailed", "hackFrom", "hackView", "hackChain", "hackDayUsed", "hackPred", "hackWagerer", "hackIcarus", "hackCos", "hackCopy", "hackSub", "hackDepth", "hackCut", "hackCutRole", "hackDayLog", "hackExpose", "hackExposeShown", "exposeBy", "hackPub", "hackScrewFail", "newsReal", "exchanges", "libra", "predictorGuesses", "wagererPrediction", "whimsicalSeerFailed", "apprenticeSeerData", "watcherTouched", "mosesBonus", "mosesTok", "lookoutTarget", "lookoutBy", "lookoutNotified", "agitatorTarget", "bellNightCount", "bellNightActors", "bellDayCount", "bellUnnotified", "bellDayRung", "bellSeeded", "donutState", "donutDelivered", "donutKind", "donutBySender", "donutStatus", "donutNoticeSent", "donutPending", "donutFailed", "donutFailTold", "donutLog", "hayatochiriOutcome", "necromancerWraithIds", "necromancerWraithIsMimic", "necromancerWraithFrom", "counselorTarget", "counselorLog", "counselorConverted", "counselorForced", "counselorMisplaced", "psychologistResult", "psychologistLog", "renUseCount", "renActionLog", "renUsedOnMoses", "trapMasterTarget", "trapMasterIsMimic", "trapMasterTriggered", "trapMasterTriggerBy", "trapNoVote", "trapDayFails", "patchStolenRole", "patchGraveIdx", "patchHadPartner", "patchFailReason", "mpFlips", "mpRecord", "mpSeen", "mpShown", "mpFrozen", "mpAwayTold", "mpPending", "mpFakeSeq", "mpFakeFace", "mpFinal", "parityVote", "parityRejectIds",
   ];
   /** 参加者としての画面にも同じ意味で入っている項目。ホストを引き継ぐ人は、自分が見ていた最新の値を優先する */
-  const SHARED_KEYS = ["chatLog", "deathNotes", "remain", "settling", "dealStart", "debugOn", "roleCounts", "villageSize", "cpuCount", "graveCount", "seerGraveCount", "fakeSeerGraveCount", "madSeerGraveCount", "mayorVoteCount", "madMayorVoteCount", "timers", "fakeWolfWhenNoWolf", "turnRelay", "revealTransforms", "revealManualRoles", "winLadderFx", "bubbleChat", "cpuAi", "smokeHideAbility", "smokeHideVote", "transformCandidates", "transformOff", "cpuNames", "assignOn", "assignRange", "assignChance"];
+  const SHARED_KEYS = ["chatLog", "deathNotes", "remain", "settling", "dealStart", "debugOn", "roleCounts", "villageSize", "cpuCount", "graveCount", "seerGraveCount", "fakeSeerGraveCount", "madSeerGraveCount", "mayorVoteCount", "madMayorVoteCount", "timers", "fakeWolfWhenNoWolf", "turnRelay", "gameMode", "wwComm", "wwSelfBite", "wwNoBite", "wwFirstDivine", "wwRepeatGuard", "wwRunoff", "wwRunoffSpeech", "wwDefenseStyle", "wwTieLimit", "wwTieAction", "wwVoteReveal", "wwVoteStyle", "wwVoteReason", "revealTransforms", "revealManualRoles", "winLadderFx", "bubbleChat", "cpuAi", "smokeHideAbility", "smokeHideVote", "transformCandidates", "transformOff", "cpuNames", "assignOn", "assignRange", "assignChance"];
   /** ホストをやめて参加者に戻るとき、消す項目（参加者の画面では使わないもの） */
   const HOST_ONLY_KEYS = [
-    "players", "inGame", "spectators", "specNames", "specRoster", "hostSpec", "initialRoles", "currentRoles", "hackRole", "hackSource", "hackTarget", "hackFailed", "hackScrewFail", "hackFrom", "hackView", "hackChain", "hackDayUsed", "hackPred", "hackWagerer", "hackIcarus", "hackCos", "hackCopy", "hackSub", "hackDepth", "center", "center0", "transformFrom", "centerTransformFrom", "coDeck", "votes", "nightSels", "morningReveals", "deadIds",
+    "players", "wwState", "inGame", "spectators", "specNames", "specRoster", "hostSpec", "initialRoles", "currentRoles", "hackRole", "hackSource", "hackTarget", "hackFailed", "hackScrewFail", "hackFrom", "hackView", "hackChain", "hackDayUsed", "hackPred", "hackWagerer", "hackIcarus", "hackCos", "hackCopy", "hackSub", "hackDepth", "center", "center0", "transformFrom", "centerTransformFrom", "coDeck", "votes", "nightSels", "morningReveals", "deadIds",
     "nightResolved", "dbgVotes", "dbgFoxVotes", "nightResults", "coBoard", "tfLines", "tfPairs", "coState", "nightLogsAll", "mimicInfo", "trailInfo", "eraserWolfTarget", "mirageInspections", "eraserWolfResults", "eraserWolfFailed", "dayLogsAll", "infoDay", "cpuClaims", "tmQueue", "roleTrail", "centerTrail", "cards", "morningAct", "morningDone", "morningAck", "loveTargets", "freeterTargets", "freeterHist", "mindWolfTarget", "mindWolfSeen", "senseSeerTarget", "senseSeerSeen", "mimicRole", "mimicTrailFate", "mediumPack", "cloneThoughtRole", "initialCloneThoughtRole", "cloneInfo", "personaMaskRole", "personaFakeMask", "freeterCutSeen", "visitorTargets", "majorTargets", "majorResults", "majorFailed", "fingerReaderTargets", "fingerReaderResults", "carmenTarget", "carmenVillage", "carmenOutsider", "carmenFx", "carmenPending", "carmenSettle", "carmenNight", "carmenNightOpen", "gamblerWeights", "pureLoverTargets", "akujoHonmei", "akujoKeep", "cupidPair", "breakerTargets", "keyTargets", "avengerTargets", "avengerSeen", "avengerSettle", "jesterGhostTarget", "jesterGhostSeen", "jesterGhostSettle", "jesterGhostSuccess", "jesterGhostKills", "jesterGhostFiltered", "telepathistTarget", "copylistTarget", "copylistDraw", "telepathistSeen", "telepathistTold", "telepathistDisconnected", "telepathistFollows", "pranksterPicks", "watchdogOwners", "dogMadmanOwners", "dogMadmanSaved", "boarMadmanTarget", "boarMadmanAuto", "keyLocks", "sealIntent", "sealedBy", "sealTargets", "sealFails", "sealByRole", "elfrindeTarget", "elfrindeTargetTeam", "elfrindeCorrupted", "elfrindeCutByYomi", "elfrindeVoteShift", "keyActs", "keyLog", "keyFails", "brokenKeys", "breakerShow", "breakerSuccess", "breakerSeen", "breakerBelief", "breakerApplied", "breakerSettle", "cosplayDraw", "shufflerMarks", "shufflerStamp", "reverserHist", "shufflerSettle", "shufflerTold", "loveLostD", "cupidSeen", "cupidTold", "cupidSettle", "akujoSeen", "akujoTold", "evilSettle", "fanaticConv", "fanaticLocked", "madPending", "madSettleIds", "madChainSettle", "madLate", "fanFollowPending", "foxVote", "foxInspected", "foxCursed", "foxPending", "foxSettleIds", "tanukiCursed", "tanukiPending", "tanukiSettleIds", "tanukiChainSettle", "deadKind", "deadBy", "deadStep", "pureLoverPairs", "pureLoverSeen", "pureLoverSettle", "pureLoverTold", "pureLoverNo", "pureLoverNoU", "pureLoverGen", "loveHist", "loveLast",
     "executed", "chainIds", "chainBy", "chainKind", "dogBites", "bombs", "bomberResult", "chainSub", "chainLate", "mentalIds", "shockIds", "negiCollapseIds", "negiNoWinIds", "curseWolfKills", "curseKillIds", "snakeMadmanKills", "poisonKillIds", "chickenReverse", "chickenRoosterReverseSide", "balancerFx", "detectiveGuesses", "detectiveSuccess", "detectiveDone", "detAsk", "detectiveGhostTarget", "detectiveGhostGuessText", "detectiveGhostSuccess", "ghostAsk", "catPicks", "tigerPicks", "catSources", "catBitePick", "catInfo", "cursedWolfIds", "strawTargets", "strawAsk", "hunterTargets", "hunterChain", "assassinTargets", "assassinList", "assassinResult", "bountyTargets", "bountyList", "bountyResult", "toughBounces", "toughBlocks", "kingGuards", "knightUsed", "knightLog", "knightGuards", "mercenaryTarget", "mercenaryProtected", "mercenaryProtectionLog", "mercenaryLog", "mercenaryGuards", "threadPair", "threadPairNo", "threadPairNext", "threadRolls", "threadRemovedOwners", "threadFollowDeaths", "threadEvents", "threadSeen", "magicianStolenRole", "magicianStolenFrom", "magicianStealLog", "ratHideTarget", "ratHideLog", "ratProtected", "ratFollowPending", "ratWasExecuted", "rabbitHiddenTarget", "rabbitNoticeDone", "rabbitDayFails", "dragonTouchedLog", "dragonTok", "monkeyRedirects", "oxMarks", "oxClash", "oxFlipCache", "sheriffShots", "vanityShots", "vanityAware", "beggarResults", "beggarUsedIds", "beggarUsedTargets", "mgDarkFallen", "matthiasDaughters", "matthiasSubs", "matthiasFailed", "chesedTarget", "chesedRecipient", "chesedResultRole", "coffeeMute", "chesedTold", "bartenderTarget", "cocktailDrunk", "nanokaMode", "nanokaLongNightTarget", "nanokaLoveTarget", "nanokaPhotoTarget", "nanokaPhotoSeen", "hotaruChoice", "hotaruTbTold", "hotaruSamTold", "hokmaUseCount", "agentCommand", "agentProtectTarget", "agentProtectTold", "agentDayUsed", "thiefSteals", "fairyBarriers", "icarusGrants", "emSnap", "emClosed", "emObserved", "emOwnChange", "emSawChange", "goranshins", "goranshinRandom", "sheepTarget", "sheepLog", "sheepRandom", "mediumTarget", "mediumResult", "mediumLog", "dayDeathIds", "steveUsed", "steveResult", "steveLog", "sheriffCatFix", "sheriffCatTeam", "dictator", "masterPick", "masterCard", "cpuVotePlan", "cpuRealVote", "cpuInfo", "announced", "holdUntil", "promotedWolfIds", "queenSeen", "madQueenSeen", "princessUp", "formerQueens", "formerGen", "crownShield", "crownPending", "kingdomIds", "queenFallen", "eliminated", "winners", "winnerIds", "winBaseIds", "winLadder", "winTitle", "winDetail", "winTeams", "resultObj", "dbg", "dbgWarn", "loverOf", "servantMasters", "servantSubs", "servantNotified", "execTargets", "gremlinPicks", "newsRoles", "newsLines", "newsAnnounced", "mapoAnnounced", "hiyayakkoAnnounced", "pranksterAnnounced", "pranksterAppliedId", "pranksterResult", "pranksterFx", "observeLog", "actSel", "observerSeen", "poetSeen", "exposeTargets", "exposeAnnounced", "exposeLines", "exchanges", "libra", "predictorGuesses", "wagererPrediction", "whimsicalSeerFailed", "apprenticeSeerData", "watcherTouched", "mosesBonus", "mosesTok", "lookoutTarget", "lookoutBy", "lookoutNotified", "agitatorTarget", "bellNightCount", "bellNightActors", "bellDayCount", "bellUnnotified", "bellDayRung", "bellSeeded", "donutState", "donutDelivered", "donutKind", "donutBySender", "donutStatus", "donutNoticeSent", "donutPending", "donutFailed", "donutFailTold", "donutLog", "hayatochiriOutcome", "necromancerWraithIds", "necromancerWraithIsMimic", "necromancerWraithFrom", "necromancerApplied", "counselorTarget", "counselorLog", "counselorConverted", "counselorForced", "counselorMisplaced", "psychologistResult", "psychologistLog", "renUseCount", "renActionLog", "renUsedOnMoses", "trapMasterTarget", "trapMasterIsMimic", "trapMasterTriggered", "trapMasterTriggerBy", "trapNoVote", "trapDayFails", "patchStolenRole", "patchGraveIdx", "patchHadPartner", "patchFailReason", "mpFlips", "mpRecord", "mpSeen", "mpShown", "mpFrozen", "mpAwayTold", "mpPending", "mpFakeSeq", "mpFakeFace", "mpFinal", "parityVote", "parityRejectIds", "dukeMeeting", "dukeResult", "dukeJudged", "dukeDead", "mainVotes",
   ];
@@ -1120,6 +1121,13 @@ window.ONW = window.ONW || {};
   function resyncMsgs(seat, phOverride) {
     const g = G(), P = PH(), p = g.players.find((q) => q.id === seat), ph = phOverride || g.phase, m = [];   // phOverride: 結果画面の「情報確認」用に、結果発表の時点の内容を作る
     if (!p) return m;
+    if (g.gameMode === "ww" && g.wwState && ONW.wwHost) {   // 人狼モード: 専用ビューを作り直す（ONWの role/night メッセージは使わない）
+      m.push({ t: "wwview", view: ONW.wwHost.buildView(g, seat) });
+      if (isDead(seat)) m.push({ t: "dead", v: true, log: g.ghostLog || [] });
+      if ([P.ONLINE_DAY, P.ONLINE_VOTE, P.ONLINE_RESULT].includes(g.phase)) m.push({ t: "chatlog", log: g.chatLog || [] });
+      if (Number.isFinite(g.remain)) m.push({ t: "tick", sec: g.remain });
+      return m;
+    }
     m.push(roleMsg(p));
     if (ph !== P.ONLINE_ROLE) m.push({ ...nightMsg(p), sel: (g.nightSels || {})[seat] || null });
     if ([P.ONLINE_MORNING, P.ONLINE_DAY, P.ONLINE_VOTE, P.ONLINE_RESULT].includes(ph)) {
@@ -1215,12 +1223,14 @@ window.ONW = window.ONW || {};
     const g = G(), seat = net.selfSeat;
     if (!net.isHost || !g.inGame || !seat) return;
     let msgs = [];
-    if (g.hostSpec) msgs = [{ t: "spectate", phase: g.phase, log: g.chatLog, ghost: g.ghostLog || [], remain: g.remain, board: boardView(), tf: tfView(), dbg: !!g.debugOn }, specInfoMsg()];   // 観戦ホスト: 観戦席が再入室したときと同じ
+    if (g.gameMode === "ww" && g.wwState && ONW.wwHost) msgs = [{ t: "wwview", view: ONW.wwHost.buildView(g, g.hostSpec ? null : seat) }];   // 人狼モード: 観戦ホストは観戦用ビュー、参加ホストは自分のビュー
+    else if (g.hostSpec) msgs = [{ t: "spectate", phase: g.phase, log: g.chatLog, ghost: g.ghostLog || [], remain: g.remain, board: boardView(), tf: tfView(), dbg: !!g.debugOn }, specInfoMsg()];   // 観戦ホスト: 観戦席が再入室したときと同じ
     else if (g.players.some((p) => !p.isCpu && p.id === seat)) msgs = resyncMsgs(seat);
     if (msgs.length) onMsg({ t: "batch", msgs });
   }
   net.resyncSelf = resyncSelf;   // テスト用に公開
   net.resumeTimers = resumeTimers;   // テスト用に公開
+  net._ww = { G, PH, send, sendAll, sendSpec, startTimer, stopTimer, clearTimers, hostSend, nameOf: (id) => nameOf(id), rerender, broadcastLobby, persist, scheduleSnap, pushChat, sendGhost, HS };   // 人狼モード（js/ww/werewolf.js）が使う内部ハンドル
   net.makeSnapshot = makeSnapshot; net.becomeHost = becomeHost;   // テスト用に公開（再接続・復元の検証で、保存→復元を直接動かす）
   /** ホストを引き継いだ直後 / 引き継ぎをやめた直後に、止まっていた時計を続きから動かす */
   function resumeTimers(s) {
@@ -1228,6 +1238,7 @@ window.ONW = window.ONW || {};
     if (!g.inGame) return;
     const ph = g.phase, remain = Math.max(1, Math.round(Number.isFinite(g.remain) ? g.remain : 1));
     g.cpuQueue = []; g.pumpId = null;                 // CPUの発言予定は引き継げないので、引き継ぎ後は新しい発言だけになる
+    if (g.gameMode === "ww" && g.wwState && ONW.wwHost) { ONW.wwHost.resume(g, remain); return; }   // 人狼モード: 専用エンジンが時計を引き継ぐ
     if (ph === P.ONLINE_ROLE) startTimer(remain, toNight);
     else if (ph === P.ONLINE_NIGHT) startTimer(remain, toMorning);
     else if (ph === P.ONLINE_MORNING) startTimer(remain, g.settling ? toDay : toSettle);
@@ -1688,8 +1699,8 @@ window.ONW = window.ONW || {};
   net.changeSetting = function (key, delta) {
     if (!net.isHost || !["graveCount", "seerGraveCount", "fakeSeerGraveCount", "madSeerGraveCount", "mayorVoteCount", "madMayorVoteCount", "cpuCount", "villageSize", "drunkCount", "drunkChance", "loverCount", "loverChance"].includes(key)) return;
     const g = G();
-    if (key === "villageSize") { g.villageSize = Math.max(3, Math.min(10, (g.villageSize ?? 4) + delta)); fitVillage(); }
-    else if (key === "cpuCount") { if (delta > 0 && occupied(g) >= g.villageSize) return; g.cpuCount = Math.max(0, Math.min(10, (g.cpuCount ?? 0) + delta)); }
+    if (key === "villageSize") { if (g.gameMode === "ww") g.villageSize = Math.max(5, Math.min(15, (g.villageSize ?? 9) + delta)); else g.villageSize = Math.max(3, Math.min(10, (g.villageSize ?? 4) + delta)); fitVillage(); }
+    else if (key === "cpuCount") { if (delta > 0 && occupied(g) >= g.villageSize) return; g.cpuCount = Math.max(0, Math.min(g.gameMode === "ww" ? 14 : 10, (g.cpuCount ?? 0) + delta)); }
     else if (key === "mayorVoteCount") g.mayorVoteCount = Math.max(2, Math.min(10, (g.mayorVoteCount ?? 2) + delta));   // メイヤーの投票数: 本家と同じ2〜10票
     else if (key === "madMayorVoteCount") g.madMayorVoteCount = Math.max(2, Math.min(10, (g.madMayorVoteCount ?? 2) + delta));   // 狂ったメイヤーの投票数: 本家と同じ2〜10票（メイヤーとは別の設定）
     else if (key === "drunkChance") g.drunkChance = Math.max(0, Math.min(100, (g.drunkChance ?? 100) + delta));
@@ -1823,6 +1834,7 @@ window.ONW = window.ONW || {};
    *  投票なし（追放なし）の結果を作り、finalizeResult が「廃村」に書き換える（g.abandoned）。うまく作れなかったときだけ、従来どおりルームへ戻す */
   net.abandonGame = function () {
     const g = G();
+    if (g.gameMode === "ww") { net.abandonToLobby(); return; }   // 人狼モードの廃村は、結果を作らずロビーへ戻す
     if (!net.isHost || net.frozen || net.xfer || !g.inGame || g.phase === PH().ONLINE_RESULT || g.phase === PH().LOBBY) return;
     try {
       clearTimers(); stopTimer(); g.remain = null;
@@ -1859,6 +1871,36 @@ window.ONW = window.ONW || {};
     sendAll(m); sendSpec(m);
     g.players.forEach((p) => { if (!p.isCpu && p.id !== HS()) p.status = "waiting"; });   // 「試合中」のままロビーに戻らないように
     net.returnToRoom();
+  };
+
+  /** ゲームモードの切り替え（ルーム設定）: "onw"=ワンナイト人狼 / "ww"=人狼モード。人狼モードは5〜15人なので、人数が範囲外なら9人に寄せる */
+  net.toggleGameMode = function () {
+    if (!net.isHost) return;
+    const g = G();
+    g.gameMode = g.gameMode === "ww" ? "onw" : "ww";
+    if (g.gameMode === "ww" && (g.villageSize < 5 || g.villageSize > 15)) g.villageSize = 9;
+    persist(); broadcastLobby();
+  };
+  /** 人狼モードの ON/OFF 設定（ルーム設定） */
+  net.toggleWw = function (key) {
+    if (!net.isHost || !["wwComm", "wwSelfBite", "wwNoBite", "wwRepeatGuard", "wwRunoff", "wwRunoffSpeech", "wwVoteReveal", "wwVoteReason"].includes(key)) return;
+    G()[key] = !G()[key];
+    persist(); broadcastLobby();
+  };
+  /** 人狼モードの択一設定を順送りで切り替える（初日占い・弁明方式・同数リミット到達時の処理） */
+  net.cycleWw = function (key) {
+    if (!net.isHost) return;
+    const g = G(), cycles = { wwFirstDivine: ["none", "normal", "random"], wwDefenseStyle: ["solo", "all"], wwTieAction: ["none", "random"], wwVoteStyle: ["simul", "handFree", "handOrder", "maxTournament"] };
+    const list = cycles[key]; if (!list) return;
+    g[key] = list[(list.indexOf(g[key]) + 1) % list.length];
+    persist(); broadcastLobby();
+  };
+  /** 人狼モードの同数リミット（1〜5回） */
+  net.changeWwTieLimit = function (delta) {
+    if (!net.isHost) return;
+    const g = G();
+    g.wwTieLimit = Math.max(1, Math.min(5, (g.wwTieLimit || 2) + delta));
+    persist(); broadcastLobby();
   };
 
   /** 中継サーバーの切り替え（ルーム設定）: "cf"=Cloudflare（推奨） / "metered"=Metered。切り替えは、新しく張る接続と再接続から効く（つながっている接続はそのまま） */
@@ -1968,6 +2010,20 @@ window.ONW = window.ONW || {};
     const specs = lobbyHumans.filter((p) => p.spectate);                 // 観戦ONの人は参加者に入れない
     const cpus = Array.from({ length: g.cpuCount }, (_, i) => ({ id: `cpu_${i + 1}`, name: cpuName(g, i), isCpu: true }));
     const n = humans.length + cpus.length;
+    if (g.gameMode === "ww") {   // 人狼モード: 進行は専用エンジン（js/ww/werewolf.js）。ONWの配役・シナジー・実績は使わない
+      if (!ONW.wwHost || n < 5 || n > 15 || n !== g.villageSize) return;
+      if (humans.some((p) => p.id !== HS() && p.status !== "ready")) return;
+      g.lobbyOrder = lobbyHumans.map((p) => p.id);
+      g.specRoster = specs.map((p) => ({ id: p.id, name: p.name }));
+      g.hostSpec = specs.some((p) => p.id === HS());
+      g.spectators = []; g.specNames = {};
+      specs.filter((p) => p.id !== HS()).forEach((p) => { g.spectators.push(p.id); g.specNames[p.id] = p.name; });
+      humans.forEach((p) => { p.status = p.id === HS() ? "host" : "playing"; delete p.off; });
+      const ps = [...humans, ...cpus];
+      ONW.utils.shuffle(ps);   // 席順（プレイヤー番号）は試合ごとにランダム
+      ONW.wwHost.start(g, { players: ps });
+      return;
+    }
     let roles = Object.entries(g.roleCounts).filter(([role]) => !["daughter", "mitsuki_nanoka", "long_night_moon", "rasetsu", "sam"].includes(role)).flatMap(([role, c]) => Array(c).fill(role));   // 娘ちゃん・なのかの形態3種・サムは内部専用役職（マティアスに選ばれた人・なのかが変化した人・ホタルが変身した人だけがなる）: 枚数が入っていても直接配役しない
     // アサイン設定OFF: 配役設定の枚数が配役数(何人村+墓地)とぴったり / ON: 配役設定の枚数は候補なので、配役数以上あればよい（抽選は下の g.selectedRoles を決める直前）
     if (n < 3 || n !== g.villageSize || (g.assignOn ? roles.length < n + g.graveCount : roles.length !== n + g.graveCount)) return;   // 定員ぴったり（何人村）で開始
@@ -2706,6 +2762,7 @@ window.ONW = window.ONW || {};
   net.hostNext = function () {
     const g = G(), ph = effPhase(g);
     if (!net.isHost) return;
+    if (g.gameMode === "ww" && g.wwState && ONW.wwHost) { ONW.wwHost.next(g); return; }   // 人狼モード: 専用エンジンのスキップ
     if (ph === PH().ONLINE_ROLE) toNight();
     else if (ph === PH().ONLINE_NIGHT) toMorning();
     else if (ph === PH().ONLINE_MORNING) { if (g.settling) toDay(); else toSettle(); }
@@ -2727,7 +2784,7 @@ window.ONW = window.ONW || {};
   net.JUMP_TARGET = { morning: 2, settle: 3, day: 5, vote: 6 };   // 朝=朝の開始 / 昼前=待機時間の開始 / 昼=演出のあとの議論の開始 / 夕=投票の開始
   net.jumpTo = function (key) {
     const g = G(), goal = net.JUMP_TARGET[key];
-    if (!net.isHost || !goal || g.allDeadSkip) return;
+    if (!net.isHost || !goal || g.allDeadSkip || g.gameMode === "ww") return;   // 人狼モードではONWの飛び先は使わない
     net._jump = true;
     try { jumpLoop(goal); } finally { net._jump = false; }
   };
@@ -2893,6 +2950,13 @@ window.ONW = window.ONW || {};
   net.sendChat = function (text) {
     text = String(text || "").trim();
     if (!text) return;
+    { const gw = G();   // 人狼モード: 狼チャンネル選択中は狼チャットへ、それ以外は全体（死亡者・観戦者は霊界）
+      if (gw.gameMode === "ww" && gw.inGame && (gw.wwView || gw.wwState)) {
+        if (gw.wwChannel === "wolf" && gw.wwView && gw.wwView.canWolfChat) { hostSend({ t: "wwolfchat", text }); return; }
+        hostSend({ t: net.canGhost() ? "ghost" : "chat", text });
+        return;
+      }
+    }
     if (G().tpMode && G().myTelepathy && G().myTelepathy.length > 1 && !G().isDead && !net.canGhost()) { const m = { t: "tpchat", text }; hostSend(m); return; }   // テレパシー送信（口封じ・コーヒー・代行者の沈黙は効かない。マイクラ版準拠）
     if (G().muzzled && !net.canGhost()) return;   // 口封じされている人は議論に発言できない（昼中に死亡した人・観戦者の霊界チャットは口封じと関係なく使える）
     if (!net.canGhost() && ONW.stage && ONW.stage.coffeeLeft && ONW.stage.coffeeLeft(G()) !== null) return;   // ケセド: コーヒータイム中は議論に発言できない（ホストからも coffeenote が届く）
@@ -3003,6 +3067,7 @@ window.ONW = window.ONW || {};
     const g = G();
     const byId = (x) => g.players.find((p) => p.id === x);
     const role = g.initialRoles[id];
+    if (g.gameMode === "ww" && g.wwState && ONW.wwHost && ["wwact", "wwvote", "wwhand", "wwturn", "wwolfchat", "chat", "ghost"].includes(d.t)) { ONW.wwHost.recv(g, id, d); return; }   // 人狼モード: 操作・チャットは専用エンジンが判定する（弁明・質問の発言制限も含む）
 
     // 独裁者の昼能力: 押したとき(dictopen)に本人だけ「使える」と返す（使えない人には何も返さない = 押しても何も起きない） / 確定したとき(dictate)に独裁処刑を宣言する
     if (d.t === "act" && d.kind === "dictopen" && g.phase === PH().ONLINE_DAY && byId(id) && !isDead(id) && ONW.hack && ONW.hack.isFakeUi(g, id)) { const fm = ONW.hack.dayOk(g, id); if (fm) send(id, ONW.seal.is(g, id) ? { t: "sealday", text: ONW.seal.dayText(g, id) } : fm); return; }   // 銀狼にハッキングされた人: 思い込んでいる役職の昼能力の画面だけ開く（本当の役職の昼能力は使えない。使えない役職なら何も返さない）

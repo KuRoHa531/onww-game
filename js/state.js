@@ -596,6 +596,25 @@ window.ONW.CPU_AUTO_DAY = window.ONW.CPU_AUTO_DAY || {};   // 例: { sheriff: tr
       cpuCount: 0,                    // CPU人数（定員に含む）
       fakeWolfWhenNoWolf: true,       // 狂人代用人狼（人狼不在時に狂人を1人人狼判定へ昇格）
       turnRelay: "cf",                // 中継サーバー（ルーム設定で切替）: "cf"=Cloudflare（推奨） / "metered"=Metered
+      gameMode: "onw",                // ゲームモード（ルーム設定で切替）: "onw"=ワンナイト人狼 / "ww"=人狼モード（複数日）。人狼モードの進行状態は g.wwState、自分の画面用は g.wwView（js/ww/）
+      wwComm: true,                   // 人狼モード: 内通（狼同士が分かり、狼チャットが使える）
+      wwSelfBite: false,              // 人狼モード: 自襲撃（狼が狼を襲撃先に選べる）
+      wwNoBite: true,                 // 人狼モード: 噛みなし（その夜は襲撃しない選択肢）
+      wwFirstDivine: "random",        // 人狼モード: 初日占い: "none"=なし / "normal"=あり / "random"=ラン白
+      wwRepeatGuard: false,           // 人狼モード: 連続護衛（同じ人を連続した夜に護衛できる）
+      wwRunoff: true,                 // 人狼モード: 決選投票あり
+      wwRunoffSpeech: false,          // 人狼モード: 決選弁明あり（決選投票の前に弁明タイム）
+      wwDefenseStyle: "solo",         // 人狼モード: 決選弁明の方式: "solo"=一人ずつ（1人30秒） / "all"=全員同時（一括60秒）
+      wwTieLimit: 2,                  // 人狼モード: 同数リミット（同数が何回続いたら決着させるか。1〜5）
+      wwTieAction: "none",            // 人狼モード: 同数リミット到達時の処理: "none"=追放なし / "random"=同数候補からランダムで1人追放
+      wwVoteReveal: true,             // 人狼モード: 投票先開示（誰が誰へ投票したかを全員へ開示する。一斉投票のときにだけ効く）
+      wwVoteStyle: "simul",           // 人狼モード: 投票方式: "simul"=一斉投票 / "handFree"=挙手制自由投票 / "handOrder"=挙手制順番投票 / "maxTournament"=最大トーナメントルール（自分の番に質問してから投票）
+      wwVoteReason: false,            // 人狼モード: 投票理由タイム（挙手制・最大トーナメントルールの自分のターンに、投票前に理由を述べる時間）
+      wwState: null,                  // 人狼モード: ホストだけが持つ進行状態（js/ww/werewolf.js）
+      wwView: null,                   // 人狼モード: 自分の画面用の見え方（ホストから届く）
+      wwChannel: "main",              // 人狼モード: チャットの送信先: "main"=全体（死亡者は霊界） / "wolf"=狼チャット
+      wwWolfLog: [],                  // 人狼モード: 自分が見られる狼チャットの履歴
+      wwSel: null,                    // 人狼モード: 夜の行動で選んでいる対象（再描画しても残す）
       promotedWolfIds: [],            // 昇格した狂人のID
       playerCount: 3,                 // 実プレイヤー人数（墓地カードは自動で +3）
       selectedRoles: [                // 使用する役職（枚数 = playerCount + 3 になるよう選ぶ）
