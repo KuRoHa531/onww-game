@@ -53,6 +53,8 @@ window.ONW = window.ONW || {};
       dead: [],                // [{ id, cause: "bite"|"exile", day }]
       settings: { ...settings },
       notices: {},             // 本人だけへの知らせ（占い・霊媒の結果など）: id → [文]
+      claims: {},              // CO（名乗っている役職）: id → roleId（公開情報。COし直すと上書き）
+      disclosures: [],         // 結果開示の履歴: [{ from, kind: "seer"|"medium", target, white, forDay, day }]
       events: [],              // 全員への発表（朝の死者・投票結果など）
       wolfLog: [],             // 狼チャット: [{ name, text, at }]
       night: null,             // { picks: {wolfId: targetId|"none"}, guard: id|null, divine: id|null, lastGuard: id|null }
@@ -84,6 +86,22 @@ window.ONW = window.ONW || {};
   };
   W.winnerIdsOf = function (S, winner) {
     return Object.keys(S.roles).filter((id) => (winner === "wolf" ? (S.roles[id] === "werewolf" || S.roles[id] === "madman") : (S.roles[id] !== "werewolf" && S.roles[id] !== "madman")));
+  };
+  /**
+   * リザルト用のデータ（純粋関数）: 勝利陣営・全員の役職と勝敗・生死（死因と日数）・経過（死亡の時系列）。
+   * 狂人は人狼陣営の勝者として数える（winnerIdsOf の判定に乗る）。
+   */
+  W.resultData = function (S) {
+    const deadMap = {};
+    (S.dead || []).forEach((d) => { deadMap[d.id] = { cause: d.cause, day: d.day }; });
+    const winnerIds = (S.winnerIds && S.winnerIds.length) ? [...S.winnerIds] : (S.winner ? W.winnerIdsOf(S, S.winner) : []);
+    return {
+      winner: S.winner || null,
+      winnerIds,
+      days: S.day,
+      players: Object.keys(S.roles).map((id) => ({ id, role: S.roles[id], death: deadMap[id] || null, won: winnerIds.includes(id) })),
+      chronicle: (S.dead || []).map((d) => ({ id: d.id, cause: d.cause, day: d.day })),
+    };
   };
   function kill(S, id, cause) {
     if (!S.alive.includes(id)) return false;
@@ -147,6 +165,9 @@ window.ONW = window.ONW || {};
     if (medium && S.pendingMedium) {
       notice(S, medium, `追放された ${nameIn(S, S.pendingMedium)} は ${S.roles[S.pendingMedium] === "werewolf" ? "人狼でした" : "人狼ではありませんでした"}。`);
     }
+    // 騎士には護衛先を自分の知らせとして残す（後から見返せるように。占い・霊媒の結果と同じ置き場）
+    const knight = S.alive.find((id) => S.roles[id] === "knight");
+    if (knight && n.guard) notice(S, knight, `${S.day}日目の夜は ${nameIn(S, n.guard)} を護衛しました。`);
     S.pendingMedium = null;
     if (victim) kill(S, victim, "bite");
     S.lastNight = { victim, guarded };
@@ -256,6 +277,49 @@ window.ONW = window.ONW || {};
     }
     return false;
   };
+
+  // ---- CO・結果開示（ONWのCOボタンの作法に寄せる。真偽の判定はシステムではしない＝騙り可） ----
+  /** CO・結果開示ができるタイミングか: 全体チャットに発言できるタイミングと一致させる
+   *  （昼の議論中は生存者全員 / 決選弁明中は弁明中の候補 / ターン制投票では理由タイム・質疑応答・投票フェーズの当事者。夜・朝・一斉投票中は不可） */
+  W.canCo = function (S, id) { return W.canPublicChat(S, id); };
+  /**
+   * 役職COを記録する（純粋関数）。戻り値: 通知文（「占い師CO」）/ 不可なら null。
+   * 変更はCOし直しで上書きする（ONWの作法。取り消しは無い）。
+   */
+  W.applyCo = function (S, id, role) {
+    if (!ONW.wwRoles[role]) return null;
+    if (!W.canCo(S, id)) return null;
+    (S.claims = S.claims || {})[id] = role;
+    return `${ONW.wwRoleName(role)}CO`;
+  };
+  /** 結果開示の表示文（履歴・通知で共用） */
+  W.disclosureText = function (S, e) {
+    const judge = e.white ? "人狼ではありませんでした" : "人狼でした";
+    return e.kind === "seer"
+      ? `${e.forDay}日目の占い結果: ${nameIn(S, e.target)} は ${judge}`
+      : `${e.forDay}日目の霊媒結果: 追放された人は ${judge}`;
+  };
+  /**
+   * 結果開示を記録する（純粋関数）。戻り値: 追加された開示エントリ / 不可なら null。
+   * ・占い師COをしている人だけが占い結果を、霊媒師COをしている人だけが霊媒結果を開示できる。
+   * ・forDay は「何日目の結果か」（1〜現在の日。範囲外は現在の日に丸める＝既定は直近の夜の結果の日）。
+   *   過去の日の結果を後から出す（まとめ出し）使い方を想定し、開示は何件でも続けてよい。
+   */
+  W.applyReveal = function (S, id, d) {
+    const kind = d && d.kind;
+    if (kind !== "seer" && kind !== "medium") return null;
+    if (!W.canCo(S, id)) return null;
+    if ((S.claims || {})[id] !== kind) return null;   // その役職をCOしている場合だけ
+    let target = null;
+    if (kind === "seer") {
+      target = d.target || null;
+      if (!target || target === id || !S.roles[target]) return null;   // 占い結果は自分以外のプレイヤーを指す
+    }
+    const forDay = clampInt(d.forDay, 1, Math.max(1, S.day), S.day);
+    const e = { from: id, kind, target, white: d.white === true, forDay, day: S.day };
+    (S.disclosures = S.disclosures || []).push(e);
+    return e;
+  };
 })(window.ONW);
 
 (function (ONW) {
@@ -276,10 +340,22 @@ window.ONW = window.ONW || {};
     const meAlive = spec ? false : S.alive.includes(forId);
     const canWolf = !spec && S.settings.comm && myRole === "werewolf" && meAlive;
     const result = S.stage === "result";
+    const deadMap = {};
+    (S.dead || []).forEach((d) => { deadMap[d.id] = { cause: d.cause, day: d.day }; });
     const players = g.players.map((p) => ({
       id: p.id, name: p.name, cpu: !!p.isCpu, alive: S.alive.includes(p.id),
       role: (result || spec) ? S.roles[p.id] : (p.id === forId ? myRole : null),
+      death: deadMap[p.id] || null,   // 死因と日数は公開情報（朝の発表・追放の発表で全員に知らされる）
     }));
+    let resultData = null;
+    if (result) {   // リザルトは wwState から再構築できる（引き継ぎ・再接続後も同じ内容になる）
+      const rd = W.resultData(S);
+      resultData = {
+        winner: rd.winner, days: rd.days,
+        players: rd.players.map((x) => ({ id: x.id, name: nameOf(g, x.id), role: x.role, death: x.death, won: x.won })),
+        chronicle: rd.chronicle.map((x) => ({ id: x.id, name: nameOf(g, x.id), cause: x.cause, day: x.day })),
+      };
+    }
     const vote = S.vote ? {
       runoff: !!S.vote.runoff,
       style: S.vote.style || "simul",
@@ -300,6 +376,10 @@ window.ONW = window.ONW || {};
       mode: "ww", stage: S.stage, phase: PHASE_FOR[S.stage], day: S.day,
       players, myRole, myRoleName: myRole ? ONW.wwRoleName(myRole) : null, meAlive, spectator: spec,
       settings: { ...S.settings },
+      claims: { ...(S.claims || {}) },   // COは公開情報（全員分を配る）
+      myClaim: spec ? null : (S.claims || {})[forId] || null,
+      canCo: !spec && W.canPublicChat(S, forId),   // CO・結果開示ができるタイミングか（発言可否と一致）
+      disclosures: (S.disclosures || []).map((e) => ({ from: e.from, kind: e.kind, target: e.target, white: e.white, forDay: e.forDay, text: W.disclosureText(S, e) })),
       notices: spec ? [] : [...(S.notices[forId] || [])],
       events: [...S.events],
       wolfMates: canWolf ? S.alive.filter((id) => id !== forId && S.roles[id] === "werewolf").map((id) => ({ id, name: nameOf(g, id) })) : [],
@@ -318,6 +398,7 @@ window.ONW = window.ONW || {};
       vote, voteResult: S.voteResult ? JSON.parse(JSON.stringify(S.voteResult)) : null,
       defense: S.defense ? { candidates: [...S.defense.candidates], index: S.defense.index, style: S.defense.style, current: S.defense.style === "solo" ? S.defense.candidates[S.defense.index] : null } : null,
       winner: S.winner, winnerIds: [...(S.winnerIds || [])],
+      resultData,
       remain: g.remain,
     };
   }
@@ -656,6 +737,22 @@ window.ONW = window.ONW || {};
       sync(g);
       return;
     }
+    if (d.t === "wwco") {   // 役職CO（ONWのCOボタンと同じく、チャットに「名前: ○○CO」の行で全員へ通知する）
+      if (isCpu(g, id)) return;
+      const text = W.applyCo(S, id, d.role);
+      if (!text) return;
+      h.pushChat(null, `${nameOf(g, id)}: ${text}`, "co");
+      sync(g);
+      return;
+    }
+    if (d.t === "wwreveal") {   // 結果開示（占い師CO・霊媒師COをしている場合だけ。何日目の結果かを指定でき、続けて何件でも出せる）
+      if (isCpu(g, id)) return;
+      const e = W.applyReveal(S, id, d);
+      if (!e) return;
+      h.pushChat(null, `${nameOf(g, id)}: ${W.disclosureText(S, e)}`, "co");
+      sync(g);
+      return;
+    }
     if (d.t === "wwolfchat") {
       const text = String(d.text || "").replace(/\s+/g, " ").trim().slice(0, 300);
       if (!text || !S.settings.comm || S.roles[id] !== "werewolf" || !S.alive.includes(id)) return;
@@ -708,6 +805,8 @@ window.ONW = window.ONW || {};
   /** 自分の操作をホストへ送る（ホスト本人のときは net 側で直接届く） */
   W.send = function (msg) { if (ONW.net && ONW.net.__hostSend) ONW.net.__hostSend.send(msg); };
   W.act = function (target) { W.send({ t: "wwact", target: target || null }); };
+  W.claim = function (role) { W.send({ t: "wwco", role }); };
+  W.reveal = function (kind, target, white, forDay) { W.send({ t: "wwreveal", kind, target: target || null, white: !!white, forDay }); };
   W.vote = function (target) { W.send({ t: "wwvote", target: target || null }); };
   W.hand = function () { W.send({ t: "wwhand" }); };
   W.turn = function (kind, target) { W.send({ t: "wwturn", kind, target: target || null }); };

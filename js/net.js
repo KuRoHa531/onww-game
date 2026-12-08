@@ -3067,7 +3067,7 @@ window.ONW = window.ONW || {};
     const g = G();
     const byId = (x) => g.players.find((p) => p.id === x);
     const role = g.initialRoles[id];
-    if (g.gameMode === "ww" && g.wwState && ONW.wwHost && ["wwact", "wwvote", "wwhand", "wwturn", "wwolfchat", "chat", "ghost"].includes(d.t)) { ONW.wwHost.recv(g, id, d); return; }   // 人狼モード: 操作・チャットは専用エンジンが判定する（弁明・質問の発言制限も含む）
+    if (g.gameMode === "ww" && g.wwState && ONW.wwHost && ["wwact", "wwvote", "wwhand", "wwturn", "wwolfchat", "wwco", "wwreveal", "chat", "ghost"].includes(d.t)) { ONW.wwHost.recv(g, id, d); return; }   // 人狼モード: 操作・チャットは専用エンジンが判定する（弁明・質問の発言制限も含む）
 
     // 独裁者の昼能力: 押したとき(dictopen)に本人だけ「使える」と返す（使えない人には何も返さない = 押しても何も起きない） / 確定したとき(dictate)に独裁処刑を宣言する
     if (d.t === "act" && d.kind === "dictopen" && g.phase === PH().ONLINE_DAY && byId(id) && !isDead(id) && ONW.hack && ONW.hack.isFakeUi(g, id)) { const fm = ONW.hack.dayOk(g, id); if (fm) send(id, ONW.seal.is(g, id) ? { t: "sealday", text: ONW.seal.dayText(g, id) } : fm); return; }   // 銀狼にハッキングされた人: 思い込んでいる役職の昼能力の画面だけ開く（本当の役職の昼能力は使えない。使えない役職なら何も返さない）

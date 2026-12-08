@@ -22,7 +22,23 @@ window.ONW = window.ONW || {};
         <span class="ww-player__name">${esc(p.name)}${p.cpu ? "（CPU）" : ""}</span>
         <span class="ww-player__st">${p.alive ? "生存" : "死亡"}</span>
         ${p.role ? `<span class="ww-role ww-role--${(ONW.wwRoles[p.role] || {}).team || "village"}">${esc(ONW.wwRoleName(p.role))}</span>` : ""}
+        ${coBadge(v, p.id)}
       </div>`).join("")}</div>`;
+  }
+  /** CO表示（ONWのCO表示と同じく「○○CO」を陣営色で出す） */
+  function coBadge(v, id) {
+    const r = (v.claims || {})[id];
+    if (!r) return "";
+    return `<span class="ww-co-badge t-${(ONW.wwRoles[r] || {}).team || "village"}">${esc(ONW.wwRoleName(r))}CO</span>`;
+  }
+  /** CO状況（ONWのCO履歴の作法: 誰が何をCOしていて、どの結果を開示したか） */
+  function coBoardHtml(v) {
+    const dis = v.disclosures || [];
+    const rows = v.players.filter((p) => (v.claims || {})[p.id] || dis.some((e) => e.from === p.id));
+    if (!rows.length) return "";
+    return `<div class="ww-box"><div class="ww-box__t">CO状況</div>${rows.map((p) => `
+      <p class="night-step__hint ww-co-line">${esc(p.name)} ${coBadge(v, p.id)}</p>
+      ${dis.filter((e) => e.from === p.id).map((e) => `<p class="night-step__hint ww-co-line ww-co-res">└ ${esc(e.text)}</p>`).join("")}`).join("")}</div>`;
   }
   function nameOfP(v, id) { const p = v.players.find((q) => q.id === id); return p ? p.name : "?"; }
 
@@ -76,6 +92,49 @@ window.ONW = window.ONW || {};
     return `<p class="lede">夜です。朝になるのを待ちましょう。</p>`;
   }
 
+  /** 死者の表示文: 「○日目の夜に襲撃死」 / 「○日目の昼に処刑」（生存者は null） */
+  function deathText(death) {
+    if (!death) return null;
+    return death.cause === "bite" ? `${death.day}日目の夜に襲撃死` : `${death.day}日目の昼に処刑`;
+  }
+
+  /** 試合リザルト（ONWのリザルトシートの作法に寄せた、人狼モード専用の内容）。観戦者にも同じ内容が見える */
+  function resultHtml(v, game) {
+    const rd = v.resultData;
+    const myId = ONW.net ? ONW.net.myId() : "";
+    const winner = rd ? rd.winner : v.winner;
+    const wolfWin = winner === "wolf";
+    const title = wolfWin ? "人狼陣営の勝利" : "村人陣営の勝利";
+    const teamOf = (role) => (ONW.wwRoles[role] || {}).team || "village";
+    const rows = rd ? rd.players : v.players.map((p) => ({ id: p.id, name: p.name, role: p.role, death: p.death || null, won: (v.winnerIds || []).includes(p.id) }));
+    const winners = rows.filter((x) => x.won), losers = rows.filter((x) => !x.won);
+    const nameSpan = (x) => `<span class="${x.won ? "rs-wname" : "rs-lname"}">${esc(x.name)}</span>`;
+    const me = rows.find((x) => x.id === myId);
+    const myLine = (!v.spectator && me) ? `<div class="rs-line ww-rs-me">あなたは<span class="${me.won ? "rs-good" : "rs-dead"}">${me.won ? "勝利しました" : "敗北しました"}</span></div>` : "";
+    const chron = rd ? rd.chronicle : rows.filter((x) => x.death).map((x) => ({ id: x.id, name: x.name, cause: x.death.cause, day: x.death.day }));
+    const chronLines = chron.map((c) => `<div class="rs-line">${c.day}日目の${c.cause === "bite" ? "夜" : "昼"}: ${esc(c.name)} が ${c.cause === "bite" ? "襲撃されました" : "追放されました"}。</div>`).join("")
+      + `<div class="rs-line">${rd ? rd.days : v.day}日目: ${esc(title)}で試合が終了しました。</div>`;
+    return `
+      <section class="panel result-sheet ww-result">
+        <div class="rs-title">人狼モード 結果発表</div>
+        <div class="rs-win t-${wolfWin ? "wolf" : "village"}">${esc(title)}</div>
+        ${myLine}
+        <div class="rs-line"><span class="rs-good">勝者:</span> ${winners.map(nameSpan).join("、") || "なし"}</div>
+        <div class="rs-line"><span class="rs-dead">敗者:</span> ${losers.map(nameSpan).join("、") || "なし"}</div>
+        <hr class="rs-sep">
+        <div class="rs-head">プレイヤー一覧</div>
+        ${rows.map((x) => `<div class="rs-line">${nameSpan(x)} <span class="t-${teamOf(x.role)}">${esc(ONW.wwRoleName(x.role))}</span> ${x.death ? `<span class="rs-dead">${esc(deathText(x.death))}</span>` : `<span class="rs-alive">生存</span>`}</div>`).join("")}
+        <hr class="rs-sep">
+        <div class="rs-head">経過</div>
+        ${chronLines}
+        <hr class="rs-sep">
+        <div class="btn-row"><button class="btn btn--primary" onclick="ONW.net.returnToRoom()">ロビーに戻る</button></div>
+      </section>
+      <section class="panel night-step ww-panel">
+        ${chatHtml(v, game)}
+      </section>`;
+  }
+
   function voteResultHtml(v) {
     const r = v.voteResult;
     if (!r) return "";
@@ -84,9 +143,86 @@ window.ONW = window.ONW || {};
     return `<div class="ww-box"><div class="ww-box__t">${r.runoff ? "決選投票" : "投票"}の結果</div><p class="night-step__hint">得票数: ${counts || "なし"}</p>${votes}</div>`;
   }
 
+  // ---- COボタン（ONWのCOパネルの作法: メニュー → 役職CO / 結果開示。状態は game.wwCo に持つ） ----
+  const coUi = {};
+  ONW.wwCo = coUi;
+  const rerender = () => { if (ONW.ui && ONW.ui.render && ONW.game) ONW.ui.render(ONW.game); };
+  const coState = () => (ONW.game ? ONW.game.wwCo : null);
+  function setCo(s) { if (ONW.game) ONW.game.wwCo = s; rerender(); }
+  coUi.open = () => setCo(coState() ? null : { step: "menu" });
+  coUi.close = () => setCo(null);
+  coUi.to = (step) => { const s = coState() || {}; s.step = step; s.done = false; setCo(s); };
+  coUi.pickRole = (role) => { ONW.ww.claim(role); setCo({ step: "menu" }); };   // COしたらメニューへ戻る（ONWの作法。変更はCOし直し）
+  coUi.startReveal = () => {
+    const v = viewOf(ONW.game);
+    if (!v || (v.myClaim !== "seer" && v.myClaim !== "medium")) return setCo({ step: "msg", msg: "結果開示は、占い師CO・霊媒師COをしているときだけ使えます。先に役職COをしてください。" });
+    setCo({ step: "rday", forDay: v.day, target: null, done: false });   // 既定は直近の夜の結果の日
+  };
+  coUi.pickDay = (d) => {
+    const s = coState() || {}, v = viewOf(ONW.game);
+    s.forDay = d; s.done = false;
+    s.step = v && v.myClaim === "seer" ? "rtarget" : "rresult";
+    setCo(s);
+  };
+  coUi.pickTarget = (id) => { const s = coState() || {}; s.target = id; s.step = "rresult"; setCo(s); };
+  coUi.pickResult = (white) => {
+    const s = coState() || {}, v = viewOf(ONW.game);
+    if (!v) return;
+    ONW.ww.reveal(v.myClaim, v.myClaim === "seer" ? s.target : null, white, s.forDay || v.day);
+    // 1件で終わりにしない: 日の選択へ戻し、続けて別の日の結果も出せるようにする（まとめ出し）
+    setCo({ step: "rday", forDay: s.forDay || v.day, target: null, done: true });
+  };
+  coUi.back = () => {
+    const s = coState() || {}, v = viewOf(ONW.game);
+    if (s.step === "rresult") s.step = v && v.myClaim === "seer" ? "rtarget" : "rday";
+    else if (s.step === "rtarget") s.step = "rday";
+    else s.step = "menu";
+    s.done = false;
+    setCo(s);
+  };
+
+  function coPanelHtml(v, game) {
+    const s = game.wwCo;
+    if (!s) return "";
+    const myId = ONW.net ? ONW.net.myId() : "";
+    const btn = (label, fn, on) => `<button class="btn${on ? " btn--on" : ""}" onclick="${fn}">${label}</button>`;
+    const back = btn("戻る", "ONW.wwCo.back()");
+    let body = "";
+    const revealStep = ["rday", "rtarget", "rresult"].includes(s.step);
+    if (revealStep && v.myClaim !== "seer" && v.myClaim !== "medium") s.step = "menu";   // COし直し等で開示できる立場でなくなったらメニューへ
+    if (s.step === "menu") {
+      body = `<p class="night-step__hint">${v.myClaim ? `現在: <strong>${esc(ONW.wwRoleName(v.myClaim))}CO</strong> をしています。` : "まだCOしていません。"}</p>
+        <div class="btn-row ww-cands">${btn("役職CO", "ONW.wwCo.to('role')")}${btn("結果開示", "ONW.wwCo.startReveal()")}${btn("閉じる", "ONW.wwCo.close()")}</div>`;
+    } else if (s.step === "role") {
+      body = `<p class="night-step__hint">何をCOしますか？（本当の役職でなくても名乗れます。COし直すと変更できます）</p>
+        <div class="btn-row ww-cands">${Object.keys(ONW.wwRoles).map((r) => btn(`<span class="t-${ONW.wwRoles[r].team}">${esc(ONW.wwRoleName(r))}CO</span>`, `ONW.wwCo.pickRole('${r}')`, v.myClaim === r)).join("")}${back}</div>`;
+    } else if (s.step === "msg") {
+      body = `<p class="night-step__hint">${esc(s.msg || "")}</p><div class="btn-row">${back}</div>`;
+    } else if (s.step === "rday") {
+      body = `${s.done ? `<p class="night-step__hint">開示しました。続けて別の日の結果も出せます。</p>` : ""}
+        <p class="night-step__hint">何日目の${v.myClaim === "seer" ? "占い" : "霊媒"}結果を開示しますか？</p>
+        <div class="btn-row ww-cands">${Array.from({ length: v.day }, (_, i) => i + 1).map((d) => btn(`${d}日目`, `ONW.wwCo.pickDay(${d})`, (s.forDay || v.day) === d)).join("")}${s.done ? btn("終わる", "ONW.wwCo.to('menu')") : back}</div>`;
+    } else if (s.step === "rtarget") {
+      body = `<p class="night-step__hint">${s.forDay}日目の占い結果: 誰の結果ですか？</p>
+        <div class="btn-row ww-cands">${v.players.filter((p) => p.id !== myId).map((p) => btn(esc(p.name) + (p.alive ? "" : "（死亡）"), `ONW.wwCo.pickTarget('${p.id}')`)).join("")}${back}</div>`;
+    } else if (s.step === "rresult") {
+      const ctx = v.myClaim === "seer" ? `${s.forDay}日目の占い結果: ${esc(nameOfP(v, s.target))} は？` : `${s.forDay}日目の霊媒結果: 追放された人は？`;
+      body = `<p class="night-step__hint">${ctx}</p>
+        <div class="btn-row ww-cands">${btn("人狼ではなかった（白）", "ONW.wwCo.pickResult(true)")}${btn("人狼だった（黒）", "ONW.wwCo.pickResult(false)")}${back}</div>`;
+    }
+    return `<div class="ww-box ww-co-panel">${body}</div>`;
+  }
+  /** COボタンとパネル（COできるタイミングのときだけ出す） */
+  function coBarHtml(v, game) {
+    if (!v.canCo) return "";
+    return `<div class="ww-co-bar"><button class="btn" onclick="ONW.wwCo.open()">COボタン</button></div>${coPanelHtml(v, game)}`;
+  }
+
   ui.html = function (game) {
     const v = viewOf(game);
     if (!v) return `<section class="panel"><p class="lede">人狼モードの情報を待っています…</p></section>`;
+    if (v.stage === "result") return resultHtml(v, game);
+    if (!v.canCo) game.wwCo = null;   // COできない場面に移ったらパネルは閉じる
     const myId = ONW.net ? ONW.net.myId() : "";
     const roleDef = v.myRole ? ONW.wwRoles[v.myRole] : null;
     let main = "";
@@ -130,10 +266,6 @@ window.ONW = window.ONW || {};
         main = `<p class="lede">${vt.runoff ? "決選投票: " : ""}投票先を選んでください。</p>
            <div class="btn-row ww-cands">${vt.candidates.map((id) => `<button class="btn" onclick="ONW.ww.vote('${id}')">${esc(nameOfP(v, id))}</button>`).join("")}</div>${orderList}${castList}`;
       }
-    } else if (v.stage === "result") {
-      main = `<h2>${v.winner === "wolf" ? "人狼陣営の勝利" : "村人陣営の勝利"}</h2>
-        <p class="lede">勝者: ${v.winnerIds.map((id) => esc(nameOfP(v, id))).join("、")}</p>
-        <div class="btn-row"><button class="btn btn--primary" onclick="ONW.net.returnToRoom()">ロビーに戻る</button></div>`;
     }
     return `
       <section class="panel night-step ww-panel">
@@ -144,6 +276,8 @@ window.ONW = window.ONW || {};
         ${(v.events || []).length ? `<div class="ww-box"><div class="ww-box__t">発表</div>${v.events.slice(-6).map((t) => `<p class="night-step__hint">${esc(t)}</p>`).join("")}</div>` : ""}
         ${(v.notices || []).length ? `<div class="ww-box"><div class="ww-box__t">あなたへの知らせ</div>${v.notices.map((t) => `<p class="night-step__hint">${esc(t)}</p>`).join("")}</div>` : ""}
         ${v.stage !== "vote" ? voteResultHtml(v) : (v.vote && v.vote.runoff ? voteResultHtml(v) : "")}
+        ${coBoardHtml(v)}
+        ${coBarHtml(v, game)}
         ${chatHtml(v, game)}
       </section>`;
   };

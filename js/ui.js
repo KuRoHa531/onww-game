@@ -593,6 +593,42 @@ window.ONW = window.ONW || {};
     const timers = [["deal", "役職配布(演出のあとの待ち・秒)", 5], ["night", "夜時間(秒)", 5], ["morning", "朝時間(秒)", 5], ["settle", "待機時間(秒)", 1], ["day", "昼・議論(秒)", 5], ["vote", "夕方・投票(秒)", 5]].map(([k, l, st]) =>
       row(l, game.timers[k] ?? TM_DEF[k], `ONW.net.changeTimer('${k}',-${st})`, `ONW.net.changeTimer('${k}',${st})`)).join("") +
       `<p class="night-step__hint" style="margin:4px 8px 8px;">役職配布は、配る演出が終わってから夜になるまでの余裕です（0秒なら演出が終わってすぐ夜）。待機時間は、朝が終わってから昼になるまでで、短くすると待機時間の演出が間に合わず途切れることがあります。</p>`;
+    // 人狼モードのタイマー表示（保存先はONWと共通の timers。使うのは配布・夜・朝・昼・投票だけ）
+    const timersWw = [["deal", "役職配布(演出のあとの待ち・秒)", 5], ["night", "夜時間(秒)", 5], ["morning", "朝時間(秒)", 5], ["day", "昼・議論(秒)", 5], ["vote", "投票(秒)", 5]].map(([k, l, st]) =>
+      row(l, game.timers[k] ?? TM_DEF[k], `ONW.net.changeTimer('${k}',-${st})`, `ONW.net.changeTimer('${k}',${st})`)).join("") +
+      `<p class="night-step__hint" style="margin:4px 8px 8px;">役職配布は、配る演出が終わってから夜になるまでの余裕です（0秒なら演出が終わってすぐ夜）。投票は、挙手制・最大トーナメントルールでは「挙手の受付」と「1人の投票ターン」の制限時間になります。決選弁明（1人30秒／全員同時60秒）・質疑応答（最大60秒）・投票理由タイム（30秒）の長さは固定です。</p>`;
+    // 人狼モードのルール系設定（ルール設定ページの中身をモードで出し分ける）
+    const wwRules = game.gameMode === "ww" ? `
+      <h3 class="set-sub">人狼モードのルール</h3>
+      ${[["wwComm", "内通", "ON: 人狼同士が分かり、狼チャットで相談できます。OFF: 相方が分からず、狼チャットもありません。"], ["wwSelfBite", "自襲撃", "ON: 人狼が人狼を襲撃先に選べます。"], ["wwNoBite", "噛みなし", "ON: その夜は襲撃しない選択肢があります。"], ["wwRepeatGuard", "連続護衛", "ON: 騎士が同じ人を連続した夜に護衛できます。"], ["wwRunoff", "決選投票", "ON: 同数最多のときに決選投票を行います。OFF: 同数になった時点で、同数リミット到達時の処理を即適用します。"], ["wwRunoffSpeech", "決選弁明", "ON: 決選投票の前に弁明タイムを挟みます。"], ["wwVoteReason", "投票理由タイム", "ON: 挙手制・最大トーナメントルールの自分の投票ターンに、投票前に理由を述べる時間（30秒）があります。一斉投票では使いません。"], ["wwVoteReveal", "投票先開示", "ON: 一斉投票のあと、誰が誰へ投票したかを開示します。OFF: 得票数だけ開示します。挙手制・最大トーナメントルールでは投票がその場で公開されるため、この設定は効きません。"]].map(([k, l, h]) => `
+      <div class="field-row"><label>${l}</label>
+        ${isHost ? `<button class="btn" onclick="ONW.net.toggleWw('${k}')">${game[k] ? "ON" : "OFF"}</button>` : `<span>${game[k] ? "ON" : "OFF"}</span>`}
+      </div>
+      <p class="night-step__hint">${h}</p>`).join("")}
+      <div class="field-row"><label>初日占い</label>
+        ${isHost ? `<button class="btn" onclick="ONW.net.cycleWw('wwFirstDivine')">${{ none: "なし", normal: "あり", random: "ラン白" }[game.wwFirstDivine] || "ラン白"}</button>` : `<span>${{ none: "なし", normal: "あり", random: "ラン白" }[game.wwFirstDivine] || "ラン白"}</span>`}
+      </div>
+      <p class="night-step__hint">ラン白: 初日にランダムな非人狼1人が「人狼ではない」と占い師に分かります。</p>
+      <div class="field-row"><label>決選弁明の方式</label>
+        ${isHost ? `<button class="btn" onclick="ONW.net.cycleWw('wwDefenseStyle')">${game.wwDefenseStyle === "all" ? "全員同時" : "一人ずつ"}</button>` : `<span>${game.wwDefenseStyle === "all" ? "全員同時" : "一人ずつ"}</span>`}
+      </div>
+      <p class="night-step__hint">一人ずつ: 候補が順番に1人30秒、その間は本人だけ発言できます。全員同時: 候補全員が発言できる60秒です。</p>
+      ${row("同数リミット（回）", game.wwTieLimit ?? 2, "ONW.net.changeWwTieLimit(-1)", "ONW.net.changeWwTieLimit(1)")}
+      <p class="night-step__hint">同数が何回続いたら決着させるか（決選投票の同数も数えます）。</p>
+      <div class="field-row"><label>同数リミット到達時</label>
+        ${isHost ? `<button class="btn" onclick="ONW.net.cycleWw('wwTieAction')">${game.wwTieAction === "random" ? "ランダムで1人追放" : "追放なし"}</button>` : `<span>${game.wwTieAction === "random" ? "ランダムで1人追放" : "追放なし"}</span>`}
+      </div>
+      <div class="field-row"><label>投票方式</label>
+        ${isHost ? `<button class="btn" onclick="ONW.net.cycleWw('wwVoteStyle')">${{ simul: "一斉投票", handFree: "挙手制自由投票", handOrder: "挙手制順番投票", maxTournament: "最大トーナメントルール" }[game.wwVoteStyle] || "一斉投票"}</button>` : `<span>${{ simul: "一斉投票", handFree: "挙手制自由投票", handOrder: "挙手制順番投票", maxTournament: "最大トーナメントルール" }[game.wwVoteStyle] || "一斉投票"}</span>`}
+      </div>
+      <p class="night-step__hint">挙手制は、挙手した順（自由）またはランダムな起点から番号順（順番）に、1人ずつ投票します。最大トーナメントルールは、番号順に1人ずつ、投票前に質疑応答をしてから投票します。</p>` : "";
+    // ゲームモードの切替（ルール設定の一番下に置く）
+    const modeBlock = `
+      <h3 class="set-sub">ゲームモード</h3>
+      <div class="field-row"><label>ゲームモード</label>
+        ${isHost ? `<button class="btn" onclick="ONW.net.toggleGameMode()">${game.gameMode === "ww" ? "人狼モード" : "ワンナイト人狼"}</button>` : `<span>${game.gameMode === "ww" ? "人狼モード" : "ワンナイト人狼"}</span>`}
+      </div>
+      <p class="night-step__hint">人狼モードは、複数日にわたる通常の人狼です（5〜15人）。役職は人狼・狂人・占い師・霊媒師・騎士・村人だけです。</p>`;
     const presets = isHost ? ONW.settings.listPresets() : [];
     const presetUi = isHost ? `
       <h3 class="set-sub">マイルール</h3>
@@ -617,7 +653,7 @@ window.ONW = window.ONW || {};
       </div>
       ${game.codeMsg ? `<p class="night-step__hint">${esc(game.codeMsg)}</p>` : ""}` : "";
     // 設定は「人数 / 役職 / タイマー / システム / ルール」に分け、見出しを押すと開く（役職設定の中の 配役設定 / 詳細設定 / アサイン設定 は、上に重なるメニューで開く）
-    const page = game.setPage || null, sub = game.roleSetPage || null, PT = { secMode: "モード設定", secPeople: "人数設定", secRoles: "役職設定", secTimer: "タイマー設定", secSys: "システム設定", secRule: "ルール設定" };
+    const page = game.setPage === "secMode" || (game.setPage === "secRoles" && game.gameMode === "ww") ? null : (game.setPage || null), sub = game.roleSetPage || null, PT = { secPeople: "人数設定", secRoles: "役職設定", secTimer: "タイマー設定", secSys: "システム設定", secRule: "ルール設定" };
     const pageTitle = PT[page] || "";
     const sec = (key, title, summary, inner) => {
       if (!page) return `<button class="set-tab" onclick="ONW.ui.setPage('${key}')"><span>${title}</span><span class="rg-count">${summary}</span><span class="set-tab__go">›</span></button>`;
@@ -628,35 +664,12 @@ window.ONW = window.ONW || {};
       <div class="settings-panel settings-panel--modal"><div class="x-bar">${page ? `<button class="x-back" type="button" onclick="ONW.ui.setBack()">‹ 戻る</button>` : "<span></span>"}<button class="x-close" type="button" aria-label="閉じる" title="閉じる" onclick="ONW.ui.toggleSettings()">✕</button></div>
         <h2>${page ? pageTitle : "ルーム設定"}</h2>
         ${page ? "" : `<p class="night-step__hint">${isHost ? "変更したルールは自動で保存され、次回のルーム作成時に復元されます。" : "ホストが設定を変更できます。"}</p>`}
-        ${sec("secMode", "モード設定", game.gameMode === "ww" ? "人狼モード" : "ワンナイト人狼", `
-          <div class="field-row"><label>ゲームモード</label>
-            ${isHost ? `<button class="btn" onclick="ONW.net.toggleGameMode()">${game.gameMode === "ww" ? "人狼モード" : "ワンナイト人狼"}</button>` : `<span>${game.gameMode === "ww" ? "人狼モード" : "ワンナイト人狼"}</span>`}
-          </div>
-          <p class="night-step__hint">人狼モードは、複数日にわたる通常の人狼です（5〜15人）。役職は人狼・狂人・占い師・霊媒師・騎士・村人だけです。</p>
-          ${game.gameMode === "ww" ? `
-          ${[["wwComm", "内通", "ON: 人狼同士が分かり、狼チャットで相談できます。OFF: 相方が分からず、狼チャットもありません。"], ["wwSelfBite", "自襲撃", "ON: 人狼が人狼を襲撃先に選べます。"], ["wwNoBite", "噛みなし", "ON: その夜は襲撃しない選択肢があります。"], ["wwRepeatGuard", "連続護衛", "ON: 騎士が同じ人を連続した夜に護衛できます。"], ["wwRunoff", "決選投票", "ON: 同数最多のときに決選投票を行います。OFF: 同数になった時点で、同数リミット到達時の処理を即適用します。"], ["wwRunoffSpeech", "決選弁明", "ON: 決選投票の前に弁明タイムを挟みます。"], ["wwVoteReason", "投票理由タイム", "ON: 挙手制・最大トーナメントルールの自分の投票ターンに、投票前に理由を述べる時間（30秒）があります。一斉投票では使いません。"], ["wwVoteReveal", "投票先開示", "ON: 一斉投票のあと、誰が誰へ投票したかを開示します。OFF: 得票数だけ開示します。挙手制・最大トーナメントルールでは投票がその場で公開されるため、この設定は効きません。"]].map(([k, l, h]) => `
-          <div class="field-row"><label>${l}</label>
-            ${isHost ? `<button class="btn" onclick="ONW.net.toggleWw('${k}')">${game[k] ? "ON" : "OFF"}</button>` : `<span>${game[k] ? "ON" : "OFF"}</span>`}
-          </div>
-          <p class="night-step__hint">${h}</p>`).join("")}
-          <div class="field-row"><label>初日占い</label>
-            ${isHost ? `<button class="btn" onclick="ONW.net.cycleWw('wwFirstDivine')">${{ none: "なし", normal: "あり", random: "ラン白" }[game.wwFirstDivine] || "ラン白"}</button>` : `<span>${{ none: "なし", normal: "あり", random: "ラン白" }[game.wwFirstDivine] || "ラン白"}</span>`}
-          </div>
-          <p class="night-step__hint">ラン白: 初日にランダムな非人狼1人が「人狼ではない」と占い師に分かります。</p>
-          <div class="field-row"><label>決選弁明の方式</label>
-            ${isHost ? `<button class="btn" onclick="ONW.net.cycleWw('wwDefenseStyle')">${game.wwDefenseStyle === "all" ? "全員同時" : "一人ずつ"}</button>` : `<span>${game.wwDefenseStyle === "all" ? "全員同時" : "一人ずつ"}</span>`}
-          </div>
-          <p class="night-step__hint">一人ずつ: 候補が順番に1人30秒、その間は本人だけ発言できます。全員同時: 候補全員が発言できる60秒です。</p>
-          ${row("同数リミット（回）", game.wwTieLimit ?? 2, "ONW.net.changeWwTieLimit(-1)", "ONW.net.changeWwTieLimit(1)")}
-          <p class="night-step__hint">同数が何回続いたら決着させるか（決選投票の同数も数えます）。</p>
-          <div class="field-row"><label>同数リミット到達時</label>
-            ${isHost ? `<button class="btn" onclick="ONW.net.cycleWw('wwTieAction')">${game.wwTieAction === "random" ? "ランダムで1人追放" : "追放なし"}</button>` : `<span>${game.wwTieAction === "random" ? "ランダムで1人追放" : "追放なし"}</span>`}
-          </div>
-          <div class="field-row"><label>投票方式</label>
-            ${isHost ? `<button class="btn" onclick="ONW.net.cycleWw('wwVoteStyle')">${{ simul: "一斉投票", handFree: "挙手制自由投票", handOrder: "挙手制順番投票", maxTournament: "最大トーナメントルール" }[game.wwVoteStyle] || "一斉投票"}</button>` : `<span>${{ simul: "一斉投票", handFree: "挙手制自由投票", handOrder: "挙手制順番投票", maxTournament: "最大トーナメントルール" }[game.wwVoteStyle] || "一斉投票"}</span>`}
-          </div>
-          <p class="night-step__hint">挙手制は、挙手した順（自由）またはランダムな起点から番号順（順番）に、1人ずつ投票します。最大トーナメントルールは、番号順に1人ずつ、投票前に質疑応答をしてから投票します。</p>` : ""}`)}
-        ${sec("secPeople", "人数設定", `${game.villageSize}人村 / 墓地${game.graveCount}枚 / CPU${game.cpuCount}人`, `
+        ${sec("secPeople", "人数設定", game.gameMode === "ww" ? `${game.villageSize}人村 / CPU${game.cpuCount}人` : `${game.villageSize}人村 / 墓地${game.graveCount}枚 / CPU${game.cpuCount}人`, game.gameMode === "ww" ? `
+          ${row("何人村", game.villageSize, "ONW.net.changeSetting('villageSize',-1)", "ONW.net.changeSetting('villageSize',1)")}
+          <p class="night-step__hint">人狼モードは5〜15人です。参加者（CPUも含む）が${game.villageSize}人まで入れます。定員を超えて入った人は観戦側になります。</p>
+          <h3 class="set-sub">配役（${game.villageSize}人）</h3>
+          <p class="night-step__hint">${ONW.wwDeckFor ? ["werewolf", "madman", "seer", "medium", "knight", "villager"].map((r) => { const d = ONW.wwDeckFor(game.villageSize) || [], n = d.filter((x) => x === r).length; return n ? `${ONW.wwRoleName(r)}${n}` : null; }).filter(Boolean).join("・") : ""}</p>
+          ${row("CPU人数", game.cpuCount, "ONW.net.changeSetting('cpuCount',-1)", "ONW.net.changeSetting('cpuCount',1)")}` : `
           ${row("何人村", game.villageSize, "ONW.net.changeSetting('villageSize',-1)", "ONW.net.changeSetting('villageSize',1)")}
           <p class="night-step__hint">参加者（CPUも含む）が${game.villageSize}人まで入れます。定員を超えて入った人は観戦側になります。</p>
           ${row("墓地の枚数", game.graveCount, "ONW.net.changeSetting('graveCount',-1)", "ONW.net.changeSetting('graveCount',1)")}
@@ -666,8 +679,9 @@ window.ONW = window.ONW || {};
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('deck')"><span>配役設定</span><span class="rg-count">${have}/${need}枚</span><span class="set-tab__go">›</span></button>
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('detail')"><span>詳細設定</span><span class="rg-count">役職ごとの設定</span><span class="set-tab__go">›</span></button>
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('assign')"><span>アサイン設定</span><span class="rg-count">${game.assignOn ? "ON" : "OFF"}</span><span class="set-tab__go">›</span></button>`)}
-        ${sec("secTimer", "タイマー設定", `夜${game.timers.night}秒・昼${game.timers.day}秒`, timers)}
+        ${sec("secTimer", "タイマー設定", `夜${game.timers.night}秒・昼${game.timers.day}秒`, game.gameMode === "ww" ? timersWw : timers)}
         ${sec("secSys", "システム設定", "", `
+          ${game.gameMode === "ww" ? "" : `
           <div class="field-row"><label>狂人昇格</label>
             ${isHost ? `<button class="btn" onclick="ONW.net.toggleFake()">${game.fakeWolfWhenNoWolf ? "ON" : "OFF"}</button>` : `<span>${game.fakeWolfWhenNoWolf ? "ON" : "OFF"}</span>`}
           </div>
@@ -687,7 +701,7 @@ window.ONW = window.ONW || {};
           <div class="field-row"><label>吹き出しチャット</label>
             ${isHost ? `<button class="btn" onclick="ONW.net.toggleOpt('bubbleChat')">${game.bubbleChat === true ? "ON" : "OFF"}</button>` : `<span>${game.bubbleChat === true ? "ON" : "OFF"}</span>`}
           </div>
-          <p class="night-step__hint">ON: チャットの発言を、アイコンと名前つきの吹き出しで表示します（自分の発言は右側）。OFF: 今までの「名前: 発言」の表示です。</p>
+          <p class="night-step__hint">ON: チャットの発言を、アイコンと名前つきの吹き出しで表示します（自分の発言は右側）。OFF: 今までの「名前: 発言」の表示です。</p>`}
           <div class="field-row"><label>中継サーバー</label>
             ${isHost ? `<button class="btn" onclick="ONW.net.toggleTurnRelay()">${game.turnRelay === "metered" ? "Metered" : "Cloudflare"}</button>` : `<span>${game.turnRelay === "metered" ? "Metered" : "Cloudflare"}</span>`}
           </div>
@@ -707,7 +721,7 @@ window.ONW = window.ONW || {};
             <button class="btn" onclick="ONW.debug.toggle()">${game.debugOn ? "ON" : "OFF"}</button>
           </div>
           <p class="night-step__hint">ON: ホストが役職の固定・CPUの能力先・投票先の指定などを行えます。ONの間は参加者全員の画面に「デバッグモード中」と表示されます。</p>` : ""}`)}
-        ${isHost ? sec("secRule", "ルール設定", "マイルール・コード", presetUi) : ""}
+        ${sec("secRule", "ルール設定", game.gameMode === "ww" ? "人狼モードのルール" : "マイルール・コード", `${wwRules}${presetUi}${modeBlock}`)}
       </div>
       </div>`;
   }

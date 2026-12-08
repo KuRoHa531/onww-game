@@ -3312,3 +3312,10 @@ body.menu-tight .lobby-list .result-role { padding-top: 14px; }
 .ww-box { border: 1px solid var(--hatch-widget-border, #ccc); border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
 .ww-box__t { font-weight: 700; margin-bottom: 2px; }
 .ww-cands { flex-wrap: wrap; }
+.ww-co-badge { font-size: .8em; font-weight: 700; border: 1px solid currentColor; border-radius: 6px; padding: 0 4px; white-space: nowrap; }
+.ww-co-line { margin: 2px 0; }
+.ww-co-res { margin-left: 12px; }
+.ww-co-bar { margin: 8px 0 4px; }
+.ww-co-panel { background: var(--hatch-widget-surface, rgba(127, 127, 127, .08)); }
+.ww-result .rs-win { font-size: 26px; text-align: center; }
+.ww-rs-me { text-align: center; font-size: 16px; font-weight: 700; }
