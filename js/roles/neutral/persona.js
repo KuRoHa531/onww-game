@@ -67,8 +67,9 @@
  *   persona_stolen_by_robber「心の怪盗団」（怪盗にペルソナを盗まれる）。Web版には実績の保存が
  *   無いので判定関数だけ返す（盗まれ判定は roleTrail で「ペルソナ → 別役職」に変わり、かつ
  *   誰かの履歴に「怪盗 → ペルソナ」があれば、の近似）。
- * ・CPU: 夜の行動なし。COは仮面役職を名乗る（cpuClaim。能力は使えないので結果開示はしない。
- *   マイクラ版CPUにペルソナ固有の騙り生成は無く、仮面を演じるのが役職の性質に合う）。
+ * ・CPU: 夜の行動なし。COは仮面の陣営で変える（cpuClaim。作者決定 2026-12-08）:
+ *   村人陣営の仮面（女王・チキン・指読み・マーリン以外）はペルソナCOして仮面を開示する。
+ *   女王・チキン・指読み・マーリンの仮面と、人外（人狼陣営・第三陣営）の仮面は普通に騙る。
  *   投票は第三陣営の通常の動き。
  *
  * 状態: g.personaMaskRole = { 持ち主ID（または墓地キー "g:番号"）: 仮面役職ID }（カードに付いて動く）
@@ -187,7 +188,16 @@
     return out;
   }
 
-  const P = (ONW.persona = { EXCLUDED, maskOf, candidates, ensure, assignAll, afterGrave, displayedRole, displayFor, fakeMask, pubMap, infoLines, applyWinners, achievements, rn });
+  /** 仮面の絵（作者デザイン 2026-12-08: 白い蝶形の仮面に黒い目の穴。配布画面 .dl-mask とテーブルの面 .tb-mask で共用し、役職名は仮面の下半分に重ねる） */
+  const MASK_ART = `<svg class="mask-art" viewBox="0 0 220 130" aria-hidden="true"><path d="M110 40 C96 18 74 10 50 10 C26 10 12 22 10 44 C8 66 12 88 26 96 C44 105 74 102 94 90 C102 85 106 92 110 100 C114 92 118 85 126 90 C146 102 176 105 194 96 C208 88 212 66 210 44 C208 22 194 10 170 10 C146 10 124 18 110 40 Z" fill="#fdfdff"/><path d="M36 36 Q60 26 90 56 Q62 61 36 36 Z" fill="#14101f"/><path d="M184 36 Q160 26 130 56 Q158 61 184 36 Z" fill="#14101f"/></svg>`;
+
+  /** 仮面の役職名の文字サイズ倍率: 改行せず、仮面からはみ出さないよう文字数で縮める（作者指示 2026-12-08。最長は「シュレディンガーの猫」の10文字） */
+  function maskNameScale(name) {
+    const n = [...String(name || "")].length;
+    return n <= 4 ? 1 : n === 5 ? .9 : n === 6 ? .8 : n === 7 ? .72 : n === 8 ? .65 : n === 9 ? .59 : .54;
+  }
+
+  const P = (ONW.persona = { EXCLUDED, maskOf, candidates, ensure, assignAll, afterGrave, displayedRole, displayFor, fakeMask, pubMap, infoLines, applyWinners, achievements, rn, MASK_ART, maskNameScale });
 
   ONW.defineRole(ID, {
     info: { deck: 158, name: "ペルソナ", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 59,
@@ -198,11 +208,16 @@
       const m = maskOf(c.g, p.id);
       return { text: m ? `あなたは${rn(m)}の仮面を被りました。` : "仮面を見つけられませんでした。" };
     },
-    // CPU: 仮面役職を名乗って演じる（能力は使えないので結果開示はしない）。仮面が無ければ通常の騙り
+    // CPUのCO（作者決定 2026-12-08）: 仮面の陣営で振る舞いを変える。能力は使えないので、能力の結果はでっち上げない
+    // ・村人陣営の仮面（女王・チキン・指読み・マーリン以外）: ペルソナCOして、被っていた仮面を開示する
+    // ・女王・チキン・指読み・マーリンの仮面／人外（人狼陣営・第三陣営）の仮面: 普通に騙る（false を返して通常の騙り経路に任せる）
+    // ・仮面が無ければ false（通常の騙り）
     cpuClaim(k, g, p, r, i, c) {
       const m = maskOf(g, p.id);
       if (!m) return false;
-      c.co = m; c.result = null;
+      if ((ONW.roles.getInfo(m) || {}).team !== "village" || ["queen", "chicken", "finger_reader", "merlin"].includes(m)) return false;
+      c.co = ID;
+      c.result = { short: `${rn(m)}の仮面`, text: `${rn(m)}の仮面を被っていました。`, claim: { kind: "persona", role: m } };
       return true;
     },
   });

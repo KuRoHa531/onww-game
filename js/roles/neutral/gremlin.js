@@ -33,7 +33,7 @@
     }
     if (ONW.moses) ONW.moses.before(g, p.id, [sp.a], [a, b]);   // モーゼス: コピー元に使われた回数 +1 してからコピー
     if (ONW.dragonMadman) ONW.dragonMadman.before(g, p.id, [sp.a, sp.b], [a, b]);   // 龍の狂人: 役職が変わる前に、実際に効く席で逆鱗を判定する（コピー元・コピー先の両方）
-    const seen = g.currentRoles[sp.a], got = ONW.gremlinCopy(g, sp.a, sp.b), shown = ONW.shownRole(got), sa = ONW.shownRole(seen);
+    const seen = g.currentRoles[sp.a], got = ONW.gremlinCopy(g, sp.a, sp.b), shown = got, sa = seen;   // グレムリン目線では相手の役職は自認ではなく本来の役職で知る（作者決定 2026-12-08。呪われし者が「村人」に見えていた）
     ONW.setRoleBound(g, "gremlinPicks", p.id, [a, b]);
         (g.gremlinCopiedRole = g.gremlinCopiedRole || {})[p.id] = got; (g.gremlinSourceTarget = g.gremlinSourceTarget || {})[p.id] = sp.a; (g.gremlinSuccess = g.gremlinSuccess || {})[p.id] = true;   // 実績用（追加記録のみ）
     i.mode = "gremlin"; i.gremlin = { from: a, to: b, role: sa };
@@ -149,8 +149,8 @@
         ONW.observeNote(g, p.id, [a, b], null, "gremlin");
         ONW.newsNote(g, "gremlin");
         g.nightLogsAll.push(ONW.watcher.pairLine(sp, `${rn(c.eff(p))} ${p.name}`, nameOf, a, b, (x, y) => `${x} の役職を ${y} にコピーしよう`, (x, y) => `${x} の役職を ${y} にコピーしました（${rn(got)}）。`) || `${rn(c.eff(p))} ${p.name} は ${nameOf(a)} の役職を ${nameOf(b)} にコピーしました（${rn(got)}）。`);
-        c.hold(p.id, `${nameOf(a)} の役職「${rn(ONW.shownRole(seen))}」を ${nameOf(b)} にコピーしました。${seen === "doppelganger" ? "（ドッペルゲンガーをコピーしたので村人になります）" : ""}`);
-        c.rev[p.id] = { kind: "gremlin", from: a, to: b, role: ONW.shownRole(seen), copied: ONW.shownRole(got) };   // コピー元のカードが表になり、コピー先にコピーされていく
+        c.hold(p.id, `${nameOf(a)} の役職「${rn(seen)}」を ${nameOf(b)} にコピーしました。${seen === "doppelganger" ? "（ドッペルゲンガーをコピーしたので村人になります）" : ""}`);
+        c.rev[p.id] = { kind: "gremlin", from: a, to: b, role: seen, copied: got };   // コピー元のカードが表になり、コピー先にコピーされていく（グレムリン目線は本来の役職。作者決定 2026-12-08）
       },
     },
     morning: {
@@ -166,9 +166,9 @@
         const seen = g.currentRoles[sp.a], got = ONW.gremlinCopy(g, sp.a, sp.b);   // 朝の時点のコピー元の役職を、コピー先にコピー
         ONW.setRoleBound(g, "gremlinPicks", id, [a, b]);
         (g.gremlinCopiedRole = g.gremlinCopiedRole || {})[id] = got; (g.gremlinSourceTarget = g.gremlinSourceTarget || {})[id] = sp.a; (g.gremlinSuccess = g.gremlinSuccess || {})[id] = true;   // 実績用（追加記録のみ）
-        const lines = [`${nameOf(a)} の役職「${rn(ONW.shownRole(seen))}」を ${nameOf(b)} にコピーしました。${seen === "doppelganger" ? "（ドッペルゲンガーをコピーしたので村人になります）" : ""}`];
+        const lines = [`${nameOf(a)} の役職「${rn(seen)}」を ${nameOf(b)} にコピーしました。${seen === "doppelganger" ? "（ドッペルゲンガーをコピーしたので村人になります）" : ""}`];
         g.nightLogsAll.push(ONW.watcher.pairLine(sp, `${c.label} ${c.me.name}`, nameOf, a, b, (x, y) => `${x} の役職を ${y} にコピーしよう`, (x, y) => `${x} の役職を ${y} にコピーしました（${rn(got)}）。`) || `${c.label} ${c.me.name} は ${nameOf(a)} の役職を ${nameOf(b)} にコピーしました（${rn(got)}）。`);
-        return { lines, reveal: { kind: "gremlin", from: a, to: b, role: ONW.shownRole(seen), copied: ONW.shownRole(got) }, nextChain: null };
+        return { lines, reveal: { kind: "gremlin", from: a, to: b, role: seen, copied: got }, nextChain: null };   // グレムリン目線は本来の役職（作者決定 2026-12-08）
       },
     },
   });

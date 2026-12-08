@@ -9,9 +9,9 @@
  *   ・断ち切れる状態（Web版にあるもの。ここに無いマイクラ版の状態は、Web版に入ったら追う）:
  *       shuffler = (+シャッフラー) の印 / reversal = (+反転) / lover = (+恋人) の関係（破局と同じ扱い） / drunk = 未覚醒の酔っ払い（酔いが覚める）/
  *       exec = 処刑人の対象 / avenger = 復讐者の対象 / love_tanner = 一目惚れしてるてるの対象 / freeter = フリーターの就職先 / servant = 従者の主人 /
- *       gremlin = グレムリンの対象 / fairy = 妖精さんのバリアの対象 / seal = 封印の狂人の封印 / muzzle = 口封じ
+ *       gremlin = グレムリンの対象 / fairy = 妖精さんのバリアの対象 / seal = 封印の狂人の封印 / muzzle = 口封じ / mercenary = 傭兵の護衛対象（守りは死ぬときに発動するので昼でも効く。作者決定 2026-12-08）
  *   ・何も断ち切れなくても使ったことになる（マイクラ版 yomiCutStates は cuts が空でも yomiTarget に記録する）。
- *   ・【演出（依頼）】使った本人にだけ、カードを刀で切りつける演出が出る（2of4 以降）。断ち切られたことが相手に分かる状況（封印の解除の通知・酔いが覚める）のときだけ、
+ *   ・【演出（依頼）】使った本人にだけ、カードを刀で切りつける演出が出る（2of4 以降）。断ち切られたことが相手に分かる状況（封印の解除・酔いが覚める・思い出した系・反転/シャッフラーの印/恋人の解除。作者決定 2026-12-08）のときだけ、
  *     使われた人の画面でも、自分のカードが切りつけられる演出が出る（entry.told）。ほかの人には出ない。酔っ払い・墓荒らし・ドッペル経由で黄泉になった人でも同じ。
  *   ・【記録は「だれが（by）だれに（target）」】g.yomiCuts = [{ by, target, cuts: [断ち切った状態のID], told, wake }]（使った順。試合ごとに net.startGame が [] に戻す）。
  *     演出・昼行動結果はこの記録だけを見るので、どの経由で黄泉になった人でも同じように動く。
@@ -28,18 +28,22 @@
   const R = () => ONW.ROLE;
   /** 封印を断ち切られた人に出す文（マイクラ版 main.js: 「黄泉通知」） */
   const SEAL_TEXT = "封印が断ち切られ解除されました。";
+  /** 反転・シャッフラーの印・恋人を断ち切られた人に出す文（作者決定 2026-12-08: この3つも使われた人が気づく） */
+  const REVERSAL_TEXT = "反転が断ち切られ解除されました。";
+  const SHUFFLER_TEXT = "シャッフラーの印が断ち切られ解除されました。";
+  const LOVER_TEXT = "恋人関係が断ち切られました。";
   const isDead = (g, id) => (g.deadIds || []).includes(id);
 
   /** 断ち切った状態のID → 昼行動結果に書く名前（マイクラ版 yomiCutLog の detailText に合わせる） */
   const CUT_LABEL = {
     shuffler: "シャッフラー", reversal: "反転", lover: "恋人", drunk: "酔っぱらい状態", exec: "処刑人の対象", avenger: "復讐者の対象", love_tanner: "愛する人",
-    freeter: "フリーターの就職先", servant: "従者の主人", gremlin: "グレムリンの対象", fairy: "妖精さんの対象", seal: "封印", muzzle: "口封じ",
+    freeter: "フリーターの就職先", servant: "従者の主人", gremlin: "グレムリンの対象", fairy: "妖精さんの対象", seal: "封印", muzzle: "口封じ", mercenary: "傭兵の護衛対象",
     exchanger: "交換者の対象", goranshin: "御乱心の対象", icarus: "イカロスの対象", forget: "忘却の人狼状態", dream: "狼夢人状態", hack: "ハッキング状態",
     nanoka_love: "羅刹の愛する人", long_night: "長夜",
     thread_pair: "ペア", thread_pair_owner: "ペア（糸紡ぎ）", telepathist: "テレパシー接続", copylist: "コピー",
   };
-  /** 使われた人に「断ち切られた」と分かる状態（マイクラ版 tellParticipantById の「黄泉通知」が出るもの）。Web版: 封印の解除・酔いが覚める */
-  const TOLD = ["seal", "drunk", "forget", "dream", "hack"];
+  /** 使われた人に「断ち切られた」と分かる状態（マイクラ版 tellParticipantById の「黄泉通知」が出るもの）。Web版: 封印の解除・酔いが覚める・思い出した系 + 反転・シャッフラー・恋人（作者決定 2026-12-08） */
+  const TOLD = ["seal", "drunk", "forget", "dream", "hack", "reversal", "shuffler", "lover"];
 
   /** この人が（もう）使ったか */
   const used = (g, id) => (g.yomiCuts || []).filter((e) => e.by === id).length >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);   // カルメンに囁かれた人は昼能力を2回使える（docs/carmen.md）
@@ -87,13 +91,13 @@
     const cuts = [], note = (id, text) => { if (notes) notes.push({ id, text }); };
     // (+シャッフラー): そのカードの上に置かれた印を全部消す
     const card = ONW.cardAt(g, target);
-    if (g.shufflerMarks && g.shufflerMarks[card] && [].concat(g.shufflerMarks[card]).length) { delete g.shufflerMarks[card]; cuts.push("shuffler"); }
+    if (g.shufflerMarks && g.shufflerMarks[card] && [].concat(g.shufflerMarks[card]).length) { delete g.shufflerMarks[card]; note(target, SHUFFLER_TEXT); cuts.push("shuffler"); }
     // (+反転): 反転者が target に付けた反転（持ち主ごとの記録 g.reverserTarget[持ち主] = 相手）
-    if (dropVals(g.reverserTarget, target)) cuts.push("reversal");
-    // (+恋人): target が入っている恋人関係をすべて破局扱い（破局師と同じ g.brokenKeys。配布時の組・純愛者・悪女・キューピッドの組）
+    if (dropVals(g.reverserTarget, target)) { note(target, REVERSAL_TEXT); cuts.push("reversal"); }
+    // (+恋人): target が入っている恋人関係をすべて破局扱い（破局師と同じ g.brokenKeys。配布時の組・純愛者・悪女・キューピッドの組）。target と相方の両方に知らせる（テレパシストの切断と同じ）
     if (ONW.heartbreaker) {
       const rels = ONW.heartbreaker.plan(g, target);
-      if (rels.length) { g.brokenKeys = g.brokenKeys || {}; rels.forEach((r) => { g.brokenKeys[r.key] = true; }); cuts.push("lover"); }
+      if (rels.length) { g.brokenKeys = g.brokenKeys || {}; rels.forEach((r) => { g.brokenKeys[r.key] = true; }); note(target, LOVER_TEXT); [...new Set(rels.map((r) => (r.a === target ? r.b : r.a)))].forEach((x) => { if (x !== target) note(x, LOVER_TEXT); }); cuts.push("lover"); }
     }
     // 未覚醒の酔っ払い: 酔いを覚ます（実際の処理は net.js）
     if (ONW.hiddenDrunk(g, target)) cuts.push("drunk");
@@ -126,6 +130,7 @@
     if (dropPair(g.servantMasters, target)) cuts.push("servant");
     if (dropPair(g.gremlinPicks, target)) cuts.push("gremlin");
     if (dropPair(g.muzzleTargets, target)) cuts.push("muzzle");
+    if (dropPair(g.mercenaryTarget, target)) cuts.push("mercenary");   // 傭兵の護衛対象: 守りは「対象が死ぬとき」に発動するので、昼に断ち切れば投票の追放などでも守られなくなる（作者決定 2026-12-08）。守れた記録（mercenaryProtected）は消さない
     if (dropPair(g.nanokaLoveTarget, target)) cuts.push("nanoka_love");   // 羅刹の愛する人（マイクラ版 yomiCutStates の nanoka_love）
     if (dropPair(g.nanokaLongNightTarget, target)) cuts.push("long_night");   // 長夜月の長夜（マイクラ版 yomiCutStates の long_night）
     // 糸紡ぎのペア: target がメンバーならそのペアを、target が糸紡ぎ（持ち主）ならそのペアを断ち切る（マイクラ版 yomiCutStates の thread_pair / thread_pair_owner。消された糸紡ぎは敗北する）
@@ -278,7 +283,7 @@
 
   ONW.defineRole("yomi", {
     info: { sealTarget: true, deck: 113, name: "黄泉", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 16.95,
-      desc: "村人陣営。夜の能力はありません。昼の議論中に「昼能力」ボタンから、自分を含む生きている1人を選ぶと、その人に付与されている状態（シャッフラー・反転・恋人・未覚醒の酔っ払い・処刑人や復讐者の対象・従者の主人・フリーターの就職先・グレムリンの対象・妖精さんの対象・封印・口封じなど）を断ち切ります。使えるのは酔いが覚めたあとの昼に1回だけで、最終的に黄泉を持っている人が使えます。使った人にだけ、カードを刀で切りつける演出が出ます。" },
+      desc: "村人陣営。夜の能力はありません。昼の議論中に「昼能力」ボタンから、自分を含む生きている1人を選ぶと、その人に付与されている状態（シャッフラー・反転・恋人・未覚醒の酔っ払い・処刑人や復讐者の対象・従者の主人・フリーターの就職先・グレムリンの対象・妖精さんの対象・封印・口封じ・傭兵の護衛対象など）を断ち切ります。使えるのは酔いが覚めたあとの昼に1回だけで、最終的に黄泉を持っている人が使えます。使った人にだけ、カードを刀で切りつける演出が出ます。" },
     groups: { "transform:light_apostle": 51 },   // 光の使徒の変化先（村人系）。並びは ROLE_ORDER（wiki の order 49）で決まる（番号は所属を表すだけ）
     // 結果開示(COボタン・co.js が kind で引く): 「黄泉CO」だけで終わらせられる(noChain)。結果開示で状態を断ち切った相手を選ぶ → 「〇〇 の状態を断ち切りました。」（マイクラ版 main.js の黄泉の結果開示と同じ）
     coResult: {

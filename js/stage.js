@@ -299,8 +299,8 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (role === DAUGHTER_MARK) return `<div class="tb-wolfmark tb-love">👧</div>`;
     if (role === SHIELD_MARK) return `<div class="tb-wolfmark tb-shield"><span>🛡️</span><small>護衛対象</small></div>`;   // 傭兵の護衛対象（朝に傭兵本人の画面でだけ）
     if (role === THREAD_MARK) return `<div class="tb-wolfmark tb-thread"><span>🧵</span><small>ペア</small></div>`;   // 糸紡ぎのペア（朝に糸紡ぎ本人の画面でだけ。白い糸も一緒に出る）
-    if (role === FLAT_MARK) return `<div class="tb-wolfmark tb-flat"><span>♭</span><small>長夜</small></div>`;
-    if (role === COFFIN_MARK) return `<div class="tb-wolfmark tb-coffin"><span>⚰️</span><small>愛する人</small></div>`;
+    if (role === FLAT_MARK) return `<div class="tb-wolfmark tb-flat"><span>♭</span></div>`;   // 長夜の印は♭だけ（作者指定。文字は出さない）
+    if (role === COFFIN_MARK) return `<div class="tb-wolfmark tb-coffin"><span>⚰️</span></div>`;   // 愛する人の印は⚰️だけ（長夜の♭と同じく文字は出さない。2026-12-08 作者指摘）
     if (role === KEEP_MARK) return `<div class="tb-wolfmark tb-love tb-keep">♡</div>`;
     if (role === SELF_LOVE) return `<div class="tb-wolfmark tb-master tb-love"><span>❤️</span><small>恋人</small></div>`;
     if (role === AVENGER_MARK) return `<div class="tb-wolfmark tb-avenger"><span>🔪</span><small>復讐相手</small></div>`;
@@ -337,7 +337,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     const info = ONW.roles.getInfo(role);
     const mt = role === "mimic_wolf" || role === "trailblazer" ? mimicTarget(k) : role === "clone" ? cloneTarget(k) : null;   // 模倣の人狼: 役職名の下に、模倣先の役職を枠で出す / 開拓者: 運命を枠で出す / クローン: 思い込んでいる役職を枠で出す（作者メモ。枠の中の役職名は、その役職の通常の改行の仕方＝breakHtml で出す。余分な改行は足さない）
     const pm = role === "persona" ? personaTarget(k) : null;   // ペルソナ: 仮面が役職名のところに被る（作者メモ。配布画面の .dl-mask と同じ見せ方）
-    return `${ONW.ui.roleIcon(role, "role-icon--face")}${nameB(info.name)}${mt ? `<span class="tb-mimic${role === "trailblazer" ? " tb-fate" : role === "clone" ? " tb-clone" : ""}">${breakHtml(mt)}</span>` : ""}${pm ? `<span class="tb-mask"><span class="tb-mask-ic">🎭</span><b>${breakHtml(pm)}</b></span>` : ""}`;
+    return `${ONW.ui.roleIcon(role, "role-icon--face")}${nameB(info.name)}${mt ? `<span class="tb-mimic${role === "trailblazer" ? " tb-fate" : role === "clone" ? " tb-clone" : ""}">${breakHtml(mt)}</span>` : ""}${pm ? `<span class="tb-mask">${(ONW.persona && ONW.persona.MASK_ART) || ""}<b class="mask-t-${(ONW.ROLE_INFO[pm] || {}).team || "third"}" style="font-size:${ONW.persona && ONW.persona.maskNameScale ? ONW.persona.maskNameScale(ONW.ROLE_INFO[pm].name) : 1}em">${esc(ONW.ROLE_INFO[pm].name)}</b></span>` : ""}`;
   }
   /** 席キー(p:ID / g:番号)のカードの、クローンが思い込んでいる役職名（無ければ null）。思い込み先は結果発表・観戦者の画面にだけ届く(g.cloneView) */
   function cloneTarget(k) {
@@ -347,7 +347,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   /** 席キー(p:ID / g:番号)のカードの、ペルソナの仮面役職名（無ければ null）。仮面は本人・結果発表・観戦者の画面にだけ届く(g.personaView) */
   function personaTarget(k) {
     const g = G(), r = k && g && g.personaView ? g.personaView[k] : null;
-    return r && ONW.ROLE_INFO[r] ? ONW.ROLE_INFO[r].name : null;
+    return r && ONW.ROLE_INFO[r] ? r : null;
   }
   /** 席キー(p:ID / g:番号)のカードの模倣先の役職名（無ければ null）。模倣先は本人・結果発表・観戦者の画面にだけ届く(g.mimicView) */
   function mimicTarget(k) {
@@ -664,10 +664,11 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   function horseRunFx(fromId, toId) {
     const el = $t(); if (!el || !fromId || !toId || fromId === toId) return;
     const box = el.getBoundingClientRect();
-    const pos = (id) => { const c = el.querySelector(`.tb-seat[data-k="p:${id}"] .tb-card`); if (!c) return null; const r = c.getBoundingClientRect(); if (!r.width || !r.height) return null; return { x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2 }; };
+    const pos = (id) => { const c = el.querySelector(`.tb-seat[data-k="p:${id}"] .tb-card`); if (!c) return null; const r = c.getBoundingClientRect(); if (!r.width || !r.height) return null; return { x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2, w: r.width }; };
     const a = pos(fromId), b = pos(toId); if (!a || !b) return;
     const s = document.createElement("span");
     s.className = "horse-run"; s.textContent = "🐎"; s.setAttribute("aria-hidden", "true");
+    s.style.fontSize = `${Math.round(Math.max(44, Math.min(88, a.w * 0.62)))}px`;   // カード幅に比例して大きく（固定34pxだと小さく見えた。2026-12-08 作者指摘）
     s.style.left = `${a.x}px`; s.style.top = `${a.y}px`;
     el.appendChild(s);
     const dx = b.x - a.x, dy = b.y - a.y, flip = dx < 0 ? 1 : -1;   // 🐎 は左向きの絵文字なので、右へ走るときは反転して進行方向を向かせる

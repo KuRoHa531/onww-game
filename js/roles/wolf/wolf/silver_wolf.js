@@ -151,7 +151,7 @@
     baseView(c, p, fake) {
       if (fake === "clone" && ONW.clone) return H.baseView(c, p, ONW.clone.ensure(c.g, p.id));   // クローンと思い込んだ人: 思い込み役職の偽の表示をそのまま使う（本物の情報は出さない）
       const g = c.g, d = ONW.roleDef(fake) || {};
-      const m = { t: "night", text: "", text2: "", note: null, lines: null, godPeek: null, bigGraves: null, cultWolves: null, cmdReveal: null, masonMates: null, princessMates: null, lawyerClient: null, master: null };
+      const m = { t: "night", text: "", text2: "", note: null, lines: null, godPeek: null, bigGraves: null, cultWolves: null, cmdReveal: null, masonMates: null, princessMates: null, lawyerClient: null, master: null, foxMates: null, muzzle: null };
       let real = null; const sv = g.initialRoles[p.id];
       try { g.initialRoles[p.id] = fake; real = d.nightMsg ? H.guarded(g, () => d.nightMsg(c, p, fake)) : null; } catch (e) { real = null; } finally { g.initialRoles[p.id] = sv; }
       if (real && real.note) m.note = real.note;   // 説明文だけ借りる（仲間・墓地などの本当の情報は使わない）
@@ -161,7 +161,8 @@
         const one = V.wolves.length ? V.wolves.slice(0, 1) : others.length ? [pick(others)] : [];
         const cmdPool = pool(g).filter((r) => (ONW.WOLF_KIND || []).includes(r) || (ONW.MAD_KIND || []).includes(r) || r === "spy" || r === "yokai_tanuki");
         const rows = one.map((id) => ({ id, role: cmdPool.length ? pick(cmdPool) : "werewolf" }));
-        m.text = rows.length ? `統率情報: ${rows.map((r) => `${nm(r.id)}：${c.rn(r.role)}`).join("、")}` : "統率情報: 対象はいません。";
+        m.text = V.wolves.length ? `仲間の人狼: ${V.wolves.map(nm).join("、")}` : "仲間の人狼はいません。";   // 本物と同じく仲間の人狼の文も出す（統率情報は lines 側。本物は text=仲間の人狼・lines=統率情報）
+        m.lines = [rows.length ? `統率情報: ${rows.map((r) => `${nm(r.id)}：${c.rn(r.role)}`).join("、")}` : "統率情報: 対象はいません。"];
         if (rows.length) m.cmdReveal = rows;
       } else if (WOLFVIEW.includes(fake)) {
         const pre = fake === "cultist" || fake === "demon_duke" || fake === "yokai_tanuki" ? "人狼の気配" : fake === "merlin" ? "人狼" : "仲間の人狼";
@@ -180,6 +181,29 @@
       else if (fake === "bartender") { m.text = V.master ? `カクテルを${nm(V.master)}に渡しました。` : ""; }   // バーテンダーと思い込んだ人: 偽のカクテル通知（マイクラ版 showSilverWolfFakeNightInfo の BARTENDER。本物の対象・酔いには影響しない。相手は銀狼側の安定したランダムな相手）
       else if (fake === "rabbit_madman") { m.text = V.master ? `${nm(V.master)}が警戒して草むらに隠れたようです。` : ""; }   // 兎の狂人と思い込んだ人: 偽の隠れ通知（マイクラ版 openSilverWolfFakeNightAction の RABBIT_MADMAN。本物の隠れた人は漏らさない。相手は銀狼側の安定したランダムな相手）
       else if (fake === "persona" && ONW.persona) { const fm = ONW.persona.fakeMask(g, p.id); m.text = fm ? `あなたは${c.rn(fm)}の仮面を被りました。` : "仮面を見つけられませんでした。"; }   // ペルソナと思い込んだ人: 偽の仮面の通知（マイクラ版 showSilverWolfFakeNightInfo の PERSONA。偽の仮面は1回だけ決めて配布カードの仮面表示と一致させる）
+      else if (fake === "god") {   // 神と思い込んだ人: 全員の偽の役職一覧（lines）と、全員のカードが偽の役職でめくれる演出（godPeek）。本物の役職は出さない
+        const seen = {}; (g.players || []).forEach((q) => { if (q.id !== p.id) seen[q.id] = rnd(g); });
+        m.lines = (g.players || []).map((q) => `${nm(q.id)}${q.id === p.id ? "（あなた）" : ""} = ${c.rn(q.id === p.id ? fake : seen[q.id])}`);
+        m.godPeek = { players: Object.assign({ [p.id]: fake }, seen), graves: V.graves.slice() };
+        m.text2 = `墓地: ${V.graves.map((cr, i) => `${i + 1}枚目「${c.rn(cr)}」`).join(" ")}`;
+      }
+      else if (fake === "lawyer") {   // 弁護士と思い込んだ人: 偽の依頼人（ランダムな相手＋人狼系の役職名）。本物の依頼人・役職は出さない
+        const cid = V.master, cr = cid ? pick(pool(g).filter((r) => (ONW.WOLF_KIND || []).includes(r))) : null;
+        m.text = cid ? `あなたの依頼人は${c.rn(cr || "werewolf")}の${nm(cid)}です。` : "あなたは依頼人がいません。";
+        m.lawyerClient = cid ? { id: cid, role: cr || "werewolf" } : null;   // 依頼人のカードが役職名でめくれる（本物と同じ演出）
+      }
+      else if (fake === "fanatic") {   // 背徳者と思い込んだ人: 妖狐の気配（人数だけ本物の配役どおり＝fanatic.initialFoxIds の数、顔ぶれはランダム）
+        const nFox = ONW.fanatic && ONW.fanatic.initialFoxIds ? ONW.fanatic.initialFoxIds(g, p.id).length : 0;
+        const ids = shuf((g.players || []).filter((q) => q.id !== p.id).map((q) => q.id)).slice(0, nFox);
+        m.text = ids.length ? `妖狐の気配: ${ids.map(nm).join("、")}` : "妖狐の気配はありません。待機時間に妖狐（狐憑きを含む）がいなければ狂人になります。";
+        m.foxMates = ids.length ? ids : null;   // 気配の相手のカードが🦊でめくれる（本物と同じ演出）
+      }
+      else if (fake === "muzzle_madman") {   // 口封じの狂人と思い込んだ人: 夜の始まりに自動で決まる偽の対象（文＋対象のカードがミュートマークでめくれる。本物と同じ）
+        m.text = V.master ? `あなたは ${nm(V.master)} を口封じしました。` : "";
+        m.muzzle = V.master || null;
+      }
+      else if (fake === "nanoka") { if (real && real.cosplay) m.cosplay = real.cosplay; }   // なのかと思い込んだ人: 形態の3枚（本物の nightMsg の定数リストそのまま。選ばないと夜の行動が完了しない）
+      if (!m.text && !m.text2 && !(m.lines && m.lines.length) && !m.cosplay && !m.cmdReveal && real && real.text && !ONW.roleIsActive(fake)) m.text = real.text;   // 夜行動のない役職（ハンター・ネクロマンサー・レン・死霊・狼夢人など）: 本物の nightMsg は固定の説明文だけなので、そのまま見せる（実情報は含まれない）
       return m;
     },
     /** 偽の夜の表示（夜の始まり）。本当の情報は出さない。模倣の人狼・開拓者は、偽の模倣先 / 偽の運命の役職の表示を合流させる（本物の mimic_wolf.js / trailblazer.js と同じ形） */
@@ -206,6 +230,10 @@
       const sh = (r) => (ONW.shownRole ? ONW.shownRole(r) : r);   // 朝のカード演出（rev）に渡す役職の見せ方（本物の演出と同じ）。rev の形は各役職の本物と同じにして、思い込んでいる人にも同じ演出を出す
       if (fake === "lookout") {   // 見張り番と思い込んだ人: 選んだ相手を見張ることにしたという文だけ（結果は待機時間に偽の通知が来る。lookout.js の settleMsg。本物の盤面には影響しない）
         if (a) return t(`あなたは ${A} を見張ることにしました。結果は昼開始時に通知されます。`);
+        return t(null);
+      }
+      if (fake === "matthias") {   // マティアスと思い込んだ人: 選んだ相手を娘ちゃんにしたという文＋朝に相手のカードが👧マークでめくれる（本物と同じ演出。本物の盤面・娘ちゃんには影響しない）
+        if (a) return { text: `${A} を娘ちゃんにしました。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: "__daughter" }] } };
         return t(null);
       }
       if (fake === "agitator" || fake === "mad_agitator") {   // 煽動者・狂った煽動者と思い込んだ人: 選んだ相手を煽ったという文＋朝に 📢 の面でめくれる（本物の煽動者・狂った煽動者と同じ演出。本物の盤面・投票には影響しない）
@@ -438,7 +466,7 @@
     /** 偽のコピリストの夜の選択（net.js の sel）。バツマークの役職・範囲外は選んでいない扱い */
     copyNormalize(g, id, sel) { const pk = sel && sel.pick; return { players: [], graves: [], pick: H.copyValid(g, id, pk) ? pk : null }; },
     /** 偽の連鎖がコスプレイヤーのとき、画面に出す偽の3枚（なければ null） */
-    chainDraw(g, id, role) { const d = (g.hackCos || {})[id]; if (role === "copylist") { const cd = (g.hackCopy || {})[id]; return cd && !cd.used ? cd.roles.slice() : null; } return role === "cosplayer" && d && !d.used ? shownList(d) : null; },
+    chainDraw(g, id, role) { const d = (g.hackCos || {})[id]; if (role === "copylist") { const cd = (g.hackCopy || {})[id]; return cd && !cd.used ? cd.roles.slice() : null; } if (role === "nanoka" || role === "hotaru") { const dd = ONW.roleDef(role); return dd && dd.chainDraw ? dd.chainDraw(null, id) : null; } return role === "cosplayer" && d && !d.used ? shownList(d) : null; },   // なのか・ホタルは本物と同じ定数の候補カード（形態3枚 / 変身2枚）
     /** 手にした偽の役職 role の「手にした直後の情報」の文と、朝にめくれるカード（本物の got と同じ形）。asSub: 模倣の人狼・開拓者が借りている役職（仲間の人狼の文は二重にしない） */
     gotParts(g, id, role, rev, asSub) {
       const V = H.view(g, id), nm = (x) => nameOf(g, x), out = { lines: [], peek: [], both: false };
@@ -454,6 +482,10 @@
         const x = role === "servant" ? V.master : V.target;
         out.lines.push(x ? (role === "servant" ? `あなたのご主人は ${nm(x)} です。` : `あなたのターゲットは ${nm(x)} です。`) : role === "servant" ? "ご主人が見つかりませんでした。" : "ターゲットが見つかりませんでした。");
         if (x) out.peek.push({ k: "p:" + x, role: role === "servant" ? "__master" : "__target" });
+      } else if (role === "lawyer") {   // 弁護士を手にしたとき: 偽の依頼人（ランダムな相手＋人狼系の役職名。本物と同じく依頼人のカードがめくれる）
+        const cr = V.master ? pick(pool(g).filter((r) => (ONW.WOLF_KIND || []).includes(r))) : null;
+        out.lines.push(V.master ? `あなたの依頼人は${roleName(cr || "werewolf")}の${nm(V.master)}です。` : "あなたは依頼人がいません。");
+        if (V.master) out.peek.push({ k: "p:" + V.master, role: cr || "werewolf" });
       } else if (role === "mimic_wolf" || (WK && d.got === WK)) {
         if (!asSub) {
           if (role === "lone_wolf" || !V.wolves.length) out.lines.push("仲間の人狼はいません。");

@@ -159,6 +159,8 @@ window.ONW = window.ONW || {};
         case "poetday": add("【詩人通知】", (d.lines && d.lines.length) ? d.lines : ["対象を選ぶ夜能力は使われていませんでした。"]); break;
         case "observeday": add("【観測通知】", (d.lines && d.lines.length) ? d.lines : ["観測できる夜能力はありませんでした。"]); break;
         case "yomidone": case "yomitold": case "sealday": case "insomday": case "jobcut": case "servantday": case "carmenday": case "jobday": case "mindday": case "senseday": case "revday": case "lawyerday": case "sheriffdone": case "thiefdone": case "fairydone": case "icarusdone": case "icarusnote": case "goranshindone": case "trapday": add(d.text); break;
+        // 昼の行動の結果・遅れて届く通知（クライアントは試合中の情報確認に載せるが、結果の情報確認で落ちていたもの。2026-12-08 作者指摘で追加）。text2 があるもの（レン・心理士・カウンセラー）は2行とも
+        case "rendone": case "psydone": case "counseldone": case "counseltold": case "ratdone": case "sheepdone": case "mediumdone": case "hokmadone": case "agentdone": case "wagererdone": case "hackday": case "vanityaware": case "beggarnews": case "magiciannews": case "mgdarknews": case "chesednews": case "photoday": case "hotarunews": case "bellnews": case "donutnews": case "screwnews": case "mpnews": add(d.text, d.text2); break;
         case "libradone": if (d.a && d.b) add(ONW.libra.doneText(d.a, d.b)); break;   // 天秤が昼に2人を選んだ結果
         case "predsaved": if (d.text) { const old = out.logs.findIndex((x) => /^あなたは.*予想しました。$/.test(x)); if (old >= 0) out.logs.splice(old, 1); add(d.text); } break;   // 予想屋: 昼に何度も選び直せるので、最後に保存された予想の1行だけを載せる
         case "exchdone": if (d.a && d.b) add(`${d.a} と ${d.b} の票数を入れ替えます。`); break;   // mindday: 心眼の人狼が昼に見抜いた結果

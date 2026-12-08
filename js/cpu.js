@@ -426,7 +426,17 @@ window.ONW = window.ONW || {};
     return true;
   }
   const TRUTH_TELL_RATE = 0.35;   // 狂った占い師・模倣の人狼が、能力の役職を名乗るとき「本当のこと（利敵にならない範囲）を言う」確率。残りは今までどおりの嘘
+  /** 人外の騙りのバリエーション: ペルソナを名乗り、村人陣営の役職の仮面を被っていると言う（作者決定 2026-12-08）。
+   *  仮面は「本物のペルソナが開示しうる仮面」（騙りで名乗れる村役職。女王・チキン・指読み・マーリン等の仮面は本物も開示しない）だけから選ぶ */
+  function personaLie(g) {
+    if (!roleCoable(g, "persona")) return null;
+    const pool = villageLieRoles(g);
+    if (!pool.length) return null;
+    const m = pick(pool);
+    return { co: "persona", result: { short: `${rn(m)}の仮面`, text: `${rn(m)}の仮面を被っていました。`, claim: { kind: "persona", role: m } } };
+  }
   function lieClaim(g, p, selfRole, forceCo) {
+    if (!forceCo && selfRole !== "persona" && isNonVillage(selfRole) && Math.random() < 0.12) { const pl = personaLie(g); if (pl) return pl; }   // 人外がペルソナを騙ることもある（12%）
     const own = ownAbilityRole(g, p, selfRole);
     const liar = selfRole === "mad_seer" ? "madman" : selfRole;   // 嘘の結果の作り方は、ふつうの人外と同じ（狂った占い師の「本当の結果」の作り方は、本当のことを言う分だけで使う）
     let res = lieClaimRaw(g, p, liar, forceCo);

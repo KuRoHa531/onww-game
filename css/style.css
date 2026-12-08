@@ -1896,6 +1896,9 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .result-sheet .rs-tag-personavillage { color: #55ff55; }   /* ペルソナ: 仮面役職「(+役職名)」を、仮面役職の陣営の色で（マイクラ版の状態ラベルと同じ） */
 .result-sheet .rs-tag-personawolf { color: #ff5555; }
 .result-sheet .rs-tag-personathird { color: #aaaaaa; }
+.result-sheet .rs-tag-clonevillage { color: #55ff55; }   /* クローン: 思い込み役職「(+役職名)」を、その役職の陣営の色で（ペルソナと同じ） */
+.result-sheet .rs-tag-clonewolf { color: #ff5555; }
+.result-sheet .rs-tag-clonethird { color: #aaaaaa; }
 .result-sheet .rs-tag-cat { color: #aaaaaa; }   /* シュレディンガーの猫: 参照先が第三陣営の役職のときの「(+役職名)」 */
 .result-sheet .rs-tag-mgdark { color: #ff5555; }   /* 魔法少女: 闇堕ちした人の「(+人狼)」 */
 .result-sheet .rs-tag-mgvillage { color: #55ff55; }   /* 魔法少女: 闇堕ちしていない人の「(+村人)」 */
@@ -2650,20 +2653,24 @@ body.ovl-open .dbg-fab--float, body:has(.dbg-sheet) .dbg-fab--float { visibility
 @keyframes gx-bombblink { 0% { opacity: 1; } 100% { opacity: .25; } }
 @keyframes gx-boomcard { 0% { transform: scale(1.25); filter: brightness(3); } 40% { transform: scale(.9) rotate(-3deg); filter: brightness(1.6); } 100% { transform: none; filter: none; } }
 @keyframes gx-boompop { 0% { transform: translate(-50%, -50%) scale(0); opacity: 1; } 35% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; } }
-/* 呪術の人狼の呪殺: 呪われていく演出（黒〜濃紫の呪いのオーラと大きな「呪」の字がカード全体に広がり、呪いに染まったまま残る。カードは小刻みに震える）
-   ※毒の侵食演出は呪術用ではない（2026-11-25 作者訂正。当初の作者メモの指定ミス）。毒演出は将来移植する「蛇の狂人」用で、その移植時に作り直す */
+/* 呪術の人狼の呪殺: 呪いの渦の演出（紫の渦が回りながら中心へ吸い込まれ、周囲が闇に閉じていく。残った渦はゆっくり回り続ける）
+   ※当初は大きな「呪」の字が出るデザインだったが、2026-12-08 作者指示で文字なしの渦に変更。毒の侵食演出は呪術用ではない（2026-11-25 作者訂正） */
 .tb-seat.gx-curse, .tb-seat.gx-cursed { z-index: 8; }
-.tb-seat.gx-curse .tb-card { animation: gx-curse-darken 1.7s ease-in both, gx-curse-shiver .15s linear 8; }
-.tb-seat.gx-curse::after, .tb-seat.gx-cursed::after { content: "呪"; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; z-index: 9;
-  display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: calc(var(--cw) * 1.05); line-height: 1;
-  color: rgba(216, 180, 254, .92); text-shadow: 0 0 6px rgba(147, 51, 234, .95), 0 0 20px rgba(59, 7, 100, .95), 0 2px 4px rgba(0, 0, 0, .85);
-  background: radial-gradient(circle at 50% 50%, rgba(59, 7, 100, .88), rgba(8, 3, 18, .94) 74%), radial-gradient(circle at 10% 6%, rgba(0, 0, 0, .85), transparent 55%), radial-gradient(circle at 90% 94%, rgba(30, 10, 60, .82), transparent 55%); }
-.tb-seat.gx-curse::after { transform-origin: 50% 50%; animation: gx-curse-in 1.7s ease-in both; }
-.tb-seat.gx-cursed::after { opacity: .97; }
-.tb-seat.gx-cursed .tb-card { filter: brightness(.52) saturate(.5) contrast(1.12); }
-@keyframes gx-curse-darken { 0% { filter: none; } 35% { filter: brightness(.82) saturate(.8) contrast(1.08); } 100% { filter: brightness(.52) saturate(.5) contrast(1.12); } }
-@keyframes gx-curse-shiver { 0% { transform: translate(0, 0) rotate(0deg); } 25% { transform: translate(-1.5px, .5px) rotate(-.6deg); } 50% { transform: translate(1.5px, -.5px) rotate(.6deg); } 75% { transform: translate(-1px, -1px) rotate(-.4deg); } 100% { transform: translate(1px, 1px) rotate(.4deg); } }
-@keyframes gx-curse-in { 0% { opacity: 0; transform: scale(.3) rotate(-7deg); } 45% { opacity: .8; } 100% { opacity: .97; transform: scale(1) rotate(0deg); } }
+.tb-seat.gx-curse .tb-card { animation: gx-curse-darken 1.8s ease-in both; }
+.tb-seat.gx-cursed .tb-card { filter: brightness(.5) saturate(.45) contrast(1.13); }
+.tb-seat.gx-curse::before, .tb-seat.gx-cursed::before { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; z-index: 8;
+  background: radial-gradient(circle at 50% 50%, transparent 26%, rgba(8, 2, 18, .55) 62%, rgba(4, 1, 10, .92) 100%); }
+.tb-seat.gx-curse::before { animation: gx-curse-vig 1.8s ease-in both; }
+.tb-seat.gx-curse::after, .tb-seat.gx-cursed::after { content: ""; position: absolute; inset: -24%; border-radius: 50%; pointer-events: none; z-index: 9;
+  background: conic-gradient(from 0deg, rgba(59, 7, 100, 0) 0 10%, rgba(88, 28, 175, .85) 17%, rgba(10, 2, 24, .95) 29%, rgba(147, 51, 234, .65) 43%, rgba(10, 2, 24, .95) 57%, rgba(88, 28, 175, .85) 71%, rgba(10, 2, 24, .95) 85%, rgba(147, 51, 234, .55) 100%);
+  -webkit-mask: radial-gradient(circle, transparent 30%, #000 46%, #000 63%, transparent 72%);
+  mask: radial-gradient(circle, transparent 30%, #000 46%, #000 63%, transparent 72%); }
+.tb-seat.gx-curse::after { animation: gx-curse-vortex 1.8s cubic-bezier(.4, .05, .7, 1) both; }
+.tb-seat.gx-cursed::after { opacity: .55; animation: gx-curse-slow 14s linear infinite; }
+@keyframes gx-curse-darken { 0% { filter: none; } 60% { filter: brightness(.68) saturate(.6) contrast(1.08); } 100% { filter: brightness(.5) saturate(.45) contrast(1.13); } }
+@keyframes gx-curse-vig { 0% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes gx-curse-vortex { 0% { opacity: 0; transform: rotate(0deg) scale(1.35); } 25% { opacity: 1; } 100% { opacity: .55; transform: rotate(320deg) scale(.92); } }
+@keyframes gx-curse-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 /* 奇数人・偶数人: 拒絶の演出。大きな赤い「拒絶」の判子が斜めに叩きつけられ、衝撃でカードが震える。判子は押されたまま残る */
 .tb-seat.gx-reject, .tb-seat.gx-rejected { z-index: 8; }
@@ -2694,17 +2701,25 @@ body.ovl-open .dbg-fab--float, body:has(.dbg-sheet) .dbg-fab--float { visibility
 .tb-wraith-ghost { display: inline-block; margin-left: .18em; font-size: .92em; vertical-align: -.08em; animation: tb-wraith-bob 2.6s ease-in-out infinite; text-shadow: 0 0 7px rgba(186, 230, 253, .9); }
 @keyframes tb-wraith-bob { 0%, 100% { transform: translateY(0); opacity: .82; } 50% { transform: translateY(-3px); opacity: 1; } }
 
-/* 蛇の狂人の毒殺: 毒の侵食演出（紫と緑の毒がカードの下から這い上がり、全体を侵食してそのまま残る）
-   かつて呪術の人狼に誤って付けた演出を、作者指定どおり蛇の狂人用に作り直したもの（2026-11-25） */
-.tb-seat.gx-poison, .tb-seat.gx-poisoned { z-index: 8; }
-.tb-seat.gx-poison .tb-card { animation: gx-poison-darken 1.7s ease-in both; }
+/* 蛇の狂人の毒殺: 泡立つ毒の侵食演出（表面が波打つ紫〜緑の毒が下から這い上がり、泡が昇って、染みと泡が残る）
+   かつて呪術の人狼に誤って付けた演出を、作者指定どおり蛇の狂人用に作り直したもの（2026-11-25）。2026-12-08 作者指示で、なめらかなグラデーションから泡立つ毒に変更 */
+.tb-seat.gx-poison, .tb-seat.gx-poisoned { z-index: 8;
+  --gx-poison-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 200' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='p' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%233d0266'/%3E%3Cstop offset='.38' stop-color='%235b21a8'/%3E%3Cstop offset='.68' stop-color='%233f6212'/%3E%3Cstop offset='1' stop-color='%2365a30d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23p)' opacity='.93' d='M0 200 L0 52 Q12 40 25 50 Q38 60 50 48 Q63 38 75 50 Q88 61 100 49 Q113 39 125 51 Q138 60 150 50 L150 200 Z'/%3E%3Cg fill='%23bef264'%3E%3Ccircle cx='30' cy='170' r='5' opacity='.5'/%3E%3Ccircle cx='66' cy='140' r='3.4' opacity='.55'/%3E%3Ccircle cx='112' cy='168' r='6' opacity='.42'/%3E%3Ccircle cx='128' cy='118' r='3' opacity='.5'/%3E%3Ccircle cx='44' cy='104' r='2.6' opacity='.5'/%3E%3Ccircle cx='92' cy='86' r='4' opacity='.45'/%3E%3Ccircle cx='18' cy='128' r='3' opacity='.45'/%3E%3Ccircle cx='120' cy='66' r='2.4' opacity='.55'/%3E%3Ccircle cx='58' cy='66' r='2' opacity='.5'/%3E%3C/g%3E%3Cg fill='%23e9d5ff'%3E%3Ccircle cx='80' cy='178' r='4' opacity='.3'/%3E%3Ccircle cx='24' cy='84' r='3' opacity='.28'/%3E%3Ccircle cx='138' cy='150' r='4.4' opacity='.26'/%3E%3C/g%3E%3Cg fill='%231a0533'%3E%3Cellipse cx='42' cy='188' rx='26' ry='9' opacity='.35'/%3E%3Cellipse cx='118' cy='192' rx='30' ry='10' opacity='.3'/%3E%3Cellipse cx='76' cy='120' rx='18' ry='6' opacity='.18'/%3E%3C/g%3E%3C/svg%3E"); }
+.tb-seat.gx-poison .tb-card { animation: gx-poison-darken 1.9s ease-in both; }
+.tb-seat.gx-poisoned .tb-card { filter: brightness(.56) saturate(.78) hue-rotate(38deg) contrast(1.1); }
+.tb-seat.gx-poison::before { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; z-index: 10;
+  background-image: radial-gradient(circle 3px at 22% 88%, rgba(190, 242, 100, .75) 60%, transparent 61%), radial-gradient(circle 2px at 68% 92%, rgba(190, 242, 100, .7) 60%, transparent 61%), radial-gradient(circle 2.6px at 84% 86%, rgba(233, 213, 255, .65) 60%, transparent 61%), radial-gradient(circle 2px at 44% 94%, rgba(190, 242, 100, .7) 60%, transparent 61%), radial-gradient(circle 3.4px at 56% 90%, rgba(190, 242, 100, .6) 60%, transparent 61%);
+  background-size: 100% 100%; animation: gx-poison-bub 1.9s ease-in both; }
+.tb-seat.gx-poisoned::before { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; z-index: 10; opacity: .8;
+  background-image: radial-gradient(circle 3px at 22% 30%, rgba(190, 242, 100, .5) 60%, transparent 61%), radial-gradient(circle 2px at 68% 22%, rgba(190, 242, 100, .45) 60%, transparent 61%), radial-gradient(circle 2.6px at 84% 40%, rgba(233, 213, 255, .4) 60%, transparent 61%), radial-gradient(circle 2px at 44% 16%, rgba(190, 242, 100, .45) 60%, transparent 61%);
+  background-size: 100% 100%; }
 .tb-seat.gx-poison::after, .tb-seat.gx-poisoned::after { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; z-index: 9;
-  background: linear-gradient(to top, rgba(74, 4, 110, .92) 0%, rgba(88, 28, 135, .82) 34%, rgba(65, 117, 5, .68) 62%, rgba(132, 204, 22, .38) 84%, rgba(217, 249, 157, .12) 97%, transparent 100%); }
-.tb-seat.gx-poison::after { animation: gx-poison-rise 1.7s ease-in both; }
-.tb-seat.gx-poisoned::after { opacity: .96; }
-.tb-seat.gx-poisoned .tb-card { filter: brightness(.58) saturate(.72) hue-rotate(42deg) contrast(1.1); }
-@keyframes gx-poison-rise { 0% { clip-path: inset(100% 0 0 0); opacity: 0; } 10% { opacity: 1; } 55% { clip-path: inset(38% 0 0 0); } 78% { clip-path: inset(16% 0 0 0); } 100% { clip-path: inset(0 0 0 0); opacity: .96; } }
-@keyframes gx-poison-darken { 0% { filter: none; } 40% { filter: brightness(.8) saturate(.85) hue-rotate(18deg); } 100% { filter: brightness(.58) saturate(.72) hue-rotate(42deg) contrast(1.1); } }
+  background-image: var(--gx-poison-img); background-size: 100% 100%; }
+.tb-seat.gx-poison::after { animation: gx-poison-rise 1.9s cubic-bezier(.5, .05, .6, 1) both; }
+.tb-seat.gx-poisoned::after { opacity: .97; }
+@keyframes gx-poison-rise { 0% { clip-path: inset(102% 0 0 0); opacity: 0; } 8% { opacity: 1; } 42% { clip-path: inset(56% 0 0 0); } 58% { clip-path: inset(50% 0 0 0); } 80% { clip-path: inset(20% 0 0 0); } 100% { clip-path: inset(0 0 0 0); opacity: .97; } }
+@keyframes gx-poison-bub { 0% { opacity: 0; background-position: 0 26px; } 30% { opacity: .9; } 100% { opacity: 0; background-position: 0 -34px; } }
+@keyframes gx-poison-darken { 0% { filter: none; } 45% { filter: brightness(.78) saturate(.88) hue-rotate(16deg); } 100% { filter: brightness(.56) saturate(.78) hue-rotate(38deg) contrast(1.1); } }
 
 /* =========================================================
    上皿天秤（js/stage.js の libraSync）— 天秤で投票が制限されているとき、選ばれた2人のカードを皿に載せる。
@@ -3014,7 +3029,7 @@ body.chat-mode .em-line--bg { stroke-width: 4.2; }
 @keyframes mgCircleOut { from { opacity: .95; transform: scale(1); } to { opacity: 0; transform: scale(.6); } }
 
 .th-arrows { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 6; }
-.horse-run { position: absolute; z-index: 7; pointer-events: none; font-size: 34px; line-height: 1; transform: translate(-50%,-50%); filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }   /* 馬の狂人: 投票した人の画面でだけ、馬の狂人のカードから投票者へ走る🐎 */
+.horse-run { position: absolute; z-index: 7; pointer-events: none; font-size: 56px; line-height: 1; transform: translate(-50%,-50%); filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }   /* 馬の狂人: 投票した人の画面でだけ、馬の狂人のカードから投票者へ走る🐎（大きさは stage.js がカード幅に合わせて上書きする） */
 /* 道化の怨霊: 恨殺のとき、怨霊の席から恨み対象の席へ漂うゴースト（Feign のゴースト風の白い亡霊を CSS で描く。本体は <i>、目と裾の波は擬似要素） */
 .ghost-drag { position: absolute; z-index: 8; pointer-events: none; width: 42px; height: 50px; transform: translate(-50%,-50%); filter: drop-shadow(0 0 10px rgba(190,200,255,.85)); }
 .ghost-drag i { position: absolute; inset: 0; display: block; background: linear-gradient(180deg, rgba(252,253,255,.96), rgba(203,214,250,.82)); border-radius: 50% 50% 46% 46% / 62% 62% 34% 34%; animation: ghost-sway .9s ease-in-out infinite alternate; }
@@ -3119,15 +3134,20 @@ body.chat-mode .em-line--bg { stroke-width: 4.2; }
 .tb-front .tb-mimic.tb-clone { border-color: #57b7ff; background: rgba(87,183,255,.12); color: #cfe9ff; }   /* クローン: 思い込んでいる役職の枠（村人陣営の青） */
 .dl-face .tb-mimic.dl-mimic.tb-fate { border-color: #4fd18b; background: rgba(79,209,139,.12); color: #d4f7e3; }
 
-/* ペルソナ: 仮面をかぶる役職名が書かれた仮面が、ペルソナの役職名のところに被る（作者メモ）。
+/* ペルソナ: 仮面をかぶる役職名が書かれた仮面が、ペルソナの役職名のところに被って隠す（作者メモ）。
+   仮面の絵は作者デザイン（2026-12-08）: 白い蝶形の仮面に黒い目の穴（persona.js の MASK_ART）。カード幅いっぱいの大きさで、役職名は仮面の中央に濃い文字で重ねる。
    配布画面(.dl-mask)は、カードがペルソナとしてめくれたあとに上から落ちてきて被る（animation-delay は面ごとに指定）。
    テーブルの面(.tb-mask)は同じ見た目で静止表示（結果発表・観戦・本人の席） */
-.dl-mask, .tb-mask { position: absolute; left: 50%; top: 57%; z-index: 3; display: flex; align-items: center; gap: 2px; max-width: 94%; padding: 1px 7px 2px; border: 1px solid #c9a2ff; border-radius: 999px 999px 999px 999px / 999px 999px 999px 999px; background: linear-gradient(160deg, #4b3670 0%, #2c2145 55%, #1d1730 100%); color: #efe6ff; font-weight: 700; line-height: 1.25; text-align: center; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.25); transform: translate(-50%,-50%) rotate(-4deg); pointer-events: none; }
+.dl-mask, .tb-mask { position: absolute; left: 50%; top: 54%; z-index: 3; width: 92%; aspect-ratio: 22 / 13; color: #17112b; font-weight: 700; line-height: 1.25; transform: translate(-50%,-50%); pointer-events: none; }
 .dl-mask { font-size: .8em; animation: dl-mask-in .5s cubic-bezier(.2,1.35,.4,1) both; }
 .tb-mask { font-size: max(6px, calc(var(--cw) * .13)); }
-.dl-mask-ic, .tb-mask-ic { font-size: .95em; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
-.dl-mask b, .tb-mask b { overflow-wrap: anywhere; white-space: normal; }
-@keyframes dl-mask-in { 0% { opacity: 0; transform: translate(-50%,-190%) scale(.55) rotate(-16deg); } 60% { opacity: 1; transform: translate(-50%,-38%) scale(1.06) rotate(-2deg); } 100% { opacity: 1; transform: translate(-50%,-50%) scale(1) rotate(-4deg); } }
+.mask-art { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 3px 7px rgba(0,0,0,.55)); }
+.dl-mask b, .tb-mask b { position: absolute; left: 50%; top: 61%; transform: translate(-50%,-50%); width: 94%; text-align: center; white-space: nowrap; text-shadow: 0 0 3px #fdfdff, 0 0 6px #fdfdff; }
+/* 仮面の役職名は、その役職の陣営色（白い仮面の上でも読めるよう濃いめの色） */
+.mask-t-village { color: #149a3c; }
+.mask-t-wolf { color: #d42a2a; }
+.mask-t-third { color: #5a5770; }
+@keyframes dl-mask-in { 0% { opacity: 0; transform: translate(-50%,-190%) scale(.55); } 60% { opacity: 1; transform: translate(-50%,-38%) scale(1.06); } 100% { opacity: 1; transform: translate(-50%,-50%) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .dl-mask { animation: none; } }
 
 /* 役職確認(📕): 開拓者の運命の欄（開いた説明の下）。運命の枠(tb-fate)と同じ緑 */
