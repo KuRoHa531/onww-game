@@ -623,6 +623,8 @@ window.ONW = window.ONW || {};
       </div>
       <p class="night-step__hint">挙手制は、挙手した順（自由）またはランダムな起点から番号順（順番）に、1人ずつ投票します。最大トーナメントルールは、番号順に1人ずつ、投票前に質疑応答をしてから投票します。</p>` : "";
     // ゲームモードの切替（モード設定セクションの中身。設定メニューの並びではルール設定の直下に置く）
+    // ※ 作者指示（2026-12-08）で一時的に非表示: 下のほうの sec("secMode", ...) の描画を止め、ONW.WW_LOCKED（js/state.js）で
+    //    ww の部屋・保存データも ONW として扱うようにしている。再開するときは、描画とフラグの両方を戻すこと
     const modeBlock = `
       <h3 class="set-sub">ゲームモード</h3>
       <div class="field-row"><label>ゲームモード</label>
@@ -653,7 +655,7 @@ window.ONW = window.ONW || {};
       </div>
       ${game.codeMsg ? `<p class="night-step__hint">${esc(game.codeMsg)}</p>` : ""}` : "";
     // 設定は「人数 / 役職 / タイマー / システム / ルール / モード」に分け、見出しを押すと開く（役職設定の中の 配役設定 / 詳細設定 / アサイン設定 は、上に重なるメニューで開く）
-    const page = game.setPage || null, sub = game.roleSetPage || null, PT = { secPeople: "人数設定", secRoles: "役職設定", secTimer: "タイマー設定", secSys: "システム設定", secRule: "ルール設定", secMode: "モード設定" };
+    const page = game.setPage === "secMode" && ONW.WW_LOCKED ? null : (game.setPage || null), sub = game.roleSetPage || null, PT = { secPeople: "人数設定", secRoles: "役職設定", secTimer: "タイマー設定", secSys: "システム設定", secRule: "ルール設定", secMode: "モード設定" };
     // 人狼モードの配役一覧（役職設定セクションで出す。配役は人数で決まる）
     const wwDeckList = game.gameMode === "ww" && ONW.wwDeckFor ? (() => { const d = ONW.wwDeckFor(game.villageSize) || []; return ["werewolf", "madman", "seer", "medium", "knight", "villager"].map((r) => ({ name: ONW.wwRoleName(r), n: d.filter((x) => x === r).length })).filter((x) => x.n > 0); })() : [];
     const pageTitle = PT[page] || "";
@@ -725,7 +727,6 @@ window.ONW = window.ONW || {};
           </div>
           <p class="night-step__hint">ON: ホストが役職の固定・CPUの能力先・投票先の指定などを行えます。ONの間は参加者全員の画面に「デバッグモード中」と表示されます。</p>` : ""}`)}
         ${sec("secRule", "ルール設定", game.gameMode === "ww" ? "人狼モードのルール" : "マイルール・コード", `${wwRules}${presetUi}`)}
-        ${sec("secMode", "モード設定", game.gameMode === "ww" ? "人狼モード" : "ワンナイト人狼", modeBlock)}
       </div>
       </div>`;
   }
@@ -1321,6 +1322,20 @@ window.ONW = window.ONW || {};
         const over = sc.scrollHeight - sc.clientHeight;
         if (over <= 0) break;
         sc.style.height = (parseFloat(sc.style.height) + over) + "px";
+      }
+    }
+    // 最後に実物で確かめる: パネル全体が画面（#app）からはみ出していたら、その分だけ参加者リストを縮めて必ず収める。
+    // はみ出したままだと、下に貼り付くボタン行（.lobby-actions: sticky・不透明）が「ルール: ○人村…」とヒントの行に重なって隠してしまう（作者報告 2026-12-08）。
+    // fitMenu の縮小（--mk）が決まったあとにリストが伸びる場合（上の拡張など）でも、ここで必ず収め直す
+    if (sc && document.body.classList.contains("menu-fit")) {
+      const app = document.getElementById("app"), panel = document.querySelector(".lobby-panel");
+      const mk = panel ? parseFloat(window.getComputedStyle(panel).zoom) || 1 : 1;   // はみ出し量は画面側の寸法なので、リスト側の寸法に直してから縮める
+      if (app) for (let i = 0; i < 4; i++) {
+        const over = app.scrollHeight - app.clientHeight;
+        if (over <= 0) break;
+        const cur = parseFloat(sc.style.height) || sc.clientHeight || 0;
+        if (!cur || cur <= 90) break;   // リストを潰しすぎない下限
+        sc.style.height = Math.max(90, cur - Math.ceil(over / mk) - 1) + "px";
       }
     }
   };

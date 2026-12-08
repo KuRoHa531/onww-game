@@ -23,6 +23,14 @@ window.ONW = window.ONW || {};
  */
 window.ONW.CPU_AUTO_DAY = window.ONW.CPU_AUTO_DAY || {};   // 例: { sheriff: true }
 
+/**
+ * 人狼モードへの切替の一時停止（作者指示 2026-12-08）: true の間は、設定メニューの「モード設定」を出さず、
+ * モード値が人狼モード(ww)になっている部屋・保存データ・引き継ぎデータも、読み込む時点で自動でワンナイト人狼(onw)に戻す。
+ * 人狼モード自体のコード（js/ww/）は残してある。再開するときは、このフラグを false にして、
+ * js/ui.js の設定メニューで secMode の描画を戻す。
+ */
+window.ONW.WW_LOCKED = true;
+
 (function (ONW) {
 
   // 陣営（元データの TEAM キーに合わせる: village / wolf / third）

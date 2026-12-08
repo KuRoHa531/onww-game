@@ -788,6 +788,7 @@ window.ONW = window.ONW || {};
     if (d.t === "wwview" && d.view) {
       g.wwView = d.view;
       g.phase = d.view.phase;
+      if (ONW.presence) ONW.presence.sync();   // Discord連携: 人狼モードでも試合開始・進行を送る（js/presence.js）
       g.isDead = !d.view.spectator && !d.view.meAlive;
       if (d.view.spectator) g.isSpectator = true;
       if (d.view.canWolfChat) g.wwWolfLog = d.view.wolfLog || [];
