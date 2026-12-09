@@ -96,6 +96,12 @@ window.ONW = window.ONW || {};
     if (!game.debugOn || !game.dbg) return null;
     return (game.dbg.mimic || {})[id] || null;
   };
+  /** 墓守がめくる墓地の指定（墓地の番号。指定なしなら null。hakamori.js の decidePeek が見る） */
+  debug.hakamoriPeek = function (game) {
+    if (!game || !game.debugOn || !game.dbg) return null;
+    const v = game.dbg.hakamoriPeek;
+    return Number.isInteger(v) && v >= 0 ? v : null;
+  };
   /** クローンの思い込み役職の指定（持ち主のID → 役職ID。指定なしなら null。clone.js の ensure が見る。村人陣営・クローン以外だけ有効。マイクラ版の game.nextCloneThoughtRoles に相当） */
   debug.cloneRole = function (game, id) {
     if (!game.debugOn || !game.dbg) return null;

@@ -14,7 +14,7 @@
 (function (ONW) {
   const SELF = "cosplayer";
   /** マイクラ版 cosplayerEligibleRoles（wiki.js の COSPLAY_CANDIDATE_KEYS）。Web版に無い役職は pool() で自動で外れる */
-  const ELIGIBLE = ["seer", "apprentice_seer", "lookout", "bell_miko", "whimsical_seer", "robber", "relic_robber", "troublemaker", "insomniac", "baker", "donut_shop", "agitator", "star", "newspaper", "mayor", "visitor", "queen", "tough_guy", "dictator", "exchanger", "penguin", "watchdog", "sheriff", "thief", "sense_seer", "princess", "major", "finger_reader", "gambler", "fairy", "libra", "fake_seer", "poet", "aa", "goranshin", "steve", "icarus", "election_manager", "moses", "yomi", "carmen", "knight", "trailblazer", "hokma", "psychologist", "medium", "hayatochiri", "necromancer", "counselor", "ren", "trap_master"];
+  const ELIGIBLE = ["seer", "apprentice_seer", "lookout", "bell_miko", "whimsical_seer", "robber", "relic_robber", "troublemaker", "insomniac", "baker", "donut_shop", "agitator", "star", "newspaper", "mayor", "visitor", "queen", "tough_guy", "dictator", "exchanger", "penguin", "watchdog", "sheriff", "thief", "sense_seer", "princess", "major", "finger_reader", "gambler", "fairy", "libra", "fake_seer", "poet", "aa", "goranshin", "steve", "icarus", "election_manager", "moses", "yomi", "carmen", "knight", "trailblazer", "hokma", "psychologist", "medium", "hayatochiri", "necromancer", "counselor", "ren", "trap_master", "hakamori"];
   const rn = (r) => ONW.roles.getInfo(r).name;
   const pool = () => ELIGIBLE.filter((r) => r !== SELF && (ONW.ROLE_INFO || {})[r] && (!ONW.addons || ONW.addons.roleEnabled(ONW.game, r)));   // OFFのベータ役職（アドオン設定）は山札に入らない
   const store = (g) => (g.cosplayDraw = g.cosplayDraw || {});

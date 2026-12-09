@@ -226,6 +226,9 @@ window.ONW = window.ONW || {};
     const RULES = roles.synergyRules();   // SYNERGY_RULES + 自認村人の役職の自動ルール
     const MEDIUM_PACK_RULE = { trigger: "medium", label: "昼に死亡者を出せる役職" };   // 霊媒師シナジーは個数ルールではなく専用ステップ（パック）で処理する。これは slog の rule として使うだけの印
     game.mediumPack = null;
+    const HAKAMORI_PAIR_RULE = { trigger: "hakamori", label: "墓荒らしかパッチのどちらか" };   // 墓守シナジー（確率ルール）も専用ステップで処理する。これは slog の rule として使うだけの印
+    const HK_PAIR = ["relic_robber", "patch"];   // 墓守シナジーの対象ペア（墓荒らし・パッチ）
+    game.hakamoriPair = null;
     game.players.forEach((p) => slots.push({ key: `p:${p.id}`, id: p.id, role: game.initialRoles[p.id], from: game.transformFrom[p.id] || null }));
     game.center.forEach((r, i) => slots.push({ key: `c:${i}`, idx: i, role: r, from: game.centerTransformFrom[i] || null }));
     const has = (r) => slots.some((s) => s.role === r);
@@ -235,6 +238,7 @@ window.ONW = window.ONW || {};
     const dbgLocks = (game.debugOn && game.dbg) ? (game.dbg.roles || {}) : {};
     slots.forEach((s) => { if (dbgLocks[s.id !== undefined ? s.id : `center:${s.idx}`] && (!s.from || locked.has(s.key))) locked.add(s.key); });
     const placed = new Set();   // シナジーで置いた枠（以降も守る）
+    const firstLocked = new Set();   // first の個数ルール（スパイ・妖狸）が「人狼系の頭数」を守るために固定した枠。絶対固定（役職固定）とは別扱いで、墓守シナジーが人狼として見える役職同士で置き換える場合にだけ使える
     const countTriggers = new Set(ONW.SYNERGY_COUNT_RULES.map((r) => r.trigger).filter(Boolean));
     const hasLover = Object.keys(game.loverOf || {}).length > 0;
     const active = (r) => (r.always || has(r.trigger)) && (!r.requires || has(r.requires)) && !(r.unlessLover && hasLover);   // requires: trigger に加えて、この役職も盤面にいるときだけ働くルール（スティーブが出ている闇鍋の模倣の人狼）
@@ -464,11 +468,228 @@ window.ONW = window.ONW || {};
           if (slot.id !== undefined) { game.initialRoles[slot.id] = pickR; game.currentRoles[slot.id] = pickR; } else game.center[slot.idx] = pickR;
         }
         // first のルール（スパイ・妖狸）が確保した枠は、以降のシナジー（この後の applyRequired など）で置き換えられないよう固定する（マイクラ版 protectDarkWolvesForLightSpy）
-        if (rule.first && rule.min) slots.filter((s) => inScope(s) && rule.anyOf.includes(s.role)).slice(0, rule.min).forEach((s) => locked.add(s.key));
+        if (rule.first && rule.min) slots.filter((s) => inScope(s) && rule.anyOf.includes(s.role)).slice(0, rule.min).forEach((s) => { locked.add(s.key); firstLocked.add(s.key); });
       });
       applyRequired();   // 個数ルールで新しく出た役職（偽占い師など）の必要役職（占い師など）を、もう一度確保する
       cur = null;
       if (slots.map((s) => s.role).join(",") === sigBefore) break;   // この周で盤面が変わらなければ確定
+    }
+    // ---- 墓守シナジー（確率ルール。作者指示 2026-12-09）----
+    // 墓守が出る闇鍋では、墓荒らしとパッチのどちらか一方だけが盤面に出る確率が50%、どちらも出ない確率が50%になる。
+    // 既存のルール（必要役職・個数）には確率も「どちらか一方だけ／両方なし」の表現も無いため、霊媒師パックと同じ専用ステップで処理する。
+    // 「出る」の数え方: プレイヤー・墓地・光の使徒/闇の化身からの変化、どれでも盤面にあれば「出ている」。
+    // 働くのは闇鍋の試合（変化が1つでも起きた盤面）だけ。ベータ役職OFFのときは働かない。役職固定（デバッグ）の枠は通常のシナジーと同じく動かさない。
+    if (has("hakamori") && slots.some((s) => s.from) && (!ONW.addons || !ONW.addons.isBetaRole || !ONW.addons.isBetaRole("hakamori") || ONW.addons.roleEnabled(game, "hakamori"))) {
+      const PLAIN = { relic_robber: ONW.ROLE.VILLAGER, patch: ONW.ROLE.WEREWOLF };   // 変化から出た枠でない（最初から配役に入れた）枠を消すときの置き換え先は同陣営の素の役職（神官と狂った神官の共存回避と同じ考え方）
+      const allTrig = new Set([...triggers, ...countTriggers]);
+      const reqActive = new Set();   // いま発動している必要役職ルールの必要役職（置き換え先にすると、そのシナジーが崩れる/新しい義務が生まれるので避ける）
+      RULES.forEach((r) => { if (has(r.trigger)) r.required.forEach((q) => reqActive.add(q)); });
+      const overMax = (t) => ONW.SYNERGY_COUNT_RULES.some((r) => r.max && (r.anyOf || []).includes(t) && slots.filter((s) => (r.anyOf || []).includes(s.role)).length >= r.max);
+      const swapOpts = (slot) => {
+        const list = slot.from ? ONW.roles.enabledTargets(game, slot.from) : [PLAIN[slot.role]];
+        return list.filter((t) => t && t !== slot.role && !HK_PAIR.includes(t) && t !== "hakamori" && !allTrig.has(t) && !reqActive.has(t) && !overMax(t));
+      };
+      // role を盤面からすべて消す。置き換え先は、消す役職が数えられていた個数ルールの対象をなるべく引き継げる役職を優先する（他のシナジーの最低枚数を壊しにくくするため）
+      const hkRemove = (role) => {
+        slots.filter((s) => s.role === role).forEach((slot) => {
+          const softLock = firstLocked.has(slot.key);   // スパイ・妖狸の頭数として守られた枠は、人狼として見える役職への置き換えなら頭数が保たれるので消せる
+          if (locked.has(slot.key) && !softLock) return;   // 役職固定は動かさない
+          let opts = swapOpts(slot);
+          if (softLock) opts = opts.filter((t) => (ONW.VISIBLE_WOLF || []).includes(t));
+          if (!opts.length) return;
+          const keepCnt = (t) => ONW.SYNERGY_COUNT_RULES.reduce((n, r) => n + (((r.anyOf || []).includes(role) && (r.anyOf || []).includes(t)) ? 1 : 0), 0);
+          const best = Math.max(...opts.map(keepCnt)), pool = opts.filter((t) => keepCnt(t) === best);
+          const cnt = (r) => slots.filter((s) => s.role === r).length, min = Math.min(...pool.map(cnt));
+          cur = { kind: "cap", rule: HAKAMORI_PAIR_RULE };
+          set(slot, ONW.utils.randomChoice(pool.filter((r) => cnt(r) === min)));
+        });
+      };
+      // role が盤面に無ければ、変化した枠を1つ置き換えて出す。空いている枠を最優先にし、無いときは
+      // 他のシナジーへの影響が小さい枠から使う（必要役職・trigger の枠は最後の手段。それでも置けない場合だけ失敗する）
+      const hkPlace = (role) => {
+        if (has(role)) return true;
+        const can = (s) => s.from && s.role !== "hakamori" && !HK_PAIR.includes(s.role) && !inPair(s) && ONW.roles.enabledTargets(game, s.from).includes(role);
+        const dmg = (s) => (kept.has(s.key) ? 1 : 0) + (reqActive.has(s.role) ? 2 : 0) + ((triggers.has(s.role) || countTriggers.has(s.role)) ? 2 : 0) + (firstLocked.has(s.key) ? 4 : 0);
+        const cands = slots.filter((s) => can(s) && (!locked.has(s.key) || (firstLocked.has(s.key) && (ONW.VISIBLE_WOLF || []).includes(role))));   // 頭数として守られた枠は、人狼として見える役職（パッチ）を置く場合だけ使える
+        if (!cands.length) return false;
+        const min = Math.min(...cands.map(dmg));
+        cur = { kind: "count", rule: HAKAMORI_PAIR_RULE };
+        set(pickSlot(cands.filter((s) => dmg(s) === min)), role);
+        return true;
+      };
+      if (Math.random() < 0.5) {   // 50%: どちらか一方だけ出す（どちらにするかはランダム）
+        const keepRole = ONW.utils.randomChoice(HK_PAIR);
+        hkRemove(keepRole === HK_PAIR[0] ? HK_PAIR[1] : HK_PAIR[0]);
+        hkPlace(keepRole);
+        game.hakamoriPair = { mode: "one", role: keepRole };
+      } else {   // 50%: どちらも出さない
+        hkRemove(HK_PAIR[0]); hkRemove(HK_PAIR[1]);
+        game.hakamoriPair = { mode: "none", role: null };
+      }
+      cur = null;
+    }
+    // ---- 最終の後始末（作者指示 2026-12-09）----
+    // 他のシナジーが優先されて相方（必要役職・個数ルールの対象）を確保できなかった依存役職(trigger)が、
+    // シナジーが発動しないまま単体で取り残されることがある。変化が起きた盤面（闇鍋）でのみ後始末する:
+    //   1. まず相方を補う（空き枠 → 消しても発動中のシナジーが壊れない枠 → 未発動ルールの trigger 枠、の順に使う）。
+    //   2. それでも無理なときだけ、その依存役職を「単体で成り立つ役職」に置き換える。
+    // 後始末はここまでで、発動しているシナジーの役職は減らさない。役職固定(locked)は絶対に動かさない。
+    // 墓守シナジーのペア（墓荒らし・パッチ）と墓守自身、霊媒師パックの成立役・固定先も動かさない。
+    if (slots.some((s) => s.from)) {
+      const CNT_RULES = ONW.SYNERGY_COUNT_RULES;
+      const allTrig = new Set([...RULES.map((r) => r.trigger), ...CNT_RULES.map((r) => r.trigger)].filter(Boolean));
+      const cntB = (r) => slots.filter((s) => s.role === r).length;
+      const needOf = (rule) => { const n = {}; rule.required.forEach((q) => { n[q] = (n[q] || 0) + 1; }); return n; };
+      const reqMissing = (rule) => { const n = needOf(rule); return Object.keys(n).filter((q) => cntB(q) < n[q]).map((q) => ({ role: q, lack: n[q] - cntB(q) })); };
+      const reqFires = (rule) => has(rule.trigger) && reqMissing(rule).length === 0;
+      const cntHave2 = (rule) => slots.filter((s) => (!rule.playersOnly || s.id !== undefined) && rule.anyOf.includes(s.role)).length;
+      const cntFires = (rule) => { if (!active(rule)) return true; const h = cntHave2(rule); return h >= (rule.min || 0) && (!rule.max || h <= rule.max); };
+      // 霊媒師パックの成立を支える枠・固定先は動かさない
+      const mediumUnsafe = (slot) => {
+        if (!has("medium")) return false;
+        if ((slot.role === "sheriff" || slot.role === "vanity") && !has("trailblazer") && cntB("sheriff") + cntB("vanity") <= 1) return true;   // 成立を支える最後の1枚
+        const mp = game.mediumPack;
+        if (mp) {
+          if (mp.trailFate && slot.role === "trailblazer") return true;   // 運命「壊滅」を固定する開拓者
+          if (mp.mimicHolder && slot.id !== undefined && slot.id === mp.mimicHolder) return true;   // 模倣先を固定する模倣の人狼
+        }
+        return false;
+      };
+      // その枠を別の役職に変えても、発動しているシナジーが壊れないか（self = 後始末中のルール自身。その相方は減らさない。incoming = 置き換え先の役職。同じ個数ルールの対象同士なら枚数は保たれる）
+      const removable = (slot, self, incoming) => {
+        const r = slot.role;
+        if (locked.has(slot.key)) return false;   // 役職固定は絶対に動かさない
+        if (game.hakamoriPair && (HK_PAIR.includes(r) || r === "hakamori")) return false;
+        if (mediumUnsafe(slot)) return false;
+        for (const rule of RULES) {
+          if (!has(rule.trigger)) continue;
+          const need = needOf(rule)[r] || 0;
+          if (r === rule.trigger) { if (reqFires(rule) && cntB(r) <= Math.max(1, need)) return false; continue; }   // 発動中ルールの trigger は、充足に必要な枚数を割らない範囲でのみ消せる（未発動のものは呼び出し側の段階で判断）
+          if (need && rule === self) return false;
+          if (need && reqFires(rule) && cntB(r) <= need) return false;   // 充足を支える最後の1枚
+        }
+        for (const rule of CNT_RULES) {
+          if (!active(rule)) continue;
+          if (r === rule.trigger) { if (cntFires(rule) && slots.filter((s) => s.role === r && (!rule.playersOnly || s.id !== undefined)).length <= 1) return false; continue; }
+          if (rule.anyOf.includes(r) && cntFires(rule) && cntHave2(rule) <= (rule.min || 0) && !(incoming && rule.anyOf.includes(incoming))) return false;   // 最低枚数を支える最後の1枚（置き換え先も同じ対象なら保たれる）
+        }
+        return true;
+      };
+      // 相方を置ける枠を探す（空き枠 → 発動を壊さない保持枠 → 未発動ルールの trigger 枠、の順）
+      const placeCands = (role, self, playersOnly) => {
+        const can = (s) => s.from && s.role !== role && (!playersOnly || s.id !== undefined) && ONW.roles.enabledTargets(game, s.from).includes(role) && removable(s, self, role);
+        const p1 = slots.filter((s) => can(s) && !kept.has(s.key));
+        if (p1.length) return p1;
+        const p2 = slots.filter((s) => can(s) && !allTrig.has(s.role));
+        if (p2.length) return p2;
+        return slots.filter((s) => can(s) && s.role !== (self && self.trigger));
+      };
+      // 個数ルールの上限を超えないか
+      const maxOk = (t) => !CNT_RULES.some((rule) => rule.max && active(rule) && rule.anyOf.includes(t) && cntHave2(rule) >= rule.max);
+      // 単体で成り立つ役職か（どのシナジーの trigger でもなく、専用ステップのシナジー役職でもなく、個数ルールの上限も超えない）
+      const standalone = (t) => {
+        if (!t || allTrig.has(t) || HK_PAIR.includes(t) || t === "hakamori" || t === "medium") return false;
+        if (ONW.TRANSFORM_GROUPS[t]) return false;   // 変化役そのものにはしない
+        return maxOk(t);
+      };
+      // その役職を slot に置いたら、その役職自身のシナジーが発動するか（相方がそろっている依存役職なら、置き換え先に優先してシナジー役職を残す）
+      const fireable = (t, slot) => {
+        const cntX = (q) => cntB(q) - (slot.role === q ? 1 : 0) + (q === t ? 1 : 0);   // この枠を t に変えたあとの枚数
+        for (const rule of RULES) {
+          if (rule.trigger !== t) continue;
+          const n = needOf(rule);
+          if (Object.keys(n).some((q) => cntX(q) < n[q])) return false;
+        }
+        for (const rule of CNT_RULES) {
+          if (rule.trigger !== t || !rule.min) continue;
+          if (rule.requires && !has(rule.requires)) continue;   // 発動条件の役職がいないルールは、その役職の相方不足とは数えない
+          if (rule.unlessLover && hasLover) continue;
+          if (rule.playersOnly && slot.id === undefined) return false;
+          const inScope = (s) => !rule.playersOnly || s.id !== undefined;
+          const have = cntHave2(rule) - (inScope(slot) && rule.anyOf.includes(slot.role) ? 1 : 0) + (inScope(slot) && rule.anyOf.includes(t) ? 1 : 0);
+          if (have < rule.min || (rule.max && have > rule.max)) return false;
+        }
+        return true;
+      };
+      // 依存役職の枠を置き換える。置き換え先は「置いたら発動するシナジー役職」を優先し、無ければ単体で成り立つ役職にする
+      // （変化由来の枠はその変化先プールから、直接配役の枠は同陣営の変化先プールから。単体役職では村人陣営→村人・人狼陣営→狂人は狂人/人狼系は人狼を優先）
+      const replaceOrphan = (self, trigSlots) => {
+        for (const slot of trigSlots) {
+          let base = slot.from;
+          if (!base) {
+            const team = (ONW.ROLE_INFO[self.trigger] || {}).team;
+            base = team === ONW.TEAM.VILLAGE ? ONW.ROLE.LIGHT_APOSTLE : team === ONW.TEAM.WOLF ? ONW.ROLE.DARK_AVATAR : ONW.ROLE.SILVER_SHADOW;
+          }
+          const all = ONW.roles.enabledTargets(game, base).filter((t) => t !== self.trigger && !HK_PAIR.includes(t) && t !== "hakamori" && t !== "medium" && !ONW.TRANSFORM_GROUPS[t] && maxOk(t));
+          if (!all.length) continue;
+          const trigPool = all.filter((t) => allTrig.has(t) && fireable(t, slot));
+          let soloPool = all.filter((t) => standalone(t));
+          if (!slot.from && !trigPool.length) {
+            const team = (ONW.ROLE_INFO[self.trigger] || {}).team;
+            const plain = team === ONW.TEAM.VILLAGE ? ONW.ROLE.VILLAGER : team === ONW.TEAM.WOLF ? ((ONW.MAD_KIND || []).includes(self.trigger) ? "madman" : ONW.ROLE.WEREWOLF) : null;
+            if (plain && soloPool.includes(plain)) soloPool = [plain];
+          }
+          for (const pool of (trigPool.length ? [trigPool, soloPool] : [soloPool])) {
+            const sorted = pool.slice().sort((a, b) => cntB(a) - cntB(b));
+            for (const t of sorted) {
+              if (!removable(slot, self, t)) continue;
+              cur = { kind: "cap", rule: self };
+              set(slot, t);
+              return true;
+            }
+          }
+        }
+        return false;
+      };
+      const fixReq = (rule) => {
+        let progressed = false;
+        for (const miss of reqMissing(rule)) {
+          for (let i = 0; i < miss.lack; i++) {
+            const cands = placeCands(miss.role, rule, false);
+            if (!cands.length) break;
+            cur = { kind: "req", rule };
+            set(pickSlot(cands), miss.role);
+            progressed = true;
+          }
+        }
+        if (reqFires(rule) || progressed) return true;   // 一部でも進んだら、次の周でもう一度試す
+        return replaceOrphan(rule, slots.filter((s) => s.role === rule.trigger));
+      };
+      const fixCnt = (rule) => {
+        let progressed = false;
+        let guard2 = 8;
+        while (cntHave2(rule) < (rule.min || 0) && guard2-- > 0) {
+          const unmetT = (r) => RULES.some((q) => q.trigger === r && reqMissing(q).length > 0);   // その役職を置いたときに相方がいない依存役職になるか
+          const opts = rule.anyOf.filter((t) => slots.some((s) => s.from && (!rule.playersOnly || s.id !== undefined) && ONW.roles.enabledTargets(game, s.from).includes(t)));
+          if (!opts.length) break;
+          const okOpts = opts.filter((t) => !unmetT(t)), use = okOpts.length ? okOpts : opts;
+          const cnt = (r) => cntB(r), min = Math.min(...use.map(cnt));
+          const t = ONW.utils.randomChoice(use.filter((r) => cnt(r) === min));
+          const cands = placeCands(t, rule, !!rule.playersOnly);
+          if (!cands.length) break;
+          cur = { kind: "count", rule };
+          set(pickSlot(cands), t);
+          progressed = true;
+        }
+        if (cntFires(rule) || progressed) return true;
+        return replaceOrphan(rule, slots.filter((s) => s.role === rule.trigger && (!rule.playersOnly || s.id !== undefined)));
+      };
+      const stuck = new Set();
+      let guard = 24;
+      while (guard-- > 0) {
+        kept = computeKept();
+        let target = null;
+        for (const rule of RULES) { if (!stuck.has(rule) && has(rule.trigger) && reqMissing(rule).length) { target = { kind: "req", rule }; break; } }
+        if (!target) for (const rule of CNT_RULES) {
+          if (stuck.has(rule) || !rule.trigger || !rule.min || !active(rule)) continue;
+          if (!slots.some((s) => s.role === rule.trigger && (!rule.playersOnly || s.id !== undefined))) continue;
+          if (cntHave2(rule) < rule.min) { target = { kind: "count", rule }; break; }
+        }
+        if (!target) break;
+        const done = target.kind === "req" ? fixReq(target.rule) : fixCnt(target.rule);
+        if (!done) stuck.add(target.rule);
+        cur = null;
+      }
     }
     // ---- 最終の盤面でシナジーを判定して記録する（デバッグモードの結果画面「シナジー情報」用）----
     const present = (r) => slots.filter((s) => s.role === r).length;
@@ -506,6 +727,18 @@ window.ONW = window.ONW || {};
         trigger: rname("medium"), holders: slots.filter((s) => s.role === "medium").map(lbl),
         count: { label: "昼に死亡者を出せる役職", n: 4, anyOf: ["trailblazer", "sheriff", "vanity", "mimic_wolf"].map(rname), min: 1, max: null, have: found.length, found: found.map((s) => rname(s.role)), state: found.length ? (adds.length ? "added" : "already") : "fail", adds: addsOf(adds), caps: [], reason: null },
       });
+    }
+    {   // 墓守シナジー（確率ルール）の記録。have は枚数ではなく「出ている種類の数」（0か1が正常。2は置き換えられる枠が無く両方残った場合）
+      const adds = slog.filter((e) => e.rule === HAKAMORI_PAIR_RULE && e.kind === "count");
+      const caps = slog.filter((e) => e.rule === HAKAMORI_PAIR_RULE && e.kind === "cap");
+      if (has("hakamori") && game.hakamoriPair) {
+        const kinds = HK_PAIR.filter((r) => has(r));
+        const state = kinds.length === 1 ? ((adds.length || caps.length) ? "added" : "already") : kinds.length === 0 ? (caps.length ? "capped" : "already") : "over";
+        out.push({
+          trigger: rname("hakamori"), holders: slots.filter((s) => s.role === "hakamori").map(lbl),
+          count: { label: "墓荒らしかパッチのどちらか（50%でどちらか1種・50%で両方なし）", n: 2, anyOf: HK_PAIR.map(rname), min: 0, max: 1, have: kinds.length, found: kinds.map(rname), state, adds: addsOf(adds), caps: addsOf(caps), reason: state === "over" ? "置き換えられる枠がありませんでした（役職固定など）" : null },
+        });
+      }
     }
     game.synergyLog = out;
   };

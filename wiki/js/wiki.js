@@ -110,11 +110,21 @@
   function isMimicCandidate(role) { return MIMIC_CANDIDATE_KEYS.has(role.key); }
   function isCosplayCandidate(role) { return COSPLAY_CANDIDATE_KEYS.has(role.key); }
 
+  // --- ベータ役職の判定（絞り込み・βマーク共用）--------------------------
+  // 情報源はゲーム本体のアドオン登録表(../js/addons.js の ONW.addons)に一本化する。
+  // wiki の key はゲームの役職IDの大文字形なので、登録表の役職IDを大文字化して照合する。
+  // ベータ役職が増えたら登録表に自動で追随し、wiki 側に一覧を持つ必要はない。
+  const BETA_KEYS = new Set(
+    ((window.ONW && window.ONW.addons && window.ONW.addons.betaRoles()) || []).map((id) => String(id).toUpperCase())
+  );
+  function isBetaRole(role) { return BETA_KEYS.has(role.key); }
+
   const FILTER_DEFS = [
     { id: "all", label: "すべて", test: () => true },
     { id: "village", label: TEAM_LABEL.village, test: (r) => r.team === "village" },
     { id: "wolf", label: TEAM_LABEL.wolf, test: (r) => r.team === "wolf" },
     { id: "third", label: TEAM_LABEL.third, test: (r) => r.team === "third" },
+    { id: "beta", label: "ベータ役職", test: isBetaRole },
     { id: "shuffle", label: "シャッフル候補", test: isShuffleCandidate },
     { id: "mimic", label: "模倣候補", test: isMimicCandidate },
     { id: "cosplay", label: "コスプレ候補", test: isCosplayCandidate },
@@ -223,8 +233,9 @@
   const $filterPanel = document.getElementById("filter-panel");
 
   function buildFilters() {
-    // 該当役職が無くなる絞り込み(例: 候補が1役もいない候補系)は出さない
-    const visible = FILTER_DEFS.filter((f) => f.id === "all" || roles.some((r) => f.test(r)));
+    // 該当役職が無くなる絞り込み(例: 候補が1役もいない候補系)は出さない。
+    // ただしベータ役職は、登録がまだ無くても入口として常に出す(選ぶと「該当なし」になる)
+    const visible = FILTER_DEFS.filter((f) => f.id === "all" || f.id === "beta" || roles.some((r) => f.test(r)));
     if (!visible.some((f) => f.id === state.filter)) state.filter = "all";
     $filters.innerHTML = visible
       .map((f) => `<button class="wiki-filter ${f.id === state.filter ? "active" : ""}" data-filter="${f.id}">${f.label}</button>`)
@@ -344,6 +355,7 @@
           <button class="wiki-card__head" type="button" data-toggle="${role.key}" aria-expanded="${open}">
             <span class="wiki-card__name">${escapeHtml(role.name)}</span>
             <span class="wiki-card__head-right">
+              ${isBetaRole(role) ? `<span class="tag-beta" title="ベータ役職">β</span>` : ""}
               <span class="tag-team tag-team--${role.team}">${TEAM_LABEL[role.team] ?? role.team}</span>
               <span class="wiki-card__arrow">${open ? "▲" : "▼"}</span>
             </span>

@@ -69,7 +69,7 @@ window.ONW = window.ONW || {};
     const validPlayer = (p, id) => id && id !== p.id && id !== rabbitHidden && !deadSet.has(id) && g.players.some((q) => q.id === id);
     const nn = (rid) => { if (stage !== "late") ONW.newsNote(g, rid); };   // 新聞配達員の新聞: 夜に能力を使った役職を記録（昼に酔いが覚めてからの能力は、新聞には載らない）
     // 役職ファイルの cpuNight.run に渡す道具
-    const ob = (from, players, graves) => { if (stage !== "late") ONW.observeNote(g, from, players, graves, n.cur); else if (ONW.watcher) ONW.watcher.touch(g, from, players); };   // 昼の酔い覚めは詩人・観測には載らないが、静観者の「能力を使われた」には数える   // n.cur = いま能力を使っている役職（詩人の通知に載る。模倣の人狼は模倣先）
+    const ob = (from, players, graves) => { if (stage !== "late") ONW.observeNote(g, from, players, graves, n.cur); else { if (ONW.watcher) ONW.watcher.touch(g, from, players); if (ONW.hakamori && graves && graves.length) ONW.hakamori.pendingDay(g, graves); } };   // 昼の酔い覚めは詩人・観測には載らないが、静観者の「能力を使われた」には数える。墓守の昼の荒らされ通知には数える（net.js の hostHakamoriDay が届ける）   // n.cur = いま能力を使っている役職（詩人の通知に載る。模倣の人狼は模倣先）
       // 観測の人狼: 夜に誰が誰に能力を使ったかを記録（昼の酔い覚め後は記録しない）
     const hold = (id, text) => { if (!text || (ONW.hack && ONW.hack.isFakeUi(g, id))) return; g.nightResults = g.nightResults || {}; (g.nightResults[id] = g.nightResults[id] || []).push(text); };   // 人間なら net.js の hold() で預かる夜の結果を、CPUも同じ文で g.nightResults に積む（結果画面の「情報確認（全員）」に出る。CPUには届かないので画面には影響しない）
     const n = { g: gv, stage, forced, validPlayer, nn, ob, hold, rn, pick, infoOf: (id) => infoOf(g, id), nameOf: (id) => nameOf(g, id) };

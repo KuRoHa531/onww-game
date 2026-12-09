@@ -2680,18 +2680,22 @@ body.ovl-open .dbg-fab--float, body:has(.dbg-sheet) .dbg-fab--float { visibility
 .tb-seat.gx-curse, .tb-seat.gx-cursed { z-index: 8; }
 .tb-seat.gx-curse .tb-card { animation: gx-curse-darken 1.8s ease-in both; }
 .tb-seat.gx-cursed .tb-card { filter: brightness(.5) saturate(.45) contrast(1.13); }
-.tb-seat.gx-curse::before, .tb-seat.gx-cursed::before { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; z-index: 8;
-  background: radial-gradient(circle at 50% 50%, transparent 26%, rgba(8, 2, 18, .55) 62%, rgba(4, 1, 10, .92) 100%); }
-.tb-seat.gx-curse::before { animation: gx-curse-vig 1.8s ease-in both; }
-.tb-seat.gx-curse::after, .tb-seat.gx-cursed::after { content: ""; position: absolute; inset: -24%; border-radius: 50%; pointer-events: none; z-index: 9;
-  background: conic-gradient(from 0deg, rgba(59, 7, 100, 0) 0 10%, rgba(88, 28, 175, .85) 17%, rgba(10, 2, 24, .95) 29%, rgba(147, 51, 234, .65) 43%, rgba(10, 2, 24, .95) 57%, rgba(88, 28, 175, .85) 71%, rgba(10, 2, 24, .95) 85%, rgba(147, 51, 234, .55) 100%);
+/* 演出レイヤーは面(.tb-front)の中に置く: 役職名・タグ・仮面より下、カードの絵より上。
+   席(.tb-seat)の疑似要素だとカード全体より上に来て、役職名やバッジまで覆ってしまうため */
+.tb-seat.gx-curse .tb-front::before, .tb-seat.gx-cursed .tb-front::before { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; z-index: 1;
+  background: radial-gradient(circle at 50% 50%, transparent 22%, rgba(6, 1, 15, .74) 58%, rgba(2, 0, 7, .97) 100%); }
+.tb-seat.gx-curse .tb-front::before { animation: gx-curse-vig 1.8s ease-in both; }
+/* 渦のレイヤーはカード中心の正方形（カード幅の96%）に収める: 以前の inset: -24% は席より大きく、
+   回転すると楕円の角がカードの外へはみ出していた。円形レイヤーなら回転しても輪郭は変わらない */
+.tb-seat.gx-curse .tb-front::after, .tb-seat.gx-cursed .tb-front::after { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--cw) * .96); height: calc(var(--cw) * .96); margin-left: calc(var(--cw) * -.48); margin-top: calc(var(--cw) * -.48); border-radius: 50%; pointer-events: none; z-index: 2;
+  background: conic-gradient(from 0deg, rgba(59, 7, 100, 0) 0 10%, rgba(88, 28, 175, .85) 17%, rgba(3, 0, 9, 1) 29%, rgba(147, 51, 234, .65) 43%, rgba(3, 0, 9, 1) 57%, rgba(88, 28, 175, .85) 71%, rgba(3, 0, 9, 1) 85%, rgba(147, 51, 234, .55) 100%);
   -webkit-mask: radial-gradient(circle, transparent 30%, #000 46%, #000 63%, transparent 72%);
   mask: radial-gradient(circle, transparent 30%, #000 46%, #000 63%, transparent 72%); }
-.tb-seat.gx-curse::after { animation: gx-curse-vortex 1.8s cubic-bezier(.4, .05, .7, 1) both; }
-.tb-seat.gx-cursed::after { opacity: .55; animation: gx-curse-slow 14s linear infinite; }
+.tb-seat.gx-curse .tb-front::after { animation: gx-curse-vortex 1.8s cubic-bezier(.4, .05, .7, 1) both; }
+.tb-seat.gx-cursed .tb-front::after { opacity: .6; animation: gx-curse-slow 14s linear infinite; }
 @keyframes gx-curse-darken { 0% { filter: none; } 60% { filter: brightness(.68) saturate(.6) contrast(1.08); } 100% { filter: brightness(.5) saturate(.45) contrast(1.13); } }
 @keyframes gx-curse-vig { 0% { opacity: 0; } 100% { opacity: 1; } }
-@keyframes gx-curse-vortex { 0% { opacity: 0; transform: rotate(0deg) scale(1.35); } 25% { opacity: 1; } 100% { opacity: .55; transform: rotate(320deg) scale(.92); } }
+@keyframes gx-curse-vortex { 0% { opacity: 0; transform: rotate(0deg) scale(1.04); } 25% { opacity: 1; } 100% { opacity: .6; transform: rotate(320deg) scale(.94); } }
 @keyframes gx-curse-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 /* 奇数人・偶数人: 拒絶の演出。大きな赤い「拒絶」の判子が斜めに叩きつけられ、衝撃でカードが震える。判子は押されたまま残る */
@@ -2729,19 +2733,29 @@ body.ovl-open .dbg-fab--float, body:has(.dbg-sheet) .dbg-fab--float { visibility
   --gx-poison-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 200' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='p' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%233d0266'/%3E%3Cstop offset='.38' stop-color='%235b21a8'/%3E%3Cstop offset='.68' stop-color='%233f6212'/%3E%3Cstop offset='1' stop-color='%2365a30d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23p)' opacity='.93' d='M0 200 L0 52 Q12 40 25 50 Q38 60 50 48 Q63 38 75 50 Q88 61 100 49 Q113 39 125 51 Q138 60 150 50 L150 200 Z'/%3E%3Cg fill='%23bef264'%3E%3Ccircle cx='30' cy='170' r='5' opacity='.5'/%3E%3Ccircle cx='66' cy='140' r='3.4' opacity='.55'/%3E%3Ccircle cx='112' cy='168' r='6' opacity='.42'/%3E%3Ccircle cx='128' cy='118' r='3' opacity='.5'/%3E%3Ccircle cx='44' cy='104' r='2.6' opacity='.5'/%3E%3Ccircle cx='92' cy='86' r='4' opacity='.45'/%3E%3Ccircle cx='18' cy='128' r='3' opacity='.45'/%3E%3Ccircle cx='120' cy='66' r='2.4' opacity='.55'/%3E%3Ccircle cx='58' cy='66' r='2' opacity='.5'/%3E%3C/g%3E%3Cg fill='%23e9d5ff'%3E%3Ccircle cx='80' cy='178' r='4' opacity='.3'/%3E%3Ccircle cx='24' cy='84' r='3' opacity='.28'/%3E%3Ccircle cx='138' cy='150' r='4.4' opacity='.26'/%3E%3C/g%3E%3Cg fill='%231a0533'%3E%3Cellipse cx='42' cy='188' rx='26' ry='9' opacity='.35'/%3E%3Cellipse cx='118' cy='192' rx='30' ry='10' opacity='.3'/%3E%3Cellipse cx='76' cy='120' rx='18' ry='6' opacity='.18'/%3E%3C/g%3E%3C/svg%3E"); }
 .tb-seat.gx-poison .tb-card { animation: gx-poison-darken 1.9s ease-in both; }
 .tb-seat.gx-poisoned .tb-card { filter: brightness(.56) saturate(.78) hue-rotate(38deg) contrast(1.1); }
-.tb-seat.gx-poison::before { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; z-index: 10;
+/* 毒のレイヤーも呪術と同じく面(.tb-front)の中（役職名・タグ・仮面の下）に置く */
+.tb-seat.gx-poison .tb-front::before { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; z-index: 1;
   background-image: radial-gradient(circle 3px at 22% 88%, rgba(190, 242, 100, .75) 60%, transparent 61%), radial-gradient(circle 2px at 68% 92%, rgba(190, 242, 100, .7) 60%, transparent 61%), radial-gradient(circle 2.6px at 84% 86%, rgba(233, 213, 255, .65) 60%, transparent 61%), radial-gradient(circle 2px at 44% 94%, rgba(190, 242, 100, .7) 60%, transparent 61%), radial-gradient(circle 3.4px at 56% 90%, rgba(190, 242, 100, .6) 60%, transparent 61%);
   background-size: 100% 100%; animation: gx-poison-bub 1.9s ease-in both; }
-.tb-seat.gx-poisoned::before { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; z-index: 10; opacity: .8;
+.tb-seat.gx-poisoned .tb-front::before { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; z-index: 1; opacity: .8;
   background-image: radial-gradient(circle 3px at 22% 30%, rgba(190, 242, 100, .5) 60%, transparent 61%), radial-gradient(circle 2px at 68% 22%, rgba(190, 242, 100, .45) 60%, transparent 61%), radial-gradient(circle 2.6px at 84% 40%, rgba(233, 213, 255, .4) 60%, transparent 61%), radial-gradient(circle 2px at 44% 16%, rgba(190, 242, 100, .45) 60%, transparent 61%);
   background-size: 100% 100%; }
-.tb-seat.gx-poison::after, .tb-seat.gx-poisoned::after { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; z-index: 9;
+.tb-seat.gx-poison .tb-front::after, .tb-seat.gx-poisoned .tb-front::after { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; z-index: 2;
   background-image: var(--gx-poison-img); background-size: 100% 100%; }
-.tb-seat.gx-poison::after { animation: gx-poison-rise 1.9s cubic-bezier(.5, .05, .6, 1) both; }
-.tb-seat.gx-poisoned::after { opacity: .97; }
+.tb-seat.gx-poison .tb-front::after { animation: gx-poison-rise 1.9s cubic-bezier(.5, .05, .6, 1) both; }
+.tb-seat.gx-poisoned .tb-front::after { opacity: .97; }
 @keyframes gx-poison-rise { 0% { clip-path: inset(102% 0 0 0); opacity: 0; } 8% { opacity: 1; } 42% { clip-path: inset(56% 0 0 0); } 58% { clip-path: inset(50% 0 0 0); } 80% { clip-path: inset(20% 0 0 0); } 100% { clip-path: inset(0 0 0 0); opacity: .97; } }
 @keyframes gx-poison-bub { 0% { opacity: 0; background-position: 0 26px; } 30% { opacity: .9; } 100% { opacity: 0; background-position: 0 -34px; } }
 @keyframes gx-poison-darken { 0% { filter: none; } 45% { filter: brightness(.78) saturate(.88) hue-rotate(16deg); } 100% { filter: brightness(.56) saturate(.78) hue-rotate(38deg) contrast(1.1); } }
+
+/* 呪術・毒の演出中も役職名とバッジは読めるように: 面の中では役職名・タグ・仮面を演出レイヤー(::before/::after)より上に保つ。
+   カードの外のバッジ(.tb-badge / .tb-marks)は演出レイヤーが面の中に移ったため覆われない。
+   残り状態(gx-cursed / gx-poisoned)ではカード全体の暗転フィルタで文字まで沈むので、役職名・タグ・仮面・マークにだけ
+   逆フィルタをかけて暗転を打ち消す（近似。カード自体の暗さと演出の濃さはそのまま） */
+.tb-front > b, .tb-front .tb-mimic, .tb-front .tb-catframe { position: relative; z-index: 3; }
+.tb-front .tb-mask { z-index: 4; }
+.tb-seat.gx-cursed .tb-front > b, .tb-seat.gx-cursed .tb-mimic, .tb-seat.gx-cursed .tb-catframe, .tb-seat.gx-cursed .tb-mask, .tb-seat.gx-cursed .tb-marks { filter: brightness(2) saturate(2.22) contrast(.88); }
+.tb-seat.gx-poisoned .tb-front > b, .tb-seat.gx-poisoned .tb-mimic, .tb-seat.gx-poisoned .tb-catframe, .tb-seat.gx-poisoned .tb-mask, .tb-seat.gx-poisoned .tb-marks { filter: brightness(1.79) saturate(1.28) hue-rotate(-38deg) contrast(.91); }
 
 /* =========================================================
    上皿天秤（js/stage.js の libraSync）— 天秤で投票が制限されているとき、選ばれた2人のカードを皿に載せる。
@@ -3164,11 +3178,21 @@ body.chat-mode .em-line--bg { stroke-width: 4.2; }
 .dl-mask { font-size: .8em; animation: dl-mask-in .5s cubic-bezier(.2,1.35,.4,1) both; }
 .tb-mask { font-size: max(6px, calc(var(--cw) * .13)); }
 .mask-art { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 3px 7px rgba(0,0,0,.55)); }
-.dl-mask b, .tb-mask b { position: absolute; left: 50%; top: 61%; transform: translate(-50%,-50%); width: 94%; text-align: center; white-space: nowrap; text-shadow: 0 0 3px #fdfdff, 0 0 6px #fdfdff; }
-/* 仮面の役職名は、その役職の陣営色（白い仮面の上でも読めるよう濃いめの色） */
+/* 役職名は仮面の真ん中に寄せ（目に被ってもよい）、金縁(--gold)で縁取って白い仮面と陣営色の両方になじませる。
+   縁取りは既存の縁あり文字（.tb-drunk-n 等）と同じ -webkit-text-stroke + paint-order の作法。大きさは maskNameScale で
+   文字数ごとに縮め、仮面からはみ出さないようにしてある */
+.dl-mask b, .tb-mask b { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 94%; text-align: center; white-space: nowrap; -webkit-text-stroke: .13em var(--gold); paint-order: stroke fill; text-shadow: 0 0 2px rgba(217, 196, 143, .85), 0 1px 1px rgba(101, 79, 32, .45); }
+/* 仮面の役職名は、その役職の陣営色（白い仮面の上でも読めるよう濃いめの色）。
+   第三陣営は灰紫(#5a5770)だと白地で灰色に沈んで見えたため、はっきりした紫(#7b2d8b、白とのコントラスト比 約8:1)に変更 */
 .mask-t-village { color: #149a3c; }
 .mask-t-wolf { color: #d42a2a; }
-.mask-t-third { color: #5a5770; }
+.mask-t-third { color: #7b2d8b; }
+/* 仮面の役職名は仮面役職の陣営色で出す。カード面の陣営色ルール（.dl-face.dl-team-* b / .tb-front.tb-team-* b）は
+   特異度で上の3ルールに勝ってしまうため、面の中ではこちらを優先する（ペルソナは常に第三陣営なので、
+   仮面名まで面の色 #cfcfd6 になって白っぽく見えていた） */
+.dl-face .dl-mask b.mask-t-village, .tb-front .tb-mask b.mask-t-village { color: #149a3c; }
+.dl-face .dl-mask b.mask-t-wolf, .tb-front .tb-mask b.mask-t-wolf { color: #d42a2a; }
+.dl-face .dl-mask b.mask-t-third, .tb-front .tb-mask b.mask-t-third { color: #7b2d8b; }
 @keyframes dl-mask-in { 0% { opacity: 0; transform: translate(-50%,-190%) scale(.55); } 60% { opacity: 1; transform: translate(-50%,-38%) scale(1.06); } 100% { opacity: 1; transform: translate(-50%,-50%) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .dl-mask { animation: none; } }
 
