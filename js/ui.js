@@ -51,6 +51,7 @@ window.ONW = window.ONW || {};
       if (dk && !ui._dukeShown) { ui._dukeShown = true; const b = document.createElement("div"); b.className = "dk-banner"; b.innerHTML = "<span>魔界公爵追放会議</span><small>魔界公爵だと思う人に投票してください</small>"; document.body.appendChild(b); setTimeout(() => b.remove(), 2600); }
       if (!dk) ui._dukeShown = false; }
     document.getElementById("phase-label").textContent = phaseName(game);
+    if (ONW.news && ONW.news.syncBanner) ONW.news.syncBanner(game);   // お知らせバナー（ヘッダー）: タイトル画面とロビーのときだけ「ルーム待機」の横に出す
     document.getElementById("day-clock").classList.remove("ph-off");
     document.getElementById("day-clock").textContent =
       game.phase === "day" && !game.votePhaseStarted
@@ -192,7 +193,6 @@ window.ONW = window.ONW || {};
         <div class="title-btns">
           <button class="btn btn--primary btn--wide" onclick="ONW.main.titleStep('create')">ルーム作成</button>
           <button class="btn btn--primary btn--wide" onclick="ONW.main.titleStep('join')">ルーム参加</button>
-          <button class="btn btn--wide news-open-btn" onclick="ONW.news.open()">お知らせ${ONW.news ? ONW.news.badgeHtml() : ""}</button>
         </div>
       </section>`;
   };
@@ -799,7 +799,6 @@ window.ONW = window.ONW || {};
         <div class="lobby-corner-group">
           ${ONW.net.code ? `<button type="button" class="lobby-corner" onclick="ONW.ui.tapLobbyChat()"><span class="lobby-corner__ic">💬</span><span class="lobby-corner__tx">チャット</span></button>` : ""}
           ${canInvite ? `<button type="button" class="lobby-corner" onclick="ONW.ui.toggleInvite()"><span class="lobby-corner__ic">👥</span><span class="lobby-corner__tx">招待</span></button>` : ""}
-          <button type="button" class="lobby-corner news-corner" onclick="ONW.news.open()" aria-label="お知らせ"><span class="lobby-corner__ic">📰</span><span class="lobby-corner__tx">お知らせ</span>${ONW.news ? ONW.news.badgeHtml() : ""}</button>
         </div>
         <p class="lede">部屋コード（友達に教えてください）</p>
         <div class="room-code-row"><span class="night-step__role room-code-mask">＊＊＊＊</span><button class="btn tf-chip room-code-copy" onclick="ONW.ui.copyRoomCode(this)">コピー</button></div>

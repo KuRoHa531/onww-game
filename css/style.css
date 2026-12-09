@@ -276,21 +276,38 @@ body.is-title .credits-link {
   letter-spacing: .08em;
 }
 .news-text { margin: 0; font-size: 14px; line-height: 1.7; color: var(--ink); }
-/* 導線ボタン（タイトル画面のボタン／ロビーの角ボタン）の右上に重ねる未読バッジ */
-.news-open-btn { position: relative; }
-.news-corner { position: relative; }
+/* お知らせバナー（ヘッダー。「ルーム待機」の横に置き、タイトル画面とロビーのときだけ js/news.js が出す。
+   一番新しいお知らせの本文を1行で見せ、長いときは省略する。タップで一覧モーダルが開く） */
+.news-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(400px, calc(50vw - 235px));   /* 中央のロゴ（絶対配置）に届かない幅に収める */
+  margin-right: auto;                          /* 「ルーム待機」のすぐ横に寄せる（右端の日付表示は従来どおり右端） */
+  padding: 6px 12px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 999px;
+  background: #22253a;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.news-banner[hidden] { display: none; }
+.news-banner__label { flex: 0 0 auto; font-family: var(--font-display); font-size: 12px; letter-spacing: .06em; color: var(--gold); }
+.news-banner__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 未読バッジ（バナーの中では流し込みで出す。未読がある間だけ js/news.js が表示する） */
 .news-badge {
-  position: absolute;
-  top: -7px;
-  right: -7px;
-  z-index: 1;
   min-width: 19px;
   height: 19px;
   padding: 0 5px;
   border-radius: 999px;
   background: var(--blood);
   color: #fff;
-  box-shadow: 0 0 0 2px var(--bg-panel);
   font-family: var(--font-body);
   font-size: 11px;
   font-weight: 700;
@@ -300,6 +317,7 @@ body.is-title .credits-link {
   justify-content: center;
   pointer-events: none;
 }
+.news-banner .news-badge { flex: 0 0 auto; }
 
 /* ---- 汎用パーツ ---- */
 
@@ -545,6 +563,7 @@ body.is-title .credits-link {
   .onw-header { flex-wrap: wrap; }
   .onw-header__title { position: static; transform: none; order: -1; flex: 1 0 100%; }
   .onw-header__logo { height: 54px; }
+  .news-banner { flex: 1 1 auto; max-width: none; margin-right: 0; }   /* 折り返した2段目で「ルーム待機」の横の残り幅を使う */
 }
 
 /* 入力欄（ルーム作成・参加） */
