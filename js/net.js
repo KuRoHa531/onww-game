@@ -263,7 +263,7 @@ window.ONW = window.ONW || {};
     if (d.t === "spectate" && ONW.presence) ONW.presence.sync();   // Discord連携: 観戦でも試合開始を送る（js/presence.js）
     if (d.t === "specphase") { if (g.phase === PH().ONLINE_RESULT) return; g.specPhase = d.phase; g.remain = null; g.phase = PH().ONLINE_SPECTATE; }
     // CPU AI議論(β版)は作者指示（2026-11-26）で廃止: 下のロビー受信では d.cai を読まず、g.cpuAi を常に false にする（ONを持ち込ませない）
-    if (d.t === "lobby") { g.deckCnt = null; g.smokeOn = false; g.dukeIds = null; g.isSpectator = false; g.isDead = false; g.specInfo = null; g.chatTab = "main"; g.lobbyPlayers = ONW.account.sanitizePlayers(d.players); g.lobbyChat = d.lchat || []; if (ONW.ui && ONW.ui.lobbyChatSeen) ONW.ui.lobbyChatSeen(); ONW.account.setAvatarMap(g.lobbyPlayers); g.meIndex = d.me; g.roleCounts = d.counts; g.fakeWolfWhenNoWolf = d.fake; g.turnRelay = d.turn === "metered" ? "metered" : "cf"; g.gameMode = d.mode === "ww" && !ONW.WW_LOCKED ? "ww" : "onw"; if (d.ww) { g.wwComm = d.ww.comm !== false; g.wwSelfBite = d.ww.selfBite === true; g.wwNoBite = d.ww.noBite !== false; g.wwFirstDivine = ["none", "normal", "random"].includes(d.ww.firstDivine) ? d.ww.firstDivine : "random"; g.wwRepeatGuard = d.ww.repeatGuard === true; g.wwRunoff = d.ww.runoff !== false; g.wwRunoffSpeech = d.ww.runoffSpeech === true; g.wwDefenseStyle = d.ww.defenseStyle === "all" ? "all" : "solo"; g.wwTieLimit = Math.max(1, Math.min(5, d.ww.tieLimit || 2)); g.wwTieAction = d.ww.tieAction === "random" ? "random" : "none"; g.wwVoteReveal = d.ww.voteReveal !== false; g.wwVoteStyle = ["simul", "handFree", "handOrder", "maxTournament"].includes(d.ww.voteStyle) ? d.ww.voteStyle : "simul"; g.wwVoteReason = d.ww.voteReason === true; } g.wwView = null; g.wwWolfLog = []; g.wwChannel = "main"; g.villageSize = d.vsize || 4; g.cpuCount = d.cpu; g.graveCount = d.grave; g.seerGraveCount = d.sgrave; g.fakeSeerGraveCount = d.fsgrave ?? d.sgrave; g.madSeerGraveCount = d.msgrave ?? d.sgrave; g.mayorVoteCount = d.mvote ?? 2; g.madMayorVoteCount = d.mmvote ?? 2; g.drunkCount = d.drunk || 0; g.drunkChance = d.drunkp ?? 100; g.drunkChances = ONW.assign.sanitizeDup(d.drunkps, "drunk"); g.loverCount = d.lover || 0; g.loverChance = d.loverp ?? 100; g.loverChances = ONW.assign.sanitizeDup(d.loverps, "lover"); g.timers = { deal: 5, settle: 5, ...d.timers }; g.revealTransforms = d.reveal; g.revealManualRoles = !!d.revm; g.winLadderFx = d.wlf !== false; g.bubbleChat = d.bub === true; g.cpuAi = false; g.smokeHideAbility = !!(d.smk && d.smk[0]); g.smokeHideVote = !!(d.smk && d.smk[1]); g.transformCandidates = d.cand; g.transformOff = d.off || []; g.addonsOn = Array.isArray(d.adn) ? d.adn.filter((id) => ONW.addons && ONW.addons.byId(id)) : []; g.cpuNames = d.cpuNames || []; ONW.assign.unpack(g, d.asg); g.debugOn = !!d.dbg; const keepRes = g.phase === PH().ONLINE_RESULT && net.rejoinedAt && Date.now() - net.rejoinedAt < 8000 && ONW.ui.hasLastResult(g); g.phase = PH().LOBBY; g.remain = null; if (keepRes) g.viewResult = true; }
+    if (d.t === "lobby" && !(net.isHost && g.inGame && g.phase !== PH().ONLINE_RESULT)) { g.deckCnt = null; g.smokeOn = false; g.dukeIds = null; g.isSpectator = false; g.isDead = false; g.specInfo = null; g.chatTab = "main"; g.lobbyPlayers = ONW.account.sanitizePlayers(d.players); g.lobbyChat = d.lchat || []; if (ONW.ui && ONW.ui.lobbyChatSeen) ONW.ui.lobbyChatSeen(); ONW.account.setAvatarMap(g.lobbyPlayers); g.meIndex = d.me; g.roleCounts = d.counts; g.fakeWolfWhenNoWolf = d.fake; g.turnRelay = d.turn === "metered" ? "metered" : "cf"; g.gameMode = d.mode === "ww" && !ONW.WW_LOCKED ? "ww" : "onw"; if (d.ww) { g.wwComm = d.ww.comm !== false; g.wwSelfBite = d.ww.selfBite === true; g.wwNoBite = d.ww.noBite !== false; g.wwFirstDivine = ["none", "normal", "random"].includes(d.ww.firstDivine) ? d.ww.firstDivine : "random"; g.wwRepeatGuard = d.ww.repeatGuard === true; g.wwRunoff = d.ww.runoff !== false; g.wwRunoffSpeech = d.ww.runoffSpeech === true; g.wwDefenseStyle = d.ww.defenseStyle === "all" ? "all" : "solo"; g.wwTieLimit = Math.max(1, Math.min(5, d.ww.tieLimit || 2)); g.wwTieAction = d.ww.tieAction === "random" ? "random" : "none"; g.wwVoteReveal = d.ww.voteReveal !== false; g.wwVoteStyle = ["simul", "handFree", "handOrder", "maxTournament"].includes(d.ww.voteStyle) ? d.ww.voteStyle : "simul"; g.wwVoteReason = d.ww.voteReason === true; } g.wwView = null; g.wwWolfLog = []; g.wwChannel = "main"; g.villageSize = d.vsize || 4; g.cpuCount = d.cpu; g.graveCount = d.grave; g.seerGraveCount = d.sgrave; g.fakeSeerGraveCount = d.fsgrave ?? d.sgrave; g.madSeerGraveCount = d.msgrave ?? d.sgrave; g.mayorVoteCount = d.mvote ?? 2; g.madMayorVoteCount = d.mmvote ?? 2; g.drunkCount = d.drunk || 0; g.drunkChance = d.drunkp ?? 100; g.drunkChances = ONW.assign.sanitizeDup(d.drunkps, "drunk"); g.loverCount = d.lover || 0; g.loverChance = d.loverp ?? 100; g.loverChances = ONW.assign.sanitizeDup(d.loverps, "lover"); g.timers = { deal: 5, settle: 5, ...d.timers }; g.revealTransforms = d.reveal; g.revealManualRoles = !!d.revm; g.winLadderFx = d.wlf !== false; g.bubbleChat = d.bub === true; g.cpuAi = false; g.smokeHideAbility = !!(d.smk && d.smk[0]); g.smokeHideVote = !!(d.smk && d.smk[1]); g.transformCandidates = d.cand; g.transformOff = d.off || []; g.addonsOn = Array.isArray(d.adn) ? d.adn.filter((id) => ONW.addons && ONW.addons.byId(id)) : []; g.cpuNames = d.cpuNames || []; ONW.assign.unpack(g, d.asg); g.debugOn = !!d.dbg; const keepRes = g.phase === PH().ONLINE_RESULT && net.rejoinedAt && Date.now() - net.rejoinedAt < 8000 && ONW.ui.hasLastResult(g); g.phase = PH().LOBBY; g.remain = null; if (keepRes) g.viewResult = true; }
     if (d.t === "lobby" && ONW.presence) ONW.presence.sync();   // Discord連携: ロビー到着・人数変化を送る（js/presence.js）   // 結果画面のまま切れて、戻ったらもうロビーだった: 結果画面を開いたままにする（「ロビーに戻る」を押すまで）
     if (d.t === "noop") return;   // 何も出さない人へ送る空のメッセージ（ハッキングされた人にだけ出す公開演出で、その人の目線では何もないとき）
     if (d.t === "tfskip") { ONW.stage.skipPaper(); return; }   // ホストが変化公開をスキップした → 全員の紙を飛ばす
@@ -813,6 +813,10 @@ window.ONW = window.ONW || {};
   }
   /** ロビーを見ている人（結果確認中の人を除く）へ送る */
   function broadcastLobby() {
+    // 試合の進行中にロビー配布はしない: 配ると、受けた側（ホスト自身の自席処理を含む）の画面状態がロビーに倒れて、
+    // 進行中の試合が「ロビー画面のまま inGame」の屍になり、その状態で保存された記録からも試合に戻れなくなる。
+    // ロビーへ戻す遷移（returnToRoom 等）は inGame を落としてから配るのが作法で、結果フェーズの「ルームに戻る」配布は従来どおり通す
+    if (G().inGame && G().phase !== PH().ONLINE_RESULT) return;
     G().players.filter((p) => !p.isCpu && p.status !== "result").forEach((p) => send(p.id, lobbyMsg(p.id)));
     scheduleSnap();
     if (ONW.presence) ONW.presence.sync();   // Discord連携: ロビーの状態・人数を送る（js/presence.js）
@@ -945,7 +949,17 @@ window.ONW = window.ONW || {};
   const LOCAL_SNAP = "onw.hostSnap.v1", LOCAL_SNAP_MAX_MS = 12 * 3600 * 1000;
   function saveLocalSnap() {
     if (!net.isHost || net.frozen || !net.code) return;
-    try { localStorage.setItem(LOCAL_SNAP, JSON.stringify({ code: net.code, seat: net.selfSeat, key: net.myKey, name: net.myName, at: Date.now(), snap: makeSnapshot() })); } catch (e) {}
+    try {
+      const snap = makeSnapshot();
+      // 壊れた記録で正常な記録を潰さない: 「試合中なのにフェーズが試合のものではない」記録が来たら、
+      // 端末に残っている同じルームの正常な記録を守る（その記録からなら試合に復帰できる）
+      let parsed = null; try { parsed = JSON.parse(snap); } catch (e) {}
+      if (parsed && parsed.g && parsed.g.inGame) {
+        const P = PH(), okPh = [P.ONLINE_ROLE, P.ONLINE_NIGHT, P.ONLINE_MORNING, P.ONLINE_DAY, P.ONLINE_VOTE, P.ONLINE_RESULT, P.ONLINE_SPECTATE].includes(parsed.gphase);
+        if (!okPh) { const cur = loadLocalSnap(); if (cur && cur.code === net.code) return; }
+      }
+      localStorage.setItem(LOCAL_SNAP, JSON.stringify({ code: net.code, seat: net.selfSeat, key: net.myKey, name: net.myName, at: Date.now(), snap }));
+    } catch (e) {}
   }
   const clearLocalSnap = () => { try { localStorage.removeItem(LOCAL_SNAP); } catch (e) {} };
   const loadLocalSnap = () => { try { const r = JSON.parse(localStorage.getItem(LOCAL_SNAP)); return r && r.snap && r.code && r.seat && r.key && Date.now() - r.at < LOCAL_SNAP_MAX_MS ? r : null; } catch (e) { return null; } };
@@ -1006,9 +1020,14 @@ window.ONW = window.ONW || {};
       conn.on("close", () => onClientClose(conn));
     });
     peer.on("disconnected", () => {   // 合図用サーバーとの接続だけ切れた場合は、つなぎ直す（参加者とのP2P接続は生きている）
+      let escalated = false;
       const again = (n) => {
         if (net.peer !== peer || !net.isHost || !peer.disconnected || peer.destroyed) return;
         try { peer.reconnect(); } catch (e) {}
+        // つなぎ直しが長引く（約30秒）ときは、同じルームコードを取り直してホストを立て直す。
+        // reconnect だけだと、合図サーバー側の登録が落ちた場合に二度と戻れず、画面だけ生きた屍の部屋に取り残される。
+        // reviveHost の peer 差し替え経路は状態・時計に触れないので、試合はそのまま続けられる
+        if (n >= 10 && !escalated) { escalated = true; reviveHost(makeSnapshot(), net.gen, 0); return; }
         if (n < 40) setTimeout(() => again(n + 1), 3000);
       };
       again(0);
@@ -1226,7 +1245,23 @@ window.ONW = window.ONW || {};
       if (p.id === net.selfSeat) p.status = "host";
       else if (p.id === oldHost && p.status === "host") p.status = g.inGame ? "playing" : "waiting";
     });
-    if (g.inGame) { try { clearTimers(); } catch (e) {} if (s.gphase) g.phase = s.gphase; }   // 古い時計・CPU発言・昼の開始待ちを、null にするだけでなく実際に止める（残すと二重に動く）
+    if (g.inGame) {   // 古い時計・CPU発言・昼の開始待ちを、null にするだけでなく実際に止める（残すと二重に動く）
+      try { clearTimers(); } catch (e) {}
+      const P = PH(), okPh = [P.ONLINE_ROLE, P.ONLINE_NIGHT, P.ONLINE_MORNING, P.ONLINE_DAY, P.ONLINE_VOTE, P.ONLINE_RESULT, P.ONLINE_SPECTATE].includes(s.gphase);
+      if (okPh) g.phase = s.gphase;
+      else {
+        // フェーズの記録が壊れている（試合中なのにロビー等を指している）: そのまま戻すと画面だけロビーで進行が止まった屍になる。
+        // 進行マーカーから、いちばん進んだフェーズを導いて試合に戻す（結果が確定済みなら結果を正とする）
+        const sg = s.g || {};
+        let ph = P.ONLINE_ROLE;
+        if (sg.resultObj) ph = P.ONLINE_RESULT;
+        else if (sg.votes && Object.keys(sg.votes).length) ph = P.ONLINE_VOTE;
+        else if (s.dayWaiting || sg.nightResolved) ph = P.ONLINE_DAY;
+        else if (sg.currentRoles && Object.keys(sg.currentRoles).length) ph = P.ONLINE_NIGHT;
+        g.phase = ph;
+        if (!Number.isFinite(g.remain)) { const t = g.timers || {}; g.remain = ph === P.ONLINE_RESULT ? null : Math.max(1, (ph === P.ONLINE_NIGHT ? t.night : ph === P.ONLINE_DAY ? t.day : ph === P.ONLINE_VOTE ? t.vote : t.deal) || 30); }
+      }
+    }
     else {                                            // ロビー: みんなが戻ってくるまで待ち、戻らなかった席は少ししたら外す
       g.phase = PH().LOBBY;
       g.players.forEach((p) => { if (!p.isCpu && p.id !== net.selfSeat) { p.off = true; dropTimers[p.id] = setTimeout(() => removeSeat(p.id), LOBBY_GRACE_MS); } });
@@ -1340,11 +1375,13 @@ window.ONW = window.ONW || {};
     const go = () => {
       if (gen !== net.gen) return;
       banner(`ルーム ${r.code} を復元しています…`, { cancel: true });
-      tryRegister(r.code, (peer) => {
+      tryRegister(r.code, (peer, why) => {
         if (gen !== net.gen) { if (peer) { try { peer.destroy(); } catch (e) {} } return; }
         if (peer && becomeHost(peer, r.snap, true)) { net.hostResume = null; return; }
         if (peer) { try { peer.destroy(); } catch (e) {} }
-        if (++n >= 15) return fail();   // 古い登録が合図用サーバーに残っている間は取れないので、少し待って取り直す
+        // 古い登録が合図用サーバーに残っている間は取れないので、少し待って取り直す。
+        // unavailable-id（＝登録が残っている兆候）の間は、登録が消えるまで長めに粘る（引き継ぎ側の予算延長と同じ考え方）
+        if (++n >= (why === "unavailable-id" ? 45 : 15)) return fail();
         setTimeout(go, 2000);
       });
     };
