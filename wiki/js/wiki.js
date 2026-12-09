@@ -106,9 +106,41 @@
     "NECROMANCER", "COUNSELOR", "REN", "TRAP_MASTER",
   ]);
 
+  // ラッキーブロック候補（js/roles/beta/neutral/lucky_block.js の ONW.luckyBlock.candidates() から機械的に転記。
+  // 名前指定の除外12役職＋内部専用役職＋占い結果が異なる役職＋自認が異なる役職＋占われると呪殺される役職を除いた一覧）
+  const LUCKY_CANDIDATE_KEYS = new Set([
+    "BAKER", "CAT_SIDHE", "CHICKEN", "INSOMNIAC", "MAYOR", "NEWSPAPER",
+    "QUEEN", "RELIC_ROBBER", "ROBBER", "SEER", "STAR", "STRAW_DOLL",
+    "TOUGH_GUY", "TROUBLEMAKER", "VILLAGER", "VISITOR", "KEYMASTER", "DICTATOR",
+    "EXCHANGER", "PENGUIN", "WATCHDOG", "SHERIFF", "THIEF", "SENSE_SEER",
+    "LIBRA", "WHIMSICAL_SEER", "MEDIUM", "APPRENTICE_SEER", "LOOKOUT", "AGITATOR",
+    "BELL_MIKO", "DONUT_SHOP", "HAYATOCHIRI", "SCREW_GUM", "HUNTER", "NECROMANCER",
+    "COUNSELOR", "REN", "TRAP_MASTER", "POET", "SPY", "COSPLAYER",
+    "MAJOR", "FINGER_READER", "GAMBLER", "PRIEST", "FAIRY", "AA",
+    "GORANSHIN", "STEVE", "ICARUS", "ELECTION_MANAGER", "MOSES", "YOMI",
+    "CARMEN", "KNIGHT", "TRAILBLAZER", "HOKMA", "BARTENDER", "PSYCHOLOGIST",
+    "CLONE", "BIG_WOLF", "LONE_WOLF", "OBSERVER_WOLF", "MIND_WOLF", "MIMIC_WOLF",
+    "ERASER_WOLF", "MIRAGE_WOLF", "COMMAND_WOLF", "CURSE_WOLF", "PATCH", "TOFU_WOLF",
+    "WEREWOLF", "WOLF_KING", "BLACK_CAT", "CAT_PUMPKIN", "CULTIST", "EXPOSED_MADMAN",
+    "MUZZLE_MADMAN", "REBEL_MADMAN", "MAD_QUEEN", "MAD_MAYOR", "MAD_EXCHANGER", "TENACIOUS_MADMAN",
+    "JESTER_MADMAN", "SMOKE_MADMAN", "MAD_PRIEST", "RAT_MADMAN", "OX_MADMAN", "TIGER_MADMAN",
+    "RABBIT_MADMAN", "DRAGON_MADMAN", "SNAKE_MADMAN", "HORSE_MADMAN", "SHEEP_MADMAN", "MONKEY_MADMAN",
+    "ROOSTER_MADMAN", "DOG_MADMAN", "BOAR_MADMAN", "MAD_AGITATOR", "CRAZY_DONUT_SHOP", "MAD_SEER",
+    "MADMAN", "AMANOJAKU", "BOUNTY_HUNTER", "DOPPELGANGER", "EXECUTIONER", "FANATIC",
+    "FREETER", "GOD", "GREMLIN", "LOSER", "LOVE_TANNER", "OPPORTUNIST",
+    "PURE_LOVER", "EVIL_WOMAN", "BALANCER", "DETECTIVE", "DEMON_DUKE", "MARTYR",
+    "PREDICTOR", "REVERSER", "LAWYER", "WATCHER", "AVENGER", "PRANKSTER",
+    "JESTER_BOMBER", "CUPID", "HEARTBREAKER", "SHUFFLER", "SCHRODINGER_CAT", "BEGGAR",
+    "MAGICAL_GIRL", "MATTHIAS", "CHESED", "NANOKA", "AGENT", "MERCENARY",
+    "THREAD_SPINNER", "MAGICIAN", "WAGERER", "PERSONA", "MULTI_PERSONALITY", "ODD_ONE",
+    "EVEN_ONE", "JESTER_GHOST", "TELEPATHIST", "COPYLIST", "DETECTIVE_GHOST", "SERVANT",
+    "TANNER", "WINNER", "HAKAMORI",
+  ]);
+
   function isShuffleCandidate(role) { return SHUFFLE_CANDIDATE_KEYS.has(role.key); }
   function isMimicCandidate(role) { return MIMIC_CANDIDATE_KEYS.has(role.key); }
   function isCosplayCandidate(role) { return COSPLAY_CANDIDATE_KEYS.has(role.key); }
+  function isLuckyCandidate(role) { return LUCKY_CANDIDATE_KEYS.has(role.key); }
 
   // --- ベータ役職の判定（絞り込み・βマーク共用）--------------------------
   // 情報源はゲーム本体のアドオン登録表(../js/addons.js の ONW.addons)に一本化する。
@@ -128,6 +160,7 @@
     { id: "shuffle", label: "シャッフル候補", test: isShuffleCandidate },
     { id: "mimic", label: "模倣候補", test: isMimicCandidate },
     { id: "cosplay", label: "コスプレ候補", test: isCosplayCandidate },
+    { id: "lucky", label: "ラッキーブロック候補", test: isLuckyCandidate },
   ];
   const FILTER_BY_ID = Object.fromEntries(FILTER_DEFS.map((f) => [f.id, f]));
 

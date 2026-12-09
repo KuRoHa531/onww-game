@@ -229,6 +229,78 @@ body.is-title .credits-link {
 .credits-box .credits-music { margin-top: 18px; }
 .credits-box a { color: var(--gold); }
 
+/* ---- お知らせ（js/news.js。タイトル画面とロビーから開く。紺・紫のパネルに金の差し色） ---- */
+.news-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(8, 9, 14, .78);
+  overscroll-behavior: contain;
+}
+.news-box {
+  width: min(520px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--gold-dim);
+  border-radius: 12px;
+  background: #22253a;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .6);
+  color: var(--ink);
+}
+.news-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 18px 10px;
+  border-bottom: 1px solid var(--gold-dim);
+}
+.news-title { font-family: var(--font-display); color: var(--gold); font-size: 17px; letter-spacing: .08em; }
+.news-list { overflow-y: auto; padding: 4px 18px 12px; }
+.news-item { padding: 12px 0 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.news-item:last-child { border-bottom: none; }
+.news-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+.news-date { color: var(--gold); font-size: 12.5px; font-weight: 700; letter-spacing: .05em; }
+.news-new {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--bg-night);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+.news-text { margin: 0; font-size: 14px; line-height: 1.7; color: var(--ink); }
+/* 導線ボタン（タイトル画面のボタン／ロビーの角ボタン）の右上に重ねる未読バッジ */
+.news-open-btn { position: relative; }
+.news-corner { position: relative; }
+.news-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  z-index: 1;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--blood);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--bg-panel);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
 /* ---- 汎用パーツ ---- */
 
 .panel {
@@ -884,6 +956,28 @@ body.chat-mode:not(.kb-chat) .co-dock { display: flex; flex-direction: column; f
 body.chat-mode:not(.kb-chat) .co-dock > .co-bar { flex: 0 0 auto; }
 body.chat-mode:not(.kb-chat) .co-board,
 body:has(#table.on).chat-mode:not(.kb-chat) .co-board { flex: 0 1 auto; min-height: 0; max-height: none; }
+
+/* ?v=216 の配分だけでは実機で収まらなかった分の是正（作者再報告 2026-12-09、実寸計測で内訳を確認済み）:
+   スマホでは ヘッダー（ロゴ段＋チップ段で約100px）・テーブル（約150〜223px）・ボタン行（360px幅では2段で約89px）が場所を取り、
+   残りをパネルとドックが比例で分け合うと、ボードに届く空きが中身（9人で約211px）に足りず、文字を下限まで縮めてもスクロールが残った。
+   そこで、パネルは中身（見出し・説明・入力欄＋ログの下限40px）より下には潰さない（min-height を自動＝中身の高さに戻す）。
+   不足分はボード側が受け、fitBoard の文字縮小で吸収する。パネルが中身以下に潰れて入力欄がドックの裏に隠れることも無くなる */
+body.chat-mode:not(.kb-chat) .onw-app > .panel { min-height: auto; }
+
+/* fitBoard の文字縮小に、チップ内のアバターと COピルの左右余白も追随させる（縮小時にチップがさらに小さくなり、収まる範囲が広がる。
+   等倍（--cb-s: 1）のときは従来と寸法が変わらない） */
+.co-board .cb-chip .av--xs { width: calc(20px * var(--cb-s, 1)); height: calc(20px * var(--cb-s, 1)); font-size: calc(11px * var(--cb-s, 1)); margin-right: calc(5px * var(--cb-s, 1)); }
+.co-board .cb-co { padding: 0 calc(7px * var(--cb-s, 1)); }
+
+/* 低い画面（目安: 高さ700px以下）では、チャット欄の内部の余白だけを詰めて、プレイヤー一覧の場所を確保する。
+   詰めるのはパネル内部の余白のみで、ボタン・テーブル・ヘッダー・ボード自体の寸法は変えない（作者再報告 2026-12-09 の実寸計測に基づく） */
+@media (max-width: 999px) and (orientation: portrait) and (max-height: 700px) {
+  body.chat-mode .onw-app > .panel { padding: 5px 10px; }
+  body.chat-mode .panel h2 { margin-bottom: 0; }
+  body.chat-mode .panel .lede { font-size: 11px; line-height: 1.35; margin-bottom: 3px; }
+  body.chat-mode .chat-log:not(.result-chat) { margin: 2px 0; }
+  body.chat-mode .chat-input { margin-bottom: 2px; }
+}
 
 /* 役職アイコン（背景透過PNGを陣営色の地に載せる） */
 .role-icon { display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; overflow: hidden; }
@@ -2389,7 +2483,9 @@ body.chat-mode .panel .sober-box .ab-lead { margin: 3px 0; font-size: 13px; }
 .ab-help[open] > summary::before { content: "▾ "; }
 body.chat-mode .panel .sober-box { margin: 4px 0; padding: 6px 8px; max-height: 40vh; overflow-y: auto; }
 body.chat-mode .panel .sober-box .night-step__hint { margin: 3px 0; font-size: 13px; }
-body.chat-mode .chat-log:not(.result-chat) { min-height: 110px; }
+/* ログの下限: 普段は flex で伸びるので見た目は変わらない。画面が低くて場所が足りないときだけ、ここ（約2行分）まで縮んで
+   プレイヤー一覧（COボード）側に場所を譲る（110px のままだとパネルの下限が高く、ボードがスクロールに落ちた。作者再報告 2026-12-09） */
+body.chat-mode .chat-log:not(.result-chat) { min-height: 40px; }
 
 /* ---- 番犬: 飼い主のカードの上に🦴が出て守る / 🐕が飛び込んで噛み付く（結果発表）。別のカードは出さない ---- */
 .dg-card { position: absolute; left: 50%; top: 12%; z-index: 9; font-size: calc(var(--cw) * .8); line-height: 1; opacity: 0; pointer-events: none; transform: translate(-50%, 0) scale(0); }

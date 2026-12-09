@@ -80,7 +80,7 @@
 (function (ONW) {
   const ID = "persona";
   /** 仮面の候補から外れる役職（マイクラ版 PERSONA_MASK_EXCLUDED_ROLES） */
-  const EXCLUDED = new Set([ID, "nanoka", "doppelganger", "magician", "loser", "relic_robber", "beggar", "hotaru", "shuffler", "princess"]);
+  const EXCLUDED = new Set([ID, "nanoka", "doppelganger", "magician", "loser", "relic_robber", "beggar", "hotaru", "shuffler", "princess", "lucky_block"]);
   const rn = (r) => (ONW.ROLE_INFO[r] || {}).name || "?";
 
   /** その持ち主（プレイヤーID / 墓地キー）の仮面役職（無ければ null） */

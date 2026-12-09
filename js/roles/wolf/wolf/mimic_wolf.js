@@ -32,7 +32,7 @@
   const NON_MIMICABLE = new Set([
     "mimic_wolf", "light_apostle", "dark_avatar", "silver_shadow", "villager", "werewolf", "madman", "cultist", "jester_madman", "spy",
     "princess", "fox_marked", "black_wolf_madman", "wolf_marked", "cursed_one", "carmen", "knight", "priest", "mad_priest", "clone",
-    "magician", "hayatochiri", "screw_gum",
+    "magician", "hayatochiri", "screw_gum", "lucky_block",
   ]);   // 抹消の人狼は模倣できる（マイクラ版 NON_MIMICABLE_ROLES に無い。抹消の人狼 5of5 で解禁）
   /** 模倣先として有効になっている役職（段階ごとに足す。ALL=true で制限なし） */
   const SUPPORTED = new Set(["seer", "robber", "troublemaker", "mason", "merlin", "dictator", "exchanger", "mind_wolf",

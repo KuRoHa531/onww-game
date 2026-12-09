@@ -75,12 +75,14 @@ window.ONW = window.ONW || {};
     const TG = ONW.TRANSFORM_GROUPS;
     // 闇の化身の変化先は、人狼系と狂人系に分けて並べる（ルーム設定画面の「変化先の有無」と同じ）
     const MAD = ONW.MAD_KIND || [];
+    const usable = (list) => (list || []).filter((r) => !ONW.addons || ONW.addons.roleEnabled(g, r));   // OFFのベータ役職はガイドの変化先にも出さない（本体の変化候補設定 ui.tfChipsHtml と同じ判定。js/addons.js）
     const tfBlocks = [
-      { b: "light_apostle", label: "", list: TG.light_apostle },
-      { b: "dark_avatar", label: "（人狼系）", list: TG.dark_avatar.filter((r) => !MAD.includes(r)) },
-      { b: "dark_avatar", label: "（狂人系）", list: TG.dark_avatar.filter((r) => MAD.includes(r)) },
-      { b: "silver_shadow", label: "", list: TG.silver_shadow },
-    ].filter((x) => x.list && x.list.length);
+      { b: "light_apostle", label: "", list: usable(TG.light_apostle) },
+      { b: "dark_avatar", label: "（人狼系）", list: usable(TG.dark_avatar).filter((r) => !MAD.includes(r)) },
+      { b: "dark_avatar", label: "（狂人系）", list: usable(TG.dark_avatar).filter((r) => MAD.includes(r)) },
+      { b: "silver_shadow", label: "", list: usable(TG.silver_shadow) },
+      { b: "lucky_block", label: "", list: usable(ONW.luckyBlock ? ONW.luckyBlock.candidates() : []) },   // ラッキーブロック候補は独自プール（TRANSFORM_GROUPS に無い）
+    ].filter((x) => x.list && x.list.length && (x.b !== "lucky_block" || !ONW.addons || ONW.addons.roleEnabled(g, "lucky_block")));   // ベータOFFのときはラッキーブロックのブロック自体を出さない
     const tf = tfBlocks.map(({ b, label, list }) => `
       <div class="gd-tf"><div class="gd-tf__name t-${info(b).team}">${esc(info(b).name)}の変化先${label}</div>
         <div class="gd-tf__chips">${list.map((r) => {

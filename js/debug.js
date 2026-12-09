@@ -102,6 +102,14 @@ window.ONW = window.ONW || {};
     const v = game.dbg.hakamoriPeek;
     return Number.isInteger(v) && v >= 0 ? v : null;
   };
+  /** ラッキーブロックの抽選の指定（持ち主キー → "win" | "lose" | 変化先の役職ID。指定なしなら null。lucky_block.js の draw が見る） */
+  debug.luckyBlock = function (game, key) {
+    if (!game || !game.debugOn || !game.dbg) return null;
+    const v = (game.dbg.lucky || {})[key];
+    if (v === "win" || v === "lose") return { kind: v };
+    if (typeof v === "string" && ONW.ROLE_INFO && ONW.ROLE_INFO[v]) return { kind: "change", role: v };
+    return null;
+  };
   /** クローンの思い込み役職の指定（持ち主のID → 役職ID。指定なしなら null。clone.js の ensure が見る。村人陣営・クローン以外だけ有効。マイクラ版の game.nextCloneThoughtRoles に相当） */
   debug.cloneRole = function (game, id) {
     if (!game.debugOn || !game.dbg) return null;

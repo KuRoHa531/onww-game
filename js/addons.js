@@ -59,4 +59,5 @@ window.ONW = window.ONW || {};
   // ---- ベータ役職の登録（今後の新役職は、役職ファイル js/roles/beta/<陣営>/<役職ID>.js と
   //      index.html の「ベータ役職」の並びへの script 追加に加えて、ここへ1行足す） ----
   A.registerBetaRole("hakamori");   // 墓守（ベータ役職1つ目。js/roles/beta/village/hakamori.js）
+  A.registerBetaRole("lucky_block");   // ラッキーブロック（ベータ役職2つ目。js/roles/beta/neutral/lucky_block.js）
 })(window.ONW);

@@ -1219,6 +1219,10 @@ window.ONW = window.ONW || {};
       winnerRoleIds.forEach((id) => w.add(id));                                                // 勝ち組: 追加勝利
       if (winnerRoleIds.length && !teams.includes("勝ち組")) teams.push("勝ち組");
       loserRoleIds.forEach((id) => w.delete(id));                                              // 負け組: 敗北（ご主人・就職先が負け組なら、従者・フリーターも勝てない）
+      // ラッキーブロック（ベータ役職）: ロック・封印で変化できなかった人は無条件で追加勝利（勝ち組と同じ位置・同じ強さ。カードの文面どおり）
+      const luckyBlockedWin = ONW.luckyBlock ? ONW.luckyBlock.blockedWinners(game) : [];
+      luckyBlockedWin.forEach((id) => w.add(id));
+      if (luckyBlockedWin.length && !teams.includes("ラッキーブロック")) teams.push("ラッキーブロック");
       execLoseIds.forEach((id) => w.delete(id));                                               // 処刑人: ターゲットが追放以外で死んだら敗北
       opportunists.forEach((id) => { if (!lostLover(id)) w.add(id); });   // オポチュニスト: 追放されていなければ追加勝利
       if (opportunists.length && !teams.includes("オポチュニスト")) teams.push("オポチュニスト");
