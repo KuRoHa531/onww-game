@@ -14,9 +14,11 @@
  * 既読になり、NEW とバナーのバッジは消える（端末ごとの扱いで、アカウントとは連動しない）。
  *
  * 役職リンク: 本文中の〈役職名〉は、wiki役職データ（window.ONW_WIKI_ROLES。
- * index.html が wiki/js/wiki-data.js を読み込む）に同名の役職があればタップ可能になり、
- * バナー・一覧のどちらからでも、その役職の wiki 役職情報が背景透過オーバーレイ
- * （#news-role-overlay。候補リストの重ねメニューと同じ作法）で開く。
+ * index.html が wiki/js/wiki-data.js を読み込む）に同名の役職があれば、その役職の
+ * 陣営の色で表示される。一覧モーダルの中ではタップ可能で、その役職の wiki 役職情報が
+ * 背景透過オーバーレイ（#news-role-overlay。候補リストの重ねメニューと同じ作法）で開く。
+ * バナーでは役職名をタップしても説明は開かず、他の部分と同じく一覧モーダルが開く
+ * （お知らせを開くまでは説明を開かない。作者指示 2026-12-10）。
  * ------------------------------------------------------------
  */
 window.ONW = window.ONW || {};
@@ -117,11 +119,13 @@ window.ONW = window.ONW || {};
   /** その wiki 役職がベータ役職か（βマークの判定は addons の登録を単一の情報源にする） */
   const isBetaEntry = (entry) => !!(ONW.addons && entry && entry.id && ONW.addons.betaRoles().includes(entry.id));
 
-  /** 本文をHTMLにする: 〈役職名〉のうち wiki にある役職はタップ可能なリンク（.news-role-link）にし、
-   *  それ以外はそのまま（記号も含め全部エスケープする） */
+  /** 本文をHTMLにする: 〈役職名〉のうち wiki にある役職は、その陣営の色のリンク（.news-role-link）にし、
+   *  それ以外はそのまま（記号も含め全部エスケープする）。リンクとして開くのは一覧モーダルの中だけ
+   *  （バナーの中では、クリックはバナー全体の「一覧を開く」に流れる） */
   N.richText = (text) => String(text == null ? "" : text).split(/(〈[^〉]+〉)/).map((part) => {
     const m = /^〈([^〉]+)〉$/.exec(part);
-    if (m && N.roleEntry(m[1])) return `<span class="news-role-link" data-role="${esc(m[1])}" role="button" tabindex="0">〈${esc(m[1])}〉</span>`;
+    const entry = m ? N.roleEntry(m[1]) : null;
+    if (entry) return `<span class="news-role-link t-${esc(entry.team)}" data-role="${esc(m[1])}" role="button" tabindex="0">〈${esc(m[1])}〉</span>`;
     return esc(part);
   }).join("");
 
@@ -165,17 +169,12 @@ window.ONW = window.ONW || {};
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && document.getElementById("news-role-overlay")) { N.closeRole(); e.stopImmediatePropagation(); }
   }, true);
-  // 役職リンクをキーボード（Enter / Space）でも開けるようにする
+  // 役職リンクをキーボード（Enter / Space）でも開けるようにする（一覧モーダルの中のリンクだけ。
+  // バナーの中のリンクは、キー操作でも通常のボタンのクリック＝一覧を開く、に流す）
   document.addEventListener("keydown", (e) => {
-    if ((e.key === "Enter" || e.key === " ") && e.target && e.target.classList && e.target.classList.contains("news-role-link")) {
+    if ((e.key === "Enter" || e.key === " ") && e.target && e.target.classList && e.target.classList.contains("news-role-link") && e.target.closest && e.target.closest("#news-overlay")) {
       e.preventDefault();
       N.openRole(e.target.dataset.role);
     }
   });
-  // バナーはボタン全体が「一覧を開く」ので、役職リンクのタップだけキャプチャ段階で先に拾って競合させない
-  const bannerEl = document.getElementById("news-banner");
-  if (bannerEl) bannerEl.addEventListener("click", (e) => {
-    const link = roleLinkOf(e);
-    if (link) { e.stopPropagation(); e.preventDefault(); N.openRole(link.dataset.role); }
-  }, true);
 })(ONW);

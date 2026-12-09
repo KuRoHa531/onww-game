@@ -128,14 +128,27 @@ window.ONW = window.ONW || {};
     ui._lastHtml = html;
     if (lcDraft !== null) { const ni = document.getElementById("lobby-chat-in"); if (ni) { ni.value = lcDraft; if (lcFocus) ni.focus(); } }
     { const ni = document.getElementById("chat-in"); if (ni && ni.value !== chatDraft) ni.value = chatDraft; if (ni && ciFocus) ni.focus({ preventScroll: true }); }   // フェーズ移動で入力欄が新しく出たときも、共有の下書きを引き継ぐ
-    if (game.phase === ONW.PHASE.LOBBY) { ui.syncLobbyChatOverlay(); ui.syncInviteOverlay(); ui.updateLobbyChat(); ui.updateLobbyTyping(); ui.fitLobbyScroll(); }
+    if (game.phase === ONW.PHASE.LOBBY) { ui.syncLobbyChatOverlay(); ui.syncInviteOverlay(); ui.updateLobbyChat(); ui.updateLobbyTyping(); ui.fitLobbyScroll(true); }
     else { ui.closeLobbyChatOverlay(); ui.closeInviteOverlay(); }
     if (keepY && !sameResult) window.scrollTo(0, keepY);
     if (keepM) { const np = document.querySelector(".settings-panel--modal"); if (np) np.scrollTop = keepM; }
     ui._lastPhase = game.phase;
     if (game.phase === ONW.PHASE.ONLINE_ROLE || ui.isSpecDeal(game)) ui.setupDeal();
     ui.fitMenu();
+    // ロビーのリストの本調整（画面への合わせ込み）は fitMenu の後でのみ行う。
+    // fitMenu より先に合わせ込むと、フッター・ヘッダーが縮む前＋箱がCSS既定値のままの過渡状態で
+    // はみ出しを誤認して箱を潰しすぎ、fitMenu も潰れた箱で測るため zoom を選ばず、「物理的には
+    // 収まるのにスクロールしないと全員見えない」状態になる（作者報告 2026-12-10）。
+    // render の前段では土台の高さだけを決めてある（fitLobbyScroll(true)）ので、fitMenu は正しい箱高で測れる
     if (game.phase === ONW.PHASE.LOBBY) ui.fitLobbyScroll();
+    // 描画の最中はヘッダー等の寸法がまだ落ち着かず、上の合わせ込みが数pxずれることがあるため、
+    // ロビーのときだけ次フレームでもう一度だけ合わせ直す（fitTable の再計算と同じ合体ガード方式）
+    if (game.phase === ONW.PHASE.LOBBY && window.requestAnimationFrame && !ui._lobbyRefitRaf) {
+      ui._lobbyRefitRaf = requestAnimationFrame(() => requestAnimationFrame(() => {
+        ui._lobbyRefitRaf = 0;
+        if (ONW.game && ONW.game.phase === ONW.PHASE.LOBBY) { ui.fitMenu(); ui.fitLobbyScroll(); }
+      }));
+    }
     if (ONW.accountUi && ONW.accountUi.updateFixed) ONW.accountUi.updateFixed();
     ui.updateBoard();
     ui.updateSpecInfo();
@@ -1327,10 +1340,15 @@ window.ONW = window.ONW || {};
     document.addEventListener("fullscreenchange", () => setTimeout(refit, 150));
   }
 
-  /** ロビーの参加者リストの高さを「6人ぶん」に固定する（1行の実寸×6。2列表示のときは3行ぶん）。
-   *  人数が変わってもパネル全体の高さが変わらないので、下のボタンの位置が動かない。
-   *  6人を超えた分はリストの中だけがスクロールし、ボタンの裏には出ない */
-  ui.fitLobbyScroll = function () {
+  /** ロビーの参加者リストの高さは「6人ぶん」（1行の実寸×6。2列表示のときは3行ぶん）を土台に、
+   *  中身がそれより大きいときは中身の高さまで広げておく。このあと fitMenu がパネル全体を画面に
+   *  収める縮小（zoom）を決め、本調整で画面からはみ出す分だけを切り戻すので、「画面に収まる
+   *  （zoomの下限まで含む）」かぎりはスクロールなしで全員見える。収まらない分だけリストの中が
+   *  スクロールし、ボタンの裏には出ない（作者報告 2026-12-10）。
+   *  baseOnly=true のときは「土台の高さ決め」だけを行い、画面（#app）への合わせ込み（縮める）は
+   *  しない。render では 土台 → fitMenu → 本調整 の順で呼ぶ: fitMenu が箱の正しい高さで測れるように
+   *  するためで、順序が逆だと過渡状態の寸法で誤判定して箱を潰しすぎる（作者報告 2026-12-10） */
+  ui.fitLobbyScroll = function (baseOnly) {
     const sc = document.querySelector(".lobby-scroll:not(.spec-scroll)");
     const sp = document.querySelector(".lobby-scroll.spec-scroll");
     if (!sc && !sp) return;
@@ -1343,32 +1361,47 @@ window.ONW = window.ONW || {};
     if (!maxH) return;
     if (sc) sc.style.height = (maxH * (grid ? 3 : 6) + 2) + "px";
     if (sp) sp.style.height = (maxH * 2 + 2) + "px";   // 観戦者は2行ぶんの高さで固定し、中でスクロールする（0人でも高さは同じ）
-    // PCでは文字・ボタンの大きさを変えない代わりに、ウィンドウが低くてはみ出すときだけリストの高さを縮める（全画面/ウィンドウで大きさを統一するため。作者要望）
-    if (sc && window.matchMedia && window.matchMedia("(min-width: 1000px)").matches && document.body.classList.contains("menu-fit")) {
-      const avail = window.innerHeight - sc.getBoundingClientRect().top - 200 - (sp ? maxH * 2 + 44 : 0);   // 下のヒント＋ボタン行＋余白ぶんと、観戦者ブロック（見出し＋2行）のぶんを残す
-      if (avail > 120 && parseFloat(sc.style.height) > avail) sc.style.height = avail + "px";
-    }
-    // スマホでは fitMenu の縮小（zoom）が寸法に絡んで計算がずれることがあるので、6人以下のときは
-    // 「中身がはみ出していないか」を実物で確かめて、はみ出した分だけ箱を広げて必ず収める
-    if (sc && sc.querySelectorAll(".result-role").length <= 6) {
-      for (let i = 0; i < 3; i++) {
+    // 中身が箱より大きいときは、箱を中身の高さまで広げておく（土台）。fitMenu がこの高さで測って
+    // 縮小（zoom）を決めるので、人数が多いときも「収まるかぎり全員見える」ようになる。
+    // （以前は6人以下だけが対象で、7人以上は常に6行ぶんに固定されていた）
+    if (sc) {
+      for (let i = 0; i < 4; i++) {
         const over = sc.scrollHeight - sc.clientHeight;
         if (over <= 0) break;
         sc.style.height = (parseFloat(sc.style.height) + over) + "px";
       }
     }
-    // 最後に実物で確かめる: パネル全体が画面（#app）からはみ出していたら、その分だけ参加者リストを縮めて必ず収める。
+    if (baseOnly) return;   // ここから先は画面への合わせ込み。fitMenu の後に本調整として呼ぶ
+    // PCでは文字・ボタンの大きさを変えない代わりに、ウィンドウが低くてはみ出すときだけリストの高さを縮める（全画面/ウィンドウで大きさを統一するため。作者要望）
+    if (sc && window.matchMedia && window.matchMedia("(min-width: 1000px)").matches && document.body.classList.contains("menu-fit")) {
+      const avail = window.innerHeight - sc.getBoundingClientRect().top - 200 - (sp ? maxH * 2 + 44 : 0);   // 下のヒント＋ボタン行＋余白ぶんと、観戦者ブロック（見出し＋2行）のぶんを残す
+      if (avail > 120 && parseFloat(sc.style.height) > avail) sc.style.height = avail + "px";
+    }
+    // 最後に実物で確かめて落ち着かせる: パネルが画面（#app）の下端からはみ出していたら、その分だけ参加者リストを
+    // 縮めて必ず収める。逆に、画面に余裕が残っているのに中身がはみ出している場合は、余裕のぶんだけ広げ直す。
+    // はみ出し・余裕はパネルと #app の実寸（getBoundingClientRect の下端どうしの差）で測る:
+    // scrollHeight は中身が短くても clientHeight 未満にならないため、余裕の検出には使えない。
+    // 測定誤差や縮小（zoom）の丸めで数pxずれるのを吸収するため、両方向を交互に繰り返して収束させる。
     // はみ出したままだと、下に貼り付くボタン行（.lobby-actions: sticky・不透明）が「ルール: ○人村…」とヒントの行に重なって隠してしまう（作者報告 2026-12-08）。
     // fitMenu の縮小（--mk）が決まったあとにリストが伸びる場合（上の拡張など）でも、ここで必ず収め直す
     if (sc && document.body.classList.contains("menu-fit")) {
       const app = document.getElementById("app"), panel = document.querySelector(".lobby-panel");
-      const mk = panel ? parseFloat(window.getComputedStyle(panel).zoom) || 1 : 1;   // はみ出し量は画面側の寸法なので、リスト側の寸法に直してから縮める
-      if (app) for (let i = 0; i < 4; i++) {
-        const over = app.scrollHeight - app.clientHeight;
-        if (over <= 0) break;
-        const cur = parseFloat(sc.style.height) || sc.clientHeight || 0;
-        if (!cur || cur <= 90) break;   // リストを潰しすぎない下限
-        sc.style.height = Math.max(90, cur - Math.ceil(over / mk) - 1) + "px";
+      if (app && panel) {
+        const mk = parseFloat(window.getComputedStyle(panel).zoom) || 1;   // 画面側の寸法はリスト側の寸法に直してから使う
+        for (let i = 0; i < 6; i++) {
+          const overV = panel.getBoundingClientRect().bottom - app.getBoundingClientRect().bottom;   // はみ出し量（見た目の寸法。負なら余裕）
+          if (overV > 0.5) {
+            const cur = parseFloat(sc.style.height) || sc.clientHeight || 0;
+            if (!cur || cur <= 90) break;   // リストを潰しすぎない下限
+            sc.style.height = Math.max(90, cur - Math.ceil(overV / mk) - 1) + "px";
+            continue;
+          }
+          const need = sc.scrollHeight - sc.clientHeight;
+          if (need <= 0) break;
+          const grow = Math.min(need, Math.floor(-overV / mk));
+          if (grow <= 0) break;
+          sc.style.height = (parseFloat(sc.style.height) + grow) + "px";
+        }
       }
     }
   };
@@ -2526,8 +2559,9 @@ window.ONW = window.ONW || {};
   // ロビーチャットは常時表示ではなく、💬ボタンで背景透過のオーバーレイとして重ねて出す（作者指定 2026-11-26）
   let lobbyChatOpen = false;
   let lobbyDraft = "";   // ロビーチャットの下書き: 閉じても消えず、開き直すと途中から書ける（作者要望 2026-11-26）
-  /* 全画面チャット（大きいチャット・ロビーチャット・結果のチャット）は誤操作防止のため、同じ導線への
+  /* 全画面チャット（大きいチャット・結果のチャット）は誤操作防止のため、同じ導線への
      2回連続の短い間隔の操作（スマホはダブルタップ、PCはダブルクリック）でのみ開く（作者要望 2026-12-09）。
+     ロビーチャットだけは1回のタップ/クリックで開く（作者訂正 2026-12-10）。
      閉じる操作は従来どおり1回で効く。判定は時刻比較のみで、タイマーは使わない */
   const DBL_OPEN_MS = 350;
   let lastOpenGate = { key: "", at: 0 };
@@ -2537,10 +2571,9 @@ window.ONW = window.ONW || {};
     lastOpenGate = ok ? { key: "", at: 0 } : { key, at: now };   // 開いたら消費する（閉じた直後の1回の操作でまた開いてしまわないように）
     return ok;
   };
-  /** ロビーの💬ボタン用: 開くときだけ上のダブル操作を要求する（開いている間のボタン操作＝閉じるは従来どおり1回で効く） */
+  /** ロビーの💬ボタン用: 1回のタップ/クリックで開く（作者訂正 2026-12-10。開いている間のボタン操作＝閉じるも従来どおり1回で効く） */
   ui.tapLobbyChat = function () {
     if (lobbyChatOpen) { ui.toggleLobbyChat(false); return; }
-    if (!ui.dblOpenGate("lobby")) return;
     ui.toggleLobbyChat(true);
   };
   ui.toggleLobbyChat = function (force) {

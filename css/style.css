@@ -64,6 +64,16 @@ body {
   background: linear-gradient(180deg, rgba(27, 29, 43, 0.9), rgba(27, 29, 43, 0.4));
 }
 
+/* ヘッダー左側（フェーズ表示＋お知らせバナー）。幅は中央ロゴ（高さ46px・幅約161px）の
+   左端までとし、フェーズ表示の幅に左右されず、残りの空きを全部バナーが使う */
+.onw-header__left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 0 1 calc(50% - 78px);
+  min-width: 0;
+}
+
 .onw-header__title {
   position: absolute;
   left: 50%;
@@ -282,10 +292,8 @@ body.is-title .credits-link {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  flex: 0 1 auto;
+  flex: 1 1 auto;   /* 左側の入れ物（.onw-header__left）の空き幅を端まで使う。幅の上限は入れ物側でロゴの左端までにしてある */
   min-width: 0;
-  max-width: min(400px, calc(50vw - 235px));   /* 中央のロゴ（絶対配置）に届かない幅に収める */
-  margin-right: auto;                          /* 「ルーム待機」のすぐ横に寄せる（右端の日付表示は従来どおり右端） */
   padding: 6px 12px;
   border: 1px solid var(--gold-dim);
   border-radius: 999px;
@@ -319,7 +327,7 @@ body.is-title .credits-link {
 }
 .news-banner .news-badge { flex: 0 0 auto; }
 
-/* お知らせ本文の役職リンク（〈役職名〉。js/news.js が wiki にある役職名だけをリンクにする） */
+/* お知らせ本文の役職リンク（〈役職名〉。js/news.js が wiki にある役職名だけをリンクにし、その役職の陣営の色で出す） */
 .news-role-link {
   color: var(--gold);
   font-weight: 700;
@@ -327,6 +335,9 @@ body.is-title .credits-link {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+.news-role-link.t-village { color: var(--village); }
+.news-role-link.t-wolf { color: var(--wolf); }
+.news-role-link.t-third { color: #cfcfd6; }
 .news-role-link:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* 役職情報オーバーレイ（お知らせの〈役職名〉タップで開く。候補リストの重ねメニューと同じ作法・背景透過） */
@@ -633,7 +644,8 @@ body.is-title .credits-link {
   .onw-header { flex-wrap: wrap; }
   .onw-header__title { position: static; transform: none; order: -1; flex: 1 0 100%; }
   .onw-header__logo { height: 54px; }
-  .news-banner { flex: 1 1 auto; max-width: none; margin-right: 0; }   /* 折り返した2段目で「ルーム待機」の横の残り幅を使う */
+  .onw-header__left { flex: 1 1 100%; flex-wrap: wrap; }   /* 左側の入れ物ごと折り返し、バナーは自分の段で幅いっぱいに広がる */
+  .news-banner { margin-right: -38px; }   /* バナーの段は右端まで使う（右上の列はバナーの段より上で終わる。デバッグボタンは📖の横に移動済み） */
 }
 
 /* 入力欄（ルーム作成・参加） */
@@ -798,7 +810,7 @@ body.is-title .credits-link {
 
 /* デバッグモード（ホスト専用パネル / 全員に出る表示） */
 .dbg-badge { position: static; z-index: auto; flex: 0 0 auto; align-self: stretch; text-align: center; background: rgba(155,90,200,.92); color: #fff; font-size: 12px; font-weight: 700; line-height: 1.4; padding: 1px 12px; pointer-events: none; }   /* ヘッダー直下の細い帯（タイトルに重ならない）。重なり順は付けない＝設定などのメニューより上に出ない */
-.dbg-fab { flex: 0 0 auto; order: 3; width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid #9b5ac8; background: rgba(35,37,57,.95); color: #fff; font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; }   /* 右上の列(#top-right)の一番下。📖と重ならない */
+.dbg-fab { flex: 0 0 auto; order: 3; width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid #9b5ac8; background: rgba(35,37,57,.95); color: #fff; font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; }   /* 右上の📖の横（.wiki-row の中）。縦の列を伸ばさないので、お知らせバナーの段と重ならない */
 .dbg-fab--open { background: #5b3a7a; }
 .dbg-sheet { position: fixed; left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); z-index: 400; width: calc(100% - 24px); max-width: 960px; height: 80vh; max-height: 80vh; display: flex; flex-direction: column; background: var(--bg-panel); border: 2px solid #9b5ac8; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.55); text-align: left; }   /* 画面中央に浮かぶパネル（スマホもPCも同じ）。高さは固定＝どのタブでも大きさ・位置が変わらない */
 .dbg-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; color: var(--gold); }
@@ -1399,6 +1411,7 @@ body.res-phase #big-timer { visibility: hidden; }   /* 結果発表ではタイ�
 @media (min-width: 1000px) {
   body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
   .onw-header { grid-column: 1 / -1; grid-row: 1; padding: 14px 44px 14px 48px; }
+  .onw-header__left { flex-basis: calc(50% - 90px); }   /* 左パディングが48pxになる分、ロゴ左端までの計算を合わせる */
   .onw-app { grid-column: 1; grid-row: 3; max-width: 860px; }
   .onw-footer { grid-column: 1 / -1; grid-row: 4; }
   .stage-col { display: none; }

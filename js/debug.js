@@ -581,7 +581,8 @@ window.ONW = window.ONW || {};
 
   const TABS = [["roles", "結果確認", tabResults], ["votes", "投票先", tabVotes], ["locks", "固定役", tabLocks], ["cpu", "能力先", tabCpu], ["day", "昼能力", tabDay], ["misc", "その他", tabMisc]];
 
-  /** 🛠ボタンは右上の縦並び(アカウント・📖ガイドと同じ列)に置く。重ならないよう、固定位置ではなく列の中に入れる */
+  /** 🛠ボタンは右上の📖ガイドの横（.wiki-row の中）に置く。縦の列の一番下に置くと、
+   *  スマホでは列がお知らせバナーの段まで伸びて重なるため、横並びにして列を短く保つ */
   function placeFab(show) {
     let fab = document.getElementById("debug-fab");
     if (!show) { if (fab) fab.remove(); return; }
@@ -593,7 +594,7 @@ window.ONW = window.ONW || {};
     }
     const ph = G().phase, float = ph === PH().ONLINE_VOTE || ph === PH().ONLINE_RESULT;   // 投票・結果発表は全画面の演出が上に出るので、🛠は右上の列から出して一番上に置く
     fab.classList.toggle("dbg-fab--float", float);
-    const slot = float ? document.body : (document.getElementById("top-right") || document.body);
+    const slot = float ? document.body : (document.querySelector(".wiki-row") || document.getElementById("top-right") || document.body);
     if (fab.parentNode !== slot) slot.appendChild(fab);
     fab.classList.toggle("dbg-fab--open", ui.open);
   }
