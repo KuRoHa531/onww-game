@@ -875,6 +875,16 @@ body.chat-mode .panel > * { flex-shrink: 0; } body.chat-mode .panel > .chat-log 
   body:has(#table.on).chat-mode.kb-chat .co-board { max-height: calc(var(--app-h, 100dvh) * 0.22); }
 }
 
+/* プレイヤー一覧（COボード）の高さは、固定の上限（26vh等）で決め打ちせず、画面の空きに合わせて自動で伸縮させる（作者指示 2026-12-09）。
+   .co-dock を縦の flex にし、ボタン行（.co-bar）は自然な高さのまま（大きさ・位置は変えない）、ボードだけが空きを吸収して中身の高さいっぱいまで広がる。
+   縮む側はチャット欄（.panel: flex 1 1 auto / min-height 0）が先に吸収する。画面全体の大きさとボタンの大きさ・配置には一切触らない。
+   キーボード表示中（body.kb-chat）は上の ?v=208 の従来動作（ボードを細くする）がそのまま効くよう、対象から外してある。
+   それでも入り切らない極端な場合（人数が非常に多い・変化公開が長い・画面が極端に低い）だけ、従来どおりボード内スクロール＋ ui.fitBoard の文字縮小で受ける */
+body.chat-mode:not(.kb-chat) .co-dock { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+body.chat-mode:not(.kb-chat) .co-dock > .co-bar { flex: 0 0 auto; }
+body.chat-mode:not(.kb-chat) .co-board,
+body:has(#table.on).chat-mode:not(.kb-chat) .co-board { flex: 0 1 auto; min-height: 0; max-height: none; }
+
 /* 役職アイコン（背景透過PNGを陣営色の地に載せる） */
 .role-icon { display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; overflow: hidden; }
 .role-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
