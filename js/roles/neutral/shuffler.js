@@ -38,6 +38,11 @@
     "priest", "mad_priest",   // 神官・狂った神官（マイクラ版 shufflerEligibleRoles の除外どおり。wiki の山札候補にも入っていない）
     "mimic_wolf", "mirage_wolf",   // 模倣の人狼・蜃気楼の人狼（マイクラ版 shufflerEligibleRoles の除外どおり。wiki の山札候補 SHUFFLE_CANDIDATE_KEYS にも入っていない）
     "clone",   // クローン（マイクラ版 shufflerEligibleRoles の除外どおり）
+    "bartender",   // バーテンダー（開始時にカクテルを渡す役職で、夜の能力はない。マイクラ版 shufflerEligibleRoles の除外どおり。Web版 BLOCKED への転記漏れだったため 2026-12-09 作者決定で追加）
+    "carmen",   // カルメン（夜に囁く相手を選ぶ役職。マイクラ版 shufflerEligibleRoles の除外どおり。同上）
+    "cosplayer",   // コスプレイヤー（夜に山札から選んで自分の役職を変える役職。ドッペル・グレムリンと同じ扱い。マイクラ版 shufflerEligibleRoles の除外どおり。同上）
+    "major",   // 少佐（夜に救済先を選ぶ役職。マイクラ版 shufflerEligibleRoles の除外どおり。同上）
+    "reverser",   // 反転者（夜に反転を付ける相手を選ぶ役職。マイクラ版 shufflerEligibleRoles の除外どおり。同上）
     "matthias", "daughter",   // マティアス・娘ちゃん（マイクラ版 shufflerEligibleRoles が両方とも除外。娘ちゃんは内部専用役職）
     "chesed",   // ケセド（マイクラ版 shufflerEligibleRoles の除外どおり。夜に2人を選ぶ役職）
     "nanoka",   // なのか（マイクラ版 shufflerEligibleRoles の除外どおり。形態3種は除外しない＝山札に入る。形態が置かれたら対象は state.js の assignDerived で割り当てる）

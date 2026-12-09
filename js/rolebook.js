@@ -162,6 +162,7 @@
     wrap.onclick = (e) => { if (e.target === wrap) rb.closeRole(); };
     wrap.innerHTML = `<div class="rbd-card"><div class="rbd-name"><span class="gd-name t-${i.team}">${esc(i.name)}</span></div>
       <div class="gd-desc rbd-desc">${esc(ONW.roleDesc(id, g) || i.desc || "説明はありません。")}</div>${id === "trailblazer" ? fateBlock(g, fate) : ""}
+      ${ONW.candList ? ONW.candList.buttonHtml(id) : ""}
       <div class="btn-row"><button class="btn" onclick="ONW.roleBook.closeRole()">閉じる</button></div></div>`;
     document.body.appendChild(wrap);
     const card = wrap.querySelector(".rbd-card");

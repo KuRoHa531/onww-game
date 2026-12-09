@@ -2,10 +2,13 @@
  * 墓守（はかもり）: 村人陣営・ベータ役職1つ目（作者仕様 2026-12-09）。
  * ・能力1（墓地を知る）: 待機時間開始時点で墓守であるプレイヤーは、ランダムな墓地1枚の役職を知る。
  *   墓守の画面では、その墓地カードが待機時間にめくれる。その役職は全体にも通知される:
- *   待機時間に、墓守以外の全員の画面へ「〇〇が墓地にいるようです。」が出る（情報確認には全員分に載る）。
- *   めくる墓地は待機時間のはじめ（settlePre）で1回だけ決めて g.hakamoriPeek = { idx, role } に固定する
- *   （待機時間開始時点の盤面で判定するので、入れ替わりがあっても開始時点の保持者が対象。抹消の人狼の
- *   settlePre(order 1)より後で決める。デバッグ指定 ONW.debug.hakamoriPeek があればその墓地を優先）。
+ *   待機時間に、墓守以外の全員の画面へ「〇〇が墓地にいるようです。」が出る。公開文は本人の画面・
+ *   情報確認には出ない（本人はめくれと「墓地○は〇〇でした。」の記録で知る。2026-12-09 作者報告で修正）。
+ *   めくる墓地は待機時間のはじめ（settlePre）で、保持者ごとに独立に決めて g.hakamoriPeeks に固定する
+ *   （墓守が複数いる場合はそれぞれランダム。同じ墓地を引くこともあり、その場合は同じ公開文が複数行く。
+ *   2026-12-09 作者指示。待機時間開始時点の盤面で判定するので、入れ替わりがあっても開始時点の保持者が
+ *   対象。抹消の人狼の settlePre(order 1)より後で決める。デバッグ指定 ONW.debug.hakamoriPeek があれば
+ *   その墓地を優先）。
  * ・能力2（荒らされ通知）: 墓地に能力を使われると、墓守個人にだけ通知が来る。
  *   夜・朝のうちの分は ONW.observeNote の観測ログ（graves を持つ記録）から数え、待機時間にまとめて
  *   「墓地○が荒らされていました。」（複数: 「墓地1と墓地2が…」/ 複数回: 「墓地1が2回…」）で知らせる。
@@ -30,9 +33,12 @@
  *   盤面（プレイヤー・墓地・変化の結果すべて）に出る確率が50%、どちらも出ない確率が50%になる
  *   （js/roles.js の applySynergy の専用ステップ。確率の仕組みは既存ルールに無いため霊媒師パックと同じ扱い）。
  * ・実績: first_hakamori「弔いの祈り」/ win_hakamori「黒紫の弔葬」/ lose_hakamori「それが墓守の仕事」。
+ * ・結果開示（2026-12-09 作者報告で追加）: 「公開した墓地とその役職」→「荒らされていた墓地（回数つき）。
+ *   無ければ『荒らされた墓地はありませんでした。』」の2発言で開示する（co.js の hakamori フォーム。
+ *   人間もCPUも同じ文。保持者ごとに自分の情報を開示する）。
  * ・CPU: 保持者がCPUでも能力は発動する（公開は全員へ出る。結果の役職情報 lines() に残る）。
- *   専用の発言は持たない（CPU発言の既存ルールの範囲内）。
- * 状態: g.hakamoriPeek = { idx, role } | null（待機時間に決めた墓地。ホスト引き継ぎキーに登録）
+ *   結果開示は cpuClaim（本物の保持者のみ。情報が無ければ false を返して CO だけの通常扱い）。
+ * 状態: g.hakamoriPeeks = { 保持者ID: { idx, role } }（待機時間に保持者ごとに決めた墓地。ホスト引き継ぎキーに登録）
  *       g.hakamoriDayPending = [ [墓地番号,...], ... ]（昼の荒らされイベントの未配信分）
  *       g.hakamoriDayLog = [ { to, graves:[...] }, ... ]（昼の荒らされ通知の配信記録。再入室の再送と結果の役職情報用）
  */
@@ -72,17 +78,24 @@
     return counts;
   }
 
-  /** めくる墓地を決める（待機時間のはじめに1回だけ。保持者がいなければ決めない＝公開も起きない） */
-  function decidePeek(g) {
-    if (g.hakamoriPeek) return g.hakamoriPeek;
-    if (!holders(g).length) return null;
+  /** めくる墓地を保持者ごとに決める（待機時間のはじめ。保持者がいなければ決めない＝公開も起きない）。
+   *  墓守が複数いる場合はそれぞれ独立にランダム（同じ墓地を引くこともある。作者指示 2026-12-09）。
+   *  すでに決まっている保持者はそのままにし、まだ決まっていない保持者ぶんだけ補完する
+   *  （ラッキーブロック等で待機時間の途中に保持者が増えた場合に対応。g.hakamoriPeeks は
+   *  試合開始時に {} で初期化されるため、初期化済みかどうかでは判定しない） */
+  function decidePeeks(g) {
+    const out = g.hakamoriPeeks || (g.hakamoriPeeks = {});
     const center = g.center || [];
-    if (!center.length) return null;
-    const spec = ONW.debug && ONW.debug.hakamoriPeek ? ONW.debug.hakamoriPeek(g) : null;
-    const idx = Number.isInteger(spec) && spec >= 0 && spec < center.length ? spec : Math.floor(Math.random() * center.length);
-    g.hakamoriPeek = { idx, role: center[idx] };
-    return g.hakamoriPeek;
+    if (center.length) holders(g).forEach((id) => {
+      if (out[id]) return;
+      const spec = ONW.debug && ONW.debug.hakamoriPeek ? ONW.debug.hakamoriPeek(g, id) : null;
+      const idx = Number.isInteger(spec) && spec >= 0 && spec < center.length ? spec : Math.floor(Math.random() * center.length);
+      out[id] = { idx, role: center[idx] };
+    });
+    return out;
   }
+  /** 保持者本人のめくれた墓地（保持者でなければ null） */
+  function peekOf(g, id) { return (g.hakamoriPeeks || {})[id] || null; }
 
   /** ハッキングで墓守と思い込んでいる人への偽の情報（1回だけ決めて g.hackPub に保存。再入室でも同じ内容） */
   function fakeData(g, id, mode) {
@@ -126,19 +139,59 @@
     return (g.hakamoriDayLog || []).filter((e) => e.to === seat.id).map((e) => ({ t: "hakamoriday", text: disturbText(countsOf(e.graves), "day"), quiet: true })).filter((m) => m.text);
   }
 
-  /** 結果発表の「役職情報」の行（最終役職が墓守の人だけ。「していました」形で、情報確認とは別版） */
+  /** 結果発表の「役職情報」の行（最終役職が墓守の人だけ。「していました」形で、情報確認とは別版）。
+   *  保持者ごとに自分の情報（自分のめくれた墓地・自分が知った荒らされ）だけを出す */
   function lines(g, nm2) {
-    const peek = g.hakamoriPeek;
     return (g.players || []).filter((p) => (g.currentRoles || {})[p.id] === ID).map((p) => {
       const out = [];
-      if (peek) out.push(`墓守 ${nm2(p.id)} は墓地${peek.idx + 1}が${rn(peek.role)}だったと知っていました。`);
-      const nc = nightCounts(g);
-      if (Object.keys(nc).length) out.push(`墓守 ${nm2(p.id)} は${disturbText(nc, "result")}`);
+      const peek = peekOf(g, p.id);
+      if (peek) {
+        out.push(`墓守 ${nm2(p.id)} は墓地${peek.idx + 1}が${rn(peek.role)}だったと知っていました。`);
+        const nc = nightCounts(g);
+        if (Object.keys(nc).length) out.push(`墓守 ${nm2(p.id)} は${disturbText(nc, "result")}`);
+      }
       const dc = {};
       (g.hakamoriDayLog || []).filter((e) => e.to === p.id).forEach((e) => (e.graves || []).forEach((gi) => { dc[gi] = (dc[gi] || 0) + 1; }));
       if (Object.keys(dc).length) out.push(`墓守 ${nm2(p.id)} は昼に${disturbText(dc, "result")}`);
       return out;
     }).flat();
+  }
+
+  /** 結果開示の文（人間のフォーム co.js と CPU が共用し、同じ形で言う）: 公開した墓地とその役職 */
+  function peekClaim(idx, role) {
+    return { text: peekText(idx, role), claim: { kind: "hakamori", idx, role }, short: `墓地${idx + 1} → ${rn(role)}` };
+  }
+  /** 結果開示で公開した役職を伏せる場合（見張り番の「結果は伏せます」と同じ形） */
+  function peekHideClaim(idx) {
+    return { text: `墓地${idx + 1}を公開しました。結果は伏せます。`, claim: { kind: "hakamori", idx, role: "hide" }, short: `墓地${idx + 1} → 伏せ` };
+  }
+  /** 結果開示の文: 荒らされていた墓地（回数つき。無ければ無いことが分かる文） */
+  function disturbedClaim(counts) {
+    const t = disturbText(counts, "settle");
+    if (!t) return { text: "荒らされた墓地はありませんでした。", claim: { kind: "hakamori", disturbed: {} }, short: "荒らされなし" };
+    return { text: t, claim: { kind: "hakamori", disturbed: counts }, short: t.replace(/。$/, "") };
+  }
+  /** 本物の保持者が知っている荒らされ情報（夜・朝の分＋昼に自分へ届いた分の合算） */
+  function knownDisturbed(g, id) {
+    const counts = nightCounts(g);
+    (g.hakamoriDayLog || []).filter((e) => e.to === id).forEach((e) => (e.graves || []).forEach((gi) => { counts[gi] = (counts[gi] || 0) + 1; }));
+    return counts;
+  }
+  /** 本物の保持者CPUの発言: 墓守CO → 公開した墓地 → 荒らされ情報、の順に開示する */
+  function cpuClaim(k, g, p, r, i, c) {
+    const peek = peekOf(g, p.id);
+    if (!peek) return false;   // 待機時間に保持者でなかった（封印・酔い等で情報が無い）: COだけの通常扱いに任せる
+    c.co = ID;
+    c.result = peekClaim(peek.idx, peek.role);
+    c.extra = disturbedClaim(knownDisturbed(g, p.id));
+  }
+  /** 墓荒らし・ドッペル・コスプレで墓守を手にしたCPUが続けて言う結果（公開した墓地 → 荒らされ情報） */
+  function cpuChainResult(k, g, p, i) {
+    const peek = peekOf(g, p.id);
+    if (!peek) return null;
+    const first = peekClaim(peek.idx, peek.role);
+    first.next = disturbedClaim(knownDisturbed(g, p.id));
+    return first;
   }
 
   /** 実績（見張り番と同じ作法: 初めてなった時 / その役職で勝利 / 敗北） */
@@ -150,16 +203,20 @@
     return out;
   }
 
-  const H = (ONW.hakamori = { holders, holdersNow, pubText, peekText, disturbText, nightCounts, decidePeek, pendingDay, drainDay, dayMsgsFor, lines, achievements });
+  const H = (ONW.hakamori = { holders, holdersNow, pubText, peekText, disturbText, nightCounts, decidePeeks, peekOf, pendingDay, drainDay, dayMsgsFor, lines, achievements, peekClaim, peekHideClaim, disturbedClaim, knownDisturbed });
 
   ONW.defineRole(ID, {
     info: { sealTarget: true, deck: 183, name: "墓守", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 67,
-      desc: "村人陣営。待機時間の開始時点で墓守だった人は、ランダムな墓地1枚の役職を知ることができます。その墓地カードは墓守の画面でのみめくれて公開され、墓地にいる役職は墓守以外の全員にも「〇〇が墓地にいるようです。」と知らされます。墓地に能力を使った人がいると、墓守にだけ「墓地○が荒らされていました。」と知らされます（昼に使われた場合はその場で知らされます）。封印されていると、これらの情報は一切届きません。" },
+      desc: "村人陣営。待機時間の開始時点で墓守だった人は、ランダムな墓地1枚の役職を知ることができます。\nその墓地カードは墓守の画面でのみめくれて公開され、墓地にいる役職は墓守以外の全員にも「〇〇が墓地にいるようです。」と知らされます。\n墓守が複数いる場合は、それぞれがランダムな墓地1枚を知ります（公開もそれぞれ行われます）。\n墓地に能力を使った人がいると、墓守にだけ「墓地○が荒らされていました。」と知らされます（昼に使われた場合は、その場で「墓地○が荒らされました。」と知らされます）。\n封印されていると、これらの情報は一切届きません。" },
     groups: { "transform:light_apostle": 182 },   // 光の使徒の変化先（村人系）。並びは ROLE_ORDER で決まる（番号は所属を表すだけ）
     achievements,
-    /** 待機時間のはじめ: めくる墓地を決めきる（抹消の人狼の settlePre order 1 より後＝待機時間開始時点の盤面で判定） */
-    settlePre: { order: 50, run(c) { decidePeek(c.g); } },
-    /** 待機時間の知らせ: 全体公開（全員分）＋墓守本人へのめくれ・荒らされ通知。封印・酔い・ハッキングの扱いは見張り番と同じ作法 */
+    // 結果開示(COボタン)の流れ: 公開した墓地を選ぶ → その役職を選ぶ → 荒らされていた墓地（回数つき）を選ぶ（co.js の hakamori フォーム）
+    coResult: { kind: "hakamori", peekClaim, peekHideClaim, disturbedClaim },
+    cpuClaim,   // CPUの昼の発言(CO・結果開示)
+    cpuChainResult,   // 墓荒らし・ドッペル・コスプレで墓守を手にしたCPUが続けて言う結果
+    /** 待機時間のはじめ: めくる墓地を保持者ごとに決めきる（抹消の人狼の settlePre order 1 より後＝待機時間開始時点の盤面で判定） */
+    settlePre: { order: 50, run(c) { decidePeeks(c.g); } },
+    /** 待機時間の知らせ: 全体公開（本人以外へ）＋墓守本人へのめくれ・荒らされ通知。封印・酔い・ハッキングの扱いは見張り番と同じ作法 */
     settleMsg(c, p, mode) {
       const g = c.g, out = { logs: [] };
       if (!p || !p.id) return out;
@@ -167,22 +224,27 @@
         if ((g.hackRole || {})[p.id] !== ID || (ONW.seal && ONW.seal.is(g, p.id))) return out;
         const f = fakeData(g, p.id, mode);
         if (!f) return out;
-        out.logs.push(pubText(f.role), peekText(f.idx, f.role));
+        out.logs.push(peekText(f.idx, f.role));   // 思い込んでいる本人にも、自分の公開文は出ない（本物の保持者と同じ）
         out.hakamori = [{ kind: "peek", idx: f.idx, role: f.role }];
         if (f.disturbed && f.disturbed.length) { const t = disturbText(countsOf(f.disturbed), "settle"); if (t) { out.logs.push(t); out.hakamori.push({ kind: "note", text: t }); } }
         return out;
       }
-      const peek = g.hakamoriPeek || decidePeek(g);
-      if (!peek) return out;
-      out.logs.push(pubText(peek.role));   // 全体公開分は全員の情報確認に載る
-      if (holders(g).includes(p.id)) {   // 待機時間開始時点の保持者本人: めくれ演出＋荒らされ通知
-        out.logs.push(peekText(peek.idx, peek.role));
-        out.hakamori = [{ kind: "peek", idx: peek.idx, role: peek.role }];
+      const peeks = decidePeeks(g);
+      const ids = Object.keys(peeks);
+      if (!ids.length) return out;
+      const ev = [];
+      ids.filter((id) => id !== p.id).forEach((id) => {   // 他の保持者の公開分: 本人以外の全員にバナー＋情報確認で届く
+        out.logs.push(pubText(peeks[id].role));
+        ev.push({ kind: "pub", text: pubText(peeks[id].role) });
+      });
+      const mine = peeks[p.id];
+      if (mine) {   // 待機時間開始時点の保持者本人: めくれ演出＋荒らされ通知（自分の公開文は本人には出ない）
+        out.logs.push(peekText(mine.idx, mine.role));
+        ev.push({ kind: "peek", idx: mine.idx, role: mine.role });
         const note = disturbText(nightCounts(g), "settle");
-        if (note) { out.logs.push(note); out.hakamori.push({ kind: "note", text: note }); }
-      } else {   // 墓守以外: 全体公開のバナーだけ
-        out.hakamori = [{ kind: "pub", text: pubText(peek.role) }];
+        if (note) { out.logs.push(note); ev.push({ kind: "note", text: note }); }
       }
+      if (ev.length) out.hakamori = ev;
       return out;
     },
     /** 待機時間の演出: 保持者の画面では墓地カードがめくれ、公開・通知は観測通知と同じ受け皿で出す */

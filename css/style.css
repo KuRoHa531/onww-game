@@ -319,6 +319,76 @@ body.is-title .credits-link {
 }
 .news-banner .news-badge { flex: 0 0 auto; }
 
+/* お知らせ本文の役職リンク（〈役職名〉。js/news.js が wiki にある役職名だけをリンクにする） */
+.news-role-link {
+  color: var(--gold);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.news-role-link:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* 役職情報オーバーレイ（お知らせの〈役職名〉タップで開く。候補リストの重ねメニューと同じ作法・背景透過） */
+#news-role-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(8, 9, 14, .6);
+  overscroll-behavior: contain;
+}
+.nr-box {
+  width: min(560px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--gold-dim);
+  border-radius: 12px;
+  background: #22253a;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .6);
+  color: var(--ink);
+}
+.nr-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px 10px;
+  border-bottom: 1px solid var(--gold-dim);
+}
+.nr-title { font-family: var(--font-display); color: var(--gold); font-size: 17px; letter-spacing: .06em; }
+.nr-beta {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--bg-night);
+  font-size: 11px;
+  font-weight: 700;
+}
+.nr-team {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .04);
+  font-size: 12px;
+  font-weight: 700;
+}
+.nr-team.t-village { border-color: var(--village); }
+.nr-team.t-wolf { border-color: var(--wolf); }
+.nr-team.t-third { border-color: #cfcfd6; }
+.nr-close { margin-left: auto; }
+.nr-body { overflow-y: auto; padding: 12px 18px 14px; }
+.nr-desc { margin: 0; font-size: 14px; line-height: 1.7; white-space: pre-line; }
+.nr-ach { margin-top: 14px; }
+.nr-ach-heading { margin: 0 0 4px; font-family: var(--font-display); color: var(--gold); font-size: 14px; letter-spacing: .06em; }
+.nr-ach-list { list-style: none; margin: 0; padding: 0; }
+.nr-ach-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--line); }
+.nr-ach-name { font-size: 13.5px; font-weight: 700; }
+.nr-ach-desc { font-size: 12.5px; line-height: 1.6; opacity: .85; }
+
 /* ---- 汎用パーツ ---- */
 
 .panel {
@@ -905,6 +975,22 @@ body.is-title .credits-link {
 .gd-n { flex: 0 0 auto; color: var(--gold); font-weight: 700; }
 .gd-n--cand { font-size: 12px; font-weight: 400; color: var(--ink-dim); border: 1px dashed var(--line); border-radius: 999px; padding: 1px 8px; }
 .gd-desc { padding: 0 4px 12px 20px; font-size: 13.5px; line-height: 1.7; color: var(--ink); white-space: pre-wrap; }
+/* 候補リスト（js/candlist.js）: 役職詳細のボタンと、背景透過の重ねメニュー */
+.cand-btn { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--gold-dim); background: transparent; color: var(--gold); font-family: var(--font-body); font-size: 13px; cursor: pointer; }
+.cand-btn:hover { border-color: var(--gold); }
+.gd-role .cand-btn { margin: 0 4px 12px 20px; }
+.rbd-card .cand-btn { margin: 0 0 8px 8px; }
+#cand-overlay { position: fixed; inset: 0; z-index: 2400; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .6); overscroll-behavior: contain; }
+.cand-box { width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; border: 1px solid var(--gold-dim); border-radius: 12px; background: #22253a; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); color: var(--ink); }
+.cand-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 18px 10px; border-bottom: 1px solid var(--gold-dim); }
+.cand-title { font-family: var(--font-display); color: var(--gold); font-size: 17px; letter-spacing: .06em; }
+.cand-body { overflow-y: auto; padding: 4px 18px 14px; }
+.cand-team { margin: 12px 0 6px; font-size: 14px; font-weight: 700; }
+.cand-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cand-chip { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); font-size: 13px; font-weight: 700; }
+.cand-chip.t-village { border-color: var(--village); }
+.cand-chip.t-wolf { border-color: var(--wolf); }
+.cand-chip.t-third { border-color: #cfcfd6; }
 @media (min-width: 1000px) { .wikiv__box { width: min(860px, 100%); } .wikiv__pane { padding: 16px 22px 32px; } .gd-row { font-size: 15px; } }
 @media (max-width: 600px) {
   .wikiv { padding: 0; }

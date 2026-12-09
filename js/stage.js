@@ -958,17 +958,25 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     }
     if (g.phase !== ONW.PHASE.ONLINE_MORNING && jobKeys.length) { jobKeys.forEach((k) => { delete badge[k]; }); jobKeys = []; paint(G()); }
     // 昼に酔いが覚めた本人: 自分のカードが、変化前の役職を経由せず、最終的な役職として直接めくれる（しばらくして裏に戻る）
+    // 例外: ラッキーブロックの保持者だった人は2段階（まずラッキーブロック→裏→変化後の役職。本人は自分の本当の役職を知らなかったため）
     if (g.soberFlash) {
       const role = g.soberFlash; g.soberFlash = null;
       if (!g.isSpectator && !hostWatching(g)) {
         const k = `p:${ONW.net.myId()}`;
         const sl = !!(g.soberPeek && g.soberPeek.love);   // 酔い覚め＋恋人: 最終役職がめくれたあと、「恋人」にめくれる（相方のハートも同じタイミング）
-        later(() => { up[k] = role; paint(G()); }, 300);
+        const lk = !!(g.soberPeek && g.soberPeek.lucky);   // ラッキーブロック: まずラッキーブロックのカードがめくれ、裏に戻ってから変化後の役職でめくれる
+        let t0 = 300;
+        if (lk) {
+          later(() => { up[k] = "lucky_block"; paint(G()); }, t0);          // ① ラッキーブロックだったことが明かされる
+          later(() => { delete up[k]; paint(G()); }, t0 + 1600);            // ② 裏に戻る
+          t0 += 2400;
+        }
+        later(() => { up[k] = role; paint(G()); }, t0);                     // ③ 変化後の役職（最終役職）でめくれる
         if (sl) {
-          later(() => { delete up[k]; paint(G()); }, 1900);              // 役職の面をいったん裏返してから…
-          later(() => { up[k] = SELF_LOVE; paint(G()); }, 2700);         // …「恋人」の面でもう一度めくる（相方のハートも同じタイミング）
-          later(() => { if (held[k]) return; delete up[k]; paint(G()); }, 5600);
-        } else later(() => { if (held[k]) return; delete up[k]; paint(G()); }, 4300);
+          later(() => { delete up[k]; paint(G()); }, t0 + 1600);              // 役職の面をいったん裏返してから…
+          later(() => { up[k] = SELF_LOVE; paint(G()); }, t0 + 2400);         // …「恋人」の面でもう一度めくる（相方のハートも同じタイミング）
+          later(() => { if (held[k]) return; delete up[k]; paint(G()); }, t0 + 5300);
+        } else later(() => { if (held[k]) return; delete up[k]; paint(G()); }, t0 + 4000);
       }
     }
     // 昼の公開演出(フリーター・スター・女王): 各役職ファイルの stageFlash。g[field] が届いていたら、受け取って run を呼ぶ（観戦者には出さない）。when:"early" は酔い覚めの演出より先、それ以外はあと

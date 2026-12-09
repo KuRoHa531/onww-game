@@ -141,7 +141,7 @@
   function choose(g, holder, opts) {
     g.mimicRole = g.mimicRole || {};
     if (g.mimicRole[holder]) { if (g.mimicRole[holder] === "trailblazer") fixTrailFate(g, holder); return g.mimicRole[holder]; }
-    if (ONW.trailblazer && ONW.trailblazer.isCard(g, holder)) return ONW.trailblazer.choose(g, holder);   // 開拓者のカード: 模倣先ではなく運命を決める
+    if (ONW.trailblazer && ONW.trailblazer.isCard(g, holder)) return ONW.trailblazer.choose(g, holder, opts);   // 開拓者のカード: 模倣先ではなく運命を決める（opts.fates があれば運命の抽選範囲を絞る。シャッフラー経由用）
     // 同じ試合に別の模倣の人狼（いま模倣の人狼のカードを持つ人）が模倣先を決めていれば同じ役職（マイクラ版 existingMimicWolfChoiceExcept。墓地のカードに残った古い記録は見ない）
     const other = Object.keys(g.mimicRole).find((k) => k !== holder && g.mimicRole[k] && !String(k).startsWith("g:") && (g.currentRoles || g.initialRoles || {})[k] === R_().MIMIC_WOLF);
     let forced = ONW.debug && ONW.debug.mimicRole ? ONW.debug.mimicRole(g, holder) : null;

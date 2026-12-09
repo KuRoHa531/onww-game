@@ -14,6 +14,12 @@ window.ONW = window.ONW || {};
   const teamCls = (r) => "t-" + ONW.roles.getInfo(r).team;
   const ui = { open: false, tab: "roles", pick: null, sub: null };   // sub: さらに上に重ねる選択（変化後。"t:" + 席のキー）
 
+  /** アドオンOFFのベータ役職は、デバッグの候補・指定にも出さない（判定は js/addons.js の roleEnabled が単一の情報源）。
+   *  指定データ自体は消さないので、ONに戻せば以前の指定がそのまま使える */
+  const roleOnIn = (game, r) => !ONW.addons || ONW.addons.roleEnabled(game, r);
+  const roleOn = (r) => roleOnIn(G(), r);
+  const tfGroup = (role) => (ONW.TRANSFORM_GROUPS[role] || []).filter(roleOn);   // 変化候補（OFFのベータ役職を除いた変化先リスト）
+
   /** 設定データ（固定役 / 変化後 / CPU能力先 / CPU発言OFF） */
   const data = () => { const g = G(); { const d = (g.dbg = g.dbg || { roles: {}, tf: {}, cpu: {}, cpuTalkOff: false }); d.master = d.master || {}; d.mimic = d.mimic || {}; d.trail = d.trail || {}; d.rand = d.rand || {}; ["cat", "freeter", "visitor", "straw", "exec", "muzzle", "hack", "rabbit"].forEach((k) => { d.rand[k] = d.rand[k] || {}; }); d.rand.gw = d.rand.gw || {}; d.rand.hackFake = d.rand.hackFake || {}; d.rand.drunk = d.rand.drunk || []; d.rand.lover = d.rand.lover || []; return d; } };
 
@@ -30,7 +36,7 @@ window.ONW = window.ONW || {};
     // 役職固定は絶対: 配役の枚数(設定の役職数)に関係なく、指定した役職をその席に必ず置く（マイクラ版の nextRoleLocks と同じ。山札に無ければ固定した役職をそのまま配る）。
     // 1) 固定した席を全部先に確定する  2) 山札に同じ役職が余っていれば、固定していない席から入れ替えて持ってくる  3) 余りが無ければ、その席のカードを固定役に差し替える(枚数の超過を許す)
     const lockedIdx = new Set();
-    const entries = Object.entries(game.dbg.roles || {}).map(([key, role]) => [keys.indexOf(key), role]).filter(([idx, role]) => idx >= 0 && role && idx < deck.length);   // 参加していない人の固定は無視
+    const entries = Object.entries(game.dbg.roles || {}).map(([key, role]) => [keys.indexOf(key), role]).filter(([idx, role]) => idx >= 0 && role && idx < deck.length && roleOnIn(game, role));   // 参加していない人の固定は無視。アドオンOFFのベータ役職の固定も効かない
     entries.forEach(([idx]) => lockedIdx.add(idx));
     const done = new Set();
     entries.forEach(([idx, role]) => { if (deck[idx] === role) done.add(idx); });   // すでに固定どおりの席は動かさない
@@ -47,7 +53,7 @@ window.ONW = window.ONW || {};
     if (!game.debugOn || !game.dbg) return null;
     const t = (game.dbg.tf || {})[key];
     if (!t || (game.dbg.roles || {})[key] !== before) return null;
-    return (ONW.TRANSFORM_GROUPS[before] || []).includes(t) ? t : null;
+    return (ONW.TRANSFORM_GROUPS[before] || []).includes(t) && roleOnIn(game, t) ? t : null;   // アドオンOFFのベータ役職への変化固定は効かない（通常の抽選に戻る）
   };
   /** 従者のご主人の指定（持ち主のID → ご主人のID）。従者を配られた人にだけ使われる。指定した人が参加していなければ無視（呼び出し側で確認） */
   debug.servantMaster = function (game, id) {
@@ -60,7 +66,7 @@ window.ONW = window.ONW || {};
   debug.randHackFake = function (game, id) {
     if (!game.debugOn || !game.dbg || !game.dbg.rand) return null;
     const r = (game.dbg.rand.hackFake || {})[id];
-    return r && ONW.ROLE_INFO[r] ? r : null;
+    return r && ONW.ROLE_INFO[r] && roleOnIn(game, r) ? r : null;
   };
   debug.randTarget = function (game, kind, id) {
     if (!game.debugOn || !game.dbg || !game.dbg.rand) return null;
@@ -94,31 +100,42 @@ window.ONW = window.ONW || {};
   /** 模倣の人狼の模倣先の指定（持ち主のID → 役職ID。指定なしなら null。8of9。mimic_wolf.js の choose が見る。模倣できない役職は choose 側で無視される） */
   debug.mimicRole = function (game, id) {
     if (!game.debugOn || !game.dbg) return null;
-    return (game.dbg.mimic || {})[id] || null;
+    const r = (game.dbg.mimic || {})[id];
+    return r && roleOnIn(game, r) ? r : null;
   };
-  /** 墓守がめくる墓地の指定（墓地の番号。指定なしなら null。hakamori.js の decidePeek が見る） */
-  debug.hakamoriPeek = function (game) {
+  /** 墓守がめくる墓地の指定（墓地の番号、または保持者ID→墓地の番号の対応表。指定なしなら null。hakamori.js の decidePeeks が保持者ごとに見る） */
+  debug.hakamoriPeek = function (game, id) {
     if (!game || !game.debugOn || !game.dbg) return null;
     const v = game.dbg.hakamoriPeek;
-    return Number.isInteger(v) && v >= 0 ? v : null;
+    if (Number.isInteger(v) && v >= 0) return v;
+    if (v && typeof v === "object") { const x = v[id]; return Number.isInteger(x) && x >= 0 ? x : null; }
+    return null;
   };
   /** ラッキーブロックの抽選の指定（持ち主キー → "win" | "lose" | 変化先の役職ID。指定なしなら null。lucky_block.js の draw が見る） */
   debug.luckyBlock = function (game, key) {
     if (!game || !game.debugOn || !game.dbg) return null;
     const v = (game.dbg.lucky || {})[key];
     if (v === "win" || v === "lose") return { kind: v };
-    if (typeof v === "string" && ONW.ROLE_INFO && ONW.ROLE_INFO[v]) return { kind: "change", role: v };
+    if (typeof v === "string" && ONW.ROLE_INFO && ONW.ROLE_INFO[v] && roleOnIn(game, v)) return { kind: "change", role: v };
     return null;
+  };
+  /** ラッキーブロックの公開抽選の指定（保持者ID → "what" | "none" | "who"。指定なしなら null。lucky_block.js の pubDraw が見る） */
+  debug.luckyBlockPub = function (game, id) {
+    if (!game || !game.debugOn || !game.dbg) return null;
+    const v = (game.dbg.luckyPub || {})[id];
+    return v === "what" || v === "none" || v === "who" ? v : null;
   };
   /** クローンの思い込み役職の指定（持ち主のID → 役職ID。指定なしなら null。clone.js の ensure が見る。村人陣営・クローン以外だけ有効。マイクラ版の game.nextCloneThoughtRoles に相当） */
   debug.cloneRole = function (game, id) {
     if (!game.debugOn || !game.dbg) return null;
-    return (game.dbg.clone || {})[id] || null;
+    const r = (game.dbg.clone || {})[id];
+    return r && roleOnIn(game, r) ? r : null;
   };
   /** ペルソナの仮面役職の指定（持ち主のID → 役職ID。指定なしなら null。persona.js の drawMask が見る。仮面の除外リストに入っている役職は persona.js 側で無視される） */
   debug.personaMask = function (game, id) {
     if (!game.debugOn || !game.dbg) return null;
-    return (game.dbg.persona || {})[id] || null;
+    const r = (game.dbg.persona || {})[id];
+    return r && roleOnIn(game, r) ? r : null;
   };
   /** 多重人格の初期人格の指定（持ち主のID → "villager" / "madman"。指定なしなら null。multiple_personality.js の register が見る） */
   debug.mpPersona = function (game, id) {
@@ -323,20 +340,21 @@ window.ONW = window.ONW || {};
     const nmOf = (k) => (players.find((s) => s.key === k) || {}).name || "?";
     const deckRoles = ONW.sortByRoleOrder(Object.keys(ONW.ROLE_INFO)).filter((r) => (g.roleCounts[r] || 0) > 0);
     const slotRow = (s) => {
-      const role = d.roles[s.key];
+      const role = d.roles[s.key] && roleOn(d.roles[s.key]) ? d.roles[s.key] : null;   // アドオンOFFのベータ役職の固定は表示もしない（データは残る）
       const isGrave = s.key.startsWith("center:");
       const myLv = isGrave ? -1 : (d.rand.lover || []).findIndex((pr) => (pr || []).includes(s.key));
       const mateNm = myLv >= 0 ? ((d.rand.lover[myLv] || []).filter((x) => x !== s.key && valid.has(x)).map(nmOf)[0]) : "";   // 相方がまだ選ばれていない（1人だけの組）なら、恋人にはならない
       const dupLab = (!isGrave && (d.rand.drunk || []).includes(s.key) ? "(+酔っ払い)" : "") + (myLv >= 0 ? `(+恋人${myLv + 1}:${mateNm ? esc(mateNm) : "相方未選択"})` : "");
-      const lab = (role ? esc(rn(role)) + (d.tf[s.key] ? `→${esc(rn(d.tf[s.key]))}` : "") : "固定なし") + dupLab;   // 例: 闇の化身→人狼(+恋人1) / 村人(+酔っ払い)(+恋人2)
+      const lab = (role ? esc(rn(role)) + (d.tf[s.key] && roleOn(d.tf[s.key]) ? `→${esc(rn(d.tf[s.key]))}` : "") : "固定なし") + dupLab;   // 例: 闇の化身→人狼(+恋人1) / 村人(+酔っ払い)(+恋人2)
       let h = row(esc(s.name) + (s.cpu ? cpuBadge : ""), `<span class="dbg-val">${lab}</span> ${b("変更", "pick", ["l:" + s.key])}`);
       if (ui.pick === "l:" + s.key) {
         const roleBtn = (r) => b(esc(rn(r)), "lockSet", [s.key, r], role === r ? "dbg-on" : "");   // 固定は配役の枚数を超えて指定できる（固定が最優先）
         // 陣営ごとに見出しを付けて並べる。人狼陣営は 変化役 / 人狼系 / 狂人系 に分ける（役職の選択も「変化後」の選択も同じ並べ方）
         const rb = groupBtns(deckRoles, roleBtn);
         const tfOn = !!(role && ONW.TRANSFORM_GROUPS[role]);
-        const tg = tfOn ? `<div class="dbg-sub">変化後</div>${b(d.tf[s.key] ? `${esc(rn(d.tf[s.key]))}（変更）` : "ランダム（変更）", "tfOpen", [s.key], d.tf[s.key] ? "dbg-on" : "")}` : "";   // 変化後は、さらに上に重ねるメニューで選ぶ
-        const tfSub = tfOn && ui.sub === "t:" + s.key ? ovl(`${esc(s.name)}${s.cpu ? cpuBadge : ""} <small class="dbg-dim">${esc(rn(role))} の変化後</small>`, "subClose", [], `${b("ランダム", "tfSet", [s.key, ""], !d.tf[s.key] ? "dbg-on" : "")}${groupBtns(ONW.TRANSFORM_GROUPS[role], (t) => b(esc(rn(t)), "tfSet", [s.key, t], d.tf[s.key] === t ? "dbg-on" : ""))}`, "dbg-ovl--2") : "";
+        const tfCur = d.tf[s.key] && roleOn(d.tf[s.key]) ? d.tf[s.key] : "";   // アドオンOFFのベータ役職が指定されていたら、変化後は未指定として見せる
+        const tg = tfOn ? `<div class="dbg-sub">変化後</div>${b(tfCur ? `${esc(rn(tfCur))}（変更）` : "ランダム（変更）", "tfOpen", [s.key], tfCur ? "dbg-on" : "")}` : "";   // 変化後は、さらに上に重ねるメニューで選ぶ
+        const tfSub = tfOn && ui.sub === "t:" + s.key ? ovl(`${esc(s.name)}${s.cpu ? cpuBadge : ""} <small class="dbg-dim">${esc(rn(role))} の変化後</small>`, "subClose", [], `${b("ランダム", "tfSet", [s.key, ""], !tfCur ? "dbg-on" : "")}${groupBtns(tfGroup(role), (t) => b(esc(rn(t)), "tfSet", [s.key, t], tfCur === t ? "dbg-on" : ""))}`, "dbg-ovl--2") : "";
         const maxPairs = Math.min(5, Math.floor(players.length / 2));
         const dup = isGrave ? "" : `<div class="dbg-sub">重複役職（役職とは別に重ねて指定）</div>${b("酔っ払い", "randToggle", ["drunk", s.key], (d.rand.drunk || []).includes(s.key) ? "dbg-on" : "")}${Array.from({ length: maxPairs }, (_, i) => b(`恋人${i + 1}`, "randLover", [String(i), s.key], ((d.rand.lover || [])[i] || []).includes(s.key) ? "dbg-on" : "")).join("")}`;
         h += ovl(`${esc(s.name)}${s.cpu ? cpuBadge : ""} <small class="dbg-dim">${isGrave ? "墓地の役職" : "固定役"}</small>`, "pick", ["l:" + s.key], `${rb}${b("固定なし", "lockSet", [s.key, ""], "dbg-clear")}${tg}${dup}`) + tfSub;
@@ -357,9 +375,9 @@ window.ONW = window.ONW || {};
     const d = data(), r = d.roles[key];
     if (!r) return null;
     const grp = ONW.TRANSFORM_GROUPS[r];
-    let out = grp ? (d.tf[key] ? [d.tf[key]] : grp.slice()) : [r];
+    let out = grp ? (d.tf[key] && roleOn(d.tf[key]) ? [d.tf[key]] : grp.filter(roleOn)) : [r];
     if (out.includes("trailblazer") && ONW.trailblazer) { const T = ONW.trailblazer, f = (d.trail || {})[key]; out = [...out, ...(f ? [T.ROLE_OF[f]] : T.FATES.map((x) => T.ROLE_OF[x]))]; }   // 開拓者: 運命を固定したら、その運命の役職（調和=カルメン / 愉悦=いたずらっ子など）の能力先も指定できる。運命がランダムなら5つの役職すべて
-    if (out.includes("mimic_wolf") && (d.mimic || {})[key]) out = [...out, d.mimic[key]];   // 模倣の人狼: 指定した模倣先の能力先（占う相手・墓地・口封じ先など）も同じパネルで指定できる
+    if (out.includes("mimic_wolf") && (d.mimic || {})[key] && roleOn(d.mimic[key])) out = [...out, d.mimic[key]];   // 模倣の人狼: 指定した模倣先の能力先（占う相手・墓地・口封じ先など）も同じパネルで指定できる
     return out;
   }
   /** 模倣の人狼を固定した人か（模倣先が未指定でも、能力先の行は出して案内する） */
@@ -394,10 +412,10 @@ window.ONW = window.ONW || {};
       if (t.hotaruChoice) parts.push(t.hotaruChoice === "sam" ? "サムに変身する" : "変身しない");
       if (gwRaw !== null) parts.push(`ギャンブラー票: ${gwRaw}`);
       rk.forEach((x) => { const st = x.kind === "master" ? d.master : d.rand[x.kind], cur = st && st[s.key] && valid.has(st[s.key]) ? st[s.key] : null; if (cur) parts.push(`${esc(x.label)}: ${esc(nameOfKey(cur))}`); });
-      if (rk.some((x) => x.kind === "hack") && (d.rand.hackFake || {})[s.key]) parts.push(`思い込ませる役職: ${esc(rn(d.rand.hackFake[s.key]))}`);
+      if (rk.some((x) => x.kind === "hack") && (d.rand.hackFake || {})[s.key] && roleOn(d.rand.hackFake[s.key])) parts.push(`思い込ませる役職: ${esc(rn(d.rand.hackFake[s.key]))}`);
       const lab = parts.length ? parts.join(" / ") : "指定なし";
-      const mimT = isMimicFixed(s.key) ? (d.mimic || {})[s.key] : null;
-      const fixed = role ? ` <small class="dbg-dim">(${esc(rn(role))}${d.tf[s.key] ? " → " + esc(rn(d.tf[s.key])) : ""}固定${mimT ? " / 模倣先: " + esc(rn(mimT)) : ""})</small>` : "";
+      const mimT = isMimicFixed(s.key) && (d.mimic || {})[s.key] && roleOn(d.mimic[s.key]) ? d.mimic[s.key] : null;
+      const fixed = role ? ` <small class="dbg-dim">(${esc(rn(role))}${d.tf[s.key] && roleOn(d.tf[s.key]) ? " → " + esc(rn(d.tf[s.key])) : ""}固定${mimT ? " / 模倣先: " + esc(rn(mimT)) : ""})</small>` : "";
       let h = row(esc(s.name) + (s.cpu ? cpuBadge : "") + fixed, `<span class="dbg-val">${lab}</span> ${b("変更", "pick", ["c:" + s.key])}`);
       if (ui.pick === "c:" + s.key) {
         const others = players.filter((o) => o.key !== s.key);
@@ -427,7 +445,7 @@ window.ONW = window.ONW || {};
         });
         if (rk.some((x) => x.kind === "hack")) {   // 銀狼: ハッキングする相手に「何と思い込ませるか」も指定できる（指定なしは墓地からランダム）
           const fk = (d.rand.hackFake || {})[s.key] || "", noFake = (ONW.hack && ONW.hack.NO_FAKE) || [];
-          const fl = ONW.sortByRoleOrder(Object.keys(ONW.ROLE_INFO).filter((r) => !noFake.includes(r)));
+          const fl = ONW.sortByRoleOrder(Object.keys(ONW.ROLE_INFO).filter((r) => !noFake.includes(r) && roleOn(r)));
           body += sec("思い込ませる役職（指定なし＝墓地からランダム）", `<select onchange="ONW.debug.hackFakeSet(${attr(s.key)}, this.value)"><option value="">指定なし（墓地からランダム）</option>${fl.map((r) => `<option value="${r}"${r === fk ? " selected" : ""}>${esc(rn(r))}</option>`).join("")}</select>`);
         }
         // ギャンブラーの票数: その人がギャンブラー固定、または光の使徒固定で変化先がギャンブラーのときだけ出す（gwOk）。固定を外しても指定が残っている人にも出して、パネルから解除できるようにする
@@ -442,7 +460,7 @@ window.ONW = window.ONW || {};
   // ---- 模倣先の固定（固定した役職が模倣の人狼の人だけ。人間もCPUも）。盤面・墓地に無い役職も指定できる ----
   function mimicPart() {
     const d = data(), { players } = slots();
-    const M = ONW.mimic, ok = (r) => ONW.ROLE_INFO[r] && !M.NON_MIMICABLE.has(r) && [ONW.TEAM.VILLAGE, ONW.TEAM.WOLF].includes(ONW.ROLE_INFO[r].team);
+    const M = ONW.mimic, ok = (r) => ONW.ROLE_INFO[r] && !M.NON_MIMICABLE.has(r) && [ONW.TEAM.VILLAGE, ONW.TEAM.WOLF].includes(ONW.ROLE_INFO[r].team) && roleOn(r);
     const list = ONW.sortByRoleOrder(Object.keys(ONW.ROLE_INFO).filter(ok));
     const rows = players.filter((s) => d.roles[s.key] === "mimic_wolf" || (d.roles[s.key] && d.tf[s.key] === "mimic_wolf")).map((s) => {
       const cur = (d.mimic || {})[s.key] || "";

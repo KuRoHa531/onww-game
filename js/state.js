@@ -384,7 +384,7 @@ window.ONW.WW_LOCKED = true;
     const t = (g.roleTrail = g.roleTrail || {});
     (t[toId] = t[toId] || []).push(role);
     (cd.trail[toId] = cd.trail[toId] || []).push(card);   // カードは同じ（役職だけが変わる）
-    if (ONW.mimic && ONW.mimic.isBorrow(role)) ONW.mimic.choose(g, toId);   // 9of9: シャッフラーで模倣の人狼が置かれたら、模倣先を決める（上で消した古い模倣先のあと）   // 開拓者が置かれたら、運命を新しく決める（マイクラ版 ensureTrailblazerFate）
+    if (ONW.mimic && ONW.mimic.isBorrow(role)) ONW.mimic.choose(g, toId, { fates: ONW.trailblazer && ONW.trailblazer.SHUFFLER_FATES });   // 9of9: シャッフラーで模倣の人狼が置かれたら、模倣先を決める（上で消した古い模倣先のあと）   // 開拓者が置かれたら、運命を新しく決める（マイクラ版 ensureTrailblazerFate）。シャッフラー経由の運命は調和・愉悦を除く3種（壊滅・記憶・存護）からのみ決まる（作者決定 2026-12-09。fates は開拓者の運命決定にだけ効き、模倣先の抽選には影響しない）
     if (role === "clone" && ONW.clone) ONW.clone.ensure(g, toId);   // クローンが置かれたら、思い込みを決める（上で消した古い思い込みのあと。山札自体には BLOCKED で入らない）
     if (role === "persona" && ONW.persona) ONW.persona.ensure(g, toId);   // ペルソナが置かれたら、仮面を決める（上で消した古い仮面のあと。マイクラ版 shufflerEligibleRoles の除外に無いので山札に入る）
     if (ONW.multiPersona) ONW.multiPersona.syncOne(g, toId);   // 多重人格: 置かれたら村人固定で登録＋「なったこと」が分かる、別の役職が置かれたら「なった先」を知らせる（マイクラ版シャッフラーの登録点）

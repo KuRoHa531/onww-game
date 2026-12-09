@@ -148,6 +148,7 @@ window.ONW = window.ONW || {};
     if (kind === "hokma") return set({ step: "hokma", kind, chain });   // ホクマー: 対象を選ばず「昼時間を短縮していました。」の1択
     if (kind === "lawyer") return set({ step: "lawyer", kind, chain });   // 弁護士: 対象を選ばず「オポチュニストになりました。」の1択
     if (kind === "command") return set({ step: "command", kind, chain });   // 統率の人狼: 対象を選ばず「統率の人狼として人狼陣営の配置を確認していました。」の1択
+    if (kind === "hakamori") return set({ step: "hakamorigrave", kind, chain });   // 墓守: 公開した墓地を選ぶ → その役職を選ぶ → 荒らされていた墓地（回数つき）を選ぶ
     if (kind === "sam") return set({ step: "sam", kind, chain });   // サム: 対象を選ばず「サムに変身していました。」の1択
     if (kind === "magician") return set({ step: "magicrole", kind, chain });   // 魔法使い: 奪った役職を選ぶ（マイクラ版の魔法使いCO。ロックで失敗の選択肢つき）
     if (kind === "tm" || kind === "gremlin" || kind === "evil_woman" || kind === "cupid" || kind === "chesed" || kind === "thread_spinner" || kind === "exchanger" || kind === "mad_exchanger" || kind === "libra") return set({ step: "tm", kind, chain, sel: [] });   // chesed: 占い先 → コーヒーを渡した相手の2人 / thread_spinner: ペアにした2人 / exchanger・mad_exchanger: 票数を交換した2人 / libra: 投票対象を制限した2人
@@ -236,6 +237,18 @@ co.poetPick = function (id) {
   co.pickRenChanged = function (changed) { const s = G().co; set({ step: "renmoses", kind: "ren", target: s.target, changed, chain: s.chain }); };
   co.pickRenMoses = function (m) { const s = G().co, who = nameOf(s.target), h = hookOfKind("ren"); const base = h && h.coText ? h.coText(who, s.changed) : (s.changed ? `${who}の役職は変わっていました。` : `${who}の役職は変わっていませんでした。`); const extra = m === null ? "" : (h && h.coMosesText ? h.coMosesText(who, m) : (m ? `そして、${who}はモーゼスでした。` : `そして、${who}はモーゼスではありませんでした。`)); done(base + extra, { kind: "ren", target: s.target, changed: !!s.changed, moses: m === true }, null, "disclose", h && h.coShort ? h.coShort(who, s.changed, m === null ? null : m) : `${who} → ${s.changed ? "変化あり" : "変化なし"}`); };
   co.pickCommand = function () { const h = hookOfKind("command"); if (h && h.fixedText) return done(h.fixedText, { kind: "command" }, null, "disclose", h.fixedShort); };   // 統率の人狼の結果開示: 固定文（マイクラ版の統率の人狼CO結果）をそのまま言う
+  // 墓守の結果開示: 公開した墓地を選ぶ → その役職を選ぶ（1つ目の発言）→ 荒らされていた墓地と回数を選ぶ（2つ目の発言）。文は hakamori.js の coResult（CPUの発言と同じ形）
+  co.hakamoriGrave = (i) => set({ step: "hakamorirole", kind: "hakamori", idx: i, chain: (G().co || {}).chain });
+  co.hakamoriRole = function (role) {
+    const s = G().co || {}, h = hookOfKind("hakamori"); if (!h) return;
+    const a = role === "hide" ? h.peekHideClaim(s.idx) : h.peekClaim(s.idx, role);
+    const pth = G().coPath;
+    ONW.net.sendCo(a.text, a.claim, null, "holddisclose", a.short, pth && pth.length >= 2 ? { path: pth.slice(), cid: G().coCid } : null);   // 公開の発言を残しつつ、荒らされ情報の開示へ続ける（鈴の巫女の2段開示と同じ）
+    set({ step: "hakamoridist", kind: "hakamori", idx: s.idx, counts: {}, chain: s.chain });
+  };
+  co.hakamoriDistPick = function (i) { const s = G().co || {}; const counts = { ...(s.counts || {}) }; counts[i] = (counts[i] || 0) + 1; set({ ...s, counts }); };   // 同じ墓地を複数回押すと回数が増える
+  co.hakamoriDistReset = function () { const s = G().co || {}; set({ ...s, counts: {} }); };
+  co.hakamoriDistDone = function () { const s = G().co || {}, h = hookOfKind("hakamori"); if (!h) return; const a = h.disturbedClaim(s.counts || {}); done(a.text, a.claim, null, "disclose", a.short); };
   co.pickSam = function () { const h = hookOfKind("sam"); if (h && h.fixedText) return done(h.fixedText, { kind: "sam" }, null, "disclose", h.fixedShort); };   // サムの結果開示: 固定文（マイクラ版のサムCO結果）をそのまま言う
   co.magicRole = function (role) { const h = hookOfKind("magician"); if (h && h.pickRole) return done(...h.pickRole(role, K)); };   // 魔法使いの結果開示: 奪った役職を選ぶ（マイクラ版「○○を奪いました。」）
   co.magicFail = function () { return done("ロックされていて失敗しました。", null, null, "disclose", "ロックで失敗"); };   // 魔法使いの結果開示: 封印・ロックで盗めなかった場合（マイクラ版の選択肢どおりの文面）
@@ -518,6 +531,19 @@ co.poetPick = function (id) {
     } else if (s.step === "command") {
       title = "結果開示";
       body = `<p class="night-step__hint">結果を選んでください。</p>` + btn("統率の人狼として人狼陣営の配置を確認していました", "ONW.co.pickCommand()") + back;
+    } else if (s.step === "hakamorigrave") {
+      title = "結果開示";
+      body = `<p class="night-step__hint">公開した墓地を選んでください。</p>` + Array.from({ length: G().graveCount || 0 }, (_, i) => btn(`墓地${i + 1}`, `ONW.co.hakamoriGrave(${i})`)).join("") + back;
+    } else if (s.step === "hakamorirole") {
+      title = "結果開示";
+      body = `<p class="night-step__hint">墓地${s.idx + 1} の役職を選んでください。</p>` + roleBtns("hakamoriRole", btn("伏せる", "ONW.co.hakamoriRole('hide')")) + candBtns("hakamoriRole") + back;
+    } else if (s.step === "hakamoridist") {
+      title = "結果開示";
+      const cs = s.counts || {}, selD = Object.keys(cs).map(Number).sort((a, b) => a - b);
+      body = `<p class="night-step__hint">荒らされていた墓地を選んでください。同じ墓地が複数回荒らされていた場合は、その回数分押してください。${selD.length ? `（選択中: ${selD.map((i) => `墓地${i + 1}${cs[i] > 1 ? `×${cs[i]}` : ""}`).join("、")}）` : ""}</p>` +
+        Array.from({ length: G().graveCount || 0 }, (_, i) => btn(`墓地${i + 1}${cs[i] ? `（${cs[i]}回）` : ""}`, `ONW.co.hakamoriDistPick(${i})`)).join("") +
+        (selD.length ? btn("選び直す", "ONW.co.hakamoriDistReset()") : "") +
+        btn(selD.length ? "この内容で確定" : "荒らされた墓地はない", "ONW.co.hakamoriDistDone()") + back;
     } else if (s.step === "agentcmd") {
       title = "結果開示";
       body = `<p class="night-step__hint">受けた指令を選んでください。</p>` + ((hookOfKind("agent") || {}).commands || []).map((c) => btn(c.title, `ONW.co.pickAgentCmd('${c.key}')`)).join("") + back;

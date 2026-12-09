@@ -56,6 +56,8 @@
   // 候補一覧。ここでの判定は本文の推測ではなく、実際のコードが参照している
   // 一覧そのもの（shufflerEligibleRoles / mimicWolfCandidateRoles+NON_MIMICABLE_ROLES
   // / cosplayerEligibleRoles）に基づく。
+  // 2026-12-09 作者判定で同期: シャッフラー転記に墓守・ラッキーブロックを追加し、
+  // 本体で対象外の口封じの狂人・封印の狂人・番犬を除去。模倣・コスプレ転記にも墓守を追加。
   const SHUFFLE_CANDIDATE_KEYS = new Set([
     "WEREWOLF", "BIG_WOLF", "LONE_WOLF", "WHITE_WOLF", "TOFU_WOLF", "NEGI_WOLF", "FORGETFUL_WOLF",
     "MADMAN", "BLACK_CAT", "VILLAGER", "HAYATOCHIRI", "BELL_MIKO", "WHIMSICAL_SEER", "INSOMNIAC",
@@ -63,10 +65,10 @@
     "AMANOJAKU", "BAKER", "DONUT_SHOP", "CRAZY_DONUT_SHOP", "STAR", "SERVANT", "CHICKEN",
     "NEWSPAPER", "NECROMANCER", "WRAITH", "WINNER", "LOSER", "SCHRODINGER_CAT", "MAYOR",
     "EXECUTIONER", "WOLF_KING", "QUEEN", "TOUGH_GUY", "BOUNTY_HUNTER", "FOX", "FANATIC",
-    "FOX_MARKED", "KEYMASTER", "MUZZLE_MADMAN", "DICTATOR", "REBEL_MADMAN", "EXCHANGER",
-    "MAD_EXCHANGER", "MAD_QUEEN", "BLACK_WOLF_MADMAN", "MAD_MAYOR", "SEAL_MADMAN", "RAT_MADMAN",
+    "FOX_MARKED", "KEYMASTER", "DICTATOR", "REBEL_MADMAN", "EXCHANGER",
+    "MAD_EXCHANGER", "MAD_QUEEN", "BLACK_WOLF_MADMAN", "MAD_MAYOR", "RAT_MADMAN",
     "OX_MADMAN", "TIGER_MADMAN", "SNAKE_MADMAN", "HORSE_MADMAN", "SHEEP_MADMAN", "MONKEY_MADMAN",
-    "ROOSTER_MADMAN", "BOAR_MADMAN", "MAPO_WOLF", "PENGUIN", "WATCHDOG", "SHERIFF", "BALANCER",
+    "ROOSTER_MADMAN", "BOAR_MADMAN", "MAPO_WOLF", "PENGUIN", "SHERIFF", "BALANCER",
     "CURSED_ONE", "THIEF", "CAT_PUMPKIN", "OBSERVER_WOLF", "JESTER_BOMBER", "DETECTIVE",
     "SENSE_SEER", "PRINCESS", "FINGER_READER", "GAMBLER", "FAIRY", "AA", "GORANSHIN", "STEVE",
     "DEMON_DUKE", "MARTYR", "ODD_ONE", "EVEN_ONE", "DETECTIVE_GHOST", "LIBRA", "PREDICTOR",
@@ -75,6 +77,7 @@
     "SMOKE_MADMAN", "SILVER_WOLF", "CURSE_WOLF", "ICARUS", "ELECTION_MANAGER", "MOSES", "REN",
     "LONG_NIGHT_MOON", "MITSUKI_NANOKA", "RASETSU", "YOMI", "KNIGHT", "HOKMA", "PSYCHOLOGIST",
     "MEDIUM", "AGENT", "HOTARU", "THREAD_SPINNER", "PERSONA", "HUNTER", "COUNSELOR",
+    "HAKAMORI", "LUCKY_BLOCK",
   ]);
 
   const MIMIC_CANDIDATE_KEYS = new Set([
@@ -93,7 +96,7 @@
     "ERASER_WOLF", "MIRAGE_WOLF", "SILVER_WOLF", "COMMAND_WOLF", "CURSE_WOLF", "ICARUS",
     "ELECTION_MANAGER", "MOSES", "REN", "AGITATOR", "MAD_AGITATOR", "YOMI", "TRAILBLAZER",
     "HOKMA", "BARTENDER", "PSYCHOLOGIST", "MEDIUM", "SAM", "PATCH", "HUNTER", "COUNSELOR",
-    "TRAP_MASTER",
+    "TRAP_MASTER", "HAKAMORI",
   ]);
 
   const COSPLAY_CANDIDATE_KEYS = new Set([
@@ -103,44 +106,106 @@
     "THIEF", "SENSE_SEER", "PRINCESS", "MAJOR", "FINGER_READER", "GAMBLER", "FAIRY", "LIBRA",
     "FAKE_SEER", "POET", "AA", "GORANSHIN", "STEVE", "ICARUS", "ELECTION_MANAGER", "MOSES", "YOMI",
     "CARMEN", "KNIGHT", "TRAILBLAZER", "HOKMA", "PSYCHOLOGIST", "MEDIUM", "HAYATOCHIRI",
-    "NECROMANCER", "COUNSELOR", "REN", "TRAP_MASTER",
+    "NECROMANCER", "COUNSELOR", "REN", "TRAP_MASTER", "HAKAMORI",
   ]);
 
   // ラッキーブロック候補（js/roles/beta/neutral/lucky_block.js の ONW.luckyBlock.candidates() から機械的に転記。
-  // 名前指定の除外12役職＋内部専用役職＋占い結果が異なる役職＋自認が異なる役職＋占われると呪殺される役職を除いた一覧）
+  // 名前指定の除外（当初13役職＋2026-12-09の作者編集で追加された25役職＋兎の狂人（隠れ先が配役時にしか決まらないため作者決定で除外））＋内部専用役職＋占い結果が異なる役職＋自認が異なる役職＋占われると呪殺される役職を除いた一覧。
+  // ただし自認が異なる役職のうち呪われし者・忘却の人狼・狼夢人・ヴァニティ・偽占い師の5役職は作者指定で候補に戻っている）
   const LUCKY_CANDIDATE_KEYS = new Set([
-    "BAKER", "CAT_SIDHE", "CHICKEN", "INSOMNIAC", "MAYOR", "NEWSPAPER",
-    "QUEEN", "RELIC_ROBBER", "ROBBER", "SEER", "STAR", "STRAW_DOLL",
-    "TOUGH_GUY", "TROUBLEMAKER", "VILLAGER", "VISITOR", "KEYMASTER", "DICTATOR",
-    "EXCHANGER", "PENGUIN", "WATCHDOG", "SHERIFF", "THIEF", "SENSE_SEER",
-    "LIBRA", "WHIMSICAL_SEER", "MEDIUM", "APPRENTICE_SEER", "LOOKOUT", "AGITATOR",
-    "BELL_MIKO", "DONUT_SHOP", "HAYATOCHIRI", "SCREW_GUM", "HUNTER", "NECROMANCER",
-    "COUNSELOR", "REN", "TRAP_MASTER", "POET", "SPY", "COSPLAYER",
-    "MAJOR", "FINGER_READER", "GAMBLER", "PRIEST", "FAIRY", "AA",
-    "GORANSHIN", "STEVE", "ICARUS", "ELECTION_MANAGER", "MOSES", "YOMI",
-    "CARMEN", "KNIGHT", "TRAILBLAZER", "HOKMA", "BARTENDER", "PSYCHOLOGIST",
-    "CLONE", "BIG_WOLF", "LONE_WOLF", "OBSERVER_WOLF", "MIND_WOLF", "MIMIC_WOLF",
-    "ERASER_WOLF", "MIRAGE_WOLF", "COMMAND_WOLF", "CURSE_WOLF", "PATCH", "TOFU_WOLF",
+    "BAKER", "CAT_SIDHE", "CHICKEN", "MAYOR", "NEWSPAPER", "QUEEN",
+    "RELIC_ROBBER", "ROBBER", "SEER", "STAR", "STRAW_DOLL", "TOUGH_GUY",
+    "TROUBLEMAKER", "VILLAGER", "VISITOR", "WOLF_DREAMER", "DICTATOR", "EXCHANGER",
+    "PENGUIN", "WATCHDOG", "SHERIFF", "CURSED_ONE", "THIEF", "SENSE_SEER",
+    "LIBRA", "FAKE_SEER", "WHIMSICAL_SEER", "APPRENTICE_SEER", "LOOKOUT", "AGITATOR",
+    "DONUT_SHOP", "NECROMANCER", "COUNSELOR", "REN", "POET", "SPY",
+    "COSPLAYER", "MAJOR", "FINGER_READER", "GAMBLER", "FAIRY", "GORANSHIN",
+    "ICARUS", "ELECTION_MANAGER", "MOSES", "YOMI", "CARMEN", "KNIGHT",
+    "TRAILBLAZER", "HOKMA", "PSYCHOLOGIST", "BIG_WOLF", "FORGETFUL_WOLF", "LONE_WOLF",
+    "OBSERVER_WOLF", "MIND_WOLF", "ERASER_WOLF", "COMMAND_WOLF", "CURSE_WOLF", "TOFU_WOLF",
     "WEREWOLF", "WOLF_KING", "BLACK_CAT", "CAT_PUMPKIN", "CULTIST", "EXPOSED_MADMAN",
-    "MUZZLE_MADMAN", "REBEL_MADMAN", "MAD_QUEEN", "MAD_MAYOR", "MAD_EXCHANGER", "TENACIOUS_MADMAN",
+    "MUZZLE_MADMAN", "MAD_QUEEN", "MAD_MAYOR", "MAD_EXCHANGER", "TENACIOUS_MADMAN", "JESTER_MADMAN",
+    "SMOKE_MADMAN", "RAT_MADMAN", "OX_MADMAN", "TIGER_MADMAN", "SNAKE_MADMAN",
+    "HORSE_MADMAN", "SHEEP_MADMAN", "ROOSTER_MADMAN", "DOG_MADMAN", "BOAR_MADMAN", "MAD_AGITATOR",
+    "CRAZY_DONUT_SHOP", "MAD_SEER", "MADMAN", "AMANOJAKU", "BOUNTY_HUNTER", "DOPPELGANGER",
+    "EXECUTIONER", "FREETER", "GOD", "GREMLIN", "LOSER", "LOVE_TANNER",
+    "OPPORTUNIST", "BALANCER", "DETECTIVE", "DEMON_DUKE", "MARTYR", "PREDICTOR",
+    "REVERSER", "LAWYER", "WATCHER", "AVENGER", "PRANKSTER", "JESTER_BOMBER",
+    "SHUFFLER", "SCHRODINGER_CAT", "VANITY", "BEGGAR", "MAGICAL_GIRL", "MATTHIAS",
+    "CHESED", "NANOKA", "AGENT", "MERCENARY", "THREAD_SPINNER", "MAGICIAN",
+    "WAGERER", "MULTI_PERSONALITY", "ODD_ONE", "EVEN_ONE", "JESTER_GHOST", "TELEPATHIST",
+    "COPYLIST", "DETECTIVE_GHOST", "SERVANT", "TANNER", "WINNER", "HAKAMORI",
+  ]);
+
+  // クローン候補（ゲーム本体 js/roles/village/clone.js の思い込み候補の定義から機械的に転記。
+  // クローンが思い込めるのは「村人陣営の全役職・クローン自身を除く」）
+  const CLONE_CANDIDATE_KEYS = new Set([
+    "LIGHT_APOSTLE", "VILLAGER", "SEER", "ROBBER", "RELIC_ROBBER", "TROUBLEMAKER",
+    "INSOMNIAC", "MASON", "STRAW_DOLL", "CAT_SIDHE", "MERLIN", "WOLF_DREAMER",
+    "WOLF_MARKED", "BAKER", "STAR", "CHICKEN", "NEWSPAPER", "MAYOR",
+    "VISITOR", "QUEEN", "TOUGH_GUY", "FOX_MARKED", "KEYMASTER", "DICTATOR",
+    "EXCHANGER", "PENGUIN", "WATCHDOG", "SHERIFF", "CURSED_ONE", "THIEF",
+    "SENSE_SEER", "PRINCESS", "LIBRA", "FAKE_SEER", "POET", "SPY",
+    "COSPLAYER", "MAJOR", "FINGER_READER", "GAMBLER", "PRIEST", "FAIRY",
+    "AA", "GORANSHIN", "STEVE", "ICARUS", "ELECTION_MANAGER", "MOSES",
+    "YOMI", "CARMEN", "KNIGHT", "TRAILBLAZER", "HOKMA", "BARTENDER",
+    "PSYCHOLOGIST", "WHIMSICAL_SEER", "MEDIUM", "APPRENTICE_SEER", "LOOKOUT", "AGITATOR",
+    "BELL_MIKO", "DONUT_SHOP", "HAYATOCHIRI", "SCREW_GUM", "HUNTER", "NECROMANCER",
+    "COUNSELOR", "REN", "TRAP_MASTER", "HAKAMORI",
+  ]);
+
+  // ペルソナ候補（ゲーム本体 js/roles/neutral/persona.js の仮面候補の定義から機械的に転記。
+  // 「全役職から EXCLUDED（ペルソナ自身・なのか・ドッペルゲンガー・魔法使い・負け組・墓荒らし・
+  // 乞食・ホタル・シャッフラー・姫君・ラッキーブロック）を除く」。
+  // コピリストは本体の役職ID copylist に対応する wiki キー COPYIST で収録）
+  const PERSONA_CANDIDATE_KEYS = new Set([
+    "LIGHT_APOSTLE", "VILLAGER", "SEER", "ROBBER", "TROUBLEMAKER", "INSOMNIAC",
+    "MASON", "STRAW_DOLL", "CAT_SIDHE", "MERLIN", "WOLF_DREAMER", "WOLF_MARKED",
+    "BAKER", "STAR", "CHICKEN", "NEWSPAPER", "MAYOR", "VISITOR",
+    "QUEEN", "TOUGH_GUY", "FOX_MARKED", "KEYMASTER", "DICTATOR", "EXCHANGER",
+    "PENGUIN", "WATCHDOG", "SHERIFF", "CURSED_ONE", "THIEF", "SENSE_SEER",
+    "LIBRA", "FAKE_SEER", "POET", "SPY", "COSPLAYER", "MAJOR",
+    "FINGER_READER", "GAMBLER", "PRIEST", "FAIRY", "AA", "GORANSHIN",
+    "STEVE", "ICARUS", "ELECTION_MANAGER", "MOSES", "YOMI", "CARMEN",
+    "KNIGHT", "TRAILBLAZER", "HOKMA", "BARTENDER", "PSYCHOLOGIST", "CLONE",
+    "WHIMSICAL_SEER", "MEDIUM", "APPRENTICE_SEER", "LOOKOUT", "AGITATOR", "BELL_MIKO",
+    "DONUT_SHOP", "HAYATOCHIRI", "SCREW_GUM", "HUNTER", "NECROMANCER", "COUNSELOR",
+    "REN", "TRAP_MASTER", "DARK_AVATAR", "WEREWOLF", "BIG_WOLF", "LONE_WOLF",
+    "WHITE_WOLF", "TOFU_WOLF", "FORGETFUL_WOLF", "ASSASSIN", "WOLF_KING", "MAPO_WOLF",
+    "CAT_PUMPKIN", "OBSERVER_WOLF", "MIND_WOLF", "MIMIC_WOLF", "ERASER_WOLF", "MIRAGE_WOLF",
+    "SILVER_WOLF", "COMMAND_WOLF", "CURSE_WOLF", "NEGI_WOLF", "PATCH", "MADMAN",
+    "MAD_SEER", "CULTIST", "BLACK_CAT", "EXPOSED_MADMAN", "MUZZLE_MADMAN", "REBEL_MADMAN",
+    "MAD_QUEEN", "BLACK_WOLF_MADMAN", "MAD_MAYOR", "SEAL_MADMAN", "MAD_EXCHANGER", "TENACIOUS_MADMAN",
     "JESTER_MADMAN", "SMOKE_MADMAN", "MAD_PRIEST", "RAT_MADMAN", "OX_MADMAN", "TIGER_MADMAN",
     "RABBIT_MADMAN", "DRAGON_MADMAN", "SNAKE_MADMAN", "HORSE_MADMAN", "SHEEP_MADMAN", "MONKEY_MADMAN",
-    "ROOSTER_MADMAN", "DOG_MADMAN", "BOAR_MADMAN", "MAD_AGITATOR", "CRAZY_DONUT_SHOP", "MAD_SEER",
-    "MADMAN", "AMANOJAKU", "BOUNTY_HUNTER", "DOPPELGANGER", "EXECUTIONER", "FANATIC",
-    "FREETER", "GOD", "GREMLIN", "LOSER", "LOVE_TANNER", "OPPORTUNIST",
-    "PURE_LOVER", "EVIL_WOMAN", "BALANCER", "DETECTIVE", "DEMON_DUKE", "MARTYR",
-    "PREDICTOR", "REVERSER", "LAWYER", "WATCHER", "AVENGER", "PRANKSTER",
-    "JESTER_BOMBER", "CUPID", "HEARTBREAKER", "SHUFFLER", "SCHRODINGER_CAT", "BEGGAR",
-    "MAGICAL_GIRL", "MATTHIAS", "CHESED", "NANOKA", "AGENT", "MERCENARY",
-    "THREAD_SPINNER", "MAGICIAN", "WAGERER", "PERSONA", "MULTI_PERSONALITY", "ODD_ONE",
-    "EVEN_ONE", "JESTER_GHOST", "TELEPATHIST", "COPYLIST", "DETECTIVE_GHOST", "SERVANT",
-    "TANNER", "WINNER", "HAKAMORI",
+    "ROOSTER_MADMAN", "DOG_MADMAN", "BOAR_MADMAN", "MAD_AGITATOR", "CRAZY_DONUT_SHOP", "SILVER_SHADOW",
+    "TANNER", "LOVE_TANNER", "GOD", "OPPORTUNIST", "AMANOJAKU", "FREETER",
+    "SERVANT", "WINNER", "WRAITH", "SCHRODINGER_CAT", "EXECUTIONER", "GREMLIN",
+    "PURE_LOVER", "EVIL_WOMAN", "CUPID", "HEARTBREAKER", "BOUNTY_HUNTER", "FOX",
+    "FANATIC", "BALANCER", "AVENGER", "PRANKSTER", "JESTER_BOMBER", "DETECTIVE",
+    "DEMON_DUKE", "MARTYR", "PREDICTOR", "REVERSER", "LAWYER", "WATCHER",
+    "VANITY", "MAGICAL_GIRL", "MATTHIAS", "DAUGHTER", "YOKAI_TANUKI", "CHESED",
+    "MITSUKI_NANOKA", "LONG_NIGHT_MOON", "RASETSU", "AGENT", "ELFRINDE", "SAM",
+    "MERCENARY", "THREAD_SPINNER", "WAGERER", "MULTI_PERSONALITY", "ODD_ONE", "EVEN_ONE",
+    "JESTER_GHOST", "TELEPATHIST", "COPYIST", "DETECTIVE_GHOST", "HAKAMORI",
   ]);
 
   function isShuffleCandidate(role) { return SHUFFLE_CANDIDATE_KEYS.has(role.key); }
   function isMimicCandidate(role) { return MIMIC_CANDIDATE_KEYS.has(role.key); }
   function isCosplayCandidate(role) { return COSPLAY_CANDIDATE_KEYS.has(role.key); }
   function isLuckyCandidate(role) { return LUCKY_CANDIDATE_KEYS.has(role.key); }
+  function isCloneCandidate(role) { return CLONE_CANDIDATE_KEYS.has(role.key); }
+  function isPersonaCandidate(role) { return PERSONA_CANDIDATE_KEYS.has(role.key); }
+
+  // --- 候補リスト（役職詳細の「○○候補リスト」ボタン → 背景透過の重ねメニュー）---
+  const CAND_LIST_DEFS = {
+    SHUFFLER: { label: "シャッフラー候補リスト", set: SHUFFLE_CANDIDATE_KEYS },
+    COSPLAYER: { label: "コスプレイヤー候補リスト", set: COSPLAY_CANDIDATE_KEYS },
+    CLONE: { label: "クローン候補リスト", set: CLONE_CANDIDATE_KEYS },
+    PERSONA: { label: "ペルソナ候補リスト", set: PERSONA_CANDIDATE_KEYS },
+    LUCKY_BLOCK: { label: "ラッキーブロック候補リスト", set: LUCKY_CANDIDATE_KEYS },
+    MIMIC_WOLF: { label: "模倣候補リスト", set: MIMIC_CANDIDATE_KEYS },
+  };
 
   // --- ベータ役職の判定（絞り込み・βマーク共用）--------------------------
   // 情報源はゲーム本体のアドオン登録表(../js/addons.js の ONW.addons)に一本化する。
@@ -169,9 +234,61 @@
   if (isEmbed) {
     document.body.classList.add("is-embed");
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && window.parent !== window) window.parent.postMessage({ onwWiki: "close" }, "*");
+      if (e.key !== "Escape") return;
+      if (isCandOpen()) { closeCandList(); return; }   // 候補リストが開いている間は、まずそちらだけ閉じる
+      if (window.parent !== window) window.parent.postMessage({ onwWiki: "close" }, "*");
     });
   }
+
+  // --- 候補リストの重ねメニュー（背景透過。×・背景タップ・Escで閉じる） ---
+  let candOverlay = null;
+  function isCandOpen() { return !!candOverlay && !candOverlay.hidden; }
+  function ensureCandOverlay() {
+    if (candOverlay) return candOverlay;
+    candOverlay = document.createElement("div");
+    candOverlay.className = "cand-overlay";
+    candOverlay.hidden = true;
+    candOverlay.innerHTML = `
+      <div class="cand-box" role="dialog" aria-modal="true" aria-label="候補リスト">
+        <div class="cand-head">
+          <span class="cand-title"></span>
+          <button class="cand-close" type="button" aria-label="閉じる">✕</button>
+        </div>
+        <div class="cand-body"></div>
+      </div>`;
+    candOverlay.querySelector(".cand-close").addEventListener("click", closeCandList);
+    candOverlay.addEventListener("click", (e) => { if (e.target === candOverlay) closeCandList(); });
+    document.body.appendChild(candOverlay);
+    return candOverlay;
+  }
+  function openCandList(key) {
+    const def = CAND_LIST_DEFS[key];
+    if (!def) return;
+    const ov = ensureCandOverlay();
+    const list = sortRoles(roles.filter((r) => def.set.has(r.key)));
+    ov.querySelector(".cand-title").textContent = `${def.label}（${list.length}）`;
+    ov.querySelector(".cand-body").innerHTML = ["village", "wolf", "third"].map((t) => {
+      const rs = list.filter((r) => r.team === t);
+      if (!rs.length) return "";
+      return `<section class="cand-group">
+        <h3 class="cand-team cand-team--${t}">${TEAM_LABEL[t]}（${rs.length}）</h3>
+        <div class="cand-chips">${rs.map((r) => `<button class="cand-chip cand-chip--${t}" type="button" data-jump="${r.key}">${escapeHtml(r.name)}</button>`).join("")}</div>
+      </section>`;
+    }).join("") || `<p class="wiki-empty">候補はありません。</p>`;
+    ov.querySelectorAll("[data-jump]").forEach((btn) => {
+      btn.addEventListener("click", () => { closeCandList(); jumpToRole(btn.dataset.jump, key); });
+    });
+    ov.hidden = false;
+    document.body.style.overflow = "hidden";
+  }
+  function closeCandList() {
+    if (!candOverlay) return;
+    candOverlay.hidden = true;
+    document.body.style.overflow = "";
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isCandOpen()) closeCandList();
+  });
 
   const state = {
     query: "",
@@ -397,6 +514,7 @@
           ${open ? `
           <div class="wiki-card__body">
             <p class="wiki-card__desc">${linkifyDesc(role.desc, role.key)}</p>
+            ${renderCandButton(role)}
             ${renderAchievements(role)}
           </div>` : ""}
         </article>
@@ -414,6 +532,10 @@
         }
         render();
       });
+    });
+
+    $list.querySelectorAll("[data-cand]").forEach((btn) => {
+      btn.addEventListener("click", () => openCandList(btn.dataset.cand));
     });
 
     $list.querySelectorAll("[data-ach-toggle]").forEach((btn) => {
@@ -466,6 +588,12 @@
     }
 
     return parts.join("");
+  }
+
+  /** 候補リストを持つ6役職だけ、詳細の中に「○○候補リスト」ボタンを出す */
+  function renderCandButton(role) {
+    const def = CAND_LIST_DEFS[role.key];
+    return def ? `<button class="wiki-cand-btn" type="button" data-cand="${role.key}">${def.label}</button>` : "";
   }
 
   function renderAchievements(role) {

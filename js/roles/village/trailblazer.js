@@ -33,6 +33,8 @@
   const NAME = { destruction: "壊滅", preservation: "存護", harmony: "調和", remembrance: "記憶", elation: "愉悦" };
   /** 運命 → 使う能力の役職（マイクラ版 trailblazerFateAbilityRole） */
   const ROLE_OF = { destruction: "sheriff", preservation: "knight", harmony: "carmen", remembrance: "fairy", elation: "troublemaker" };
+  /** シャッフラーで置かれた開拓者の運命の候補（作者決定 2026-12-09: 調和・愉悦は候補外。壊滅・記憶・存護のみ） */
+  const SHUFFLER_FATES = ["destruction", "remembrance", "preservation"];
   const FATE_OF = {}; FATES.forEach((f) => { FATE_OF[ROLE_OF[f]] = f; });
   const VIEW = "fate:";   // 画面に届ける値（カードの下の枠・2回目の面）: "fate:destruction" のように、役職IDと取り違えない形
 
@@ -54,12 +56,15 @@
   /** 文や能力で使う「運命の役職」: g.mimicRole の値そのまま。ただし模倣の人狼が開拓者を模倣していて運命が固定されているとき（g.mimicTrailFate。霊媒師シナジーのパック）は、その運命の役職に読み替える（マイクラ版 mimicWolfTrailblazerFate） */
   const frOf = (g, key, v) => { const raw = v !== undefined ? v : (g && g.mimicRole && g.mimicRole[key]); return raw === "trailblazer" && g && g.mimicTrailFate && g.mimicTrailFate[key] ? (ROLE_OF[g.mimicTrailFate[key]] || raw) : raw; };
 
-  /** 持ち主 key の運命を決める（すでに決まっていればそのまま）。デバッグの指定（ONW.debug.trailFate）があればそれ。戻り値: 運命の役職ID */
-  function choose(g, key) {
+  /** 持ち主 key の運命を決める（すでに決まっていればそのまま）。デバッグの指定（ONW.debug.trailFate）があればそれ（opts.fates の制限より優先）。opts.fates があるときは、ランダム抽選はその中からのみ行う（シャッフラー経由の制限用）。戻り値: 運命の役職ID */
+  function choose(g, key, opts) {
     g.mimicRole = g.mimicRole || {};
     if (g.mimicRole[key] && FATE_OF[g.mimicRole[key]]) return g.mimicRole[key];
     let fate = ONW.debug && ONW.debug.trailFate ? ONW.debug.trailFate(g, key) : null;
-    if (!FATES.includes(fate)) fate = FATES[Math.floor(Math.random() * FATES.length)];
+    if (!FATES.includes(fate)) {
+      const pool = opts && Array.isArray(opts.fates) ? FATES.filter((f) => opts.fates.includes(f)) : FATES;
+      fate = pool[Math.floor(Math.random() * pool.length)];
+    }
     g.mimicRole[key] = ROLE_OF[fate];
     return g.mimicRole[key];
   }
@@ -78,7 +83,7 @@
   /** 結果発表の「役職情報」の1行 */
   const infoLine = (x) => `開拓者 ${x.by} は ${fateName(x.fate)}の運命を歩んでいました。`;
 
-  ONW.trailblazer = { FATES, NAME, ROLE_OF, FATE_OF, VIEW, fateName, fateOfRole, viewOf, isView, fateOfView, viewName, cardOf, isCard, fateOf, choose, assignAll, text, infoLine };
+  ONW.trailblazer = { FATES, SHUFFLER_FATES, NAME, ROLE_OF, FATE_OF, VIEW, fateName, fateOfRole, viewOf, isView, fateOfView, viewName, cardOf, isCard, fateOf, choose, assignAll, text, infoLine };
 
   // ---- 夜・酔い覚め・手にしたときの文（模倣の人狼と同じく、運命の役職の夜の情報も合流させる） ----
   /** 運命の役職の夜の画面にある情報（共有者の相方など）を本人の夜の画面に合流させる対象外: 人狼系共通の文・思い込み系は合流させない */

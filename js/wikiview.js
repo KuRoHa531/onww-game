@@ -210,7 +210,7 @@ window.ONW = window.ONW || {};
       const i = info(r);
       return `<details class="gd-role" ${openRoles.has(r) ? "open" : ""} ontoggle="ONW.wikiView._tg('${r}',this.open)">
         <summary><span class="gd-name t-${i.team}">${esc(i.name)}</span>${tagHtml}</summary>
-        <div class="gd-desc">${esc(ONW.roleDesc(r, g) || i.desc || "説明はありません。")}</div></details>`;
+        <div class="gd-desc">${esc(ONW.roleDesc(r, g) || i.desc || "説明はありません。")}</div>${ONW.candList ? ONW.candList.buttonHtml(r) : ""}</details>`;
     };
     const teamBlock = (team) => {
       const list0 = [...ORDER[team]];

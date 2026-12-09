@@ -12,6 +12,11 @@
  * 無いものを「新着」とする。新着がある間は、一覧のその件に NEW バッジが付き、
  * バナーに未読件数のバッジが出る。モーダルを開くと、その時点で載っている全件が
  * 既読になり、NEW とバナーのバッジは消える（端末ごとの扱いで、アカウントとは連動しない）。
+ *
+ * 役職リンク: 本文中の〈役職名〉は、wiki役職データ（window.ONW_WIKI_ROLES。
+ * index.html が wiki/js/wiki-data.js を読み込む）に同名の役職があればタップ可能になり、
+ * バナー・一覧のどちらからでも、その役職の wiki 役職情報が背景透過オーバーレイ
+ * （#news-role-overlay。候補リストの重ねメニューと同じ作法）で開く。
  * ------------------------------------------------------------
  */
 window.ONW = window.ONW || {};
@@ -61,7 +66,7 @@ window.ONW = window.ONW || {};
     el.hidden = !show;
     if (!show) return;
     const t = el.querySelector(".news-banner__text");
-    if (t && t.textContent !== latest.text) t.textContent = latest.text;
+    if (t && t.dataset.raw !== latest.text) { t.dataset.raw = latest.text; t.innerHTML = N.richText(latest.text); }
     const b = el.querySelector(".news-badge");
     if (b) { const n = N.unreadCount(); b.textContent = String(n); b.style.display = n > 0 ? "" : "none"; }
   };
@@ -80,7 +85,7 @@ window.ONW = window.ONW || {};
     const items = N.ITEMS.map((it) => `
       <article class="news-item">
         <div class="news-meta"><time class="news-date">${dateLabel(it.date)}</time>${N.isNew(it) ? `<span class="news-new">NEW</span>` : ""}</div>
-        <p class="news-text">${esc(it.text)}</p>
+        <p class="news-text">${N.richText(it.text)}</p>
       </article>`).join("");
     const wrap = document.createElement("div");
     wrap.id = "news-overlay";
@@ -90,7 +95,11 @@ window.ONW = window.ONW || {};
         <div class="news-head"><span class="news-title">お知らせ</span><button type="button" class="btn" onclick="ONW.news.close()">閉じる</button></div>
         <div class="news-list">${items || `<p class="news-text">お知らせはまだありません。</p>`}</div>
       </div>`;
-    wrap.addEventListener("click", (e) => { if (e.target === wrap) N.close(); });
+    wrap.addEventListener("click", (e) => {
+      const link = roleLinkOf(e);
+      if (link) { N.openRole(link.dataset.role); return; }
+      if (e.target === wrap) N.close();
+    });
     document.body.appendChild(wrap);
     N.markAllSeen();   // 開いたら全件既読（このモーダル内の NEW 表示は開いた時点のまま残す）
   };
@@ -99,4 +108,74 @@ window.ONW = window.ONW || {};
     if (w && w.parentNode) w.parentNode.removeChild(w);
   };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") N.close(); });
+
+  /* ---- 役職リンク（本文の〈役職名〉→ wiki役職情報オーバーレイ） ---- */
+  const TEAM_LABEL = { village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" };
+
+  /** wiki役職データから表示名で引く（無ければ null） */
+  N.roleEntry = (name) => (window.ONW_WIKI_ROLES || []).find((r) => r.name === name) || null;
+  /** その wiki 役職がベータ役職か（βマークの判定は addons の登録を単一の情報源にする） */
+  const isBetaEntry = (entry) => !!(ONW.addons && entry && entry.id && ONW.addons.betaRoles().includes(entry.id));
+
+  /** 本文をHTMLにする: 〈役職名〉のうち wiki にある役職はタップ可能なリンク（.news-role-link）にし、
+   *  それ以外はそのまま（記号も含め全部エスケープする） */
+  N.richText = (text) => String(text == null ? "" : text).split(/(〈[^〉]+〉)/).map((part) => {
+    const m = /^〈([^〉]+)〉$/.exec(part);
+    if (m && N.roleEntry(m[1])) return `<span class="news-role-link" data-role="${esc(m[1])}" role="button" tabindex="0">〈${esc(m[1])}〉</span>`;
+    return esc(part);
+  }).join("");
+
+  /** クリックされた要素から、包んでいる役職リンクを引く */
+  const roleLinkOf = (e) => (e.target && e.target.closest ? e.target.closest(".news-role-link") : null);
+
+  /** wiki役職情報オーバーレイを開く（役職名・β・陣営・説明・実績。候補リストの重ねメニューと同じ作法） */
+  N.openRole = (name) => {
+    const entry = N.roleEntry(name);
+    if (!entry) return;
+    N.closeRole();
+    const ach = entry.achievements || [];
+    const achHtml = ach.length ? `
+      <div class="nr-ach">
+        <p class="nr-ach-heading">実績</p>
+        <ul class="nr-ach-list">${ach.map((a) => `<li class="nr-ach-item"><span class="nr-ach-name">${esc(a.name)}</span><span class="nr-ach-desc">${esc(a.desc)}</span></li>`).join("")}</ul>
+      </div>` : "";
+    const wrap = document.createElement("div");
+    wrap.id = "news-role-overlay";
+    wrap.innerHTML = `
+      <div class="nr-box" role="dialog" aria-modal="true" aria-label="${esc(entry.name)}の役職情報">
+        <div class="nr-head">
+          <span class="nr-title">${esc(entry.name)}</span>
+          ${isBetaEntry(entry) ? `<span class="nr-beta" title="ベータ役職">β</span>` : ""}
+          <span class="nr-team t-${esc(entry.team)}">${esc(TEAM_LABEL[entry.team] || entry.team)}</span>
+          <button type="button" class="btn nr-close" onclick="ONW.news.closeRole()">閉じる</button>
+        </div>
+        <div class="nr-body">
+          <p class="nr-desc">${esc(entry.desc)}</p>
+          ${achHtml}
+        </div>
+      </div>`;
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) N.closeRole(); });
+    document.body.appendChild(wrap);
+  };
+  N.closeRole = () => {
+    const w = document.getElementById("news-role-overlay");
+    if (w) w.remove();
+  };
+  // 役職情報が開いているときの Esc は、後ろのお知らせ一覧ではなく役職情報だけを閉じる（候補リストと同じくキャプチャ段階で拾う）
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && document.getElementById("news-role-overlay")) { N.closeRole(); e.stopImmediatePropagation(); }
+  }, true);
+  // 役職リンクをキーボード（Enter / Space）でも開けるようにする
+  document.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target && e.target.classList && e.target.classList.contains("news-role-link")) {
+      e.preventDefault();
+      N.openRole(e.target.dataset.role);
+    }
+  });
+  // バナーはボタン全体が「一覧を開く」ので、役職リンクのタップだけキャプチャ段階で先に拾って競合させない
+  const bannerEl = document.getElementById("news-banner");
+  if (bannerEl) bannerEl.addEventListener("click", (e) => {
+    const link = roleLinkOf(e);
+    if (link) { e.stopPropagation(); e.preventDefault(); N.openRole(link.dataset.role); }
+  }, true);
 })(ONW);
