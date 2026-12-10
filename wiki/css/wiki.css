@@ -506,3 +506,6 @@ details.syn-team[open] > summary.syn-h--sec::before { transform: rotate(90deg); 
 .rules-prio--chips .chip { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 13px; font-weight: 700; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); line-height: 1.4; }
 .rules-prio--chips .chip small { font-size: 11px; font-weight: 500; color: var(--ink-dim); margin-left: 2px; }
 .rules-prio--chips .chip--end { background: rgba(232,196,106,.16); border-color: rgba(232,196,106,.5); }
+
+/* ---- 散文の改行（画面幅に合わせて自然な位置で折り返す） ---- */
+.wiki-card__desc, .wiki-ach__desc, .rule p, .rules-note, .wiki-filter-note { text-wrap: pretty; line-break: strict; }

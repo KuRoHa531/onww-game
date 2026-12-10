@@ -1,5 +1,5 @@
 /**
- * update.js — サイトの更新お知らせ
+ * update.js — サイトの更新お知らせ＋開いたときの版数チェック
  * ------------------------------------------------------------
  * ページを開いている間に GitHub Pages 側が更新されたら、右上に
  * 「🔄 更新があります」ボタンを出す。ただし試合中は出さない
@@ -8,6 +8,12 @@
  * 直前に部屋の控えを作り、戻ってきたら自動で同じ部屋へ戻る
  * （ホスト: 端末保存のスナップショットから部屋ごと復元する。
  *   ゲスト: 既存の再入室の仕組みで同じ席に戻る）。
+ *
+ * それとは別に、開いたとき・アプリに戻ってきたときには
+ * version.json を取り直して自分の版と照合し、サーバーの方が
+ * 新しければ自動で1回だけ再読み込みする（アプリ版で古い
+ * index.html がキャッシュから開かれて旧版のままになる事故対策。
+ * 再読み込みはボタンと同じ「控えを作ってから戻る」経路を使う）。
  * ------------------------------------------------------------
  */
 (function () {
@@ -17,6 +23,8 @@
   const HOST_KEY = "onw.updHostSnap.v1";   // localStorage: ホスト復元用スナップショットの控え
   const GUEST_KEY = "onw.updGuest.v1";     // localStorage: ゲスト再入室用の控え（ログイン記録が無い人用）
   const GAME_SNAP_KEY = "onw.hostSnap.v1"; // js/net.js の LOCAL_SNAP と同じキー
+  const AUTO_KEY = "onw.verAuto.v1";       // sessionStorage: このセッションで自動再読み込み済みの行き先の版
+  const AUTO_LS_KEY = "onw.verAutoLs.v1";  // localStorage: セッションをまたいだ短時間の連続自動再読み込み止め
   const POLL_MS = 45000;
 
   const btn = document.getElementById("upd-btn");
@@ -46,11 +54,12 @@
   function syncBtn() { btn.hidden = !(updateFound && !inMatch()); }
   setInterval(syncBtn, 1000);
 
+  const basePath = () => (location.pathname.endsWith("/") ? location.pathname : location.pathname.replace(/[^/]*$/, ""));
+
   /** サーバー側の index.html を取り直して、版が変わっていないか見る */
   async function check() {
     try {
-      const base = location.pathname.endsWith("/") ? location.pathname : location.pathname.replace(/[^/]*$/, "");
-      const res = await fetch(base + "index.html?__upd=" + Date.now(), { cache: "no-store" });
+      const res = await fetch(basePath() + "index.html?__upd=" + Date.now(), { cache: "no-store" });
       if (!res.ok) return;
       const m = (await res.text()).match(VER_RE);
       if (m && m[1] !== myVer && !updateFound) { updateFound = true; syncBtn(); }
@@ -58,10 +67,9 @@
   }
   setInterval(check, POLL_MS);
   setTimeout(check, 8000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
 
-  // ---- 押したとき: 部屋の控えを作ってから再読み込み ----
-  btn.addEventListener("click", () => {
+  // ---- 部屋の控えを作ってから再読み込み（更新ボタンと自動チェックで共用） ----
+  function reloadWithBackup() {
     try {
       sessionStorage.removeItem(FLAG_KEY);
       const net = ONW.net;
@@ -75,7 +83,40 @@
       }
     } catch (e) { /* 控えが作れなくても、再読み込み自体は行う */ }
     location.reload();
-  });
+  }
+  btn.addEventListener("click", reloadWithBackup);
+
+  // ---- 開いたとき・戻ってきたときの版数チェック（version.json と照合） ----
+  // "20261125-242" のような版を [日付, 通し番号] で数値比較する
+  const verParts = (v) => { const m = /^(\d{8})-(\d+)$/.exec(v || ""); return m ? [Number(m[1]), Number(m[2])] : null; };
+  function verNewer(a, b) {
+    const x = verParts(a), y = verParts(b);
+    if (!x || !y) return a !== b;
+    return x[0] !== y[0] ? x[0] > y[0] : x[1] > y[1];
+  }
+  async function checkFresh() {
+    let serverVer = null;
+    try {
+      const res = await fetch(basePath() + "version.json?__v=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      serverVer = data && typeof data.v === "string" ? data.v : null;
+    } catch (e) { return; }  // 取れなければ（オフライン等）何もしない
+    if (!serverVer || !verNewer(serverVer, myVer)) return;  // 同じか、サーバ側が古い（反映途中）なら何もしない
+    // サーバーの方が新しい。ただし同じ行き先への自動再読み込みは繰り返さない
+    // （再読み込みしても直らないケースでループさせない。代わりに更新ボタンを出す）
+    let guard = null, lsGuard = null;
+    try { guard = JSON.parse(sessionStorage.getItem(AUTO_KEY) || "null"); } catch (e) {}
+    try { lsGuard = JSON.parse(localStorage.getItem(AUTO_LS_KEY) || "null"); } catch (e) {}
+    const tried = (guard && guard.to === serverVer) || (lsGuard && lsGuard.to === serverVer && Date.now() - lsGuard.at < 10 * 60 * 1000);
+    if (tried) { if (!updateFound) { updateFound = true; syncBtn(); } return; }
+    try { sessionStorage.setItem(AUTO_KEY, JSON.stringify({ to: serverVer, at: Date.now() })); } catch (e) {}
+    try { localStorage.setItem(AUTO_LS_KEY, JSON.stringify({ to: serverVer, at: Date.now() })); } catch (e) {}
+    reloadWithBackup();
+  }
+  checkFresh();  // 起動時
+  window.addEventListener("pageshow", (e) => { if (e && e.persisted) checkFresh(); });  // メモリ復元（アプリ版で開き直したとき）
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { check(); checkFresh(); } });
 
   // ---- 再読み込み直後: 合図があれば、ゲートを抜けたあと自動で部屋へ戻る ----
   let flag = null;

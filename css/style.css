@@ -3579,3 +3579,11 @@ body.menu-tight .lobby-list .result-role { padding-top: 14px; }
 .ww-co-panel { background: var(--hatch-widget-surface, rgba(127, 127, 127, .08)); }
 .ww-result .rs-win { font-size: 26px; text-align: center; }
 .ww-rs-me { text-align: center; font-size: 16px; font-weight: 700; }
+
+/* ---- 散文の改行（画面幅に合わせて自然な位置で折り返す） ----
+   役職説明・ガイド・お知らせ・実績・情報確認・結果などの文章にだけ効かせる。
+   text-wrap: pretty = 最後の行だけ極端に短くなる折り返しを避ける。line-break: strict = 禁則を厳格にする。
+   未対応のブラウザでは無視され、従来の折り返しになる。 */
+.gd-desc, .gd-note, .gd-summary, .gd-empty, .news-text, .nr-desc, .nr-ach-desc, .achv-row__desc, .achv-detail__desc, .si-log, .rs-line, .info-news__item { text-wrap: pretty; line-break: strict; }
+/* 見出し類は複数行になったとき行のバランスを取る */
+.gd-h, .si-h, .nr-ach-heading { text-wrap: balance; }
