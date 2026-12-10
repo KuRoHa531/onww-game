@@ -99,7 +99,7 @@
    *  ・思い込み役職が コスプレイヤー・模倣の人狼・開拓者 のときも、偽の操作画面・偽の演出が出る（コスプレ=山札から偽の3枚 / 模倣の人狼=偽の模倣先の役職 / 開拓者=偽の運命の役職。hackfix_11）。 */
   const UNSUP_UI = [];   // 以前は コスプレイヤー・模倣の人狼・開拓者 だけ操作画面を出さなかった。いまは3役職とも偽の画面・演出が出るので空（互換のために残す）
   const AUTO_SKIP = ["robber", "troublemaker"];
-  const WOLFVIEW = ["werewolf", "big_wolf", "white_wolf", "tofu_wolf", "assassin", "wolf_king", "mapo_wolf", "cat_pumpkin", "observer_wolf", "mind_wolf", "mimic_wolf", "eraser_wolf", "mirage_wolf", "silver_wolf", "command_wolf", "curse_wolf", "negi_wolf", "patch", "cultist", "merlin", "demon_duke", "yokai_tanuki"];
+  const WOLFVIEW = ["werewolf", "big_wolf", "white_wolf", "tofu_wolf", "assassin", "wolf_king", "mapo_wolf", "cat_pumpkin", "observer_wolf", "mind_wolf", "mimic_wolf", "eraser_wolf", "mirage_wolf", "silver_wolf", "command_wolf", "curse_wolf", "negi_wolf", "patch", "cultist", "merlin", "demon_duke", "yokai_tanuki", "kitsune_wolf"];
   const pool = (g) => [...Object.values(g.initialRoles || {}), ...(g.center0 || g.center || [])].filter((r) => r && !NO_FAKE.includes(r));
   const rnd = (g) => { const p = pool(g); return p.length ? pick(p) : "villager"; };
   const shuf = (a) => a.slice().sort(() => Math.random() - 0.5);
@@ -164,6 +164,13 @@
         m.text = V.wolves.length ? `仲間の人狼: ${V.wolves.map(nm).join("、")}` : "仲間の人狼はいません。";   // 本物と同じく仲間の人狼の文も出す（統率情報は lines 側。本物は text=仲間の人狼・lines=統率情報）
         m.lines = [rows.length ? `統率情報: ${rows.map((r) => `${nm(r.id)}：${c.rn(r.role)}`).join("、")}` : "統率情報: 対象はいません。"];
         if (rows.length) m.cmdReveal = rows;
+      } else if (fake === "kitsune_wolf") {   // 狐狼と思い込んだ人: 偽の仲間の人狼＋偽の妖狐（人数だけ本物の配役どおり＝kitsuneWolf.foxIds の数、顔ぶれはランダム。背徳者と思い込んだ人の作法）
+        m.text = V.wolves.length ? `仲間の人狼: ${V.wolves.map(nm).join("、")}` : "仲間の人狼はいません。";
+        if (V.wolves.length) m.cultWolves = V.wolves.slice();
+        const nFox = ONW.kitsuneWolf && ONW.kitsuneWolf.foxIds ? ONW.kitsuneWolf.foxIds(g, p.id).length : 0;
+        const ids = shuf((g.players || []).filter((q) => q.id !== p.id).map((q) => q.id)).slice(0, nFox);
+        m.lines = [ids.length ? `妖狐は ${ids.map(nm).join("、")} です。` : "妖狐はいません。"];
+        m.foxMates = ids.length ? ids : null;   // 妖狐のカードが🦊でめくれる（本物と同じ演出）
       } else if (WOLFVIEW.includes(fake)) {
         const pre = fake === "cultist" || fake === "demon_duke" || fake === "yokai_tanuki" ? "人狼の気配" : fake === "merlin" ? "人狼" : "仲間の人狼";
         const W = fake === "merlin" || fake === "demon_duke" || fake === "yokai_tanuki" ? V.wolvesAll : V.wolves;   // マーリン・魔界公爵・妖狸には一匹狼も見える（本物と同じ）

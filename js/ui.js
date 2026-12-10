@@ -44,7 +44,7 @@ window.ONW = window.ONW || {};
     if (game.phase !== ONW.PHASE.LOBBY) game.viewResult = false;   // ルームに戻ったあとの「前回の結果を見る」は、ロビーにいる間だけ
     const reviewing = ui.isResultReview(game);
     if (game.phase !== ONW.PHASE.ONLINE_RESULT && !reviewing) { ui.closeResultChat(); ui.closeResultInfo(); }
-    if (game.phase !== ONW.PHASE.LOBBY) { ui.closePlayerMenu(); ui.closeRoleMenu(); } else { ui.refreshPlayerMenu(); ui.refreshRoleMenu(); ui.refreshRoleSet(); ui.refreshRoleGroup(); }   // ロビーの名前メニュー / 役職設定の詳細設定メニュー
+    if (game.phase !== ONW.PHASE.LOBBY) { ui.closePlayerMenu(); ui.closeRoleMenu(); ui.closeAddonMenu(); } else { ui.refreshPlayerMenu(); ui.refreshRoleMenu(); ui.refreshRoleSet(); ui.refreshRoleGroup(); ui.refreshAddonMenu(); }   // ロビーの名前メニュー / 役職設定の詳細設定メニュー / アドオン設定の階層メニュー
     document.body.classList.toggle("is-title", game.phase === ONW.PHASE.TITLE);
     { const dk = game.phase === ONW.PHASE.ONLINE_VOTE && !!game.dukeIds;   // 魔界公爵追放会議: 全員の画面の背景が暗い赤紫になり、開始の帯が出る
       document.body.classList.toggle("duke-meeting", dk);
@@ -307,7 +307,7 @@ window.ONW = window.ONW || {};
     if (!w || !vv) return;
     w.style.top = vv.offsetTop + "px"; w.style.height = vv.height + "px"; w.style.bottom = "auto";
   };
-  ui.toggleSettings = function () { ui.closeRoleMenu(); ONW.game.showSettings = !ONW.game.showSettings; ONW.game.setPage = null; ONW.game.roleSetPage = null; ONW.ui.render(ONW.game); };
+  ui.toggleSettings = function () { ui.closeRoleMenu(); ui.closeAddonMenu(); ONW.game.showSettings = !ONW.game.showSettings; ONW.game.setPage = null; ONW.game.roleSetPage = null; ONW.ui.render(ONW.game); };
   /** ルーム設定: タブ一覧 → そのページだけ表示 → 左上の戻るで一覧へ（page=null で一覧） */
   ui.setPage = function (page) {
     ONW.game.setPage = page || null; ONW.game.roleSetPage = null; ONW.ui.render(ONW.game);
@@ -615,6 +615,73 @@ window.ONW = window.ONW || {};
     ui.refreshRoleGroup();
   };
 
+  // ---- アドオン設定 > ベータ役職: カテゴリ → 陣営 → 役職の順にたどる、画面をずらさず上に重なるメニュー（#addon-overlay） ----
+  // 作法は候補リスト（js/candlist.js）・役職情報オーバーレイと同じ（背景透過の暗幕＋紺パネル＋金枠＋見出しはDotGothic16）。
+  // ここは出し方だけを担い、ON/OFF の実処理・保存・同期は従来どおり ONW.net.toggleAddon / g.addonsOn（js/addons.js）。
+  // 層の考え方: 役職の層を「閉じる」と陣営一覧の層に戻り、陣営一覧の層を「閉じる」とメニュー自体が閉じる（積み重ね）。
+  const AM_TEAMS = [["village", "村人陣営"], ["wolf", "人狼陣営"], ["third", "第三陣営"]];
+  let amCat = null;    // 重ねメニューを開いているアドオンカテゴリ（階層メニューを持つのは beta_roles だけ）
+  let amTeam = null;   // 開いている陣営（null = 陣営一覧の層）
+  ui.openAddonMenu = function (catId) {
+    if (!ONW.addons || !ONW.addons.catById(catId)) return;
+    amCat = catId; amTeam = null; ui.refreshAddonMenu();
+    const b = document.querySelector("#addon-overlay .addon-body"); if (b) b.scrollTop = 0;
+  };
+  ui.openAddonTeam = function (team) {
+    if (amCat === null || !AM_TEAMS.some(([t]) => t === team)) return;
+    amTeam = team; ui.refreshAddonMenu();
+    const b = document.querySelector("#addon-overlay .addon-body"); if (b) b.scrollTop = 0;
+  };
+  /** 役職の層から陣営一覧の層へ戻る */
+  ui.addonMenuBack = function () { if (amCat === null) return; amTeam = null; ui.refreshAddonMenu(); };
+  ui.closeAddonMenu = function () { amCat = null; amTeam = null; const w = document.getElementById("addon-overlay"); if (w) w.remove(); };
+  /** ベータ役職カテゴリの項目を陣営ごとに分ける（陣営は役職定義 ROLE_INFO の team で決め、並びは wiki 順） */
+  function addonTeamDefs(catId, team) {
+    const defs = ONW.addons.defsIn(catId).filter((d) => d.role && ONW.ROLE_INFO && (ONW.ROLE_INFO[d.role] || {}).team === team);
+    return ONW.sortByRoleOrder(defs.map((d) => d.role)).map((r) => defs.find((d) => d.role === r));
+  }
+  /** 開いている階層メニューを最新の設定で描き直す（トグルを押すたび・ロビーが描き直されるたびに呼ばれる。アドオン設定のページを離れたら閉じる） */
+  ui.refreshAddonMenu = function () {
+    if (amCat === null) return;
+    const g = ONW.game, isHost = ONW.net.isHost, A = ONW.addons;
+    const cat = A && A.catById(amCat);
+    if (!cat || g.phase !== ONW.PHASE.LOBBY || !g.showSettings || g.setPage !== "secAddon") { ui.closeAddonMenu(); return; }
+    let w = document.getElementById("addon-overlay");
+    if (!w) {
+      w = document.createElement("div");
+      w.id = "addon-overlay";
+      w.onclick = (e) => { if (e.target === w) { if (amTeam) ui.addonMenuBack(); else ui.closeAddonMenu(); } };
+      document.body.appendChild(w);
+    }
+    const old = w.querySelector(".addon-body"), top = old ? old.scrollTop : 0;
+    let head, body;
+    if (amTeam === null) {
+      head = `<span class="addon-title">${esc(cat.name)}</span><button type="button" class="btn addon-close" onclick="ONW.ui.closeAddonMenu()">閉じる</button>`;
+      body = `${cat.desc ? `<p class="night-step__hint">${esc(cat.desc)}</p>` : ""}` + AM_TEAMS.map(([t, tn]) => {
+        const defs = addonTeamDefs(amCat, t), on = defs.filter((d) => A.isOn(g, d.id)).length;
+        return `<button type="button" class="addon-team" onclick="ONW.ui.openAddonTeam('${t}')"><span class="t-${t}">${tn}</span><span class="rg-count">${defs.length}件中 ${on}件ON</span><span class="set-tab__go">›</span></button>`;
+      }).join("");
+    } else {
+      const tn = (AM_TEAMS.find(([t]) => t === amTeam) || [])[1] || amTeam, defs = addonTeamDefs(amCat, amTeam);
+      head = `<button type="button" class="btn" onclick="ONW.ui.addonMenuBack()">‹ 戻る</button><span class="addon-title">${esc(tn)}</span><button type="button" class="btn addon-close" onclick="ONW.ui.addonMenuBack()">閉じる</button>`;
+      body = defs.length ? defs.map((d) => `
+      <div class="field-row"><label><span class="addon-beta" title="ベータ役職">β</span>${esc(A.label(d))}</label>
+        ${isHost ? `<button class="btn" onclick="ONW.net.toggleAddon('${d.id}')">${A.isOn(g, d.id) ? "ON" : "OFF"}</button>` : `<span>${A.isOn(g, d.id) ? "ON" : "OFF"}</span>`}
+      </div>${d.desc ? `<p class="night-step__hint">${esc(d.desc)}</p>` : ""}`).join("") : `<p class="night-step__hint">この陣営のベータ役職はまだありません。</p>`;
+    }
+    w.innerHTML = `<div class="addon-box" role="dialog" aria-modal="true" aria-label="${esc(cat.name)}">
+      <div class="addon-head">${head}</div>
+      <div class="addon-body">${body}</div>
+    </div>`;
+    const nb = w.querySelector(".addon-body"); if (nb) nb.scrollTop = top;
+  };
+  // Esc: 役職の層では陣営一覧へ戻り、陣営一覧の層では閉じる（候補リストと同じく capture で先に処理する）
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !document.getElementById("addon-overlay")) return;
+    if (amTeam) ui.addonMenuBack(); else ui.closeAddonMenu();
+    e.stopImmediatePropagation();
+  }, true);
+
   // ---- ルーム設定パネル（「ルーム設定」を押すと出る）----
   function settingsPanel(game, isHost, total) {
     const c = game.roleCounts, need = game.villageSize + game.graveCount, have = Object.values(c).reduce((a, b) => a + b, 0);
@@ -690,8 +757,15 @@ window.ONW = window.ONW || {};
       ${game.codeMsg ? `<p class="night-step__hint">${esc(game.codeMsg)}</p>` : ""}` : "";
     // 設定は「人数 / 役職 / タイマー / システム / アドオン / ルール / モード」に分け、見出しを押すと開く（役職設定の中の 配役設定 / 詳細設定 / アサイン設定 は、上に重なるメニューで開く）
     // アドオン設定セクションの中身（js/addons.js の登録表から描く。カテゴリ・項目は登録を足すだけで増える）
+    // ベータ役職だけは階層メニュー（カテゴリ → 陣営 → 役職）で開く: ここでは行だけを出し、押すと重ねメニュー（#addon-overlay）が出る。
+    // それ以外のカテゴリは従来どおり、この場に項目を並べる。
     const addonBlock = ONW.addons ? ONW.addons.categories.map((cat) => {
       const defs = ONW.addons.defsIn(cat.id);
+      if (cat.id === "beta_roles" && defs.length) {
+        const on = defs.filter((d) => ONW.addons.isOn(game, d.id)).length;
+        return `${cat.desc ? `<p class="night-step__hint">${esc(cat.desc)}</p>` : ""}
+      <button class="set-tab" onclick="ONW.ui.openAddonMenu('${cat.id}')"><span>${esc(cat.name)}</span><span class="rg-count">${defs.length}件中 ${on}件ON</span><span class="set-tab__go">›</span></button>`;
+      }
       return `<h3 class="set-sub">${esc(cat.name)}</h3>
       ${cat.desc ? `<p class="night-step__hint">${esc(cat.desc)}</p>` : ""}
       ${defs.length ? defs.map((d) => `
@@ -2905,6 +2979,7 @@ window.ONW = window.ONW || {};
     if (g.breadN > 0) pubLines.push(g.breadN > 1 ? `パンが${g.breadN}個焼けました` : "パンが焼けました");
     }
     if (g.hokmaPubSec > 0) pubLines.push(`ホクマーが議論時間を${g.hokmaPubSec}秒進めました。`);   // ホクマー: 累計の短縮秒数を1件だけ（使うたびに秒数だけ伸びる。作者指示 2026-11-29）
+    (g.luckyPubLines || []).forEach((t) => pubLines.push(esc(t)));   // ラッキーブロックの公開文（公開抽選で公開された分だけが、受け手ごとに届いて記録される。本人の「得た情報」には入れない。作者指示 2026-12-10）
     (g.deathNotes || []).forEach((t) => pubLines.push(esc(t)));   // 昼中の死亡の知らせ（呪殺・後追い・心中・王国滅亡・撃たれた）。チャットには出さない。妖狐か狐憑きか・執行か誤爆かは載せない
     const pub = pubLines.length ? `<hr class="info-sep"><div class="info-h">公開された情報</div>${pubLines.map((t) => `<p class="night-step__hint info-log">${t}</p>`).join("")}` : "";
     // 新聞配達員の新聞: 変化公開のあとに出た紙を、いつでも見返せる（動きがなかったときもそのまま載る）
@@ -3082,6 +3157,7 @@ window.ONW = window.ONW || {};
     if (pp.hiyayakko) pub.push("冷奴が完成しました");
     if (pp.bread > 0) pub.push(pp.bread > 1 ? `パンが${pp.bread}個焼けました` : "パンが焼けました");
     if (pp.hokma > 0) pub.push(`ホクマーが議論時間を${pp.hokma}秒進めました。`);
+    (pp.lucky || []).forEach((t) => pub.push(tint(t)));   // ラッキーブロックの公開文（試合中に公開された分。リザルトでは全員ぶんを公開側にまとめる）
     (pp.deaths || []).forEach((t) => pub.push(tint(t)));
     if ((pp.duke || []).length) { pub.push("<strong>魔界公爵追放会議</strong>"); pp.duke.forEach((t) => pub.push(tint(t))); }   // 魔界公爵追放会議の結果（全員に公開）
     const pubHtml = pub.length ? `<div class="rinfo-card"><div class="rinfo-name">公開された情報</div>${pub.map((t) => `<p class="night-step__hint rinfo-log">${t}</p>`).join("")}</div>` : "";
@@ -3200,7 +3276,7 @@ window.ONW = window.ONW || {};
             [...(res.knightInfo || []).map((x) => L(`<span class="rs-info">${x.tb ? "存護" : "騎士"}:</span> ${esc(x.text)}`))],
             [...(res.prankster ? [L(`<span class="rs-info">愉快犯:</span> ${esc(res.prankster.name)} が適用されました。対象は ${esc(res.prankster.target)} です。`), L(`<span class="rs-info">[条件]</span> ${esc(res.prankster.label)}（${res.prankster.success ? "成立" : "不成立"}）`)] : []),
       ...((res.bomber && res.bomber.bombers) || []).map((x) => L(`<span class="rs-info">道化の爆弾魔:</span> ${esc(x.name)} が吊られて自爆しました。${x.names.length ? `${(x.loseNames || x.names).length ? `${(x.loseNames || x.names).map(esc).join("、")} が爆発して敗北しました。` : ""}${(x.keepNames || []).length ? `殉職者 ${x.keepNames.map(esc).join("、")} は爆発しても勝利条件を失いません。` : ""}` : "爆発する人はいませんでした。"}`))],
-            [...(res.lawyers || []).map((p) => L(`<span class="rs-info">弁護士:</span> ${esc(p[0])} は ${esc(p[1])} を弁護していました。`)), ...(res.servants || []).map((p) => L(`<span class="rs-info">従者:</span> ${esc(p[0])} のご主人は ${esc(p[1])} です。`)), ...(res.matthiasPairs || []).map((p) => L(`<span class="rs-info">マティアス:</span> ${esc(p[0])} は ${esc(p[1])} を娘ちゃんにしていました。`)), ...(res.cheseds || []).map((p) => L(`<span class="rs-info">ケセド:</span> ${esc(p.by)} は ${esc(p.target)} を占い（${esc(p.result)}）、結果とコーヒーを ${esc(p.recipient)} に渡していました。`)), ...(res.agents || []).map((p) => L(`<span class="rs-info">代行者:</span> ${esc(p.text)}`)), ...(res.elfrindes || []).map((p) => L(`<span class="rs-info">エルフリンデ:</span> ${esc(p.text)}`)), ...(res.mercenaries || []).map((p) => L(`<span class="rs-info">傭兵:</span> ${esc(p.text)}`)), ...(res.bartenders || []).map((p) => L(`<span class="rs-info">バーテンダー:</span> ${esc(p.text)}`)), ...(res.threadSpinners || []).map((p) => L(`<span class="rs-info">糸紡ぎ:</span> ${esc(p.text)}`)), ...(res.ratMadmen || []).map((p) => L(`<span class="rs-info">鼠の狂人:</span> ${esc(p)}`)), ...(res.sheepMadmen || []).map((p) => L(`<span class="rs-info">羊の狂人:</span> ${esc(p)}`)), ...(res.boarMadmen || []).map((p) => L(`<span class="rs-info">猪の狂人:</span> ${esc(p)}`)), ...(res.lookouts || []).map((p) => L(`<span class="rs-info">見張り番:</span> ${esc(p)}`)), ...(res.hakamoris || []).map((p) => L(`<span class="rs-info">墓守:</span> ${esc(p)}`)), ...(res.luckyBlocks || []).map((p) => L(`<span class="rs-info">ラッキーブロック:</span> ${esc(p)}`)), ...(res.hunters || []).map((p) => L(`<span class="rs-info">ハンター:</span> ${esc(p)}`)), ...(res.jesterGhosts || []).map((p) => L(`<span class="rs-info">道化の怨霊:</span> ${esc(p)}`)), ...(res.telepathists || []).map((p) => L(`<span class="rs-info">テレパシスト:</span> ${esc(p)}`)), ...(res.copylists || []).map((p) => L(`<span class="rs-info">コピリスト:</span> ${esc(p)}`)), ...(res.detectiveGhosts || []).map((p) => L(`<span class="rs-info">探偵の亡霊:</span> ${esc(p)}`)), ...(res.necromancers || []).map((p) => L(`<span class="rs-info">ネクロマンサー:</span> ${esc(p)}`)), ...(res.counselors || []).map((p) => L(`<span class="rs-info">カウンセラー:</span> ${esc(p)}`)), ...(res.psychologists || []).map((p) => L(`<span class="rs-info">心理士:</span> ${esc(p)}`)),
+            [...(res.lawyers || []).map((p) => L(`<span class="rs-info">弁護士:</span> ${esc(p[0])} は ${esc(p[1])} を弁護していました。`)), ...(res.servants || []).map((p) => L(`<span class="rs-info">従者:</span> ${esc(p[0])} のご主人は ${esc(p[1])} です。`)), ...(res.matthiasPairs || []).map((p) => L(`<span class="rs-info">マティアス:</span> ${esc(p[0])} は ${esc(p[1])} を娘ちゃんにしていました。`)), ...(res.cheseds || []).map((p) => L(`<span class="rs-info">ケセド:</span> ${esc(p.by)} は ${esc(p.target)} を占い（${esc(p.result)}）、結果とコーヒーを ${esc(p.recipient)} に渡していました。`)), ...(res.agents || []).map((p) => L(`<span class="rs-info">代行者:</span> ${esc(p.text)}`)), ...(res.elfrindes || []).map((p) => L(`<span class="rs-info">エルフリンデ:</span> ${esc(p.text)}`)), ...(res.mercenaries || []).map((p) => L(`<span class="rs-info">傭兵:</span> ${esc(p.text)}`)), ...(res.bartenders || []).map((p) => L(`<span class="rs-info">バーテンダー:</span> ${esc(p.text)}`)), ...(res.threadSpinners || []).map((p) => L(`<span class="rs-info">糸紡ぎ:</span> ${esc(p.text)}`)), ...(res.ratMadmen || []).map((p) => L(`<span class="rs-info">鼠の狂人:</span> ${esc(p)}`)), ...(res.sheepMadmen || []).map((p) => L(`<span class="rs-info">羊の狂人:</span> ${esc(p)}`)), ...(res.boarMadmen || []).map((p) => L(`<span class="rs-info">猪の狂人:</span> ${esc(p)}`)), ...(res.lookouts || []).map((p) => L(`<span class="rs-info">見張り番:</span> ${esc(p)}`)), ...(res.hakamoris || []).map((p) => L(`<span class="rs-info">墓守:</span> ${esc(p)}`)), ...(res.luckyBlocks || []).map((p) => L(`<span class="rs-info">ラッキーブロック:</span> ${esc(p)}`)), ...(res.kitsuneWolves || []).map((p) => L(`<span class="rs-info">狐狼:</span> ${esc(p)}`)), ...(res.hunters || []).map((p) => L(`<span class="rs-info">ハンター:</span> ${esc(p)}`)), ...(res.jesterGhosts || []).map((p) => L(`<span class="rs-info">道化の怨霊:</span> ${esc(p)}`)), ...(res.telepathists || []).map((p) => L(`<span class="rs-info">テレパシスト:</span> ${esc(p)}`)), ...(res.copylists || []).map((p) => L(`<span class="rs-info">コピリスト:</span> ${esc(p)}`)), ...(res.detectiveGhosts || []).map((p) => L(`<span class="rs-info">探偵の亡霊:</span> ${esc(p)}`)), ...(res.necromancers || []).map((p) => L(`<span class="rs-info">ネクロマンサー:</span> ${esc(p)}`)), ...(res.counselors || []).map((p) => L(`<span class="rs-info">カウンセラー:</span> ${esc(p)}`)), ...(res.psychologists || []).map((p) => L(`<span class="rs-info">心理士:</span> ${esc(p)}`)),
       ...(res.rens || []).map((p) => L(`<span class="rs-info">レン:</span> ${esc(p)}`)), ...(res.traps || []).map((p) => L(`<span class="rs-info">罠師:</span> ${esc(p)}`)), ...(res.patches || []).map((p) => L(`<span class="rs-info">パッチ:</span> ${esc(p)}`)), ...(res.agitators || []).map((p) => L(`<span class="rs-info">煽動者:</span> ${esc(p)}`)), ...(res.multiPersonas || []).map((p) => L(`<span class="rs-info">多重人格:</span> ${esc(p)}`)), ...(res.oddOnes || []).map((p) => L(`<span class="rs-info">奇数人:</span> ${esc(p)}`)), ...(res.evenOnes || []).map((p) => L(`<span class="rs-info">偶数人:</span> ${esc(p)}`)), ...(res.bellMikos || []).map((p) => L(`<span class="rs-info">鈴の巫女:</span> ${esc(p)}`)), ...(res.donuts || []).map((p) => L(`<span class="rs-info">ドーナツ屋:</span> ${esc(p)}`)), ...(res.hayatochiris || []).map((p) => L(`<span class="rs-info">早とちり:</span> ${esc(p)}`)), ...(res.screwGums || []).map((p) => L(`<span class="rs-info">スクリューガム:</span> ${esc(p)}`)), ...(res.rabbitMadmen || []).map((p) => L(`<span class="rs-info">兎の狂人:</span> ${esc(p.text)}`)), ...(res.dragonMadmen || []).map((p) => L(`<span class="rs-info">龍の狂人:</span> ${esc(p.text)}`)), ...(res.wagerers || []).map((p) => L(`<span class="rs-info">勝負師:</span> ${esc(p)}`)), ...(res.monkeyMadmen || []).map((p) => L(`<span class="rs-info">猿の狂人:</span> ${esc(p)}`)), ...(res.magicians || []).filter((x) => x.info).map((x) => L(`<span class="rs-info">魔法使い:</span> ${esc(x.info)}`)), ...(res.clones || []).map((p) => L(`<span class="rs-info">クローン:</span> ${esc(p.by)} は ${p.grave ? "墓地から引いたあと " : ""}${esc(p.role)}と思い込んでいました。`)), ...(res.nanokaLong || []).map((p) => L(`<span class="rs-info">長夜月:</span> ${esc(p.by)} は ${esc(p.target)} に長夜をつけていました。`)), ...(res.nanokaLove || []).map((p) => L(`<span class="rs-info">羅刹:</span> ${esc(p.by)} の愛する人は ${esc(p.target)} でした。`))],
             [...(res.muzzles || []).map((x) => L(`<span class="rs-info">口封じの狂人:</span> ${esc(x.by)} は ${esc(x.target)} を口封じしました。`)), ...(res.hacks || []).map((x) => L(`<span class="rs-info">銀狼:</span> ${esc(x.by)} は ${esc(x.target)} をハッキングしていました。${x.fake ? `（${esc(x.target)} は ${esc(x.fake)} と思い込んでいました${x.cut ? "が、黄泉に断ち切られました" : ""}）` : ""}`))],
             [...(res.mimics || []).map((x) => L(`<span class="rs-info">模倣の人狼:</span> ${esc(x.by)} は ${x.grave ? "墓地から引いたあと " : ""}${esc(x.role)} の能力を模倣していました。`)), ...(res.trails || []).map((x) => L(`<span class="rs-info">開拓者:</span> ${esc(x.by)} は ${esc(x.name)}の運命を歩んでいました。`))],   // 何を模倣したかは夜行動結果ではなく役職情報

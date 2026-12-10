@@ -62,9 +62,9 @@
 
   // ---- CPUの発言(もとは cpu.js。中身は変更なし) ----
   function lieClaim(k, g, p, others, selfRole, co) {
-    const { rn, pick, roleInSetup, fakeSeerTarget, villageLikeResult, canGetByClaim } = k;
+    const { rn, pick, roleInSetup, fakeSeerTarget, villageLikeResult, canGetByClaim, graveGone } = k;
     const t = fakeSeerTarget(g, p);
-    const pool = ["villager", "mason", "insomniac", "troublemaker"].filter((r) => roleInSetup(g, r));   // 村人がいない配役で「村人を奪った」とは言わない
+    const pool = ["villager", "mason", "insomniac", "troublemaker"].filter((r) => roleInSetup(g, r) && !graveGone(g, r));   // 村人がいない配役で「村人を奪った」とは言わない。墓地にいることが公開済みの役職を「奪った」とも言わない
     const role = pool.length ? pick(pool) : villageLikeResult(g, (r) => canGetByClaim(g, "robber", r));   // 怪盗が1枚しかないのに「怪盗を奪った」とは言わない
     return { co, result: { short: `${t.name} → ${rn(role)}`, text: `${t.name} の役職を奪って ${rn(role)} になりました。`, claim: { kind: "robber", target: t.id, role } } };
   }

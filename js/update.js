@@ -124,6 +124,7 @@
   if (!flag || Date.now() - flag.at > 5 * 60 * 1000) return;
 
   const startedAt = Date.now();
+  let readyAt = null;   // 帰還の準備が整った時刻（30秒の予算はここから数える。ゲートで時間をかけても、そのせいで帰還を諦めない）
   const timer = setInterval(() => {
     const net = ONW.net;
     const elapsed = Date.now() - startedAt;
@@ -132,7 +133,8 @@
     if (net.peer || net.rec) { giveUp(); return; }  // 既にどこかの部屋へ入っている
     const gate = document.getElementById("start-gate");
     if (gate && !gate.classList.contains("gate-done")) { if (elapsed > 120000) giveUp(); return; }  // 「ゲームを始める」を押すまでは待つ
-    if (elapsed > 30000) { giveUp(); return; }
+    if (readyAt === null) readyAt = Date.now();
+    if (Date.now() - readyAt > 30000) { giveUp(); return; }
 
     if (flag.host) {
       let rec = null;
@@ -155,7 +157,7 @@
       ONW.main.rejoin();
       return;
     }
-    if (elapsed > 12000) {
+    if (Date.now() - readyAt > 12000) {
       // 記録が出てこない場合は、押す前に控えた情報で同じ席に戻る
       clearInterval(timer);
       try { sessionStorage.removeItem(FLAG_KEY); } catch (e) {}

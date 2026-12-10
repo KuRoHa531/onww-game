@@ -392,6 +392,7 @@ body.is-title .credits-link {
 .nr-team.t-third { border-color: #cfcfd6; }
 .nr-close { margin-left: auto; }
 .nr-body { overflow-y: auto; padding: 12px 18px 14px; }
+.nr-body .cand-btn { margin-top: 12px; }   /* 役職情報オーバーレイ内の候補リストボタン（説明文との間隔） */
 .nr-desc { margin: 0; font-size: 14px; line-height: 1.7; white-space: pre-line; }
 .nr-ach { margin-top: 14px; }
 .nr-ach-heading { margin: 0 0 4px; font-family: var(--font-display); color: var(--gold); font-size: 14px; letter-spacing: .06em; }
@@ -992,7 +993,7 @@ body.is-title .credits-link {
 .cand-btn:hover { border-color: var(--gold); }
 .gd-role .cand-btn { margin: 0 4px 12px 20px; }
 .rbd-card .cand-btn { margin: 0 0 8px 8px; }
-#cand-overlay { position: fixed; inset: 0; z-index: 2400; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .6); overscroll-behavior: contain; }
+#cand-overlay { position: fixed; inset: 0; z-index: 2500; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .6); overscroll-behavior: contain; }   /* 役職情報オーバーレイ(#news-role-overlay: 2400)からも開くため、それより上に重ねる */
 .cand-box { width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; border: 1px solid var(--gold-dim); border-radius: 12px; background: #22253a; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); color: var(--ink); }
 .cand-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 18px 10px; border-bottom: 1px solid var(--gold-dim); }
 .cand-title { font-family: var(--font-display); color: var(--gold); font-size: 17px; letter-spacing: .06em; }
@@ -1003,6 +1004,18 @@ body.is-title .credits-link {
 .cand-chip.t-village { border-color: var(--village); }
 .cand-chip.t-wolf { border-color: var(--wolf); }
 .cand-chip.t-third { border-color: #cfcfd6; }
+
+/* アドオン設定の階層メニュー（カテゴリ → 陣営 → 役職。候補リスト・役職情報オーバーレイと同じ作法） */
+#addon-overlay { position: fixed; inset: 0; z-index: 2400; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .6); overscroll-behavior: contain; }
+.addon-box { width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; border: 1px solid var(--gold-dim); border-radius: 12px; background: #22253a; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); color: var(--ink); }
+.addon-head { display: flex; align-items: center; gap: 8px; padding: 12px 18px 10px; border-bottom: 1px solid var(--gold-dim); }
+.addon-title { font-family: var(--font-display); color: var(--gold); font-size: 17px; letter-spacing: .06em; }
+.addon-close { margin-left: auto; }
+.addon-body { overflow-y: auto; padding: 10px 18px 14px; }
+.addon-team { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; padding: 13px 12px; margin: 0 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-panel); color: var(--ink); font-size: 15px; font-weight: 700; cursor: pointer; }
+.addon-team > span:first-child { flex: 0 0 auto; }
+.addon-team .rg-count { flex: 1 1 auto; min-width: 0; text-align: right; }
+.addon-beta { display: inline-block; padding: 2px 8px; margin-right: 8px; border-radius: 999px; background: var(--gold); color: var(--bg-night); font-size: 11px; font-weight: 700; vertical-align: 2px; }
 @media (min-width: 1000px) { .wikiv__box { width: min(860px, 100%); } .wikiv__pane { padding: 16px 22px 32px; } .gd-row { font-size: 15px; } }
 @media (max-width: 600px) {
   .wikiv { padding: 0; }

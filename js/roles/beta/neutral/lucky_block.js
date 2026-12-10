@@ -51,10 +51,23 @@
  *
  * ・公開抽選（2026-12-09 作者仕様で追加）: 変化抽選とは別に、保持者ごとに待機時間の公開方法を
  *   発効時（applyAll）に抽選して luckyResult.pub に持つ。"what" 40% = 結果だけのバナーが本人を含む
- *   全員に届く / "none" 40% = 誰にも知らせない / "who" 20% = 誰が・何になったかまでのバナーと
- *   その人のカードのめくれが本人以外にだけ届き、本人には通知も情報確認の記録も残らない。
+ *   全員に届く（本人もバナーの有無で公開されたかどうか判断できる） / "none" 40% = 誰にも知らせない /
+ *   "who" 20% = 誰が・何になったかまでのバナーとその人のカードのめくれが本人以外にだけ届き、
+ *   本人には通知も情報確認の記録も残らない。
  *   勝ち組・負け組・blocked（変化できなかった）にも同じ抽選を適用する（blocked の "who" では
  *   カードはラッキーブロックのままめくれる）。バナーの変化先は他者の目線なので実際の役職名で出す。
+ * ・公開文の文面と置き場（2026-12-10 作者指定）: "what" は「ラッキーブロックから□□が出てきたようです。」、
+ *   "who" は「ラッキーブロック〇〇は□□を出したようです。」、リザルトの役職情報は
+ *   「ラッキーブロック〇〇は□□を出していました。」。公開文は本人の「得た情報」には入れず、
+ *   情報確認の「公開された情報」側にだけ載せる（公開時の記録は公開側の1件だけ。本人の個人文は
+ *   resultText のまま別に残る）。
+ * ・結果開示（2026-12-10 作者指示）: 保持者（配られた人＋変化してなった人）の結果開示は、
+ *   シャッフラーの開示と同じく候補プールから変化先を選ぶ作りにする（coResult kind "lucky":
+ *   結果の種類を選ぶ → 変化した場合は試合中のプール pool() から変化先を選ぶ。勝ち組・負け組・
+ *   変化できなかった場合も選べる）。他の役職の開示フォームにはラッキーブロック候補は出さない
+ *   （co.js のシャッフル候補/コスプレ候補ボタンには足さない）。CPUも同じ: 本当の結果は
+ *   g.luckyResult から（変化先はプールから引かれている）、手にしたと騙る嘘の結果（cpuChainLie）も
+ *   抽選と同じ割合で作り、変化先はプールからだけ選ぶ。
  * ・候補プールの自認カテゴリ解除（2026-12-09 作者指定）: 呪われし者・忘却の人狼・狼夢人・ヴァニティ・
  *   偽占い師の5役職だけ SHOWN_ALLOWED で候補に戻す。変化した本人の見え方・情報確認の文は自認どおり
  *   （resultText が shownRole の名前を使う）。狼憑き・狐憑き・姫君は別カテゴリでも除外されるため戻らない。
@@ -96,11 +109,12 @@
     "insomniac", "keymaster", "priest", "aa", "steve", "bartender", "clone", "bell_miko", "hayatochiri", "screw_gum", "hunter", "trap_master",
     "mimic_wolf", "mirage_wolf", "patch", "rebel_madman", "mad_priest", "dragon_madman", "monkey_madman",
     "pure_lover", "evil_woman", "cupid", "heartbreaker", "fanatic", "persona",
-    "rabbit_madman"];   // 兎の狂人（2026-12-09 作者決定: 隠れ先は配役時にしか決まらず、LB経由では隠れ先なしになるため除外）
+    "rabbit_madman",   // 兎の狂人（2026-12-09 作者決定: 隠れ先は配役時にしか決まらず、LB経由では隠れ先なしになるため除外）
+    "kitsune_wolf"];   // 狐狼（作者指定 2026-12-10: ラッキーブロック候補から除外。呪殺カテゴリでも自動的に外れるが二重に確実に）
   /** 直接配役できない内部専用役職と、役職ファイルを持たない共通役職（シャッフラーの山札と同じ扱い） */
   const INTERNAL = ["daughter", "mitsuki_nanoka", "long_night_moon", "rasetsu", "sam", "wraith", "drunk", "lover"];
-  /** 占われると呪殺される役職（妖狐・狐憑きは fox.js の isFoxLike、妖狸は yokai_tanuki.js の curseTargets と同じ範囲） */
-  const CURSED = ["fox", "fox_marked", "yokai_tanuki"];
+  /** 占われると呪殺される役職（妖狐・狐憑き・狐狼は fox.js の isFoxLike、妖狸は yokai_tanuki.js の curseTargets と同じ範囲） */
+  const CURSED = ["fox", "fox_marked", "yokai_tanuki", "kitsune_wolf"];
   /** 自認カテゴリの明示的な解除（作者指定 2026-12-09）: この5役職だけは自認が実際と異なっても候補に戻す。
    *  変化した本人の見え方は自認どおりになる（ヴァニティ→保安官、偽占い師→占い師、呪われし者・忘却の人狼→村人、狼夢人→人狼）。
    *  同じく自認が異なる狼憑き・狐憑き・姫君は、占い結果/呪殺の別カテゴリでも除外されるため、ここには入れない（カテゴリ判定はORのまま） */
@@ -163,7 +177,7 @@
   const holders = (g) => (g.players || []).filter((p) => (g.currentRoles || {})[p.id] === ID).map((p) => p.id);
 
   // ---- 公開抽選（変化抽選とは別に、保持者ごとに待機時間の公開方法を決める。作者仕様 2026-12-09） ----
-  // "what"(40%): 結果だけを公開するバナーが本人を含む全員に届く（情報確認にも残る）。
+  // "what"(40%): 結果だけを公開するバナーが本人を含む全員に届く（情報確認の「公開された情報」にも残る）。
   // "none"(40%): 誰にも何も知らせない。
   // "who"(20%): 誰が・何になったかまでのバナーと、その人のカードのめくれ（他の全員の目線）が本人以外にだけ届く。
   //   本人には通知も情報確認の記録も残らない（本人目線では「非公開か完全公開か分からない」読み合いになる）。
@@ -174,10 +188,23 @@
     const x = Math.random();
     return x < 0.4 ? "what" : x < 0.8 ? "none" : "who";
   }
-  /** 公開バナーの文面（変化先は他者の目線なので実際の役職名で出す。勝ち組・負け組・変化できなかった場合も分岐に合わせる） */
+  /** 公開文の文面（変化先は他者の目線なので実際の役職名で出す。作者指定 2026-12-10）:
+   *  "what" = 「ラッキーブロックから□□が出てきたようです。」 / "who" = 「ラッキーブロック〇〇は□□を出したようです。」
+   *  勝ち組・負け組も□□に入れて同じ言い回しにし、変化できなかった場合は「何も出てこなかった／何も出せなかった」形にする */
   function pubText(res, name) {
-    const what = res.kind === "win" ? "勝ち組になりました" : res.kind === "lose" ? "負け組になりました" : res.kind === "change" ? `${rn(res.role)}に変化しました` : "変化できませんでした";
-    return res.pub === "who" ? `ラッキーブロック${name}は${what}。` : `ラッキーブロックは${what}。`;
+    if (res.pub === "who") {
+      const what = res.kind === "win" ? "勝ち組を出した" : res.kind === "lose" ? "負け組を出した" : res.kind === "change" ? `${rn(res.role)}を出した` : null;
+      return what ? `ラッキーブロック${name}は${what}ようです。` : `ラッキーブロック${name}は何も出せなかったようです。`;
+    }
+    const what = res.kind === "win" ? "勝ち組が出てきた" : res.kind === "lose" ? "負け組が出てきた" : res.kind === "change" ? `${rn(res.role)}が出てきた` : null;
+    return what ? `ラッキーブロックから${what}ようです。` : "ラッキーブロックからは何も出てこなかったようです。";
+  }
+  /** 結果の情報確認「公開された情報」用: 公開抽選で公開された文をすべて返す（"what" / "who" の分。試合中は各人の settle 経由で情報確認の公開側に載り、リザルトでは buildInfoPub がこれを使う） */
+  function pubLines(g) {
+    return Object.keys(g.luckyResult || {}).map((id) => {
+      const r = g.luckyResult[id];
+      return r && r.pub && r.pub !== "none" ? pubText(r, nm(g, id)) : null;
+    }).filter(Boolean);
   }
 
   function applyAll(g, c) {
@@ -233,16 +260,67 @@
     if (res.kind === "change") return `ラッキーブロックの結果、${rn(ONW.shownRole(res.role))}に変化しました。`;
     return `ラッキーブロックは${res.by === "seal" ? "封印" : "ロック"}されていたため変化できず、追加勝利が確定しました。`;
   }
-  /** 結果発表の「役職情報」の行（「していました」形で、情報確認とは別版） */
+  /** 結果発表の「役職情報」の行（「していました」形で、情報確認とは別版。作者指定 2026-12-10: 「ラッキーブロック〇〇は□□を出していました。」形。
+   *  勝ち組・負け組も□□に入れ、変化できなかった場合は「何も出せなかったため、追加勝利が確定していました。」にする） */
   function lines(g, nm2) {
     const res = g.luckyResult || {};
     return Object.keys(res).map((id) => {
-      const r = res[id], head = `ラッキーブロック ${nm2(id)} は`;
-      if (r.kind === "win") return `${head}勝ち組になっていました。`;
-      if (r.kind === "lose") return `${head}負け組になっていました。`;
-      if (r.kind === "change") return `${head}${rn(r.role)}に変化していました。`;
-      return `${head}${r.by === "seal" ? "封印" : "ロック"}されていたため変化できず、追加勝利が確定していました。`;
+      const r = res[id], head = `ラッキーブロック${nm2(id)}は`;
+      if (r.kind === "win") return `${head}勝ち組を出していました。`;
+      if (r.kind === "lose") return `${head}負け組を出していました。`;
+      if (r.kind === "change") return `${head}${rn(r.role)}を出していました。`;
+      return `${head}何も出せなかったため、追加勝利が確定していました。`;
     });
+  }
+
+  // ---- 結果開示（COボタン）とCPUの発言 ----
+  /** 開示の文と claim（フォーム・CPUで共用）。変化・勝ち組・負け組の文面は情報確認の resultText と同じ形。
+   *  blocked は封印/ロックのどちらか（by）が分かれば resultText の文、分からなければ中立の文にする */
+  function outcomeClaim(res) {
+    if (!res) return null;
+    if (res.kind === "win") return { text: resultText(res), short: "勝ち組", claim: { kind: "lucky", result: "win" } };
+    if (res.kind === "lose") return { text: resultText(res), short: "負け組", claim: { kind: "lucky", result: "lose" } };
+    if (res.kind === "change") return { text: resultText(res), short: `${rn(ONW.shownRole(res.role))} に変化`, claim: { kind: "lucky", role: res.role } };
+    return { text: res.by ? resultText(res) : "ラッキーブロックの結果、変化できず、追加勝利が確定しました。", short: "変化できず（追加勝利）", claim: { kind: "lucky", result: "blocked" } };
+  }
+  /** 結果開示フォーム（co.js が kind "lucky" で引く。シャッフラーの開示と同じ作り）:
+   *  結果の種類を選ぶ → 変化した場合は「何に変化したか」を候補プールから選ぶ。
+   *  候補は本体プール pool()（候補一覧 candidates() にベータOFF・部屋の変化先OFFの絞りをかけたもの）と一致させる */
+  const coResult = {
+    kind: "lucky",
+    roleList: () => pool(ONW.game),
+    pickOutcome(which, K) {
+      const oc = outcomeClaim({ kind: which });
+      return [oc.text, oc.claim, null, "disclose", oc.short];
+    },
+    pickRole(role, K) {
+      if (role === "hide") return ["ラッキーブロックの結果、変化しました。役職は伏せます。", null, null, "disclose", "変化（伏せ）"];
+      return [`ラッキーブロックの結果、${K.rn(role)}に変化しました。`, { kind: "lucky", role }, null, "disclose", `${K.rn(role)} に変化`];
+    },
+  };
+  /** CPU保持者の発言: 勝ち組・負け組と同じく、本当のCOをするかはCPUごとに1回だけ抽選（optionalCo）。
+   *  本当の結果は g.luckyResult から出す（変化先はプールから引かれているので、候補外の役職は口にしない）。
+   *  結果が無い（保持者として発効していない）ときは通常の扱いに任せる */
+  function cpuClaim(k, g, p, r, i, c) {
+    k.optionalCo(g, p, r, c, () => {
+      const oc = outcomeClaim((g.luckyResult || {})[p.id]);
+      return oc ? { co: ID, result: { text: oc.text, short: oc.short, claim: oc.claim } } : null;
+    });
+  }
+  /** 墓荒らし・ドッペルでラッキーブロックを手にしたCPUが続けて言う本当の結果（手にした時点で発効済みなので g.luckyResult がある） */
+  function cpuChainResult(k, g, p, i) {
+    const oc = outcomeClaim((g.luckyResult || {})[p.id]);
+    return oc ? { text: oc.text, short: oc.short, claim: oc.claim } : null;
+  }
+  /** ラッキーブロックを手にしたと騙るCPUの嘘の結果: 本物の抽選と同じ割合（勝ち組20%・負け組20%・変化60%）で作り、変化先は候補プールからだけ選ぶ（プール外の役職は口にしない） */
+  function cpuChainLie(k, g, p, i) {
+    const x = Math.random();
+    let res = null;
+    if (x < 0.2) res = { kind: "win" };
+    else if (x < 0.4) res = { kind: "lose" };
+    else { const pl = pool(g); res = pl.length ? { kind: "change", role: pl[Math.floor(Math.random() * pl.length)] } : { kind: "win" }; }
+    const oc = outcomeClaim(res);
+    return oc ? { text: oc.text, short: oc.short, claim: oc.claim } : null;
   }
 
   // ---- 相方が分かる例外（統率の人狼・狂信者・魔界公爵） ----
@@ -309,17 +387,23 @@
     }, delay + 3600);
   }
 
-  const L = (ONW.luckyBlock = { candidates, pool, categoryOf, NAMED_EXCLUDED, INTERNAL, CURSED, SHOWN_ALLOWED, ensure, assignAll, afterGrave, holders, blockedWinners, lines, partnerData, pubText });
+  const L = (ONW.luckyBlock = { candidates, pool, categoryOf, NAMED_EXCLUDED, INTERNAL, CURSED, SHOWN_ALLOWED, ensure, assignAll, afterGrave, holders, blockedWinners, lines, partnerData, pubText, pubLines });
 
   ONW.defineRole(ID, {
     info: { sealTarget: true, deck: 184, name: "ラッキーブロック", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 68,
       desc: "第三陣営。会議開始前に、20%の確率で勝ち組、20%の確率で負け組、60%の確率で陣営を問わないランダムな役職に変化します。\n夜能力を持つ役職に変化した場合、その能力を昼中に使用できます。\n結果の公開もランダムで、40%で結果だけが全員に知らされ、20%で誰の結果かまでが本人以外に知らされ、40%では誰にも知らされません。\nロックまたは封印で変化できなかった場合、無条件で追加勝利します。" },
     groups: { "transform:silver_shadow": 42 },   // 銀色の影の変化先（第三陣営の役職は必ずここに入れる）
+    // 結果開示(COボタン)の流れ(co.js が kind で引く): 結果の種類を選ぶ → 変化した役職を候補プールから選ぶ（シャッフラーの山札と同じ作り）
+    coResult,
+    cpuClaim,       // CPU保持者の発言（本当の結果は optionalCo の抽選つき）
+    cpuChainResult, // 墓荒らし・ドッペルで手にしたCPUが続けて言う本当の結果
+    cpuChainLie,    // 手にしたと騙るCPUの嘘の結果（変化先はプールからだけ）
     /** 発効: 夜の解決順の一番最後（settlePre の最大 order より後）。ここまではラッキーブロック本人として夜の処理を受ける */
     settlePre: { order: 900, run(c) { applyAll(c.g, c); } },
     /** 待機時間の開示: 本人のカードがめくれて結果が分かる（相方の分かる3役職は相方も同時にめくれる）。
-     *  あわせて公開抽選（luckyResult の pub）の届け分を各受け手に配る（墓守の公開と同じ作り）:
-     *  "what" は本人を含む全員にバナー文が届き、"who" は本人以外にだけ届く（本人には記録も残らない）、"none" は誰にも届かない */
+     *  あわせて公開抽選（luckyResult の pub）の届け分を各受け手に配る:
+     *  "what" は本人を含む全員にバナー（luckyPub）が届き、"who" は本人以外にだけ届く（本人には記録も残らない）、"none" は誰にも届かない。
+     *  公開文は個人の logs には入れず、クライアントが情報確認の「公開された情報」側に記録する */
     settleMsg(c, p, mode) {
       const g = c.g, out = { logs: [] };
       if (!p || !p.id) return out;
@@ -353,13 +437,15 @@
         // luckyFlip.mimic: 開拓者の運命の枠（"fate:<運命>"）を本人のクライアントにも届ける（net.js が g.mimicView に入れる。役職確認の開拓者欄もこれを読む）
         if (mode === "settle") out.luckyFlip = { role: res.kind === "blocked" ? ID : ONW.shownRole(res.role), partners: (pd ? pd.flips : []).concat(lawyerClient ? [{ id: lawyerClient, role: g.currentRoles[lawyerClient] }] : []), ...(res.lawyerConv ? { first: "lawyer" } : {}), ...(res.kind === "change" && res.role === "trailblazer" && ONW.mimic && ONW.mimic.view ? { mimic: ONW.mimic.view(g, p.id, "trailblazer") } : {}) };
       }
-      // 公開抽選の届け分: 保持者ごとに配る。"who" の保持者本人だけは通知・記録のどちらも受け取らない
+      // 公開抽選の届け分: 保持者ごとに配る。"who" の保持者本人だけは通知・記録のどちらも受け取らない。
+      // 公開文は個人の「得た情報」（logs）には入れず、luckyPub としてだけ届ける: クライアントはこれを
+      // 情報確認の「公開された情報」側に記録する（net.js の settle 受信処理）。公開時は記録が公開側の1件だけになり、
+      // 本人の個人文（resultText）と内容が重複しない（作者指示 2026-12-10）
       Object.keys(g.luckyResult || {}).forEach((hid) => {
         const r = g.luckyResult[hid];
         if (!r || !r.pub || r.pub === "none") return;
         if (r.pub === "who" && hid === p.id) return;
         const t = pubText(r, nm(g, hid));
-        out.logs.push(t);
         (out.luckyPub = out.luckyPub || []).push({ text: t, ...(r.pub === "who" ? { flip: { id: hid, role: r.kind === "blocked" ? ID : r.role } } : {}) });
       });
       return out;

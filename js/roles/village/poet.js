@@ -81,7 +81,7 @@
     },
     /** 騙り詩人: 配役にある夜能力の役職が、誰かに使われていたと言う（人狼陣営は自分以外の非人狼を選ぶ） */
     cpuLie: { role: "poet", weight: 7, order: 17, claim(k, g, p, others, selfRole, co) {
-      const roles = nightRoles(k, g);
+      const roles = nightRoles(k, g).filter((r) => !k.graveGone(g, r));   // 墓地にいることが公開済みの役職は、夜に能力を使えないので「使われていた」と言わない
       if (!roles.length) return { co: k.bareCo(g, co), result: null };
       const role = k.pick(roles), t = k.fakeSeerTarget(g, p), ids = [t.id];
       if (TWO.includes(role)) { const rest = g.players.filter((q) => q.id !== p.id && q.id !== t.id); if (rest.length) ids.push(k.pick(rest).id); }

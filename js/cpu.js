@@ -216,9 +216,9 @@ window.ONW = window.ONW || {};
     if (!co || String(co).startsWith("team:")) return true;
     if (co === r || co === (g.currentRoles || {})[p.id] || co === (g.initialRoles || {})[p.id]) return true;   // 本当の役職（変化先の候補にしか無い役職でも、本人が持っていれば本当）
     if (co === "drunk") return true;
-    if (co === "villager") return villagerAppears(g);
-    if (co === "star" && starLieOk(g)) return true;
-    return roleCoable(g, co);
+    if (co === "villager") return villagerAppears(g) && !graveGone(g, co);   // 村人のカードが全部、公開済みの墓地にあるときは村人COも破綻する
+    if (co === "star" && starLieOk(g) && !graveGone(g, co)) return true;
+    return roleCoable(g, co) && !graveGone(g, co);   // 墓地にいることが公開済みの役職は名乗らない（本当の役職なら上の先行判定で通る）
   }
   /** 「村人CO」をしてよいか: 配役(selectedRoles)か、変化公開で公開された役職(coDeck の cand でないもの)に、村人・忘却の人狼・狼憑き(本人は村人だと思い込む役職)がいるときだけ。
    *  変化後の本当の役職(initialRoles)は公開されていないと分からないので見ない（見ると、配役にも公開にも村人がいないのに村人COできてしまう） */
@@ -235,7 +235,7 @@ window.ONW = window.ONW || {};
    *  封印されているスター・パン屋は公開に出ないので、「封印されているから出なかった」と言えば嘘が通る。騙りは「〇〇に封印されています。」と、誰に封印されたかの嘘をつく（本当は封印されていない）。 */
   /** 「いるとき」= 配役(selectedRoles)にいる、または変化公開(g.coDeck の cand でないもの。変化公開ONのとき変化後の役職)で公開されているとき。変化公開OFFの変化先の候補(cand)や、公開されていない変化後の役職は数えない（みんなが知っている範囲） */
   const publicRole = (g, r) => ((g && g.selectedRoles) || []).includes(r) || ((g && g.coDeck) || []).some((x) => x.r === r && !x.cand);
-  const sealerRoles = (g) => ["seal_madman", "elfrinde"].filter((r) => publicRole(g, r));
+  const sealerRoles = (g) => ["seal_madman", "elfrinde"].filter((r) => publicRole(g, r) && !graveGone(g, r));   // 墓地にいることが公開済みの封印役職は除く（下の graveGone。公開された墓地にいる役職には封印できない）
   const sealLieOk = (g) => !!g && sealerRoles(g).length > 0;
   /** 煙幕がスター公開を隠しているとき（煙幕が待機時間から焚かれた）は、封印の嘘は要らない（誰がスターかそもそも見えていない） */
   const smokeCoversStar = (g) => !!(g && g.smokeOn && !g.smokeLate);
@@ -252,6 +252,27 @@ window.ONW = window.ONW || {};
   const coText = (co) => (String(co).startsWith("team:") ? ({ village: "村人陣営CO", wolf: "人狼陣営CO", third: "第三陣営CO" }[String(co).slice(5)] || "陣営CO") : `${rn(co)}CO`);
   /** この試合に実在するその役職のカード枚数（配られた役職 + 墓地） */
   const roleCount = (g, role) => setupRoles(g).filter((r) => r === role).length;
+  /** 墓地にいることが全員に公開済みの墓地 { 墓地番号: 役職 }。
+   *  公開の源は墓守の全体公開（g.hakamoriPeeks: 待機時間に保持者ごとにめくられ、その役職が全員に知らされた墓地）。
+   *  ハッキングの偽公開（g.hackPub の偽のめくれ）は、その人の思い込みの画面にだけ出る偽物なので含めない */
+  function publicPeeks(g) {
+    const out = {};
+    Object.values((g && g.hakamoriPeeks) || {}).forEach((pk) => { if (pk && Number.isInteger(pk.idx) && pk.role) out[pk.idx] = pk.role; });
+    return out;
+  }
+  /** その役職が、公開済みの墓地に何枚あるか（同じ墓地を複数人がめくっても1枚として数える） */
+  function publicGraveCount(g, role) {
+    const pk = publicPeeks(g);
+    return Object.keys(pk).filter((idx) => pk[idx] === role).length;
+  }
+  /** その役職のカードが全部、公開済みの墓地にあるか（＝場のプレイヤーは誰もそのカードを持っていない）。
+   *  騙りの可否の判定専用: 変化で作られた役職（ラッキーブロックの変化先など）はカードを消費しないので、
+   *  本物の保持者の正直なCOは coSurvives の「本人の役職と一致すれば可」の先行判定で守られる */
+  function graveGone(g, role) {
+    if (!g || !role) return false;
+    const total = roleCount(g, role);
+    return total > 0 && publicGraveCount(g, role) >= total;
+  }
   /**
    * 怪盗・墓荒らしの騙り結果で「手にした」と言える役職か。
    * 怪盗が怪盗を、墓荒らしが墓荒らしを手にするには、そのカードが2枚以上ないと成り立たないので、1枚以下なら言わない
@@ -265,7 +286,7 @@ window.ONW = window.ONW || {};
   /** 偽の占い結果に使う役職。実在する役職の中から、希望の役職を優先して選ぶ（本家 cpuPickSeerResultRole） */
   function pickResultRole(g, preferred, ok) {
     const seers = setupRoles(g).filter((r) => r === "seer").length;   // 占い師が1枚しかないとき、占い結果で「占い師」と言うと、騙っている本人と合わせて2人になり破綻するので言わない
-    const pool = [...new Set(setupRoles(g))].filter((r) => (!ok || ok(r)) && (r !== "seer" || seers >= 2));   // ok: 言ってよい役職だけに絞る（任意）
+    const pool = [...new Set(setupRoles(g))].filter((r) => (!ok || ok(r)) && (r !== "seer" || seers >= 2) && !graveGone(g, r));   // ok: 言ってよい役職だけに絞る（任意）。墓地にいることが公開済みの役職は、誰の役職としても言わない
     const pref = preferred.filter((r) => pool.includes(r));
     return pick(pref.length ? pref : pool.length ? pool : ["villager"]);
   }
@@ -293,7 +314,7 @@ window.ONW = window.ONW || {};
     }
     if (isWolfSide(selfRole)) {
       if (isWolf(tr)) return villageLikeResult(g, seerShowable);                                // 仲間の人狼は白と言う
-      if ((roleCount(g, "fox") + roleCount(g, "fox_marked")) > 0 && Math.random() < 0.15) return "fox";           // 妖狐が実在するときは、「妖狐でした」と言うことがある（マイクラ版 cpuPickSeerResultRole の候補に妖狐がある）。投票はされにくくなるが、人狼が吊られる流れを乱せる
+      if ((roleCount(g, "fox") + roleCount(g, "fox_marked")) > 0 && !graveGone(g, "fox") && Math.random() < 0.15) return "fox";           // 妖狐が実在するときは、「妖狐でした」と言うことがある（マイクラ版 cpuPickSeerResultRole の候補に妖狐がある）。投票はされにくくなるが、人狼が吊られる流れを乱せる。妖狐が公開済みの墓地にいるときは言わない
       return Math.random() < 0.72 ? seerWolfLikeResult(g) : villageLikeResult(g, seerShowable);      // 72%で人狼だと告発
     }
     return Math.random() < 0.5 ? seerWolfLikeResult(g) : villageLikeResult(g, seerShowable);         // 非人狼の騙り（てるてる系）
@@ -304,8 +325,8 @@ window.ONW = window.ONW || {};
     .sort((a, b) => a.nd.order - b.nd.order || a.idx - b.idx).map((x) => [x.id, x.nd.weight]);
   function pickLieRole(g) {
     const chosen = weighted([...lieTable(), ...(starLieOk(g) || sealLieOk(g) ? [["star", 4]] : []), ...(sealLieOk(g) ? [["baker", 4]] : [])]);   // 煙幕のとき・封印の狂人かエルフリンデがいるときだけ、スター(重み4)・パン屋(重み4。封印のときだけ)も抽選に入る（ほかの騙り役職と同じくらい）   // 重みは各役職ファイルの cpuLie(order 順)。従者は村人陣営以外だけが騙れる（本家も配役にいるときだけ、低めの確率）
-    if (chosen === "villager" ? villagerAppears(g) : roleCoable(g, chosen)) return chosen;   // 村人も、配役か変化公開に村人・忘却の人狼・狼憑きがいるときだけ名乗る
-    const fb = ["seer", "troublemaker", "robber", "mason"].filter((r) => r !== chosen && roleCoable(g, r));
+    if (chosen === "villager" ? (villagerAppears(g) && !graveGone(g, "villager")) : (roleCoable(g, chosen) && !graveGone(g, chosen))) return chosen;   // 村人も、配役か変化公開に村人・忘却の人狼・狼憑きがいるときだけ名乗る。墓地にいることが公開済みの役職は名乗らない
+    const fb = ["seer", "troublemaker", "robber", "mason"].filter((r) => r !== chosen && roleCoable(g, r) && !graveGone(g, r));
     if (fb.length) return pick(fb);
     const pool = villageLieRoles(g);
     return pool.length ? pick(pool) : TEAM_CO;   // 名乗れる役職が1つもなければ村人陣営CO
@@ -315,7 +336,7 @@ window.ONW = window.ONW || {};
   function villageLieRoles(g, ok) {
     return [...new Set([...publicRoles(g), ...(villagerAppears(g) ? ["villager"] : [])])]
       .filter((r) => r !== "villager" || villagerAppears(g))
-      .filter((r) => r !== "finger_reader" && ONW.roles.getInfo(r).team === "village" && !ONW.TRANSFORM_GROUPS[r] && !noLie(r, g) && (!ok || ok(r)));   // 思い込み系(狼憑き・狼夢人)は本人が名乗れないので騙りにも使わない。指読みもCO禁止なので名乗らない
+      .filter((r) => r !== "finger_reader" && ONW.roles.getInfo(r).team === "village" && !ONW.TRANSFORM_GROUPS[r] && !noLie(r, g) && !graveGone(g, r) && (!ok || ok(r)));   // 思い込み系(狼憑き・狼夢人)は本人が名乗れないので騙りにも使わない。指読みもCO禁止なので名乗らない。墓地にいることが公開済みの役職も名乗らない
   }
   /** あり得る村役職 = 上の一覧。空のときは「手にした役職」の嘘などで役職名が要るので、最終手段として村人を返す（COの発言には使わない: CO は bareCo / pickLieRole が村人陣営COにする） */
   function villageRolesInPlay(g, ok) {
@@ -327,8 +348,8 @@ window.ONW = window.ONW || {};
   function bareCo(g, pref) {
     if (pref === TEAM_CO) return TEAM_CO;
     if (villagerAppears(g)) return "villager";
-    if (pref && pref !== "villager" && pref !== "finger_reader" && !noLie(pref, g)) return pref;   // 指読みはCO禁止なので、騙りでも名乗らない
-    const found = ["seer", "troublemaker", "robber", "mason", "insomniac"].find((r) => roleCoable(g, r));
+    if (pref && pref !== "villager" && pref !== "finger_reader" && !noLie(pref, g) && !graveGone(g, pref)) return pref;   // 指読みはCO禁止なので、騙りでも名乗らない。墓地にいることが公開済みの役職も名乗らない
+    const found = ["seer", "troublemaker", "robber", "mason", "insomniac"].find((r) => roleCoable(g, r) && !graveGone(g, r));
     if (found) return found;
     const pool = villageLieRoles(g);
     return pool.length ? pick(pool) : TEAM_CO;   // 名乗れる役職がなければ村人陣営CO
@@ -336,7 +357,7 @@ window.ONW = window.ONW || {};
   /** 「ただの村人のふり」をしたいときのCO。村人がいなければ、いる村役職の騙り（占い師なら偽結果つき）にする */
   function plainLie(g, p, selfRole) {
     if (villagerAppears(g)) return { co: "villager", result: null };
-    const pool = ["seer", "troublemaker", "robber", "mason"].filter((r) => roleCoable(g, r));   // 公開されている範囲だけ（2026-11-17）
+    const pool = ["seer", "troublemaker", "robber", "mason"].filter((r) => roleCoable(g, r) && !graveGone(g, r));   // 公開されている範囲だけ（2026-11-17）。墓地にいることが公開済みの役職は除く
     return pool.length ? lieClaim(g, p, selfRole, pick(pool)) : { co: bareCo(g), result: null };
   }
   /**
@@ -754,6 +775,6 @@ window.ONW = window.ONW || {};
   cpu.decideVote = function (g, p) { return chooseVote(g, p); };
 
   // 役職ファイルのCPUフック(cpuClaim / cpuLie / cpuFakeGot など)が使う、役職をまたぐ道具
-  Object.assign(cpu.kit, { revFlip, rn, weighted, isNonVillage, isWolfSide, WOLF_LIKE, roleInSetup, roleCoable, sealerRoles, bareCo, plainLie, lieClaim, nonVillageLie, fakeSeerTarget, fakeSeerResult, villageLikeResult, wolfLikeResult, fakeVillageRole, canGetByClaim, selfRole, coTruth, coverLie, optionalCo, coText, TEAM_CO });
+  Object.assign(cpu.kit, { revFlip, rn, weighted, isNonVillage, isWolfSide, WOLF_LIKE, roleInSetup, roleCoable, sealerRoles, graveGone, publicPeeks, bareCo, plainLie, lieClaim, nonVillageLie, fakeSeerTarget, fakeSeerResult, villageLikeResult, wolfLikeResult, fakeVillageRole, canGetByClaim, selfRole, coTruth, coverLie, optionalCo, coText, TEAM_CO });
   ONW.cpu = cpu;
 })(window.ONW);

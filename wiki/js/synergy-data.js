@@ -141,6 +141,13 @@ window.ONW_WIKI_SYNERGY = {
    "priority": []
   },
   {
+   "trigger": "kitsune_wolf",
+   "required": [
+    "fox"
+   ],
+   "priority": []
+  },
+  {
    "trigger": "princess",
    "required": [
     "villager",
@@ -1430,6 +1437,7 @@ window.ONW_WIKI_SYNERGY = {
   "fox": "妖狐が出る闇鍋には、占い師も最低1枚出す（妖狐は占われて呪殺されるため）。",
   "fox_marked": "狐憑きが出る闇鍋には、占い師・妖狐・村人も最低1枚ずつ出す。",
   "fanatic": "背徳者が出る闇鍋には、ご主人の妖狐と占い師も最低1枚ずつ出す（妖狐を呪殺できる占い師がいる盤面にする）。",
+  "kitsune_wolf": "狐狼が出る闇鍋には、妖狐も最低1枚出す。",
   "princess": "姫君が出る闇鍋には、村人と女王も最低1枚ずつ出す。",
   "mason": "共有者が出る闇鍋には、共有者を合わせて最低2枚出す（共有者が1人だけにならない）。",
   "cursed_one": "自分を村人だと思い込む役職として、本物の村人も最低1枚出す（自動で付くルール）。",

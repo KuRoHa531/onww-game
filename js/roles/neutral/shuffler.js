@@ -37,6 +37,7 @@
     "watcher",   // 静観者（マイクラ版 shufflerEligibleRoles の除外どおり。静観者のカードは交換・コピー・変化されない）
     "priest", "mad_priest",   // 神官・狂った神官（マイクラ版 shufflerEligibleRoles の除外どおり。wiki の山札候補にも入っていない）
     "mimic_wolf", "mirage_wolf",   // 模倣の人狼・蜃気楼の人狼（マイクラ版 shufflerEligibleRoles の除外どおり。wiki の山札候補 SHUFFLE_CANDIDATE_KEYS にも入っていない）
+    "kitsune_wolf",   // 狐狼（作者指定 2026-12-10: シャッフラー候補から除外）
     "clone",   // クローン（マイクラ版 shufflerEligibleRoles の除外どおり）
     "bartender",   // バーテンダー（開始時にカクテルを渡す役職で、夜の能力はない。マイクラ版 shufflerEligibleRoles の除外どおり。Web版 BLOCKED への転記漏れだったため 2026-12-09 作者決定で追加）
     "carmen",   // カルメン（夜に囁く相手を選ぶ役職。マイクラ版 shufflerEligibleRoles の除外どおり。同上）

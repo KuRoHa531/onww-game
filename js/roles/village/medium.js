@@ -77,7 +77,7 @@
     const pool = dead.length ? dead : others;
     if (!pool.length) return null;
     const t = k.pick(pool);
-    const roles = ONW.roleIds().filter((r) => r !== ID && k.roleInSetup(g, r));
+    const roles = ONW.roleIds().filter((r) => r !== ID && k.roleInSetup(g, r) && !k.graveGone(g, r));   // 墓地にいることが公開済みの役職を、死者の役職としては言わない
     const role = roles.length ? k.pick(roles) : "villager";
     return { co, result: { short: coShort(t.name, role), text: coText(t.name, role), claim: { kind: ID, target: t.id, role } } };
   }

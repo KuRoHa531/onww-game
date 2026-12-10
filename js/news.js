@@ -19,6 +19,9 @@
  * 背景透過オーバーレイ（#news-role-overlay。候補リストの重ねメニューと同じ作法）で開く。
  * バナーでは役職名をタップしても説明は開かず、他の部分と同じく一覧モーダルが開く
  * （お知らせを開くまでは説明を開かない。作者指示 2026-12-10）。
+ * 役職情報オーバーレイには、候補リストのある6役職（シャッフラー等）について
+ * ガイド・役職確認と同じ「○○候補リスト」ボタン（ONW.candList.buttonHtml）も出す。
+ * 候補リストは役職情報の上に重なって開き、閉じると役職情報に戻る。
  * ------------------------------------------------------------
  */
 window.ONW = window.ONW || {};
@@ -29,6 +32,7 @@ window.ONW = window.ONW || {};
   /* お知らせのデータ（新しい順＝配列の順。新しいお知らせは先頭に足す。docs/news.md）
      id: 一度使った id は再利用しない（既読判定のキー）。date: "YYYY-MM-DD"。text: 本文 */
   N.ITEMS = [
+    { id: "20261210-kitsune-wolf", date: "2026-12-10", text: "ベータ役職に人狼陣営〈狐狼〉を追加しました。" },
     { id: "20261209-lucky-block", date: "2026-12-09", text: "ベータ役職に第三陣営〈ラッキーブロック〉を追加しました。" },
     { id: "20261209-hakamori", date: "2026-12-09", text: "ベータ役職に村人陣営〈墓守〉を追加しました。" },
   ];
@@ -155,6 +159,7 @@ window.ONW = window.ONW || {};
         </div>
         <div class="nr-body">
           <p class="nr-desc">${esc(entry.desc)}</p>
+          ${ONW.candList && entry.id ? ONW.candList.buttonHtml(entry.id) : ""}
           ${achHtml}
         </div>
       </div>`;
@@ -165,8 +170,11 @@ window.ONW = window.ONW || {};
     const w = document.getElementById("news-role-overlay");
     if (w) w.remove();
   };
-  // 役職情報が開いているときの Esc は、後ろのお知らせ一覧ではなく役職情報だけを閉じる（候補リストと同じくキャプチャ段階で拾う）
+  // 役職情報が開いているときの Esc は、後ろのお知らせ一覧ではなく役職情報だけを閉じる（候補リストと同じくキャプチャ段階で拾う）。
+  // 役職情報の上に候補リストが開いているときは、Esc は候補リスト側に譲る（このハンドラが先に登録されているため、
+  // ここで閉じてしまうと候補リストでなく役職情報が閉じてしまう）
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && document.getElementById("cand-overlay")) return;
     if (e.key === "Escape" && document.getElementById("news-role-overlay")) { N.closeRole(); e.stopImmediatePropagation(); }
   }, true);
   // 役職リンクをキーボード（Enter / Space）でも開けるようにする（一覧モーダルの中のリンクだけ。

@@ -60,4 +60,5 @@ window.ONW = window.ONW || {};
   //      index.html の「ベータ役職」の並びへの script 追加に加えて、ここへ1行足す） ----
   A.registerBetaRole("hakamori");   // 墓守（ベータ役職1つ目。js/roles/beta/village/hakamori.js）
   A.registerBetaRole("lucky_block");   // ラッキーブロック（ベータ役職2つ目。js/roles/beta/neutral/lucky_block.js）
+  A.registerBetaRole("kitsune_wolf");   // 狐狼（ベータ役職3つ目。js/roles/beta/wolf/wolf/kitsune_wolf.js）
 })(window.ONW);

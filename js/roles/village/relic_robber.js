@@ -112,7 +112,10 @@
     /** 墓荒らしを騙るとき（人外のCPUなど）も、COだけで終わらず「墓地N と役職を交換して ○○ になりました」と結果を言う */
     cpuLieResult(k, g, p, selfRole, co) {
       if (!g.center || !g.center.length) return null;
-      const idx = k.pick ? k.pick([...g.center.keys()]) : Math.floor(Math.random() * g.center.length);
+      const peeks = k.publicPeeks ? k.publicPeeks(g) : {};   // 公開済みの墓地は中身が全員に知られているので、騙りの交換先にしない（言った役職と公開内容が食い違う）
+      const idxs = [...g.center.keys()].filter((i) => !(i in peeks));
+      if (!idxs.length) return null;
+      const idx = k.pick ? k.pick(idxs) : idxs[0];
       return fakeGot(k, g, { relic: { graveIdx: idx } }, k.fakeVillageRole(g, (r) => k.canGetByClaim(g, "relic", r)));
     },
     cpuFakeGot: { kind: "relic", make: fakeGot },
