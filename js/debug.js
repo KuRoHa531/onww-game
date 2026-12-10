@@ -280,7 +280,7 @@ window.ONW = window.ONW || {};
     const g = G();
     if (!inGame() || ![PH().ONLINE_DAY, PH().ONLINE_VOTE].includes(g.phase)) return hint("昼の議論〜投票の間に使えます。指定した票は、妖狐投票・魔界公爵追放会議・通常投票で別々に指定できます（妖狐や魔界公爵がいるとき）。");
     const nm = (id) => (g.players.find((p) => p.id === id) || {}).name || "?";
-    const hasFox = !!(ONW.foxVote && (ONW.foxVote.living(g).length > 0 || (g.foxVote && g.foxVote.active)));
+    const hasFox = !!(ONW.foxVote && (ONW.foxVote.triggers(g).length > 0 || (g.foxVote && g.foxVote.active)));   // 妖狐投票が発生する盤面だけ（狐狼単体では発生しないので対象集合 living ではなく発生条件 triggers で見る）
     const dukeNow = !!(g.dukeMeeting && g.dukeMeeting.active);
     const hasDuke = dukeNow || !!(ONW.demonDuke && g.players.some((p) => g.currentRoles && g.currentRoles[p.id] === ONW.ROLE.DEMON_DUKE));
     const foxNow = !!(g.foxVote && g.foxVote.active);

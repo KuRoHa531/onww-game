@@ -1,6 +1,7 @@
 /**
  * 妖狐投票（マイクラ版 foxVotePhase を参考）: 本投票の前に1回だけ行う特別な投票。
- *   ・本投票を開く時点で、最終盤面に「生きている妖狐」（昼中死亡・呪殺のどちらでもない）が1人でもいれば、先に妖狐投票を行う。いなければ今まで通り本投票だけ。
+ *   ・本投票を開く時点で、最終盤面に「生きている妖狐・狐憑き」（昼中死亡・呪殺のどちらでもない）が1人でもいれば、先に妖狐投票を行う。いなければ今まで通り本投票だけ。
+ *     発生条件（トリガー）と追放の対象は別の集合: 狐狼は対象には入るが、狐狼単体では妖狐投票は発生しない（作者仕様 2026-12-10）。
  *   ・投票のやり方は本投票と同じ（カードを押す）。終わったら得票数を全員に出す。
  *   ・最多得票者（同数最多なら全員）のうち、生きている妖狐だけが追放される（従者の身代わりつき）。妖狐が最多でなければ誰も追放されず、票数が出るだけでカードはめくれない。
  *   ・追放された妖狐は昼中死亡と同じ扱い（投票権と勝利条件を失う）。背徳者の後追い・恋人の心中・キューピッドの後追いも続く（2of3）。
@@ -13,11 +14,14 @@
  */
 (function (ONW) {
   const FOX = () => ONW.ROLE.FOX;
-  /** 生きている妖狐・狐憑き・狐狼の席（最終盤面で妖狐か狐憑きか狐狼・昼中死亡も呪殺もされていない）。狐憑き・狐狼も妖狐と同じく、最多得票（同数最多も）なら追放される。
+  /** 追放の対象になる、生きている妖狐・狐憑き・狐狼の席（最終盤面で妖狐か狐憑きか狐狼・昼中死亡も呪殺もされていない）。狐憑き・狐狼も妖狐と同じく、最多得票（同数最多も）なら追放される。
    *  追放されても勝利条件を失うのは妖狐だけ（狐憑きは村人陣営・狐狼は人狼陣営のまま勝敗に参加する）。黒狐は現行ゲームに無い役職で対象にも入っていないため、黒狐単体では妖狐投票は発生しない */
   const living = (g) => g.players.map((p) => p.id).filter((id) => ONW.fox.isFoxLike(g, id) && !(g.deadIds || []).includes(id) && !(g.foxCursed || []).includes(id) && !(g.foxPending || []).includes(id));   // 呪殺が決まっている（保留中）の妖狐も、生きている妖狐に数えない
-  /** 妖狐投票を行うか（まだ行っていなくて、生きている妖狐がいる） */
-  const needed = (g) => !(g.foxVote && g.foxVote.completed) && living(g).length > 0;
+  /** 発生条件（トリガー）になる、生きている妖狐・狐憑きの席。狐狼は対象には入るが発生条件には入らない（狐狼単体では妖狐投票は発生しない。作者仕様 2026-12-10）。
+   *  狐憑きの発生条件の扱いは従来どおり（生きている狐憑きがいれば発生する） */
+  const triggers = (g) => g.players.map((p) => p.id).filter((id) => (g.currentRoles[id] === ONW.ROLE.FOX || g.currentRoles[id] === ONW.ROLE.FOX_MARKED) && !(g.deadIds || []).includes(id) && !(g.foxCursed || []).includes(id) && !(g.foxPending || []).includes(id));
+  /** 妖狐投票を行うか（まだ行っていなくて、生きている妖狐・狐憑きがいる。狐狼だけでは行わない） */
+  const needed = (g) => !(g.foxVote && g.foxVote.completed) && triggers(g).length > 0;
 
   /** いまの票(g.votes)から妖狐投票の結果を決める（状態は変えない）。
    *  counts: 得票数 / topIds: 最多得票者 / executed: 追放される人（最多得票者のうち生きている妖狐。従者の身代わりつき）/ subs: 身代わりの記録 [{ servant, master }] */
@@ -122,5 +126,5 @@
   }
   /** playCounts にかかる時間(ms。動きを減らさない場合)。ホストが追放までの待ち時間に足す */
   const countsMs = (fx) => (fx.first || []).filter((c) => c.c > 0).length * SHOW_MS + HOLD_MS + (fx.go && ONW.goranshin ? ONW.goranshin.ms(fx.go) : 0) + (fx.sh && ONW.sheepMadman ? ONW.sheepMadman.ms(fx.sh) : 0) + (fx.pg ? ONW.penguin.ms(fx.pg.slides) : 0) + (fx.ex ? ONW.exchanger.ms(fx.ex.exchanges) : 0) + (fx.fa && ONW.fairy ? ONW.fairy.ms(fx.fa) : 0) + END_MS;
-  ONW.foxVote = { living, needed, resolve, view, cpuTarget, labelOf, plan, execute, play, playCounts, countsMs };
+  ONW.foxVote = { living, triggers, needed, resolve, view, cpuTarget, labelOf, plan, execute, play, playCounts, countsMs };
 })(window.ONW);

@@ -767,7 +767,7 @@ window.ONW = window.ONW || {};
     // 情報確認だけに出す死亡の知らせ（チャットには出さない）。呪殺は妖狐と狐憑きで言葉を変えない。撃たれた(kind "shot" = 保安官)は執行と誤爆で言葉を変えない
     const NOTE = { fox: `${p.name} が呪殺されました。`, cupid: `${p.name} が後追いしました。`, fanatic: `${p.name} が後追いしました。`, follow: `${p.name} が後追いしました。`, lovers: `${p.name} が心中しました。`, queen: `${p.name} が王国滅亡で死亡しました。`, mad: `${p.name}は狂い死にました。`, shot: `${p.name} が撃たれました。`, tomo: `${p.name} が道連れになりました。`, thread: `${p.name} はペアの後を追いました。` };
     if (NOTE[kind]) deathNote(NOTE[kind]);
-    else if (kind === "foxvote") pushChat(null, (ONW.foxVote.labelOf(g, id) === "身代わり" ? `${nameOf((((g.foxVote && g.foxVote.subs) || []).find((x) => x.servant === id) || {}).master) || "ご主人"} が妖狐投票で追放されそうになり、従者の ${p.name} が身代わりになって追放されました。` : `${g.currentRoles[id] === ONW.ROLE.FOX_MARKED ? "狐憑き" : "妖狐"} ${p.name} が妖狐投票で追放されました。`), "death");
+    else if (kind === "foxvote") pushChat(null, (ONW.foxVote.labelOf(g, id) === "身代わり" ? `${nameOf((((g.foxVote && g.foxVote.subs) || []).find((x) => x.servant === id) || {}).master) || "ご主人"} が妖狐投票で追放されそうになり、従者の ${p.name} が身代わりになって追放されました。` : `${g.currentRoles[id] === ONW.ROLE.FOX_MARKED ? "狐憑き" : g.currentRoles[id] === ONW.ROLE.KITSUNE_WOLF ? "狐狼" : "妖狐"} ${p.name} が妖狐投票で追放されました。`), "death");
     else if (byMate) deathNote(`${p.name} が心中しました。`);
     else pushChat(null, `${p.name} が死亡しました。`, "death");
     if (!p.isCpu) send(id, { t: "dead", v: true, log: g.ghostLog });
