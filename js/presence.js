@@ -5,6 +5,9 @@
  *   exe が受け取って、Discord のプロフィール表示（プレイ中・ロビー/試合中・人数）に反映する。
  * ・送るのは状態が変わったときだけ（同じ内容の連続送信は抑える。内訳や debug だけの変化でも送る）。周期送信はしない。
  * ・exe が起動していないのが普通なので、失敗はすべて握りつぶす（ゲームには一切影響させない）。
+ *   ただし送信に失敗した内容は「送ったこと」にしない: exe を後から起動したときや、タブに戻ってきたときに
+ *   次の sync で同じ状態を送り直せるようにする（送り損ねたままだと、状態が変わるまで Discord に反映されない）。
+ * ・タブが表に戻った / ウィンドウにフォーカスが戻ったときも sync する（契機はイベントのみ。周期送信はしない）。
  * ・送信先はこの localhost だけで、他の外部送信はしない。
  */
 window.ONW = window.ONW || {};
@@ -29,10 +32,12 @@ window.ONW = window.ONW || {};
     try { s = JSON.stringify(body); } catch (e) { return; }
     if (s === last) return;
     last = s;
+    // 送信できなかったら記録を取り消す（まだ同じ内容が最新のときだけ）。次に sync が呼ばれる契機で送り直す
+    const undo = () => { if (last === s) last = ""; };
     try {
       const p = fetch(URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: s, keepalive: !!keepalive });
-      if (p && p.catch) p.catch(() => {});
-    } catch (e) {}
+      if (p && p.catch) p.catch(undo);
+    } catch (e) { undo(); }
   }
 
   /** 参加者数（観戦者を除く。人間＋CPU）: 画面が今持っている情報から数える */
@@ -89,5 +94,14 @@ window.ONW = window.ONW || {};
   try {
     window.addEventListener("pagehide", () => idle(true));
     window.addEventListener("beforeunload", () => idle(true));
+  } catch (e) {}
+
+  // タブが表に戻った / フォーカスが戻った / bfcache から復帰したときは、今の状態を送り直す契機にする。
+  // 送信済みと同じ内容なら post 側で抑えられるので、実際に送るのは「状態が変わった」ときと
+  // 「前に送り損ねた（exe 未起動だった）」ときだけ。
+  try {
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+    window.addEventListener("pageshow", () => sync());
+    window.addEventListener("focus", () => sync());
   } catch (e) {}
 })(window.ONW);
