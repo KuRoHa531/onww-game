@@ -22,10 +22,15 @@
   };
 
   const SEARCH_SCOPE_DEFS = [
-    { id: "name", label: "役職名" },
+    { id: "name", label: "役職名・読み" },
     { id: "desc", label: "役職説明" },
     { id: "achievement", label: "実績名" },
   ];
+
+  /** カタカナをひらがなに寄せる(読み検索で「いかろす」でも「イカロス」に当てるため) */
+  function toHira(str) {
+    return String(str).replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  }
 
   // ゲーム内順での大分類: 村人 → 人狼 → 狂人 → 第三陣営。
   // (「陣営なし」は廃止。ドッペルゲンガーは第三陣営として扱う)
@@ -312,7 +317,25 @@
   const ROLE_NAMES_BY_LEN = [...ROLE_KEY_BY_NAME.keys()].sort((a, b) => b.length - a.length);
   const ROLE_NAME_RE = new RegExp(ROLE_NAMES_BY_LEN.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
 
-  /** 説明文をHTML化する。他役職の名前はリンク、自分の名前と「精神」の神は素のまま */
+  // 複合語の一部になっている役職名はリンクしない(「妖狐投票」の妖狐、「人狼判定」の人狼など、
+  // 一つの単語の途中を割ってしまうため)。判定は2段構え:
+  // (1) 複合語そのもの(前置きの修飾語と一体のもの・固有のゲーム用語)
+  const COMPOUND_WORDS = ["精神", "壊滅開拓者", "模倣保安官", "昇格狂人", "魔界公爵追放会議"];
+  // (2) 役職名に直結すると一語になる接尾辞(「〜以外」「〜本人」「〜自身」のような
+  //     後置きの言い回しは一語ではないので対象にしない)
+  const COMPOUND_SUFFIXES = ["陣営", "投票", "判定", "結果", "状態", "系", "役", "能力", "側", "目線", "勝利", "執行死"];
+  function isEmbeddedInCompound(src, start, end) {
+    for (const w of COMPOUND_WORDS) {
+      let i = src.indexOf(w);
+      while (i !== -1) {
+        if (start >= i && end <= i + w.length) return true;
+        i = src.indexOf(w, i + 1);
+      }
+    }
+    return COMPOUND_SUFFIXES.some((s) => src.startsWith(s, end));
+  }
+
+  /** 説明文をHTML化する。他役職の名前はリンク、自分の名前と複合語の一部は素のまま */
   function linkifyDesc(text, selfKey) {
     const src = String(text);
     let out = "", last = 0;
@@ -321,6 +344,7 @@
       if (key === selfKey) continue; // 自分の名前はリンクにしない
       if (m[0] === "神" && src[m.index - 1] === "精") continue; // 「精神」の神は役職ではない
       if (src[m.index + m[0].length] === "陣") continue; // 「村人陣営」「人狼陣営」の陣営名は役職ではない（2026-11-28 作者報告）
+      if (isEmbeddedInCompound(src, m.index, m.index + m[0].length)) continue; // 複合語の一部はリンクにしない（2026-12-10 作者報告「妖狐投票」）
       out += escapeHtml(src.slice(last, m.index));
       out += `<a class="wiki-role-link" href="#role-${key}" data-role-link="${key}">${escapeHtml(m[0])}</a>`;
       last = m.index + m[0].length;
@@ -453,7 +477,7 @@
     if (!state.query) return true;
     const q = state.query.toLowerCase();
     const scopes = state.searchScopes;
-    if (scopes.has("name") && role.name.toLowerCase().includes(q)) return true;
+    if (scopes.has("name") && (role.name.toLowerCase().includes(q) || toHira((role.kana || "").toLowerCase()).includes(toHira(q)))) return true;
     if (scopes.has("desc") && role.desc.toLowerCase().includes(q)) return true;
     if (scopes.has("achievement") && (role.achievements || []).some((a) => a.name.toLowerCase().includes(q))) return true;
     return false;
@@ -467,8 +491,10 @@
       const q = state.query.toLowerCase();
       const relevanceOf = (role) => {
         const name = role.name.toLowerCase();
-        if (name === q) return 0;
-        if (name.startsWith(q)) return 1;
+        const kana = toHira((role.kana || "").toLowerCase());
+        const hq = toHira(q);
+        if (name === q || kana === hq) return 0;
+        if (name.startsWith(q) || kana.startsWith(hq)) return 1;
         return 2;
       };
       sorted.sort((a, b) => {
@@ -503,7 +529,10 @@
         return `
         <article class="wiki-card" id="role-${role.key}" data-card="${role.key}" data-team="${role.team}">
           <button class="wiki-card__head" type="button" data-toggle="${role.key}" aria-expanded="${open}">
-            <span class="wiki-card__name">${escapeHtml(role.name)}</span>
+            <span class="wiki-card__name-wrap">
+              <span class="wiki-card__name">${escapeHtml(role.name)}</span>
+              ${role.kana ? `<span class="wiki-card__kana">${escapeHtml(role.kana)}</span>` : ""}
+            </span>
             <span class="wiki-card__head-right">
               ${isBetaRole(role) ? `<span class="tag-beta" title="ベータ役職">β</span>` : ""}
               <span class="tag-team tag-team--${role.team}">${TEAM_LABEL[role.team] ?? role.team}</span>

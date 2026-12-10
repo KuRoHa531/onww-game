@@ -144,6 +144,21 @@
   color: var(--gold);
 }
 
+.wiki-card__name-wrap {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+/* 役職名の読み(ひらがな)。読む量の多い部分なので通常フォントで控えめに */
+.wiki-card__kana {
+  font-size: 12px;
+  color: var(--ink-dim);
+  letter-spacing: .04em;
+}
+
 .wiki-card__body {
   margin-top: 10px;
 }
