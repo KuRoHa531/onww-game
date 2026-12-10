@@ -13,7 +13,7 @@ window.ONW = window.ONW || {};
   const nameOf = (id) => (id && id === ONW.net.myId() ? "自分" : ((G().others || []).find((p) => p.id === id) || {}).name || "?");   // 自分を選べる結果開示（シャッフラー）では「自分」
   const seerLike = (r) => r === "seer" || r === "fake_seer" || r === "mad_seer" || r === "whimsical_seer";
   const graveNeed = () => { const g = G(); return ONW.seerGraveMax(g, seerLike(g.myRole) ? g.myRole : seerLike(g.myCo) ? g.myCo : "seer"); };   // 結果開示で言う墓地の枚数: 自分の役職（占い師・偽・狂は別の設定。気まぐれな占い師は占い師と共通）
-  const whimClaim = () => { const g = G(); return g.myRole === "whimsical_seer" || g.myCo === "whimsical_seer"; };   // 気まぐれな占い師を名乗っている（本物・騙り・思い込み）→ 結果開示に「失敗」の選択肢を出す（マイクラ版の結果開示と同じ）
+  const whimClaim = () => { const g = G(); return ["whimsical_seer", "kogitsune"].includes(g.myRole) || ["whimsical_seer", "kogitsune"].includes(g.myCo); };   // 気まぐれな占い師・子狐を名乗っている（本物・騙り・思い込み）→ 結果開示に「失敗」の選択肢を出す（マイクラ版の結果開示と同じ。子狐も占いが半分失敗するので同じ扱い）
 
   // 役職COのあとに結果開示が必要な役職 → 結果開示の種類。各役職ファイルの coResult.kind(狂った占い師は like で占い師と同じ形)
   const coOf = (role) => { const d = ONW.roleDef(role); return d && d.coResult ? d.coResult : null; };

@@ -38,10 +38,11 @@
   const isTanuki = (g, id) => g.currentRoles[id] === ID;
 
   /** 占いで呪殺される妖狸（占い師・狂った占い師が占った席＝g.foxInspected のうち、現在の役職が妖狸で、酔っ払いに隠れていない人。
+   *  子狐の占い（g.foxInspectedKogi）でも呪殺される（子狐の呪殺の例外は妖狐だけ。作者仕様 2026-12-10）。
    *  opts.hidden=true のときは逆に「隠れている人」だけ。妖狐の curseTargets と同じ判定） */
   function curseTargets(g, opts) {
     const o = opts || {}, done = new Set([...(g.tanukiCursed || []), ...(g.deadIds || [])]);
-    return g.players.map((p) => p.id).filter((id) => isTanuki(g, id) && (g.foxInspected || {})[id] && !done.has(id) && (o.hidden ? ONW.hiddenDrunk(g, id) : !ONW.hiddenDrunk(g, id)));
+    return g.players.map((p) => p.id).filter((id) => isTanuki(g, id) && ((g.foxInspected || {})[id] || (g.foxInspectedKogi || {})[id]) && !done.has(id) && (o.hidden ? ONW.hiddenDrunk(g, id) : !ONW.hiddenDrunk(g, id)));
   }
   /** 保留中の妖狸を呪殺する（only を渡すとその人だけ）。死亡の種類は妖狐と同じ "fox"（札は「呪殺」） */
   function curseNow(c, only) {

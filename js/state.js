@@ -89,6 +89,8 @@ window.ONW.WW_LOCKED = true;
     if (SERVANT_FOLLOW.includes(kind) || ((kind === "shot" || kind === "tomo") && ((ONW.sheriff && ONW.sheriff.followsShot(g, id)) || (ONW.vanity && ONW.vanity.followsShot && ONW.vanity.followsShot(g, id))))) ONW.servantSubPairs(g).filter(([s, m]) => m === id && s !== id).forEach(([s]) => out.push({ id: s, kind: "follow" }));
     if (ONW.cupid) ONW.cupid.pairs(g).filter(([a, b, h]) => (a === id || b === id) && h !== id).forEach(([, , h]) => out.push({ id: h, kind: "cupid" }));
     if (ONW.fanatic && (g.currentRoles[id] === ONW.ROLE.FOX || (g.currentRoles[id] === ONW.ROLE.FOX_MARKED && kind === "fox"))) ONW.fanatic.followersOf(g).forEach((f) => out.push({ id: f, kind: "fanatic" }));
+    // 子狐の後追い: 子狐が死んだら（死因は問わない）、妖狐があとを追って死ぬ（kind "fanatic"＝「後追い」の札。作者仕様 2026-12-10）
+    if (ONW.kogitsune && g.currentRoles[id] === ONW.ROLE.KOGITSUNE) ONW.kogitsune.foxFollowers(g).forEach((f) => { if (!out.some((o) => o.id === f)) out.push({ id: f, kind: "fanatic" }); });
     // 糸紡ぎ: ペアの片方が死んだら、もう片方は1/2の確率で後追いし、糸紡ぎも後追いする（kind "thread"。マイクラ版 applyThreadPairFollowsFromDeadSet。順番は最後）
     if (ONW.threadSpinner) ONW.threadSpinner.followers(g, id, (x) => (g.deadIds || []).includes(x)).forEach((f) => { if (!out.some((o) => o.id === f.id)) out.push(f); });
     // 鼠の狂人: 逃げ込んだ先が昼中に死んだら後追いする（マイクラ版 addPreVoteDeadId と同じ。投票時の後追いは vote.js の resolveChain が処理する）

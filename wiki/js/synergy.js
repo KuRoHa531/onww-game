@@ -29,12 +29,13 @@
       return {
         rules: O.roles.synergyRules().map((r) => ({ trigger: r.trigger, required: r.required.slice(), priority: (r.priority || []).slice() })),
         counts: O.SYNERGY_COUNT_RULES.map((c) => ({ trigger: c.trigger || null, always: !!c.always, requires: c.requires || null, label: c.label, anyOf: (c.anyOf || []).slice(), min: c.min, max: c.max == null ? null : c.max, force: !!c.force, early: !!c.early, unlessLover: !!c.unlessLover })),
+        specials: (O.SYNERGY_SPECIAL || []).map((s) => ({ id: s.id, trigger: s.trigger, anyOf: (s.anyOf || []).slice(), label: s.label, text: s.text })),
       };
     } catch (e) { return null; }
   }
   const live = liveRules();
   const data = live || SNAP;
-  const rules = data.rules, counts = data.counts;
+  const rules = data.rules, counts = data.counts, specials = data.specials || [];
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   // ゲーム内IDと wiki-data の id が食い違う役職の対応表（コピリストだけゲーム内IDが copylist で wiki id が copyist）。
@@ -82,6 +83,15 @@
     </article>`;
   }
 
+  /** 確率・専用ステップのシナジー（墓守ペア・銀狼→スクリューガムなど）のカード。出たら→仕組みの説明（確率の数値も書く） */
+  function specialCard(sp) {
+    const trig = [sp.trigger, ...(sp.anyOf || [])].filter((r, i, a) => a.indexOf(r) === i);
+    return `<article class="wiki-card syn-card" data-team="${teamOf(sp.trigger)}" data-q="${esc([sp.label, ...trig.map(nameOf)].join(" "))}">
+      <div class="syn-row"><div class="syn-col"><span class="syn-label">出たら</span>${trig.map((id) => chip(id)).join("")}</div><span class="syn-arrow">→</span><div class="syn-col syn-col--grow"><span class="syn-label">${esc(sp.label)}</span></div></div>
+      <p class="syn-note">${esc(sp.text)}</p>
+    </article>`;
+  }
+
   const $list = document.getElementById("syn-list");
   const $empty = document.getElementById("syn-empty");
   const $count = document.getElementById("syn-count");
@@ -93,6 +103,7 @@
   const items = [
     ...rules.map((r, i) => ({ html: ruleCard(r), team: teamOf(r.trigger), ord: orderOf(r.trigger), i })),
     ...counts.map((c, i) => { const k = c.trigger || c.anyOf[0]; return { html: countCard(c), team: teamOf(k), ord: orderOf(k), i: 1000 + i }; }),
+    ...specials.map((sp, i) => ({ html: specialCard(sp), team: teamOf(sp.trigger), ord: orderOf(sp.trigger), i: 2000 + i })),
   ].sort((x, y) => x.ord - y.ord || x.i - y.i);
 
   const teamOpen = {};   // 陣営ごとの開閉の状態（既定は閉じている。true のときだけ開く）

@@ -160,16 +160,18 @@ window.ONW = window.ONW || {};
   /** 発動している闇鍋シナジー（現在の配役 counts に「出たら」の役職がいるもの）。新しい通信は作らず、画面に出している配役と ONW.roles.synergyRules() / ONW.SYNERGY_COUNT_RULES から計算する。
    *  プレイヤー名・「実際に足されたか」は出さない。そのかわり、いまの配役に出ている対象の役職（✔/✘・枚数）は出す */
   function synergyHtml(counts) {
-    if (!deckIsRevealed() || !ONW.roles || !ONW.roles.synergyRules || !ONW.SYNERGY_COUNT_RULES) return "";
+    if (!ONW.roles || !ONW.roles.synergyRules || !ONW.SYNERGY_COUNT_RULES) return "";
+    const g = ONW.game, revealed = deckIsRevealed(), lobby = phase() === ONW.PHASE.LOBBY;   // 通常のシナジーは変化の結果が透けないよう判明後だけ出すが、確率系（ONW.SYNERGY_SPECIAL）はロビー（配役設定を見ている段階）でも「抽選前」として出す（追加指示 2026-12-10）。試合中の未公開段階では出さない
+    if (!revealed && !lobby) return "";
     const has = (r) => counts[r] > 0, tm = (r) => info(r).team;
     const chip = (r, extra) => `<span class="gd-syn-chip t-${tm(r)}">${esc(info(r).name)}${extra || ""}</span>`;
     const rows = [];
-    ONW.roles.synergyRules().filter((r) => has(r.trigger)).forEach((r) => {
+    if (revealed) ONW.roles.synergyRules().filter((r) => has(r.trigger)).forEach((r) => {
       const m = new Map(); r.required.forEach((id) => m.set(id, (m.get(id) || 0) + 1));
       const req = ONW.sortByRoleOrder([...m.keys()]).map((id) => { const n = counts[id] || 0, ok = n >= m.get(id); return `<span style="${ok ? "" : "opacity:.4"}">${chip(id, (m.get(id) > 1 ? ` ×${m.get(id)}` : "") + (ok ? " ✔" : " ✘"))}</span>`; }).join("");   // いまの配役に出ているか（✔=出ている / ✘=出ていない）
       rows.push({ key: r.trigger, html: `<div class="gd-syn-row"><div class="gd-syn-lh"><small>出たら</small>${chip(r.trigger)}</div><span class="gd-syn-ar">→</span><div class="gd-syn-rh">${req}</div></div>` });
     });
-    ONW.SYNERGY_COUNT_RULES.filter((c) => c.always ? (c.anyOf || []).some(has) : has(c.trigger)).forEach((c) => {
+    if (revealed) ONW.SYNERGY_COUNT_RULES.filter((c) => c.always ? (c.anyOf || []).some(has) : has(c.trigger)).forEach((c) => {
       const txt = [c.min > 0 ? `合計${c.min}枚以上` : "", c.max != null ? `${c.max}枚まで` : ""].filter(Boolean).join("・");
       const chips = ONW.sortByRoleOrder((c.anyOf || []).slice()).map((id) => chip(id)).join("");
       const key = c.trigger || (c.anyOf || [])[0];
@@ -179,13 +181,29 @@ window.ONW = window.ONW || {};
       const when = c.always ? `<small>常に</small><span class="gd-syn-always">適用</span>` : `<small>出たら</small>${chip(c.trigger)}`;
       rows.push({ key, html: `<div class="gd-syn-row"><div class="gd-syn-lh">${when}</div><span class="gd-syn-ar">→</span><div class="gd-syn-rh"><span class="gd-syn-lab">${esc(c.label)}（${esc(txt)}）</span>${presentHtml}${(c.anyOf || []).length > 8 ? `<details class="gd-syn-more"><summary>対象の役職（${c.anyOf.length}）</summary><div>${chips}</div></details>` : `<div>${chips}</div>`}</div></div>` });
     });
+    // 確率・専用ステップのシナジー（ONW.SYNERGY_SPECIAL）。この試合で発動したかどうかは game.synLottery の記録から出す（ロビーでは抽選前と分かる表示にする）
+    const LOTKEY = { medium_pack: "medium", hakamori_pair: "hakamori", silver_gum: "silverGum", seer_whim_sub: "seerSub" };
+    const badge = (sp) => {
+      if (sp.id === "seer_exclusive") return "";   // 同居不可は抽選ではなく常時のルールなので、発動/未発動の区別は付けない
+      if (lobby && !revealed) return `<span class="gd-syn-state is-pend">抽選前（試合開始時に抽選）</span>`;
+      const rec = (g.synLottery || {})[LOTKEY[sp.id]];
+      if (!rec) return `<span class="gd-syn-state is-na">この試合では対象外</span>`;
+      if (sp.id === "medium_pack" && rec.kind === "already") return `<span class="gd-syn-state is-off">未発動（最初から成立していた）</span>`;
+      if (!rec.fired) return `<span class="gd-syn-state is-off">未発動</span>`;
+      const det = sp.id === "hakamori_pair" ? (rec.mode === "one" ? `（${esc(info(rec.role).name)}だけ出た）` : "（どちらも出なかった）") : sp.id === "medium_pack" && rec.kind === "fate" ? "（開拓者の運命を固定）" : "";
+      return `<span class="gd-syn-state is-on">発動${det}</span>`;
+    };
+    (ONW.SYNERGY_SPECIAL || []).filter((sp) => has(sp.trigger) || (sp.anyOf || []).some(has)).forEach((sp) => {
+      const trig = [sp.trigger, ...(sp.anyOf || [])].filter((r, i, a) => a.indexOf(r) === i), bd = badge(sp);
+      rows.push({ key: sp.trigger, html: `<div class="gd-syn-row"><div class="gd-syn-lh"><small>出たら</small>${trig.map((r) => chip(r)).join("")}</div><span class="gd-syn-ar">→</span><div class="gd-syn-rh"><span class="gd-syn-lab">${esc(sp.label)}</span>${bd ? ` ${bd}` : ""}<div class="gd-syn-note">${esc(sp.text)}</div></div></div>` });
+    });
     if (!rows.length) return "";   // 発動しているシナジーが無ければ、見出しごと出さない
     const order = ONW.sortByRoleOrder([...new Set(rows.map((x) => x.key))]);
     const body = ["village", "wolf", "third"].map((t) => {
       const list = rows.filter((x) => (info(x.key).team === t || (t === "third" && !["village", "wolf"].includes(info(x.key).team)))).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
       return list.length ? `<h4 class="gd-syn-t t-${t}">${TEAM_TITLE[t]}</h4>${list.map((x) => x.html).join("")}` : "";
     }).join("");
-    return `<section class="gd-sec gd-syn"><h3 class="gd-h">発動した闇鍋シナジー</h3>${body}</section>`;
+    return `<section class="gd-sec gd-syn"><h3 class="gd-h">${revealed ? "発動した闇鍋シナジー" : "闇鍋シナジー（確率系）"}</h3>${body}</section>`;
   }
 
   function deckHtml() {

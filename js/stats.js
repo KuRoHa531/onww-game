@@ -35,7 +35,7 @@ window.ONW = window.ONW || {};
 
   /** マイクラ版 DEFAULT_DEATH_REASONS と同じ並びの死因ラベル */
   const DEATH_REASONS = [
-    "追放", "執行", "誤爆", "噛殺", "心中", "後追い", "王国滅亡", "道連れ", "メンタル崩壊", "ショック死",
+    "追放", "執行", "誤爆", "噛殺", "心中", "後追い", "王国滅亡", "道連れ", "メンタル崩壊", "ショック死", "子狐の弱点",
     "とばっちり", "身代わり", "犠牲", "呪殺", "毒殺", "爆殺", "無理心中", "独裁処刑", "クーデター", "魔界断罪",
     "拒絶", "恨殺",
   ];
@@ -65,6 +65,7 @@ window.ONW = window.ONW || {};
       return m[h.kind] || "無理心中";                   // sacrifice（マティアスの娘の犠牲）は表示が「身代わり」でもマイクラ版の死因は「犠牲」
     }
     if (h.shock) return "ショック死";
+    if (h.kogiVote) return "子狐の弱点";
     if (h.reject) return "拒絶";
     if (h.poisonKill) return "毒殺";
     if (h.curseKill) return "呪殺";

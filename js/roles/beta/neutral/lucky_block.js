@@ -110,7 +110,8 @@
     "mimic_wolf", "mirage_wolf", "patch", "rebel_madman", "mad_priest", "dragon_madman", "monkey_madman",
     "pure_lover", "evil_woman", "cupid", "heartbreaker", "fanatic", "persona",
     "rabbit_madman",   // 兎の狂人（2026-12-09 作者決定: 隠れ先は配役時にしか決まらず、LB経由では隠れ先なしになるため除外）
-    "kitsune_wolf"];   // 狐狼（作者指定 2026-12-10: ラッキーブロック候補から除外。呪殺カテゴリでも自動的に外れるが二重に確実に）
+    "kitsune_wolf",   // 狐狼（作者指定 2026-12-10: ラッキーブロック候補から除外。呪殺カテゴリでも自動的に外れるが二重に確実に）
+    "kogitsune"];   // 子狐（作者指定 2026-12-10: ラッキーブロック候補から除外）
   /** 直接配役できない内部専用役職と、役職ファイルを持たない共通役職（シャッフラーの山札と同じ扱い） */
   const INTERNAL = ["daughter", "mitsuki_nanoka", "long_night_moon", "rasetsu", "sam", "wraith", "drunk", "lover"];
   /** 占われると呪殺される役職（妖狐・狐憑き・狐狼は fox.js の isFoxLike、妖狸は yokai_tanuki.js の curseTargets と同じ範囲） */

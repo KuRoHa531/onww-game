@@ -229,9 +229,36 @@ window.ONW = window.ONW || {};
     const HAKAMORI_PAIR_RULE = { trigger: "hakamori", label: "墓荒らしかパッチのどちらか" };   // 墓守シナジー（確率ルール）も専用ステップで処理する。これは slog の rule として使うだけの印
     const HK_PAIR = ["relic_robber", "patch"];   // 墓守シナジーの対象ペア（墓荒らし・パッチ）
     game.hakamoriPair = null;
+    // ---- 占い師と気まぐれな占い師の扱い（作者指示 2026-12-10）----
+    //   ・2つは同じ盤面に同時に出ない（同居解消ステップで片方を置き換える）
+    //   ・シナジーで占い師を置く場面では、30%の確率で代わりに気まぐれな占い師を置く。盤面に気まぐれがいれば、それで占い師の必須を満たした扱いにする
+    //   ・例外: 偽占い師のシナジーだけは必ず本物の占い師（置き換えも充足もなし。マイクラ版の exact 扱いと同じ）
+    const SEER_ID = "seer", WHIM_ID = "whimsical_seer", FAKE_ID = "fake_seer";
+    const SEER_EXCL_RULE = { trigger: SEER_ID, label: "占い師と気まぐれな占い師は同時に出ない" };   // slog 用の印（同居解消の記録）
+    const SILVER_GUM_RULE = { trigger: "silver_wolf", label: "スクリューガム（50%）" };   // slog 用の印（銀狼→スクリューガムの記録）
+    let seerWhimSub = 0;         // 30%置き換えが起きた回数
+    let seerExclusive = null;    // 同居解消が起きたら { kept: 残した役職 }
+    let silverGumLot = null;     // 銀狼→スクリューガムの抽選の対象になったら { fired: 追加されたか }
+    // 確率シナジーの抽選結果（ガイドの「現在の配役」で発動/未発動を出すための記録。誰が引いたかではなく、発動したかどうかだけを残す）
+    game.synLottery = { hakamori: null, silverGum: null, seerSub: { fired: false, count: 0 }, medium: null };
     game.players.forEach((p) => slots.push({ key: `p:${p.id}`, id: p.id, role: game.initialRoles[p.id], from: game.transformFrom[p.id] || null }));
     game.center.forEach((r, i) => slots.push({ key: `c:${i}`, idx: i, role: r, from: game.centerTransformFrom[i] || null }));
     const has = (r) => slots.some((s) => s.role === r);
+    const hasEx = (r, excl) => slots.some((s) => s !== excl && s.role === r);
+    // 占い師の必須を満たしている枚数（偽占い師のシナジー以外は、気まぐれな占い師が1枚いれば占い師1枚分として数える）
+    const seerLikeHave = (rule) => slots.filter((s) => s.role === SEER_ID).length + ((rule && rule.trigger !== FAKE_ID && has(WHIM_ID)) ? 1 : 0);
+    // t を slot に置いても占い師と気まぐれが同居しないか（slot 自身は数えない）
+    const coexOk = (t, slot) => !((t === SEER_ID && hasEx(WHIM_ID, slot)) || (t === WHIM_ID && hasEx(SEER_ID, slot)));
+    const coexOkB = (t) => !((t === SEER_ID && has(WHIM_ID)) || (t === WHIM_ID && has(SEER_ID)));
+    // シナジーで占い師を置く場面の置き換え先: 30%で気まぐれな占い師にする（偽占い師のシナジー・すでにどちらかいる盤面・気まぐれに変化できない枠は対象外）
+    const seerSubRole = (rule, req, slot) => {
+      if (req !== SEER_ID || !rule || rule.trigger === FAKE_ID || !slot || !slot.from) return req;
+      const tg = ONW.roles.enabledTargets(game, slot.from);
+      if (!tg.includes(WHIM_ID) || has(SEER_ID) || has(WHIM_ID)) return req;
+      if (!tg.includes(SEER_ID)) { seerWhimSub++; return WHIM_ID; }   // 占い師にはなれない枠は、気まぐれで満たすしかない
+      if (Math.random() < 0.3) { seerWhimSub++; return WHIM_ID; }
+      return req;
+    };
     const triggers = new Set(RULES.map((r) => r.trigger));
     const locked = new Set(lockedKeys || []);
     // 役職固定が最優先: 固定した席(変化先まで指定した枠 + 固定役が変化役でない席)は、シナジーで一切動かさない
@@ -259,6 +286,8 @@ window.ONW = window.ONW || {};
         if (r.trigger) slots.forEach((s) => { if (s.role === r.trigger) kept.add(s.key); });   // 後覚者そのものは置き換えない
         slots.filter((s) => r.anyOf.includes(s.role)).slice(0, r.min).forEach((f) => kept.add(f.key));
       });
+      // 気まぐれな占い師が占い師の必須を肩代わりしている間は、その枠を守る（偽占い師のシナジーは本物の占い師が要るので対象外）
+      if (!has(SEER_ID) && has(WHIM_ID) && RULES.some((r) => r.trigger !== FAKE_ID && has(r.trigger) && r.required.includes(SEER_ID))) slots.filter((s) => s.role === WHIM_ID).slice(0, 1).forEach((f) => kept.add(f.key));
       return kept;
     };
     let kept = computeKept();
@@ -294,7 +323,7 @@ window.ONW = window.ONW || {};
         const cands = slots.filter((s) => rule.anyOf.includes(s.role) && s.from && !locked.has(s.key) && ONW.roles.enabledTargets(game, s.from).some((t) => !rule.anyOf.includes(t) && !trigAll.has(t)));
         if (!cands.length) break;
         const slot = ONW.utils.randomChoice(cands);
-        const o = ONW.roles.enabledTargets(game, slot.from).filter((t) => !rule.anyOf.includes(t) && !trigAll.has(t));
+        const o = ONW.roles.enabledTargets(game, slot.from).filter((t) => !rule.anyOf.includes(t) && !trigAll.has(t) && coexOk(t, slot));
         const cnt = (r) => slots.filter((s) => s.role === r).length, min = Math.min(...o.map(cnt));
         const pickR = ONW.utils.randomChoice(o.filter((r) => cnt(r) === min));
         note(slot, pickR);
@@ -336,8 +365,8 @@ window.ONW = window.ONW || {};
       rule.required.forEach((req) => {
         if (!has(rule.trigger)) return;   // trigger が置き換えられて消えたシナジーは、もう満たさなくてよい
         seen[req] = (seen[req] || 0) + 1;   // この役職を何枚必要とするか（共有者2枚など）
-        if (slots.filter((s) => s.role === req).length >= seen[req]) return;
-        const can = (s) => s.from && ONW.roles.enabledTargets(game, s.from).includes(req);
+        if ((req === SEER_ID ? seerLikeHave(rule) : slots.filter((s) => s.role === req).length) >= seen[req]) return;
+        const can = (s) => { if (!s.from) return false; const tg = ONW.roles.enabledTargets(game, s.from); return tg.includes(req) || (req === SEER_ID && rule.trigger !== FAKE_ID && tg.includes(WHIM_ID)); };   // 占い師の必須は、気まぐれに変化できる枠でも満たせる（30%置き換えの対象）
         let cands = slots.filter((s) => !kept.has(s.key) && can(s));
         // 置き換えられる枠がないときだけ、別の変化役の trigger 枠（この rule の trigger は除く）を置き換える
         // 例: 闇の化身が2枚とも忘却の人狼などに変化していて、狼夢人のための人狼を置く枠がない
@@ -349,7 +378,7 @@ window.ONW = window.ONW || {};
           //   （trigger がいなくなれば「いなければいけない」条件も消える。他のシナジーの必要役職になっている trigger・固定・アサシン↔マーリンは動かさない）
           const neededElsewhere = (r) => RULES.some((q) => q !== rule && has(q.trigger) && q.required.includes(r));
           const own = slots.filter((s) => s.role === rule.trigger && s.from && !locked.has(s.key) && !inPair(s) && !neededElsewhere(s.role));
-          const alt = (s) => roles.enabledTargets(game, s.from).filter((t) => t !== rule.trigger && !triggers.has(t) && !countTriggers.has(t));
+          const alt = (s) => roles.enabledTargets(game, s.from).filter((t) => t !== rule.trigger && !triggers.has(t) && !countTriggers.has(t) && coexOk(t, s));
           const ownOk = own.filter((s) => alt(s).length);
           if (!ownOk.length) return;
           const slot = ONW.utils.randomChoice(ownOk), o = alt(slot);
@@ -358,7 +387,8 @@ window.ONW = window.ONW || {};
           kept = computeKept();
           return;
         }
-        set(pickSlot(cands), req);
+        const slot = pickSlot(cands);
+        set(slot, seerSubRole(rule, req, slot));   // 占い師を置く場面は30%で気まぐれな占い師になる（偽占い師のシナジーは除く）
         if (viaTrigger) kept = computeKept();   // trigger を置き換えたので、そのシナジーが守っていた枠（封印の狂人の対象役職・麻婆の豆腐など）を空き枠に戻す
       });
     });
@@ -376,9 +406,12 @@ window.ONW = window.ONW || {};
         cur = { kind: "count", rule: MEDIUM_PACK_RULE };
         if (has("sheriff") || has("vanity")) {
           // 成立している（何もしない）
+          if (!game.synLottery.medium) game.synLottery.medium = { fired: false, kind: "already" };   // 抽選結果の記録（最初から成立していた）
         } else if (has("trailblazer")) {
           game.mediumPack = { trailFate: true };   // 開拓者の運命を「壊滅」に固定する
+          if (!game.synLottery.medium) game.synLottery.medium = { fired: true, kind: "fate" };   // 抽選結果の記録（運命の固定で発動）
         } else if (!packDrawn) { packDrawn = true;   // パックの抽選は最初の1周だけ（2周目以降は、個数ルール等で成立役職が出ていれば上の分岐で拾う）
+          if (!game.synLottery.medium) game.synLottery.medium = { fired: true, kind: "pack" };   // 抽選結果の記録（パックを足して発動）
           const PACKS = [
             { w: 10, roles: ["trailblazer", "mimic_wolf"] },
             { w: 30, roles: ["trailblazer"] },
@@ -418,7 +451,7 @@ window.ONW = window.ONW || {};
         const cntScope = () => slots.filter((s) => inScope(s) && rule.anyOf.includes(s.role)).length;
         let guard = 8;
         while (cntScope() < rule.min && guard-- > 0) {
-          const opts = (s) => s.from ? ONW.roles.enabledTargets(game, s.from).filter((t) => rule.anyOf.includes(t)) : [];
+          const opts = (s) => s.from ? ONW.roles.enabledTargets(game, s.from).filter((t) => rule.anyOf.includes(t) && coexOk(t, s)) : [];
           let cands = slots.filter((s) => !kept.has(s.key) && inScope(s) && opts(s).length);
           if (!cands.length && rule.force) {
             // 必ず出したいルール(麻婆の対抗役): 変化役から変化した枠が、他のシナジー役（後覚者・鍵師など）で埋まっているとき、そのシナジー役を置き換える。
@@ -447,7 +480,7 @@ window.ONW = window.ONW || {};
         //   （人狼系が1人だけだと、狼マークに見えるスパイ・妖狸が確定してしまうため。作者指示 2026-12-07）
         if (rule.replaceTrigger && rule.min && cntScope() < rule.min) {
           slots.filter((s) => inScope(s) && s.role === rule.trigger && s.from && !locked.has(s.key)).forEach((slot) => {
-            const altAll = ONW.roles.enabledTargets(game, slot.from).filter((t) => t !== rule.trigger && !rule.anyOf.includes(t));
+            const altAll = ONW.roles.enabledTargets(game, slot.from).filter((t) => t !== rule.trigger && !rule.anyOf.includes(t) && coexOk(t, slot));
             const altPref = altAll.filter((t) => !triggers.has(t) && !countTriggers.has(t));
             const alt = altPref.length ? altPref : altAll;
             if (alt.length) set(slot, ONW.utils.randomChoice(alt));
@@ -460,7 +493,7 @@ window.ONW = window.ONW || {};
           const cands = slots.filter((s) => rule.anyOf.includes(s.role) && s.from && !locked.has(s.key) && ONW.roles.enabledTargets(game, s.from).some((t) => !rule.anyOf.includes(t) && !trig.has(t)));
           if (!cands.length) break;
           const slot = ONW.utils.randomChoice(cands);
-          const o = ONW.roles.enabledTargets(game, slot.from).filter((t) => !rule.anyOf.includes(t) && !trig.has(t));
+          const o = ONW.roles.enabledTargets(game, slot.from).filter((t) => !rule.anyOf.includes(t) && !trig.has(t) && coexOk(t, slot));
           const cnt = (r) => slots.filter((s) => s.role === r).length, min = Math.min(...o.map(cnt));
           const pickR = ONW.utils.randomChoice(o.filter((r) => cnt(r) === min));
           cur = { kind: "cap", rule }; note(slot, pickR);
@@ -487,7 +520,7 @@ window.ONW = window.ONW || {};
       const overMax = (t) => ONW.SYNERGY_COUNT_RULES.some((r) => r.max && (r.anyOf || []).includes(t) && slots.filter((s) => (r.anyOf || []).includes(s.role)).length >= r.max);
       const swapOpts = (slot) => {
         const list = slot.from ? ONW.roles.enabledTargets(game, slot.from) : [PLAIN[slot.role]];
-        return list.filter((t) => t && t !== slot.role && !HK_PAIR.includes(t) && t !== "hakamori" && !allTrig.has(t) && !reqActive.has(t) && !overMax(t));
+        return list.filter((t) => t && t !== slot.role && !HK_PAIR.includes(t) && t !== "hakamori" && !allTrig.has(t) && !reqActive.has(t) && !overMax(t) && coexOk(t, slot));
       };
       // role を盤面からすべて消す。置き換え先は、消す役職が数えられていた個数ルールの対象をなるべく引き継げる役職を優先する（他のシナジーの最低枚数を壊しにくくするため）
       const hkRemove = (role) => {
@@ -528,6 +561,36 @@ window.ONW = window.ONW || {};
       }
       cur = null;
     }
+    // ---- 銀狼→スクリューガム（確率ルール。マイクラ版 ensureSelectedSilverWolfScrewGumSynergy の移植。作者指示 2026-12-10）----
+    // 銀狼が出る闇鍋でスクリューガムが入っていないとき、50%の確率でスクリューガムも出す。逆方向（スクリューガムが出たら銀狼も最低1枚）は通常の必要役職ルールのまま。
+    // 確率も「追加」の表現も既存ルールには無いため、墓守シナジーと同じ専用ステップで処理する。働くのは変化が起きた盤面だけ。
+    if (has("silver_wolf") && !has("screw_gum") && slots.some((s) => s.from)) {
+      silverGumLot = { fired: false };
+      if (Math.random() < 0.5) {
+        const reqActiveS = new Set();   // 発動中の必要役職（置き換え先にすると崩れるので避ける）
+        RULES.forEach((r) => { if (has(r.trigger)) r.required.forEach((q) => reqActiveS.add(q)); });
+        // 墓守シナジーのペアと墓守自身、霊媒師パックの成立役・固定先は動かさない（後始末の removable と同じ保護）
+        const protectedS = (s) => {
+          if (game.hakamoriPair && (HK_PAIR.includes(s.role) || s.role === "hakamori")) return true;
+          if (has("medium")) {
+            if ((s.role === "sheriff" || s.role === "vanity") && !has("trailblazer") && slots.filter((x) => x.role === "sheriff" || x.role === "vanity").length <= 1) return true;
+            const mp = game.mediumPack;
+            if (mp && ((mp.trailFate && s.role === "trailblazer") || (mp.mimicHolder && s.id !== undefined && s.id === mp.mimicHolder))) return true;
+          }
+          return false;
+        };
+        const can = (s) => s.from && s.role !== "silver_wolf" && !inPair(s) && !protectedS(s) && ONW.roles.enabledTargets(game, s.from).includes("screw_gum");
+        const dmg = (s) => (kept.has(s.key) ? 1 : 0) + (reqActiveS.has(s.role) ? 2 : 0) + ((triggers.has(s.role) || countTriggers.has(s.role)) ? 2 : 0) + (firstLocked.has(s.key) ? 4 : 0);   // 墓守シナジーの hkPlace と同じ物差し（影響の小さい枠から使う）
+        const cands = slots.filter((s) => can(s) && !locked.has(s.key));
+        if (cands.length) {
+          const min = Math.min(...cands.map(dmg));
+          cur = { kind: "count", rule: SILVER_GUM_RULE };
+          set(pickSlot(cands.filter((s) => dmg(s) === min)), "screw_gum");
+          silverGumLot.fired = true;
+          cur = null;
+        }
+      }
+    }
     // ---- 最終の後始末（作者指示 2026-12-09）----
     // 他のシナジーが優先されて相方（必要役職・個数ルールの対象）を確保できなかった依存役職(trigger)が、
     // シナジーが発動しないまま単体で取り残されることがある。変化が起きた盤面（闇鍋）でのみ後始末する:
@@ -540,7 +603,8 @@ window.ONW = window.ONW || {};
       const allTrig = new Set([...RULES.map((r) => r.trigger), ...CNT_RULES.map((r) => r.trigger)].filter(Boolean));
       const cntB = (r) => slots.filter((s) => s.role === r).length;
       const needOf = (rule) => { const n = {}; rule.required.forEach((q) => { n[q] = (n[q] || 0) + 1; }); return n; };
-      const reqMissing = (rule) => { const n = needOf(rule); return Object.keys(n).filter((q) => cntB(q) < n[q]).map((q) => ({ role: q, lack: n[q] - cntB(q) })); };
+      const effCnt = (rule, q) => (q === SEER_ID && rule.trigger !== FAKE_ID) ? Math.min(cntB(SEER_ID) + (cntB(WHIM_ID) ? 1 : 0), (needOf(rule)[q] || 0)) : cntB(q);   // 占い師の不足は、気まぐれな占い師でも満たした扱いで数える（偽占い師のシナジーは本物の占い師で数える）
+      const reqMissing = (rule) => { const n = needOf(rule); return Object.keys(n).filter((q) => effCnt(rule, q) < n[q]).map((q) => ({ role: q, lack: n[q] - effCnt(rule, q) })); };
       const reqFires = (rule) => has(rule.trigger) && reqMissing(rule).length === 0;
       const cntHave2 = (rule) => slots.filter((s) => (!rule.playersOnly || s.id !== undefined) && rule.anyOf.includes(s.role)).length;
       const cntFires = (rule) => { if (!active(rule)) return true; const h = cntHave2(rule); return h >= (rule.min || 0) && (!rule.max || h <= rule.max); };
@@ -559,6 +623,7 @@ window.ONW = window.ONW || {};
       const removable = (slot, self, incoming) => {
         const r = slot.role;
         if (locked.has(slot.key)) return false;   // 役職固定は絶対に動かさない
+        if (r === WHIM_ID && !has(SEER_ID) && incoming !== SEER_ID && incoming !== WHIM_ID && RULES.some((q) => q.trigger !== FAKE_ID && has(q.trigger) && (needOf(q)[SEER_ID] || 0) > 0)) return false;   // 気まぐれが占い師の必須を肩代わりしている間は消さない（占い師・気まぐれへの置き換えなら充足は保たれる）
         if (game.hakamoriPair && (HK_PAIR.includes(r) || r === "hakamori")) return false;
         if (mediumUnsafe(slot)) return false;
         for (const rule of RULES) {
@@ -577,6 +642,7 @@ window.ONW = window.ONW || {};
       };
       // 相方を置ける枠を探す（空き枠 → 発動を壊さない保持枠 → 未発動ルールの trigger 枠、の順）
       const placeCands = (role, self, playersOnly) => {
+        if ((role === SEER_ID && has(WHIM_ID)) || (role === WHIM_ID && has(SEER_ID))) return [];   // 占い師と気まぐれは同居させない
         const can = (s) => s.from && s.role !== role && (!playersOnly || s.id !== undefined) && ONW.roles.enabledTargets(game, s.from).includes(role) && removable(s, self, role);
         const p1 = slots.filter((s) => can(s) && !kept.has(s.key));
         if (p1.length) return p1;
@@ -589,6 +655,7 @@ window.ONW = window.ONW || {};
       // 単体で成り立つ役職か（どのシナジーの trigger でもなく、専用ステップのシナジー役職でもなく、個数ルールの上限も超えない）
       const standalone = (t) => {
         if (!t || allTrig.has(t) || HK_PAIR.includes(t) || t === "hakamori" || t === "medium") return false;
+        if ((t === SEER_ID && has(WHIM_ID)) || (t === WHIM_ID && has(SEER_ID))) return false;   // 占い師と気まぐれは同居させない
         if (ONW.TRANSFORM_GROUPS[t]) return false;   // 変化役そのものにはしない
         return maxOk(t);
       };
@@ -620,7 +687,7 @@ window.ONW = window.ONW || {};
             const team = (ONW.ROLE_INFO[self.trigger] || {}).team;
             base = team === ONW.TEAM.VILLAGE ? ONW.ROLE.LIGHT_APOSTLE : team === ONW.TEAM.WOLF ? ONW.ROLE.DARK_AVATAR : ONW.ROLE.SILVER_SHADOW;
           }
-          const all = ONW.roles.enabledTargets(game, base).filter((t) => t !== self.trigger && !HK_PAIR.includes(t) && t !== "hakamori" && t !== "medium" && !ONW.TRANSFORM_GROUPS[t] && maxOk(t));
+          const all = ONW.roles.enabledTargets(game, base).filter((t) => t !== self.trigger && !HK_PAIR.includes(t) && t !== "hakamori" && t !== "medium" && !ONW.TRANSFORM_GROUPS[t] && maxOk(t) && coexOk(t, slot));
           if (!all.length) continue;
           const trigPool = all.filter((t) => allTrig.has(t) && fireable(t, slot));
           let soloPool = all.filter((t) => standalone(t));
@@ -648,7 +715,8 @@ window.ONW = window.ONW || {};
             const cands = placeCands(miss.role, rule, false);
             if (!cands.length) break;
             cur = { kind: "req", rule };
-            set(pickSlot(cands), miss.role);
+            const slot = pickSlot(cands);
+            set(slot, seerSubRole(rule, miss.role, slot));   // 後始末で占い師を足す場面も、30%で気まぐれな占い師になる
             progressed = true;
           }
         }
@@ -660,7 +728,7 @@ window.ONW = window.ONW || {};
         let guard2 = 8;
         while (cntHave2(rule) < (rule.min || 0) && guard2-- > 0) {
           const unmetT = (r) => RULES.some((q) => q.trigger === r && reqMissing(q).length > 0);   // その役職を置いたときに相方がいない依存役職になるか
-          const opts = rule.anyOf.filter((t) => slots.some((s) => s.from && (!rule.playersOnly || s.id !== undefined) && ONW.roles.enabledTargets(game, s.from).includes(t)));
+          const opts = rule.anyOf.filter((t) => coexOkB(t) && slots.some((s) => s.from && (!rule.playersOnly || s.id !== undefined) && ONW.roles.enabledTargets(game, s.from).includes(t)));
           if (!opts.length) break;
           const okOpts = opts.filter((t) => !unmetT(t)), use = okOpts.length ? okOpts : opts;
           const cnt = (r) => cntB(r), min = Math.min(...use.map(cnt));
@@ -691,6 +759,34 @@ window.ONW = window.ONW || {};
         cur = null;
       }
     }
+    // ---- 占い師と気まぐれな占い師の同居解消（作者指示 2026-12-10）----
+    // 2つが同居する配役になったら、シナジー処理で片方を置き換えて片方だけを残す。直接配られた枠も、墓守シナジー・神官の共存回避と同じ作法で置き換える
+    //   （変化から出た枠はその変化先プールから、直接配役の枠は村人へ）。残す側は、偽占い師がいるときは必ず占い師（偽占い師のシナジーは本物の占い師が要る）、それ以外は50%ずつ。
+    // 働くのは変化が起きた盤面（闇鍋）だけ。役職固定の枠は動かさない。
+    if (slots.some((s) => s.from) && has(SEER_ID) && has(WHIM_ID)) {
+      const keepRole = has(FAKE_ID) ? SEER_ID : (Math.random() < 0.5 ? SEER_ID : WHIM_ID);
+      const dropRole = keepRole === SEER_ID ? WHIM_ID : SEER_ID;
+      const allTrigE = new Set([...triggers, ...countTriggers]);
+      const reqActiveE = new Set();   // 発動中の必要役職（置き換え先にすると、そのシナジーが崩れる/新しい義務が生まれるので避ける）
+      RULES.forEach((r) => { if (has(r.trigger)) r.required.forEach((q) => reqActiveE.add(q)); });
+      const cntSafe = (t, fromRole) => !ONW.SYNERGY_COUNT_RULES.some((r) => {   // 消す役職が支えている個数ルールの最低枚数を、置き換え先でも保てるか
+        if (!active(r) || !(r.anyOf || []).includes(fromRole) || (r.anyOf || []).includes(t)) return false;
+        return slots.filter((s) => (r.anyOf || []).includes(s.role)).length <= (r.min || 0);
+      });
+      slots.filter((s) => s.role === dropRole).forEach((slot) => {
+        if (locked.has(slot.key)) return;   // 役職固定は動かさない
+        let list = slot.from ? ONW.roles.enabledTargets(game, slot.from) : [ONW.ROLE.VILLAGER];
+        list = list.filter((t) => t && t !== SEER_ID && t !== WHIM_ID && !allTrigE.has(t) && !reqActiveE.has(t) && !HK_PAIR.includes(t) && t !== "hakamori" && cntSafe(t, dropRole));
+        if (!list.length) return;
+        const keepCnt = (t) => ONW.SYNERGY_COUNT_RULES.reduce((n, r) => n + (((r.anyOf || []).includes(dropRole) && (r.anyOf || []).includes(t)) ? 1 : 0), 0);   // 消す役職と個数ルールの対象を共有する役職を優先（他のシナジーの最低枚数を壊しにくくするため。墓守シナジーの hkRemove と同じ考え方）
+        const best = Math.max(...list.map(keepCnt)), pool = list.filter((t) => keepCnt(t) === best);
+        const cnt = (r) => slots.filter((s) => s.role === r).length, min = Math.min(...pool.map(cnt));
+        cur = { kind: "cap", rule: SEER_EXCL_RULE };
+        set(slot, ONW.utils.randomChoice(pool.filter((r) => cnt(r) === min)));
+      });
+      if (!has(dropRole)) seerExclusive = { kept: keepRole };
+      cur = null;
+    }
     // ---- 最終の盤面でシナジーを判定して記録する（デバッグモードの結果画面「シナジー情報」用）----
     const present = (r) => slots.filter((s) => s.role === r).length;
     const canMake = (list) => slots.some((s) => s.from && roles.enabledTargets(game, s.from).some((t) => list.includes(t)));
@@ -701,7 +797,7 @@ window.ONW = window.ONW || {};
       if (!has(rule.trigger)) return;
       const need = {}; rule.required.forEach((q) => { need[q] = (need[q] || 0) + 1; });
       const items = Object.keys(need).map((q) => {
-        const mine = slog.filter((e) => e.rule === rule && e.kind === "req" && e.role === q), have = present(q);
+        const mine = slog.filter((e) => e.rule === rule && e.kind === "req" && (e.role === q || (q === SEER_ID && e.role === WHIM_ID && rule.trigger !== FAKE_ID))), have = q === SEER_ID ? Math.max(present(q), (rule.trigger !== FAKE_ID && present(WHIM_ID)) ? 1 : 0) : present(q);   // 占い師の必須は、気まぐれな占い師で満たした場合も「ある」として数える（偽占い師のシナジーは除く）
         const other = !mine.length && slog.some((e) => e.kind === "req" && e.role === q);
         return { role: rname(q), need: need[q], have, state: have < need[q] ? "fail" : mine.length ? "added" : other ? "shared" : "already", adds: addsOf(mine), reason: have < need[q] ? why([q]) : null };
       });
@@ -740,6 +836,33 @@ window.ONW = window.ONW || {};
         });
       }
     }
+    {   // 銀狼→スクリューガム（確率ルール）の記録
+      const adds = slog.filter((e) => e.rule === SILVER_GUM_RULE);
+      if (has("silver_wolf") && silverGumLot) out.push({
+        trigger: rname("silver_wolf"), holders: slots.filter((s) => s.role === "silver_wolf").map(lbl),
+        count: { label: "スクリューガム（50%で追加）", n: 1, anyOf: ["screw_gum"].map(rname), min: 0, max: null, have: present("screw_gum"), found: has("screw_gum") ? [rname("screw_gum")] : [], state: silverGumLot.fired ? "added" : "already", adds: addsOf(adds), caps: [], reason: null },
+      });
+    }
+    {   // 占い師と気まぐれな占い師の同居不可の記録
+      if (seerExclusive) out.push({
+        trigger: rname(SEER_ID), holders: slots.filter((s) => s.role === SEER_ID).map(lbl),
+        count: { label: "占い師と気まぐれな占い師は同時に出ない", n: 2, anyOf: [SEER_ID, WHIM_ID].map(rname), min: 0, max: 1, have: (has(SEER_ID) ? 1 : 0) + (has(WHIM_ID) ? 1 : 0), found: [SEER_ID, WHIM_ID].filter((r) => has(r)).map(rname), state: "capped", adds: [], caps: addsOf(slog.filter((e) => e.rule === SEER_EXCL_RULE)), reason: null },
+      });
+      else if (slots.some((s) => s.from) && has(SEER_ID) && has(WHIM_ID)) out.push({
+        trigger: rname(SEER_ID), holders: slots.filter((s) => s.role === SEER_ID).map(lbl),
+        count: { label: "占い師と気まぐれな占い師は同時に出ない", n: 2, anyOf: [SEER_ID, WHIM_ID].map(rname), min: 0, max: 1, have: 2, found: [SEER_ID, WHIM_ID].filter((r) => has(r)).map(rname), state: "over", adds: [], caps: [], reason: "置き換えられる枠がありませんでした（役職固定など）" },
+      });
+    }
+    if (seerWhimSub > 0) {   // 占い師必須の30%気まぐれ置き換えの記録
+      out.push({
+        trigger: rname(WHIM_ID), holders: slots.filter((s) => s.role === WHIM_ID).map(lbl),
+        count: { label: "占い師の代わりに気まぐれな占い師（30%）", n: 1, anyOf: [WHIM_ID].map(rname), min: 0, max: null, have: present(WHIM_ID), found: [rname(WHIM_ID)], state: "added", adds: addsOf(slog.filter((e) => e.kind === "req" && e.role === WHIM_ID)), caps: [], reason: null },
+      });
+    }
+    // 確率シナジーの抽選結果を確定する（ガイドの「現在の配役」で、この試合で発動したかどうかを出すための記録）
+    if (game.hakamoriPair) { const kinds = HK_PAIR.filter((r) => has(r)).length; game.synLottery.hakamori = { fired: kinds <= 1, mode: game.hakamoriPair.mode, role: game.hakamoriPair.role }; }
+    game.synLottery.silverGum = silverGumLot;
+    game.synLottery.seerSub = { fired: seerWhimSub > 0, count: seerWhimSub };
     game.synergyLog = out;
   };
 
@@ -761,7 +884,6 @@ window.ONW = window.ONW || {};
 
     { trigger: ONW.ROLE.FAKE_SEER,      required: [ONW.ROLE.SEER] },                             // 偽占い師が出る闇鍋には、占い師も最低1枚出す（偽占い師の結果は占い師と見比べて初めて意味が出る。マイクラ版 YAMINABE の偽占い師シナジー）
     { trigger: ONW.ROLE.VANITY,         required: [ONW.ROLE.SHERIFF] },                          // ヴァニティが出る闇鍋には、保安官も最低1枚出す（マイクラ版 YAMINABE_TRANSFORM_SYNERGY_RULES の { trigger: VANITY, required: [SHERIFF] }。変化枠のヴァニティに保安官を確保する ensureLightSheriffForTransformedVanity も、Web版では SYNERGY_RULES が変化枠経由で必須役職を置く仕組みなので、この1行が両方に相当する）
-    { trigger: ONW.ROLE.MIRAGE_WOLF,    required: [ONW.ROLE.SEER] },                             // 蜃気狼が出る闇鍋には、占い師も最低1枚出す（占われてランダムな役職に見えるのが活きる盤面。マイクラ版 YAMINABE の蜃気狼シナジー: 占い師・偽占い師・感覚の占い師・指読みのどれか。Web版にあるのは占い師）
     { trigger: ONW.ROLE.REBEL_MADMAN,   required: [ONW.ROLE.DICTATOR] },                       // 反逆の狂人が出る闇鍋には、独裁者も最低1枚出す（反転させるクーデターの相手がいないと活きない。マイクラ版 YAMINABE の反逆の狂人シナジー）
     { trigger: ONW.ROLE.BLACK_WOLF_MADMAN, required: [ONW.ROLE.WEREWOLF, ONW.ROLE.SEER] },   // 黒子の狂人が出る闇鍋には、人狼と占い師も最低1枚ずつ出す（占われて「人狼」と出るのが活きる盤面。マイクラ版 YAMINABE の黒子の狂人シナジー）
     { trigger: ONW.ROLE.MAD_QUEEN,      required: [ONW.ROLE.QUEEN] },                            // 狂った女王が出る闇鍋には、女王も最低1枚出す（村人陣営に「女王」と通知される相手がいないと狂った女王が活きない。マイクラ版 YAMINABE の狂った女王シナジー）
@@ -769,6 +891,7 @@ window.ONW = window.ONW || {};
     { trigger: ONW.ROLE.FOX_MARKED,     required: [ONW.ROLE.SEER, ONW.ROLE.FOX, ONW.ROLE.VILLAGER], priority: [ONW.ROLE.VILLAGER] },   // 狐憑きが出る闇鍋には、占い師・妖狐・村人も最低1枚ずつ出す（占われて「妖狐」と出る相手と、本物の妖狐。自分を村人だと思い込む狐憑きに、本物の村人が1人は並ぶように）
     { trigger: ONW.ROLE.FANATIC,        required: [ONW.ROLE.FOX, ONW.ROLE.SEER] },               // 背徳者が出る闇鍋には、ご主人の妖狐と占い師も最低1枚ずつ出す（妖狐を呪殺できる占い師がいる盤面にする）
     { trigger: ONW.ROLE.KITSUNE_WOLF,   required: [ONW.ROLE.FOX] },                              // 狐狼が出る闇鍋には、妖狐も最低1枚出す（狐狼が「妖狐が誰か分かる」能力の相手がいる盤面にする。作者指定 2026-12-10）
+    { trigger: ONW.ROLE.KOGITSUNE,      required: [ONW.ROLE.FOX] },                              // 子狐が出る闇鍋には、妖狐も最低1枚出す（現世にいるとは限らない＝通常の必須役職ルールどおり。作者指定 2026-12-10）
     { trigger: ONW.ROLE.PRINCESS,       required: [ONW.ROLE.VILLAGER, ONW.ROLE.QUEEN], priority: [ONW.ROLE.VILLAGER] },   // 姫君が出る闇鍋には、村人（自認村人の相方）と女王も最低1枚ずつ出す（マイクラ版 YAMINABE の姫君シナジー。昇格する相手・夜に姫君を知る女王がいる盤面）
     { trigger: ONW.ROLE.MAD_PRIEST,     required: [ONW.ROLE.GOD] },                              // 狂った神官が出る闇鍋にも、銀色の影から変化した神を最低1枚出す（マイクラ版 ensureSilverGodForPriest は PRIEST・MAD_PRIEST の両方が対象）
     { trigger: ONW.ROLE.PRIEST,         required: [ONW.ROLE.GOD] },                              // 神官が出る闇鍋には、銀色の影から変化した神も最低1枚出す（神官は神がいてこそ働く。マイクラ版 YAMINABE の ensureSilverGodForPriest）
@@ -843,6 +966,7 @@ window.ONW = window.ONW || {};
     { trigger: "monkey_madman", label: "猿凸の対象になる役職", anyOf: [ONW.ROLE.SHERIFF, ONW.ROLE.LIBRA, ONW.ROLE.TRAILBLAZER, ONW.ROLE.DICTATOR], min: 1 },   // 猿の狂人が出る闇鍋には、猿凸の対象になる役職（保安官・天秤・開拓者・独裁者。マイクラ版 YAMINABE_MONKEY_MADMAN_TARGET_ROLES）を合わせて最低1枚出す。猿の狂人は役職ファイルが後から読み込まれるので trigger は文字列
     { trigger: "wagerer", label: "単独勝利できる役職", anyOf: [ONW.ROLE.FOX, ONW.ROLE.PURE_LOVER, ONW.ROLE.GOD, ONW.ROLE.BALANCER, ONW.ROLE.DETECTIVE, ONW.ROLE.PREDICTOR, ONW.ROLE.EXECUTIONER, ONW.ROLE.TANNER, ONW.ROLE.LOVE_TANNER, ONW.ROLE.THREAD_SPINNER, ONW.ROLE.YOKAI_TANUKI, ONW.ROLE.DEMON_DUKE, ONW.ROLE.LAWYER, ONW.ROLE.SHUFFLER, ONW.ROLE.WATCHER], min: 1 },   // 勝負師が出る闇鍋には、予想の選択肢になる単独勝利できる役職（マイクラ版 YAMINABE_WAGERER_SOLO_ROLES）を合わせて最低1枚出す。勝負師は役職ファイルが後から読み込まれるので trigger は文字列
     { trigger: "persona", label: "ペルソナの仮面が見える役職", anyOf: ["seer", "sense_seer", "finger_reader", "whimsical_seer"], min: 1 },   // ペルソナが出る闇鍋には、仮面で見える/見抜く情報役職（マイクラ版 YAMINABE_PERSONA_INFO_ROLES = 占い師・感覚の占い師・指読み・気まぐれな占い師）を合わせて最低1枚出す（マイクラ版 ensureResolvedRoleGroupForYaminabe(ROLE.PERSONA, …, 1)）。ペルソナは役職ファイルが後から読み込まれるので trigger は文字列
+    { trigger: "mirage_wolf", label: "占い系の役職", anyOf: ["seer", "fake_seer", "sense_seer", "finger_reader", "whimsical_seer"], min: 1 },   // 蜃気狼が出る闇鍋には、占い系の役職（占い師・偽占い師・感覚の占い師・指読み・気まぐれな占い師）のどれかを最低1枚出す（占われてランダムな役職に見えるのが活きる盤面。マイクラ版の占い系4種に気まぐれな占い師も加える＝作者指示 2026-12-10。必要役職ルールではなく個数ルールで「どれか1枚」を表す）。蜃気狼は役職ファイルが後から読み込まれるので trigger は文字列
     { trigger: "curse_wolf", label: "呪殺で無効化される能力の役職", anyOf: ["cat_sidhe", "black_cat", "straw_doll", "assassin", "bounty_hunter", "jester_bomber", "tanner", "love_tanner", "jester_madman", "god", "knight", "servant", "major", "matthias", "tough_guy", "wolf_king", "cursed_one", "penguin"], min: 1 },   // 呪術の人狼が出る闇鍋には、呪殺（貫通）で無効化される能力を持つ役職を最低1枚出す（作者指示 2026-11-29。貫通で働かない: 騎士の護衛・従者/少佐/マティアスの身代わり・猫又/黒猫/わら人形の道連れ・アサシンの暗殺・賞金稼ぎの指名・道化の爆弾魔の爆発・てるてる系/道化の狂人の勝利・神の祝福・タフガイのはじき返し・人狼王の守り・呪われし者の人狼化。ペンギンは元の投票を見るため滑りが無効化される）
     { trigger: "snake_madman", label: "毒殺で無効化される能力の役職", anyOf: ["cat_sidhe", "black_cat", "straw_doll", "assassin", "bounty_hunter", "jester_bomber", "tanner", "love_tanner", "jester_madman", "god", "knight", "servant", "major", "matthias", "tough_guy", "wolf_king", "cursed_one", "penguin"], min: 1 },   // 蛇の狂人が出る闇鍋には、毒殺（貫通）で無効化される能力を持つ役職を最低1枚出す（作者指示 2026-11-29。対象は呪術の人狼と同じ）
     { trigger: "lookout", label: "夜に行動できる役職", anyOf: ["troublemaker", "carmen", "cosplayer", "fake_seer", "seer", "relic_robber", "major", "robber", "finger_reader", "whimsical_seer", "agitator", "watchdog", "trap_master", "lookout", "apprentice_seer", "visitor", "keymaster", "trailblazer", "eraser_wolf", "exposed_madman", "dog_madman", "mad_seer", "mad_agitator", "boar_madman", "nanoka", "cupid", "gremlin", "chesed", "copylist", "shuffler", "telepathist", "freeter", "hotaru", "matthias", "love_tanner", "mercenary", "reverser", "avenger", "evil_woman", "prankster", "heartbreaker", "thread_spinner", "pure_lover", "jester_ghost", "doppelganger"], min: 2 },   // 見張り番が出る闇鍋には、夜に行動できる役職（マイクラ版 YAMINABE_LOOKOUT_TARGET_ROLES）を合わせて最低2枚出す。マイクラ版は 50% で2枚・50% で3枚の抽選（lookoutSynergyMinCount）だが、Web版の個数ルールに確率の仕組みが無いため最低2枚で置き換えた。見張り番は役職ファイルが後から読み込まれるので trigger は文字列。リスト内の未移植役職（agitator 等）は文字列のまま入れてあり、移植時に自動で効く
@@ -853,6 +977,17 @@ window.ONW = window.ONW || {};
     { trigger: "ren", label: "モーゼス", anyOf: ["moses"], min: 1 },   // レンが出る闇鍋には、モーゼスを必ず最低1枚出す（マイクラ版 ensureResolvedRenSynergy のモーゼス分。役職変更系とは別枠で数える）。レンは役職ファイルが後から読み込まれるので trigger は文字列
     { trigger: "ren", label: "役職が変化しうる役職", get anyOf() { return ONW.existingRoles(ONW.REN_CHANGER_ROLES); }, min: 1 },   // レンが出る闇鍋には、役職変更系（マイクラ版 YAMINABE_REN_CHANGER_ROLES = 鍵師の対象から蜃気狼・銀狼・エルフリンデを除きコピリストを加えたもの）をモーゼスとは別に最低1枚出す。マイクラ版は 1枚（50%）または 2枚（50%）だが、Web版の個数ルールに確率の仕組みが無いため最低1枚で置き換えた（見張り番・ハンターと同じ考え方）
     { trigger: "trap_master", label: "罠の対象になる役職", anyOf: ["vanity", "mind_wolf", "mad_exchanger", "sheep_madman", "rat_madman"], min: 2 },   // 罠師が出る闇鍋には、罠が効く昼能力を持つ役職（マイクラ版 YAMINABE_TRAP_MASTER_TARGET_ROLES）を合わせて最低2枚出す（マイクラ版 ensureResolvedRoleGroupForYaminabe(..., 2)）。狂った交換者は未移植のため文字列のまま入れてあり、移植時に自動で効く。罠師は役職ファイルが後から読み込まれるので trigger は文字列
+  ];
+  /**
+   * 確率・専用ステップで処理するシナジーの、一覧表示用のデータ（wiki のシナジー一覧とゲーム内ガイドに出すためのもの。処理そのものは applySynergy の専用ステップ側にある）。
+   *   id は抽選結果の記録（game.synLottery）のキーと対応し、ガイドではその id でこの試合の発動/未発動を引く（seer_exclusive は抽選ではなく常時のルールなので記録なし）。
+   */
+  ONW.SYNERGY_SPECIAL = [
+    { id: "medium_pack", trigger: "medium", label: "霊媒師パック", text: "霊媒師が出る闇鍋で「昼に死亡者を出せる役職」（保安官・ヴァニティ・壊滅の開拓者など）が成立していないとき、重み付きのパックを足して成立させる。" },
+    { id: "hakamori_pair", trigger: "hakamori", label: "墓荒らしかパッチのどちらか（50%）", text: "墓守が出る闇鍋では、50%の確率で墓荒らしとパッチのどちらか一方だけが出て、50%の確率でどちらも出ない。" },
+    { id: "silver_gum", trigger: "silver_wolf", label: "スクリューガム（50%）", text: "銀狼が出る闇鍋でスクリューガムが入っていないとき、50%の確率でスクリューガムも出る。" },
+    { id: "seer_exclusive", trigger: "seer", anyOf: ["whimsical_seer"], label: "占い師と気まぐれな占い師は同時に出ない", text: "占い師と気まぐれな占い師は、同じ盤面に同時には出ない（同居する配役になったときは、シナジー処理で片方を置き換える）。" },
+    { id: "seer_whim_sub", trigger: "whimsical_seer", anyOf: ["seer"], label: "占い師の代わりに気まぐれな占い師（30%）", text: "シナジーで占い師を出すとき、30%の確率で代わりに気まぐれな占い師が出る。気まぐれな占い師がいるときは、それで占い師の必須を満たす。ただし偽占い師のシナジーは必ず本物の占い師。" },
   ];
   /**
    * 本人に見せる「変化前」の役職。思い込み系（忘却の人狼・狼憑き・狼夢人）は、本当の変化前ではなく

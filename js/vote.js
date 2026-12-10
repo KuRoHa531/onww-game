@@ -387,6 +387,7 @@ window.ONW = window.ONW || {};
     const maxVotes = Math.max(0, ...Object.values(counts));
     game.mentalIds = [];
     game.shockIds = [];
+    game.kogitsuneVoteIds = [];   // 子狐: 1票以上入って死亡する子狐の席（resolveElimination のたびに決め直す）
     game.negiCollapseIds = [];   // 葱の人狼: 冷奴のメンタル崩壊で倒れた人（resolveElimination の最後に決め直す）
     game.negiNoWinIds = [];      // 葱の人狼: 崩壊で勝利を失う人（マイクラ版 noVictoryIds 相当）
     game.curseWolfKills = {};   // 呪術の人狼: { 呪術の人狼のID: 呪殺した相手のID }（resolveElimination のたびに決め直す）
@@ -431,6 +432,9 @@ window.ONW = window.ONW || {};
     // チキン・鶏の狂人: 1票でも入ったら、つられている人と同時にショック死（追放扱い。マイクラ版は両役職を同じ条件で処理する）
     game.shockIds = game.players.map((p) => p.id).filter((id) => { const r = E(game, id); return (r === ONW.ROLE.CHICKEN || r === ONW.ROLE.ROOSTER_MADMAN) && counts[id] > 0 && !gone0.has(id) && !ONW.seal.is(game, id); });   // 封印されているチキン・鶏の狂人はショック死しない（2of4b）
     game.shockIds.forEach((id) => { if (!game.eliminated.includes(id)) game.eliminated.push(id); });
+    // 子狐: 通常投票で1票でも入ると死亡する（最多得票でなくても。作者仕様 2026-12-10）。チキンのショック死と同じ位置・同じ扱い（護衛・身代わりで救われうる。実績の「追放」には数えない）。子狐は封印対象ではないので封印の条件は無い
+    game.kogitsuneVoteIds = game.players.map((p) => p.id).filter((id) => E(game, id) === ONW.ROLE.KOGITSUNE && counts[id] > 0 && !gone0.has(id));
+    game.kogitsuneVoteIds.forEach((id) => { if (!game.eliminated.includes(id)) game.eliminated.push(id); });
     // 呪術の人狼（マイクラ版 applyCurseWolfExecution）: 自分が投票した相手が最多得票なら、その相手は追放ではなく呪殺で死ぬ。
     //   騎士の護衛・従者/少佐/マティアスの身代わりより前に確定させ、対象は game.curseKillIds に記録する（護衛・身代わり・連鎖の各処理が貫通扱いで読み飛ばす）。
     //   タフガイのはじき返し・人狼王の守りで追放を免れた相手も、最多得票なら呪殺の対象に戻る（curse_wolf.js の applyVoteCurse）。
@@ -481,6 +485,7 @@ window.ONW = window.ONW || {};
       game.eliminated = game.eliminated.filter((x) => x !== id);
       game.mentalIds = (game.mentalIds || []).filter((x) => x !== id);
       game.shockIds = (game.shockIds || []).filter((x) => x !== id);
+      game.kogitsuneVoteIds = (game.kogitsuneVoteIds || []).filter((x) => x !== id);
       ONW.mercenary.addGuard(game, id, ms[0], kind);
       out.push(id);
     });
@@ -506,6 +511,7 @@ window.ONW = window.ONW || {};
       game.eliminated = game.eliminated.filter((x) => x !== id);
       game.mentalIds = (game.mentalIds || []).filter((x) => x !== id);
       game.shockIds = (game.shockIds || []).filter((x) => x !== id);
+      game.kogitsuneVoteIds = (game.kogitsuneVoteIds || []).filter((x) => x !== id);
       ONW.knight.addGuard(game, id, knight, kind);
       out.push(id);
     });
@@ -540,6 +546,7 @@ window.ONW = window.ONW || {};
         game.eliminated.push(s);
         game.mentalIds = (game.mentalIds || []).filter((x) => x !== m);
         game.shockIds = (game.shockIds || []).filter((x) => x !== m);
+        game.kogitsuneVoteIds = (game.kogitsuneVoteIds || []).filter((x) => x !== m);
         game.servantSubs.push({ servant: s, master: m });
         changed = true;
       });
@@ -565,6 +572,7 @@ window.ONW = window.ONW || {};
       game.eliminated = game.eliminated.filter((x) => x !== t); game.eliminated.push(m);
       game.mentalIds = (game.mentalIds || []).filter((x) => x !== t);
       game.shockIds = (game.shockIds || []).filter((x) => x !== t);
+      game.kogitsuneVoteIds = (game.kogitsuneVoteIds || []).filter((x) => x !== t);
       const e = (game.servantSubs || []).find((x) => x.servant === t);
       if (e) { e.via = t; e.servant = m; e.major = true; } else (game.servantSubs = game.servantSubs || []).push({ servant: m, master: t, major: true });
       game.majorSacrificed = (game.majorSacrificed || []).concat([{ majorId: m, targetId: t }]);
@@ -668,6 +676,8 @@ window.ONW = window.ONW || {};
       // 背徳者の後追い: 妖狐が（追放・道連れ・心中・王国滅亡など、どんな死因でも）死んだら、背徳者も同時に「後追い」で死ぬ（kind: "follow"。従者の後追いと同じ扱い・ほかの人を巻き込まない）。
       //   背徳者が死んだことで、その従者・恋人・キューピッドも上の処理で続けて後追い・心中する
       if (game.currentRoles[t] === R.FOX && ONW.fanatic) ONW.fanatic.followersOf(game).forEach((f) => kill(f, t, "follow", false));
+      // 子狐の後追い: 子狐が（追放・道連れ・心中など、どんな死因でも）死んだら、妖狐も同時に「後追い」で死ぬ（kind: "follow"。背徳者の後追いと同じ扱い・ほかの人を巻き込まない。作者仕様 2026-12-10）
+      if (game.currentRoles[t] === R.KOGITSUNE && ONW.kogitsune) ONW.kogitsune.foxFollowers(game).forEach((f) => kill(f, t, "follow", false));
       // 糸紡ぎの後追い（マイクラ版 threadPairMemberFollowRoll）: t がペアのメンバーのとき、もう片方は1/2の確率で後を追い、糸紡ぎは必ず後を追う（kind: "thread"。後追いで死んだ人は、ほかの人を巻き込まない）
       if (ONW.threadSpinner) ONW.threadSpinner.followers(game, t, (x) => done.has(x) || gone.has(x)).forEach((f) => { if (kill(f.id, t, "thread", false)) ONW.threadSpinner.noteEvent(game, f); });
       // 鼠の狂人の後追い（マイクラ版 applyRatMadmanFollowsFromDeadSet）: t の裏に逃げ込んでいた鼠も後を追う（kind: "follow"。後追いで死んだ人は、ほかの人を巻き込まない）
@@ -706,7 +716,7 @@ window.ONW = window.ONW || {};
     const loveDead = (id, role) => (game.chainKind[id] === "love" && (ONW.TOMO_ROLES.includes(role) || role === R.ASSASSIN || role === R.BOUNTY_HUNTER)) || (game.chainKind[id] === "lovers" && (ONW.TOMO_ROLES.includes(role) || role === R.ASSASSIN || role === R.BOUNTY_HUNTER || role === R.LOVE_TANNER));   // 無理心中で死んだ人は道連れ能力（わら人形・猫又・黒猫）・アサシンの暗殺・賞金稼ぎの指名が発動しない / 心中で死んだ人は、さらに一目惚れの連鎖も発動しない
     // わら人形の発動条件（2026-11-28 作者決定。マイクラ版の「死んだとき」から変更）: 追放か道連れで死んだときだけ発動する。
     //   追放 = 投票の追放集合（メンタル崩壊・ショック死・呪殺は追放に数えない）。爆殺・恨殺・王国滅亡・身代わり死などでは発動しない
-    const strawCauseOk = (id) => game.chainKind[id] === "tomo" || ((game.eliminated || []).includes(id) && !(game.mentalIds || []).includes(id) && !(game.shockIds || []).includes(id) && !(game.curseKillIds || []).includes(id));
+    const strawCauseOk = (id) => game.chainKind[id] === "tomo" || ((game.eliminated || []).includes(id) && !(game.mentalIds || []).includes(id) && !(game.shockIds || []).includes(id) && !(game.kogitsuneVoteIds || []).includes(id) && !(game.curseKillIds || []).includes(id));
     // 番犬の噛殺（マイクラ版 resolveChainDeaths）: 最終盤面の番犬（酔いが覚めている・昼中に死んでいない）が、自分の飼い主に投票していたら、飼い主を噛み殺す（kind: "bite"）。
     //   ・飼い主がすでに追放される / 昼中に死亡しているときは噛まない。噛み殺された人は道連れ・暗殺などの能力が発動しない（chain=false。恋人の心中・後追いは kill() が処理する）
     //   ・飼い主がネコカボチャなら、噛み返されて番犬も死ぬ（kind: "bite"・by = ネコカボチャ）。結果は game.dogBites = [{ by, target, back? }]（起きた順）
@@ -752,6 +762,7 @@ window.ONW = window.ONW || {};
           game.eliminated = game.eliminated.filter((x) => x !== o);
           game.mentalIds = (game.mentalIds || []).filter((x) => x !== o);
           game.shockIds = (game.shockIds || []).filter((x) => x !== o);
+          game.kogitsuneVoteIds = (game.kogitsuneVoteIds || []).filter((x) => x !== o);
           game.curseKillIds = (game.curseKillIds || []).filter((x) => x !== o);
           Object.keys(game.curseWolfKills || {}).forEach((k) => { if (game.curseWolfKills[k] === o) delete game.curseWolfKills[k]; });   // 呪殺の記録は { 呪術の人狼: 対象 } のマップ
           Object.keys(game.snakeMadmanKills || {}).forEach((k) => { if (game.snakeMadmanKills[k] === o) delete game.snakeMadmanKills[k]; });   // 毒殺の記録も同じ形のマップ
@@ -1051,6 +1062,7 @@ window.ONW = window.ONW || {};
     if ((game.chainKind || {})[id]) return false;
     if ((game.mentalIds || []).includes(id)) return false;
     if ((game.shockIds || []).includes(id)) return false;
+    if ((game.kogitsuneVoteIds || []).includes(id)) return false;   // 子狐の1票死亡は「追放」に数えない（ショック死と同じ扱い）
     if ((game.curseKillIds || []).includes(id)) return false;
     if ((game.servantSubs || []).some((s) => s.servant === id)) return false;
     if ((game.matthiasSubs || []).some((s) => s.d === id)) return false;

@@ -61,4 +61,5 @@ window.ONW = window.ONW || {};
   A.registerBetaRole("hakamori");   // 墓守（ベータ役職1つ目。js/roles/beta/village/hakamori.js）
   A.registerBetaRole("lucky_block");   // ラッキーブロック（ベータ役職2つ目。js/roles/beta/neutral/lucky_block.js）
   A.registerBetaRole("kitsune_wolf");   // 狐狼（ベータ役職3つ目。js/roles/beta/wolf/wolf/kitsune_wolf.js）
+  A.registerBetaRole("kogitsune");   // 子狐（ベータ役職4つ目。js/roles/beta/neutral/kogitsune.js）
 })(window.ONW);

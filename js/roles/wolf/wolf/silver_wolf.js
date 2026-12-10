@@ -255,7 +255,7 @@
         if (a) { const w = Math.random() < 0.5; return { text: `${A} は${w ? "人狼でした" : "人狼ではありませんでした"}。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: w ? "__appblack" : "__appwhite" }] } }; }
         return t(null);
       }
-      if (fake === "whimsical_seer") {   // 気まぐれな占い師と思い込んだ人: 1/2で偽の失敗（文＋「失敗」の面でめくれる）、残りは占い師と同じ偽の結果（マイクラ版の偽気まぐれ占いと同じ。本物の盤面・呪殺には影響しない）
+      if (fake === "whimsical_seer" || fake === "kogitsune") {   // 気まぐれな占い師・子狐と思い込んだ人: 1/2で偽の失敗（文＋「失敗」の面でめくれる）、残りは占い師と同じ偽の結果（マイクラ版の偽気まぐれ占いと同じ。本物の盤面・呪殺には影響しない）
         if (Math.random() < 0.5) {
           if (a) return { text: `${A} の占いに失敗し、役職を確認できませんでした。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: "__seerfail" }] } };
           if (G_.length) { const items = G_.slice().sort((x, y) => x - y).map((i) => ({ k: "g:" + i, role: "__seerfail" })); return { text: "占いに失敗し、墓地の役職を確認できませんでした。", rev: { kind: "peek", items } }; }
