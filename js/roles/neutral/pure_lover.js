@@ -143,15 +143,15 @@
     /** 待機時間(朝のあと): 最終盤面から恋人の組を確定する。選ばれた人(酔いが覚めている人)には、純愛者のカードがめくれる。持ち主が相手をまだ知らされていなければ、持ち主にも「恋人になりました」とハートが出る（怪盗・いたずらっ子などで受け取った人）。
      *  墓荒らし・ドッペルで手にした人は朝のうちに選んでいるので、持ち主は知っている（g.pureLoverSeen） */
     settlePre: { order: 15, run(c) {
-      const g = c.g, set = (g.pureLoverSettle = {});
-      const add = (id, logs, item) => { if (ONW.hiddenDrunk(g, id)) return; const e = (set[id] = set[id] || { logs: [], pure: [] }); e.logs.push(...logs); if (item) e.pure.push(item); };
+      const g = c.g, set = (g.pureLoverSettle = g._chemSubPass ? (g.pureLoverSettle || {}) : {});
+      const add = (id, logs, item) => { if (ONW.drunkHidden(g, id)) return;   const e = (set[id] = set[id] || { logs: [], pure: [] }); e.logs.push(...logs); if (item) e.pure.push(item); };
       ONW.pureLover.sync(g).forEach(([h, t]) => {
         add(t, [`あなたは純愛者の ${ONW.pureLover.nm(g, h)} に選ばれ、恋人になりました。`], { id: h, face: "role" });
-        if (!ONW.hiddenDrunk(g, t)) ONW.pureLover.setTold(g, h, t);
+        if (!ONW.drunkHidden(g, t)) ONW.pureLover.setTold(g, h, t);
         if ((g.pureLoverSeen || {})[h] !== t) add(h, [`あなたは ${ONW.pureLover.nm(g, t)} と恋人になりました。`], { id: t, face: "heart" });
         ONW.pureLover.seen(g, h, t);
         const tp = g.players.find((q) => q.id === t);
-        if (tp && tp.isCpu && !ONW.hiddenDrunk(g, t) && ONW.cpu.noticePureLovers) ONW.cpu.noticePureLovers(g, t, [h]);   // 選ばれたCPUも、純愛者が誰か知る
+        if (tp && tp.isCpu && !ONW.drunkHidden(g, t) && ONW.cpu.noticePureLovers) ONW.cpu.noticePureLovers(g, t, [h]);   // 選ばれたCPUも、純愛者が誰か知る
       });
     } },
     settleMsg: { order: 25, run(c, p) { const e = (c.g.pureLoverSettle || {})[p.id]; return e ? { logs: e.logs.slice(), pure: e.pure.map((x) => ({ ...x })) } : {}; } },
@@ -184,7 +184,7 @@
       const P = ONW.pureLover;
       P.sync(g).forEach(([h, t]) => {
         const hp = g.players.find((q) => q.id === h), tp = g.players.find((q) => q.id === t);
-        if (!P.told(g, h, t) && tp && !ONW.hiddenDrunk(g, t) && !c.isDead(t)) {
+        if (!P.told(g, h, t) && tp && !ONW.drunkHidden(g, t) && !c.isDead(t)) {
           P.setTold(g, h, t);
           if (tp.isCpu) { if (ONW.cpu.noticePureLovers) ONW.cpu.noticePureLovers(g, t, [h]); }
           else { const text = `あなたは純愛者の ${P.nm(g, h)} に選ばれ、恋人になりました。`; g.nightLogsAll.push(`${c.rn(R_())} ${P.nm(g, h)} が ${tp.name} を恋人にしました。`); c.hold(t, text); c.send(t, { t: "jobday", id: h, text, role: R_() }); }

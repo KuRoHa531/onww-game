@@ -70,7 +70,7 @@
   ];
   /** 山札（引ける役職の一覧）。重複役職（酔っ払い・恋人）は役職ではないので入らない。OFFのベータ役職（アドオン設定）も引けない */
   function pool() {
-    return Object.keys(ONW.ROLE_INFO || {}).filter((r) => !BLOCKED.includes(r) && r !== ONW.ROLE.DRUNK && r !== ONW.ROLE.LOVER && (!ONW.addons || ONW.addons.roleEnabled(ONW.game, r)));
+    return Object.keys(ONW.ROLE_INFO || {}).filter((r) => !BLOCKED.includes(r) && r !== ONW.ROLE.DRUNK && r !== ONW.ROLE.LOVER && r !== ONW.ROLE.AMNESIA && (!ONW.addons || (ONW.addons.roleEnabled(ONW.game, r) && ONW.addons.betaGroupOf(r) !== "dup")));   // 重複役職（記憶喪失等）は山札に入らない
   }
   /** 山札から1枚引く（乱数は ONW.utils.randomChoice。テストでは差し替える）。
    *  裏ルール（2026-10-16）: ①変化させる人の「いまの役職」と同じ役職は引かない（from）。②自分自身を変化させるときは、人狼陣営の役職は引かない（自分が人狼陣営になると人狼陣営の負けが確定してしまうため）。

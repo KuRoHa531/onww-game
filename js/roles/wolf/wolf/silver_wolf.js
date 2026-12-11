@@ -66,6 +66,17 @@
       g.hackSource[t] = wolfId;
       g.hackRole[t] = fake;     // 同じ人を2人の銀狼がハッキングしたら、あとのほうが思い込みを上書きする（マイクラ版と同じ）
       if (fake === "clone" && ONW.clone) ONW.clone.ensure(g, t);   // クローンと思い込んだ人: クローンの思い込み役職を決める（マイクラ版 ensureCloneThoughtRole。本人の表示とバーテンダーの認識に使う）
+      if (ONW.chemical && ONW.chemical.is(g, t)) {   // ケミカル＋ハッキング: 2枚とも墓地の役職だと思い込む（2枚目は別の墓地札から。無ければ同じ墓地札／村人）
+        const idx2 = idx.filter((i) => i !== gi);
+        let fake2 = "villager", gi2 = null;
+        if (idx2.length) { gi2 = pick(idx2); fake2 = c0[gi2]; } else if (gi !== null) { gi2 = gi; fake2 = fake; }
+        ONW.chemical.withSlot(g, t, "sub", () => {
+          g.hackRole = g.hackRole || {}; g.hackFrom = g.hackFrom || {};
+          g.hackRole[t] = fake2;
+          if (gi2 !== null && tfc[gi2]) g.hackFrom[t] = tfc[gi2]; else delete g.hackFrom[t];
+          if (fake2 === "clone" && ONW.clone) ONW.clone.ensure(g, t);
+        });
+      }
       if (ONW.observeNote) ONW.observeNote(g, wolfId, [t], null, ID);
       return t;
     },
@@ -107,7 +118,7 @@
   Object.assign(H, {
     UNSUP_UI, AUTO_SKIP,
     /** 人間で、酔っ払い（未覚醒）でなく、ハッキングされている → 偽の役職の画面・結果になる */
-    isFakeUi: (g, id) => !!(g.hackRole || {})[id] && !((g.players || []).find((q) => q.id === id) || {}).isCpu && !(ONW.hiddenDrunk && ONW.hiddenDrunk(g, id)),
+    isFakeUi: (g, id) => !!(g.hackRole || {})[id] && !((g.players || []).find((q) => q.id === id) || {}).isCpu && !(ONW.drunkHidden && ONW.drunkHidden(g, id)),   // 記憶喪失と重なったらハッキング優先（酔っ払いだけが思い込みを隠す）
     /** 夜の操作画面に使う役職。ハッキングされていなければ real（本当の夜の役職）のまま */
     uiRole: (g, id, real) => (H.isFakeUi(g, id) ? H.actOf(g, id) : real),   // 模倣の人狼・開拓者は、偽の模倣先 / 偽の運命の役職が操作画面の役職になる
     /** 本当の役職の夜の能力を、裏で自動的に使うか（cpu.js の runNight が見る） */
@@ -385,19 +396,25 @@
     /** 夜の終わり（最初の段階）: ハッキングされた人間ごとに偽の結果を出す。選んでいなければ「夜の行動をしませんでした。」 */
     resolveFake(g, h) {
       (g.players || []).forEach((p) => {
-        if (!H.isFakeUi(g, p.id)) return;
-        const ui = H.uiRole(g, p.id, null);   // 夜の操作画面の役職（模倣の人狼・開拓者は偽の模倣先 / 偽の運命の役職）
-        if (!ui || !ONW.roleIsActive(ui)) return;
-        const sel = (g.nightSels || {})[p.id] || { players: [], graves: [] };
-        if (!h.done(p.id) && ui !== "copylist") {   // コピリストだけは、選んでいなくてもランダムにコピーしたことにする（本物と同じ）
-          if (ui === "cosplayer") { const d = H.cosDraw(g, p.id); d.used = true; h.rev[p.id] = { kind: "cosplay", cards: shownList(d), pick: null, role: null }; }   // 選ばなかった: 3枚とも裏返って山札へ戻る
-          h.hold(p.id, "夜の行動をしませんでした。"); return;
-        }
-        const r = H.result(g, p.id, ui, sel);
-        H.fakeExpose(g, p.id, ui, sel);
-        if (r.text) r.text.split("\n").forEach((x) => h.hold(p.id, x));
-        if (r.rev) h.rev[p.id] = r.rev;
-        H.fakeChain(g, p.id, ui, r.newRole, r.chainRole);   // 偽の墓荒らし・ドッペル・コスプレで手にした偽の役職に能力があれば、朝のうちに使える（偽の連鎖）
+        const slots = ONW.chemical && ONW.chemical.is(g, p.id) ? ["main", "sub"] : ["main"];
+        slots.forEach((slot) => {
+          const run = () => {
+            if (!H.isFakeUi(g, p.id)) return;
+            const ui = H.uiRole(g, p.id, null);
+            if (!ui || !ONW.roleIsActive(ui)) return;
+            const sel = (g.nightSels || {})[p.id] || { players: [], graves: [] };
+            if (!h.done(p.id, slot) && ui !== "copylist") {
+              if (ui === "cosplayer") { const d = H.cosDraw(g, p.id); d.used = true; if (!h.rev[p.id]) h.rev[p.id] = { kind: "cosplay", cards: shownList(d), pick: null, role: null }; }
+              h.hold(p.id, "夜の行動をしませんでした。"); return;
+            }
+            const r = H.result(g, p.id, ui, sel);
+            H.fakeExpose(g, p.id, ui, sel);
+            if (r.text) r.text.split("\n").forEach((x) => h.hold(p.id, x));
+            if (r.rev) { if (!h.rev[p.id]) h.rev[p.id] = r.rev; else if (h.rev[p.id].kind === "peek" && r.rev.kind === "peek") h.rev[p.id] = { ...h.rev[p.id], items: [...(h.rev[p.id].items || []), ...(r.rev.items || [])] }; }
+            H.fakeChain(g, p.id, ui, r.newRole, r.chainRole);
+          };
+          if (slot === "sub") ONW.chemical.withSlot(g, p.id, "sub", run); else run();
+        });
       });
     },
   });

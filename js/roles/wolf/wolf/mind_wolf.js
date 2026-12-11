@@ -58,12 +58,18 @@
    *   ・見抜かれた側には何も伝わらない。妖狐を見抜いても呪殺しない（呪殺の判定は呼ばない）
    * 戻り値: { target, role } / 条件を満たさなければ null
    */
+  /** 見抜いたときに見える役職（ケミカル持ちは優先カードだけ） */
+  function seenRole(g, target) {
+    if (ONW.chemical && ONW.chemical.inSubSlot(g, target)) return ONW.chemical.withVisible(g, target, () => seenRole(g, target));
+    let role = ONW.chemical ? ONW.chemical.visibleRole(g, target) : g.currentRoles[target];
+    if (role === "persona" && ONW.persona) { const d = ONW.persona.displayFor(g, target); if (d) role = d === "mirage_wolf" ? ONW.mirage.dayRole(g) : d; }   // ペルソナ: 見抜く最終役職は仮面の表示役職（マイクラ版 main.js。仮面が蜃気狼ならランダムな役職）
+    if (ONW.mirage && ONW.mirage.isMirageCard(g, role, target)) { ONW.mirage.noteInspect(g, target, "mind_wolf"); role = ONW.mirage.dayRole(g); }   // 蜃気狼（模倣先が蜃気狼の模倣の人狼も）は、盤面にあり得るランダムな役職に見える
+    return role;
+  }
   function apply(c, id, target) {
     const g = c.g;
     if (!canUse(g, id) || !targets(g, id).includes(target)) return null;
-    let role = g.currentRoles[target];
-    if (role === "persona" && ONW.persona) { const d = ONW.persona.displayFor(g, target); if (d) role = d === "mirage_wolf" ? ONW.mirage.dayRole(g) : d; }   // ペルソナ: 見抜く最終役職は仮面の表示役職（マイクラ版 main.js。仮面が蜃気狼ならランダムな役職）
-    if (ONW.mirage && ONW.mirage.isMirageCard(g, role, target)) { ONW.mirage.noteInspect(g, target, "mind_wolf"); role = ONW.mirage.dayRole(g); }   // 蜃気狼（模倣先が蜃気狼の模倣の人狼も）は、盤面にあり得るランダムな役職に見える
+    const role = seenRole(g, target);
     g.mindWolfTarget = g.mindWolfTarget || {}; g.mindWolfSeen = g.mindWolfSeen || {};
     g.mindWolfTarget[id] = target; g.mindWolfSeen[id] = role;
     const me = c.byId(id), tp = c.byId(target), text = resultText(tp.name, c.rn(role));
@@ -82,7 +88,7 @@
   function specLines(g, nm) {
     return Object.entries(g.mindWolfTarget || {}).map(([by, t]) => ({ by: nm(by), target: nm(t), role: (g.mindWolfSeen || {})[by] || null }));
   }
-  ONW.mindWolf = { canUse, targets, used, targetOf, apply, resultText, coText, coHideText, doneText, specLines };
+  ONW.mindWolf = { canUse, targets, used, targetOf, seenRole, apply, resultText, coText, coHideText, doneText, specLines };
 
     /** 実績（マイクラ版 stats.js の判定に合わせる） */
   function achievements(g, id, won) {

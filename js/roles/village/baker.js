@@ -1,7 +1,7 @@
 /** パン屋: 最終盤面にパン屋がいると、昼になって 変化公開 → 新聞 → 暴露 → 麻婆豆腐 のあと、昼のタイマーが始まる前に「パンが焼けました」と全員に知らされる(バナーが消えてから昼タイマー開始) */
 (function (ONW) {
   /** 最終盤面のパン屋のID（昼タイマー開始時の「パンが焼けました」の対象） */
-  const holders = (g) => g.players.filter((p) => ONW.mimic.eff(g, p.id) === ONW.ROLE.BAKER && !ONW.hiddenDrunk(g, p.id) && !ONW.seal.is(g, p.id)).map((p) => p.id);   // 模倣の人狼がパン屋を模倣していてもパンは焼ける（誰がパン屋かは分からない）
+  const holders = (g) => g.players.filter((p) => (ONW.chemical ? ONW.chemical.hasEff(g, p.id, ONW.ROLE.BAKER) : ONW.mimic.eff(g, p.id) === ONW.ROLE.BAKER) && !ONW.hiddenDrunk(g, p.id) && !ONW.seal.is(g, p.id)).map((p) => p.id);   // 模倣の人狼がパン屋を模倣していてもパンは焼ける（誰がパン屋かは分からない）
   const count = (g) => holders(g).length;
   /** viewer の目線のパンの数: 銀狼にハッキングされた人は、思い込んでいる役職の目線（本当のパン屋でも自分のぶんは焼けない / パン屋と思い込んでいれば自分のぶんが焼ける）。docs/silver-wolf.md */
   const countFor = (g, vid, ids, addSelf) => (ONW.hack ? ONW.hack.pubView(g, vid, ONW.ROLE.BAKER, ids || holders(g), addSelf) : (ids || holders(g))).length;
@@ -29,6 +29,7 @@
     groups: { "transform:light_apostle": 13 },
     /** 昼の始まり(変化公開 → 新聞 → 暴露 → 麻婆豆腐 のあと): 「パンが焼けました」を出す。戻り値: バナーが消えるまでの待ち時間(ms)。出さないときは 0（昼のタイマーはこの後に始まる） */
     dayAnnounce: { order: 120, run(c) {
+      if (c.g._chemSubPass) return 0;
       const g = c.g, bread = count(g), mine = (vid) => countFor(g, vid, null, true);
       if (bread <= 0 && !g.players.some((p) => mine(p.id) > 0)) return 0;
       c.sendAll((p) => { const n = mine(p.id); return n > 0 ? { t: "bread", n } : NOOP; });   // ハッキングされた人には、その人の目線のパンの数（0なら何も出ない）
@@ -37,7 +38,8 @@
     } },
     /** 酔いが覚めた瞬間に全員へ公開（パンは焼けた通知） */
     soberReveal: { order: 20, run(c, ids) {
-      const g = c.g, real = holders(g), newIds = ids.filter((id) => ONW.mimic.eff(g, id) === ONW.ROLE.BAKER);
+      if (c.g._chemSubPass) return;
+      const g = c.g, real = holders(g), newIds = ids.filter((id) => ONW.chemical ? ONW.chemical.hasEff(g, id, ONW.ROLE.BAKER) : ONW.mimic.eff(g, id) === ONW.ROLE.BAKER);
       const newBread = newIds.length;
       c.sendAll((p) => {
         if (!ONW.hack || !ONW.hack.isFakeUi(g, p.id)) return newBread > 0 ? { t: "bread", n: real.length, banner: newBread } : NOOP;

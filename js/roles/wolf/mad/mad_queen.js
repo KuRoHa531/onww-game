@@ -17,15 +17,15 @@
 
   // ---- 役職固有の補助関数 ----
   /** 狂った女王を持っている人のID（最終盤面。酔いが覚めていない人は、覚めた瞬間に公開されるので除く。模倣の人狼が模倣しているときも含む） */
-  ONW.madQueenHolders = (g) => (!g || !g.players) ? [] : g.players.filter((q) => ONW.mimic.eff(g, q.id) === R_().MAD_QUEEN && !ONW.hiddenDrunk(g, q.id) && !ONW.seal.is(g, q.id)).map((q) => q.id);
-  /** 狂った女王が誰か知らされる人か: 最終盤面の役職が人狼陣営で、酔いが覚めている人（本人も含む。模倣の人狼も人狼陣営） */
-  ONW.isMadQueenViewer = (g, id) => !!g && !!g.currentRoles && !ONW.hiddenDrunk(g, id) && !!ONW.ROLE_INFO[g.currentRoles[id]] && ONW.ROLE_INFO[g.currentRoles[id]].team === ONW.TEAM.WOLF;
+  ONW.madQueenHolders = (g) => (!g || !g.players) ? [] : g.players.filter((q) => (ONW.chemical ? ONW.chemical.hasEff(g, q.id, R_().MAD_QUEEN) : ONW.mimic.eff(g, q.id) === R_().MAD_QUEEN) && !ONW.hiddenDrunk(g, q.id) && !ONW.seal.is(g, q.id)).map((q) => q.id);
+  /** 狂った女王が誰か知らされる人か: 最終盤面の役職が人狼陣営で、酔いが覚めている人（本人も含む。模倣の人狼も人狼陣営。ケミカルは人狼陣営が優先なら狂った女王として、村人陣営が優先なら女王として見え、第三陣営が優先なら見えない。作者決定 2026-12-11） */
+  ONW.isMadQueenViewer = (g, id) => !!g && !!g.currentRoles && !ONW.hiddenDrunk(g, id) && (ONW.chemical ? ONW.chemical.priorityTeam(g, id) === ONW.TEAM.WOLF : !!ONW.ROLE_INFO[g.currentRoles[id]] && ONW.ROLE_INFO[g.currentRoles[id]].team === ONW.TEAM.WOLF);
   /** 狂った女王の通知文（マイクラ版の「狂った女王通知」と同じ文言） */
   ONW.madQueenNoticeText = (name) => `${name} は狂った女王です。`;
 
   const logs = (g, ids) => ids.map((qid) => ONW.madQueenNoticeText((g.players.find((q) => q.id === qid) || {}).name));
   /** 再入室用: この人にすでに知らせた狂った女王（今も狂った女王のカードを持っている人だけ） */
-  const seenOf = (g, id) => ((g.madQueenSeen || {})[id] || []).filter((q) => ONW.mimic.eff(g, q) === R_().MAD_QUEEN);
+  const seenOf = (g, id) => ONW.isMadQueenViewer(g, id) ? ((g.madQueenSeen || {})[id] || []).filter((q) => ONW.madQueenHolders(g).includes(q)) : [];   // 再入室でも閲覧資格（ケミカルは優先カード陣営）で出し分ける
 
   /**
    * 人狼陣営への通知（女王の noticeFor と同じ考え方）: 最終盤面が人狼陣営で酔いが覚めている人にだけ、狂った女王が誰か知らされる。
@@ -110,7 +110,7 @@
     /** 待機時間: CPUの人狼陣営は、ここで狂った女王を知る（人間にはこの下の settleMsg で送る） */
     settlePost: { order: 21, run(c) {
       const g = c.g;
-      g.madQueenSeen = {};
+      if (!g._chemSubPass) g.madQueenSeen = {};
       g.players.forEach((q) => { if (q.isCpu) noticeFor(g, q.id); });
     } },
     settleMsg: { order: 41, run(c, p, mode) {

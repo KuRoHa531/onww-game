@@ -150,14 +150,14 @@
       order: 47, field: "lawyerReveal",
       run(r, SK) {
         const { later, paint, G } = SK;
-        later(() => {
-          const k = `p:${r.id}`;
+        (Array.isArray(r) ? r : [r]).forEach((x, i) => later(() => {
+          const k = `p:${x.id}`;
           if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return;
-          SK.up[k] = r.role; SK.glow[k] = true;
-          if (SK.loveMate && SK.loveMate.id === r.id) SK.lov[k] = true;
+          SK.up[k] = x.role; SK.glow[k] = true;
+          if (SK.loveMate && SK.loveMate.id === x.id) SK.lov[k] = true;
           if (!SK.nightKeys.includes(k)) SK.nightKeys.push(k);
           paint(G());
-        }, 0);
+        }, i * 380));
       },
     },
     nightMsg(c, p) {

@@ -1,7 +1,7 @@
 /** 新聞配達員: 最終盤面にいると、昼になって変化公開のあと、昨夜能力を使った役職の名前が新聞として全員に知らされる */
 (function (ONW) {
   /** 新聞配達員（最終盤面で、酔いが覚めている人）がいるか */
-  const holders = (g) => g.players.filter((p) => ONW.mimic.eff(g, p.id) === ONW.ROLE.NEWSPAPER && !ONW.hiddenDrunk(g, p.id) && !ONW.seal.is(g, p.id));
+  const holders = (g) => g.players.filter((p) => (ONW.chemical ? ONW.chemical.hasEff(g, p.id, ONW.ROLE.NEWSPAPER) : ONW.mimic.eff(g, p.id) === ONW.ROLE.NEWSPAPER) && !ONW.hiddenDrunk(g, p.id) && !ONW.seal.is(g, p.id));
 
   /** 新聞: 昨夜能力を使った役職の名前（誰が使ったかは載らない）。戻り値: 役職名の配列（空 = 目立った動きなし）。新聞配達員がいない・すでに出したときは null */
   function announce(c) {
@@ -57,12 +57,14 @@
     groups: { "transform:light_apostle": 16 },
     /** 昼の始まり(変化公開のあと): 新聞の紙を出す。戻り値: 紙が出終わるまでの待ち時間(ms)。出さないときは 0 */
     dayAnnounce(c) {
+      if (c.g._chemSubPass) return 0;
       const news = announce(c);
       sendNews(c, news, false);
       return news && ONW.stage && ONW.stage.newsMs ? ONW.stage.newsMs(news) : 0;
     },
     /** 昼のうちに、酔いの覚めた新聞配達員が最終盤面にいるのに新聞がまだ出ていなければ、その瞬間に新聞を出す（昼のタイマーは止めない） */
     dayNews(c) {
+      if (c.g._chemSubPass) return;
       const g = c.g;
       if (g.phase !== c.PH.ONLINE_DAY) return;
       sendNews(c, announce(c), true);

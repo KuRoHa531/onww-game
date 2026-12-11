@@ -32,7 +32,7 @@
     return g.gamblerWeights[id];
   }
   /** 最終盤面でギャンブラーとして票数が決まる人か（酔いが覚めていること。呼び出し側が E / hiddenDrunk を渡す） */
-  const active = (g, id) => !!g.currentRoles && ((ONW.mimic ? ONW.mimic.eff(g, id) : g.currentRoles[id]) === ONW.ROLE.GAMBLER) && !ONW.hiddenDrunk(g, id);
+  const active = (g, id) => !!g.currentRoles && (ONW.chemical ? ONW.chemical.hasEff(g, id, ONW.ROLE.GAMBLER) : (ONW.mimic ? ONW.mimic.eff(g, id) : g.currentRoles[id]) === ONW.ROLE.GAMBLER) && !ONW.hiddenDrunk(g, id);
 
   ONW.gambler = { draw, reset, of, active };
 

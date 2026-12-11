@@ -20,7 +20,7 @@
       const t = (fid && fid !== p.id && g.players.find((q) => q.id === fid)) || ONW.utils.randomChoice(g.players.filter((q) => q.id !== p.id));
       if (!t) return;
       ONW.setRoleBound(g, "freeterTargets", p.id, t.id);
-      g.nightLogsAll.push(`フリーター ${p.name} は 就職先を選べないまま役職を受け取ったため、ランダムで ${c.rn(g.initialRoles[t.id])} の ${t.name} に就職しました。`);
+      g.nightLogsAll.push(`フリーター ${p.name} は 就職先を選べないまま役職を受け取ったため、ランダムで ${c.rn(ONW.chemical ? ONW.chemical.visibleRole(g, t.id, true) : g.initialRoles[t.id])} の ${t.name} に就職しました。`);
     });
   }
 
@@ -31,9 +31,9 @@
     const f = n.forced(p), i = n.infoOf(p.id);
     const t = n.validPlayer(p, f.player) ? g.players.find((q) => q.id === f.player) : n.pick(g.players.filter((q) => q.id !== p.id));
     ONW.setRoleBound(g, "freeterTargets", p.id, t.id);
-    i.mode = "freeter"; i.target = t.id; i.known[t.id] = g.initialRoles[t.id];
-    g.nightLogsAll.push(`${label} ${p.name} は ${n.rn(g.initialRoles[t.id])} の ${t.name} に就職しました。`);
-    n.hold(p.id, `${t.name} の初期役職は「${n.rn(g.initialRoles[t.id])}」でした。${t.name} に就職しました。`);
+    i.mode = "freeter"; i.target = t.id; i.known[t.id] = ONW.chemical ? ONW.chemical.visibleRole(g, t.id, true) : g.initialRoles[t.id];
+    g.nightLogsAll.push(`${label} ${p.name} は ${n.rn(ONW.chemical ? ONW.chemical.visibleRole(g, t.id, true) : g.initialRoles[t.id])} の ${t.name} に就職しました。`);
+    n.hold(p.id, `${t.name} の初期役職は「${n.rn(ONW.chemical ? ONW.chemical.visibleRole(g, t.id, true) : g.initialRoles[t.id])}」でした。${t.name} に就職しました。`);
     n.ob(p.id, [t.id]);
     n.nn(rid);
   }
@@ -85,7 +85,7 @@
     hist.push(target);
     ONW.setRoleBound(g, "freeterTargets", id, target);
     ONW.setRoleBound(g, "freeterHist", id, hist);
-    return { target, role: g.currentRoles[target], prev, n: hist.length - 1 };
+    return { target, role: ONW.chemical ? ONW.chemical.visibleRole(g, target) : g.currentRoles[target], prev, n: hist.length - 1 };
   }
   /** 「就職先が死亡した」ことの本人への通知文（画面には出さない。情報確認用に記録だけ残る） */
   const cutText = (name) => `あなたの就職先の ${name} が死亡しました。昼能力で、生きている人へ再就職できます。`;
@@ -222,7 +222,7 @@
       resolve(c, p) {
         const g = c.g, rn = c.rn, nameOf = c.nameOf;
         const t = c.selOf(p).players[0]; if (!t) return;
-        const r = g.initialRoles[t];
+        const r = ONW.chemical ? ONW.chemical.visibleRole(g, t, true) : g.initialRoles[t];
         ONW.setRoleBound(g, "freeterTargets", p.id, t);
         g.nightLogsAll.push(`${rn(c.eff(p))} ${p.name} は ${rn(r)} の ${nameOf(t)} に就職しました。`);
         c.hold(p.id, `${nameOf(t)} の初期役職は「${rn(r)}」でした。${nameOf(t)} に就職しました。`);
@@ -234,7 +234,7 @@
     morning: {
       run(c) {
         if (!c.players.length) return null;
-        const g = c.g, rn = c.rn, id = c.id, t = c.players[0], r = g.initialRoles[t];
+        const g = c.g, rn = c.rn, id = c.id, t = c.players[0], r = ONW.chemical ? ONW.chemical.visibleRole(g, t, true) : g.initialRoles[t];
         ONW.setRoleBound(g, "freeterTargets", id, t);   // 朝に選んだ就職先も、その時点の持ち主に予約され、以降の移動にもついていく
         g.nightLogsAll.push(`${c.label} ${c.me.name} は ${rn(r)} の ${c.nameOf(t)} に就職しました。`);
         return {

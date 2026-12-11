@@ -335,7 +335,7 @@ window.ONW = window.ONW || {};
       const g = ONW.game;
       Object.keys(lists).forEach((k) => { lists[k] = lists[k].filter((r) => ONW.addons.roleEnabled(g, r)); });
       ONW.addons.betaRoles().forEach((r) => {
-        if (!ONW.addons.roleEnabled(g, r) || Object.values(lists).some((l) => l.includes(r))) return;
+        if (!ONW.addons.roleEnabled(g, r) || ONW.addons.betaGroupOf(r) === "dup" || Object.values(lists).some((l) => l.includes(r))) return;   // 重複役職（記憶喪失等）は配役の枚数を持たないので一覧に入れない（設定は重複役職グループ）
         const info = ONW.ROLE_INFO[r] || {};
         const key = info.team === ONW.TEAM.WOLF ? ((ONW.MAD_KIND || []).includes(r) ? "madLike" : "wolfLike") : info.team === ONW.TEAM.THIRD ? "third" : "village";
         lists[key] = ONW.sortByRoleOrder([...lists[key], r]);
@@ -409,7 +409,7 @@ window.ONW = window.ONW || {};
       return list.length ? `<div class="role-group t-${t}"><div class="role-group__title">${A.TEAM_NAME[t]}</div>${list.map(roleBox).join("")}</div>` : "";
     }).join("");
     return `${sw}${intro}
-      <p class="night-step__hint">配役数 ${c.need}枚（${game.villageSize}人村＋墓地${game.graveCount}枚） / 候補 ${c.have}枚</p>
+      <p class="night-step__hint">配役数 ${c.need}枚（${game.villageSize}人村＋墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `＋ケミカル${ONW.chemical.slots(game)}枚` : ""}） / 候補 ${c.have}枚</p>
       <h3 class="set-sub">陣営ごとの人数</h3>
       ${hint("各陣営の人数を、最少〜最大の範囲でランダムに決めます。配役される役職数は必ずプレイヤー数＋墓地の枚数と同じになります（例: 6枚で全陣営が最少1・最大2なら、2・2・2枚になります）。")}
       ${teams}${warn}
@@ -503,7 +503,12 @@ window.ONW = window.ONW || {};
     if (key === "wolf") return `${L0.dark.map(roleRow).join("")}
       <div class="rg-sub"><div class="rg-label">人狼系</div>${L0.wolfLike.map(roleRow).join("")}</div>
       <div class="rg-sub"><div class="rg-label">狂人系</div>${L0.madLike.map(roleRow).join("")}</div>`;
-    if (key === "dup") return `${row("酔っ払い(人)", game.drunkCount || 0, "ONW.net.changeSetting('drunkCount',-1)", "ONW.net.changeSetting('drunkCount',1)")}
+    if (key === "dup") return `${(!ONW.addons || ONW.addons.roleEnabled(game, "chemical")) ? `${row("ケミカル(人)", game.chemicalCount || 0, "ONW.net.changeSetting('chemicalCount',-1)", "ONW.net.changeSetting('chemicalCount',1)")}
+        ${dupChanceRows("chemical", game.chemicalCount || 0, "ケミカルになる確率", row)}
+        <p class="night-step__hint" style="margin:4px 8px 8px;">ベータ役職。役職カードを2枚持ち、両方の能力を使えます。ケミカル1人ごとに配役が1枚増えるので、必要枚数もその分増えます。人数ぶんの枠（①②…）が、それぞれの確率で当たります（初期値100%）。外れた枠の札は墓地に残ります。</p>` : ""}${(!ONW.addons || ONW.addons.roleEnabled(game, "amnesia")) ? `${row("記憶喪失(人)", game.amnesiaCount || 0, "ONW.net.changeSetting('amnesiaCount',-1)", "ONW.net.changeSetting('amnesiaCount',1)")}
+        ${dupChanceRows("amnesia", game.amnesiaCount || 0, "記憶喪失になる確率", row)}
+        <p class="night-step__hint" style="margin:4px 8px 8px;">ベータ役職。配役の枚数には数えません。ランダムな参加者（CPU含む）に重なり、自分の役職が分からなくなります（代わりにランダムな2人の役職を知ります）。能力は使えず、自動で発動する効果も働きません。選択や予想をしないと勝てない役職（なのか・ヴァニティ等）には付かないので、100%でも人数が欠けることがあります。人数ぶんの枠（①②…）が、それぞれの確率で当たります（初期値100%）。</p>` : ""}
+        ${row("酔っ払い(人)", game.drunkCount || 0, "ONW.net.changeSetting('drunkCount',-1)", "ONW.net.changeSetting('drunkCount',1)")}
         ${dupChanceRows("drunk", game.drunkCount || 0, "酔う確率", row)}
         <p class="night-step__hint" style="margin:4px 8px 8px;">配役の枚数には数えません。ランダムな参加者（CPU含む）に重なり、議論時間の半分が過ぎるまで自分の役職が分かりません。人数ぶんの枠（①②…）が、それぞれの「酔う確率」で当たります（アサイン設定のON/OFFに関係なく、1枠ごとに決められます。初期値100%）。</p>
         ${row("恋人(組)", game.loverCount || 0, "ONW.net.changeSetting('loverCount',-1)", "ONW.net.changeSetting('loverCount',1)")}
@@ -542,7 +547,7 @@ window.ONW = window.ONW || {};
       document.body.appendChild(w);
     }
     const old = w.querySelector(".rg-card"), top = old ? old.scrollTop : 0;
-    const need = g.villageSize + g.graveCount, have = Object.values(g.roleCounts).reduce((a, b) => a + b, 0);
+    const need = ONW.assign.need(g), have = Object.values(g.roleCounts).reduce((a, b) => a + b, 0);
     const L0 = roleLists(), list = rgKey === "village" ? L0.village : rgKey === "third" ? L0.third : rgKey === "wolf" ? [...L0.dark, ...L0.wolfLike, ...L0.madLike] : [];
     const sum = list.reduce((n, r) => n + (g.roleCounts[r] ?? 0), 0);
     const hintTxt = rmKind === "detail" || rgKey === "dup" ? "" : `${RG_TITLE[rgKey]} ${sum}枚 / ${g.assignOn ? `候補 ${have}枚（配役${need}枚を抽選）` : `現在 ${have}枚 / 必要 ${need}枚`}`;
@@ -554,7 +559,7 @@ window.ONW = window.ONW || {};
     const card = w.querySelector(".rg-card"); if (card) card.scrollTop = top;
   };
   function deckPage(game, isHost) {
-    const c = game.roleCounts, need = game.villageSize + game.graveCount, have = Object.values(c).reduce((a, b) => a + b, 0);
+    const c = game.roleCounts, need = ONW.assign.need(game), have = Object.values(c).reduce((a, b) => a + b, 0);
     const row = (label, value, minus, plus) => stepRow(isHost, label, value, minus, plus);
     const roleRow = (r) => deckRoleRow(game, isHost, r);
     // 陣営だけを並べ、押すと中の役職が上に重なるメニューで開く（検索中だけ、ヒットした役職をそのまま並べる）
@@ -578,8 +583,8 @@ window.ONW = window.ONW || {};
       <div class="role-group t-village">${head("village", "村人陣営", L0.village)}</div>
       <div class="role-group t-wolf">${head("wolf", "人狼陣営", [...L0.dark, ...L0.wolfLike, ...L0.madLike])}</div>
       <div class="role-group t-third">${head("third", "第三陣営", L0.third)}</div>
-      <div class="role-group t-dup"><button class="rg-head" onclick="ONW.ui.openRoleGroup('dup')"><span>重複役職</span><span class="rg-count">酔${game.drunkCount || 0}人・恋${game.loverCount || 0}組 <b class="set-tab__go">›</b></span></button></div>`;
-    return `<p class="night-step__hint">${game.assignOn ? `アサイン設定ON: ここで入れた枚数は候補です。配役${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚）を、ゲーム開始のときに抽選します / 現在の候補 ${have}枚` : `必要枚数: ${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚） / 現在 ${have}枚`}</p>${roles}`;
+      <div class="role-group t-dup"><button class="rg-head" onclick="ONW.ui.openRoleGroup('dup')"><span>重複役職</span><span class="rg-count">${(!ONW.addons || ONW.addons.roleEnabled(game, "chemical")) ? `ケ${game.chemicalCount || 0}人・` : ""}${(!ONW.addons || ONW.addons.roleEnabled(game, "amnesia")) ? `忘${game.amnesiaCount || 0}人・` : ""}酔${game.drunkCount || 0}人・恋${game.loverCount || 0}組 <b class="set-tab__go">›</b></span></button></div>`;
+    return `<p class="night-step__hint">${game.assignOn ? `アサイン設定ON: ここで入れた枚数は候補です。配役${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}）を、ゲーム開始のときに抽選します / 現在の候補 ${have}枚` : `必要枚数: ${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}） / 現在 ${have}枚`}</p>${roles}`;
   }
   // ---- 役職設定: 配役設定 / 詳細設定 / アサイン設定は、画面をずらさず上に重なるメニュー（#rm-overlay）で開く ----
   const RM_TITLE = { deck: "配役設定", detail: "詳細設定", assign: "アサイン設定" };
@@ -619,7 +624,8 @@ window.ONW = window.ONW || {};
   // 作法は候補リスト（js/candlist.js）・役職情報オーバーレイと同じ（背景透過の暗幕＋紺パネル＋金枠＋見出しはDotGothic16）。
   // ここは出し方だけを担い、ON/OFF の実処理・保存・同期は従来どおり ONW.net.toggleAddon / g.addonsOn（js/addons.js）。
   // 層の考え方: 役職の層を「閉じる」と陣営一覧の層に戻り、陣営一覧の層を「閉じる」とメニュー自体が閉じる（積み重ね）。
-  const AM_TEAMS = [["village", "村人陣営"], ["wolf", "人狼陣営"], ["third", "第三陣営"]];
+  // 並びは陣営（村人／人狼／第三）の後ろに「重複役職」（(+〇〇) として付くタイプ。登録時の group = "dup" で振り分ける）
+  const AM_TEAMS = [["village", "村人陣営"], ["wolf", "人狼陣営"], ["third", "第三陣営"], ["dup", "重複役職"]];
   let amCat = null;    // 重ねメニューを開いているアドオンカテゴリ（階層メニューを持つのは beta_roles だけ）
   let amTeam = null;   // 開いている陣営（null = 陣営一覧の層）
   ui.openAddonMenu = function (catId) {
@@ -635,9 +641,10 @@ window.ONW = window.ONW || {};
   /** 役職の層から陣営一覧の層へ戻る */
   ui.addonMenuBack = function () { if (amCat === null) return; amTeam = null; ui.refreshAddonMenu(); };
   ui.closeAddonMenu = function () { amCat = null; amTeam = null; const w = document.getElementById("addon-overlay"); if (w) w.remove(); };
-  /** ベータ役職カテゴリの項目を陣営ごとに分ける（陣営は役職定義 ROLE_INFO の team で決め、並びは wiki 順） */
+  /** ベータ役職カテゴリの項目を陣営（と重複役職）ごとに分ける（陣営は役職定義 ROLE_INFO の team で決め、
+   *  group = "dup" の重複役職は陣営の並びには出さず「重複役職」だけに出す。並びは wiki 順） */
   function addonTeamDefs(catId, team) {
-    const defs = ONW.addons.defsIn(catId).filter((d) => d.role && ONW.ROLE_INFO && (ONW.ROLE_INFO[d.role] || {}).team === team);
+    const defs = ONW.addons.defsIn(catId).filter((d) => d.role && ONW.ROLE_INFO && (team === "dup" ? d.group === "dup" : d.group !== "dup" && (ONW.ROLE_INFO[d.role] || {}).team === team));
     return ONW.sortByRoleOrder(defs.map((d) => d.role)).map((r) => defs.find((d) => d.role === r));
   }
   /** 開いている階層メニューを最新の設定で描き直す（トグルを押すたび・ロビーが描き直されるたびに呼ばれる。アドオン設定のページを離れたら閉じる） */
@@ -667,7 +674,7 @@ window.ONW = window.ONW || {};
       body = defs.length ? defs.map((d) => `
       <div class="field-row"><label><span class="addon-beta" title="ベータ役職">β</span>${esc(A.label(d))}</label>
         ${isHost ? `<button class="btn" onclick="ONW.net.toggleAddon('${d.id}')">${A.isOn(g, d.id) ? "ON" : "OFF"}</button>` : `<span>${A.isOn(g, d.id) ? "ON" : "OFF"}</span>`}
-      </div>${d.desc ? `<p class="night-step__hint">${esc(d.desc)}</p>` : ""}`).join("") : `<p class="night-step__hint">この陣営のベータ役職はまだありません。</p>`;
+      </div>${d.desc ? `<p class="night-step__hint">${esc(d.desc)}</p>` : ""}`).join("") : `<p class="night-step__hint">${amTeam === "dup" ? "重複役職はまだありません。" : "この陣営のベータ役職はまだありません。"}</p>`;
     }
     w.innerHTML = `<div class="addon-box" role="dialog" aria-modal="true" aria-label="${esc(cat.name)}">
       <div class="addon-head">${head}</div>
@@ -684,7 +691,7 @@ window.ONW = window.ONW || {};
 
   // ---- ルーム設定パネル（「ルーム設定」を押すと出る）----
   function settingsPanel(game, isHost, total) {
-    const c = game.roleCounts, need = game.villageSize + game.graveCount, have = Object.values(c).reduce((a, b) => a + b, 0);
+    const c = game.roleCounts, need = ONW.assign.need(game), have = Object.values(c).reduce((a, b) => a + b, 0);
     const row = (label, value, minus, plus) => `
       <div class="field-row"><label>${label}</label>
         ${isHost ? `<div class="stepper"><button onclick="${minus}">−</button><span>${value}</span><button onclick="${plus}">＋</button></div>` : `<span>${value}</span>`}
@@ -857,7 +864,7 @@ window.ONW = window.ONW || {};
     const all = game.lobbyPlayers || [], isHost = ONW.net.isHost;
     const players = all.filter((p) => !p.spec), specs = all.filter((p) => p.spec);   // 観戦ONの人は参加者の下へ
     const total = players.length + (game.cpuCount || 0);
-    const size = game.villageSize || 4, need = size + game.graveCount, have = Object.values(game.roleCounts).reduce((a, b) => a + b, 0);
+    const size = game.villageSize || 4, need = ONW.assign.need(game), have = Object.values(game.roleCounts).reduce((a, b) => a + b, 0);
     const guests = players.filter((p) => p.status !== "host");
     const allReady = guests.every((p) => p.status === "ready");
     const asg = ONW.assign.check(game), ok = game.gameMode === "ww" ? (total === size && size >= 5 && size <= 15 && allReady) : (total === size && asg.ok && allReady);   // 人狼モードは配役が人数で決まる / アサイン設定ON: 配役設定の枚数は候補なので、配役数以上あればよい
@@ -1260,14 +1267,15 @@ window.ONW = window.ONW || {};
     const loverInfo = ONW.roles.getInfo("lover");
     const graves = Array.from({ length: G }, (_, i) =>
       `<div class="dl-slot"><div class="dl-card dl-fly" data-fly style="${D(t0 + gStep * i)}"></div><span class="dl-name">墓地${i + 1}</span></div>`).join("");
+    const chemCard = (c, fly) => { const ci = ONW.roles.getInfo(c.role), cf = c.from ? ONW.roles.getInfo(c.from) : null; return `<div class="dl-card dl-fly dl-hasflip dl-chem-card" data-fly style="${D(fly)}"><div class="dl-flipper" style="${D(flip1)}"><div class="dl-face dl-face--a dl-team-${(cf || ci).team}${(c.from || c.role) === "drunk" ? " dl-face--drunk" : ""}" style="${cf ? D(flip2 - 0.2) : ""}">${ui.roleIcon(c.from || c.role, "role-icon--face")}<b>${ui.nameBr(c.role === "amnesia" ? "？？？" : cf ? cf.name : ci.name)}</b>${cf ? "" : ui.mimicTag(c.role, c.mimic)}${cf ? "" : ui.personaMask(c.role, c.persona, D(flip1 + 1.0))}</div>${cf ? `<div class="dl-face dl-face--b dl-team-${ci.team}" style="${D(flip2)}">${ui.roleIcon(c.role, "role-icon--face")}<b>${ui.nameBr(ci.name)}</b>${ui.mimicTag(c.role, c.mimic)}${ui.personaMask(c.role, c.persona, D(flip2 + 1.0))}</div>` : ""}</div></div>`; };
     const mkPlayer = (name, idx, me) => `
       <div class="dl-player ${me ? "dl-me" : ""}">
         <div class="dl-icon">${ONW.account.avatarHtml(name, null, "av--fill")}</div>
         <div class="dl-slot">
-          ${me
+          ${me && game.myChem ? `<div class="dl-chem">${game.myChem.map((c, i) => chemCard(c, pStart + pStep * idx + i * 0.15)).join("")}</div>` : me
             ? `<div class="dl-card dl-fly dl-big dl-hasflip" data-fly style="${D(pStart + pStep * idx)}">
                  <div class="dl-flipper" style="${D(flip1)}">
-                   <div class="dl-face dl-face--a dl-team-${(from || info).team}${(from ? game.myFrom : game.myRole) === "drunk" ? " dl-face--drunk" : ""}${(from ? game.myFrom : game.myRole) === "drunk" && game.myCocktail ? " dl-face--cocktail" : ""}" style="${from ? D(flip2 - 0.2) : mpP ? D(flipM - 0.2) : lover ? D(flipL - 0.2) : ""}">${ui.roleIcon(from ? game.myFrom : game.myRole, "role-icon--face")}<b>${ui.nameBr(from ? from.name : info.name)}</b>${from ? "" : ui.mimicTag(game.myRole, game.myMimic)}${from ? "" : ui.personaMask(game.myRole, game.myPersona, D(flip1 + 1.0))}</div>
+                   <div class="dl-face dl-face--a dl-team-${(from || info).team}${(from ? game.myFrom : game.myRole) === "drunk" ? " dl-face--drunk" : ""}${(from ? game.myFrom : game.myRole) === "drunk" && game.myCocktail ? " dl-face--cocktail" : ""}" style="${from ? D(flip2 - 0.2) : mpP ? D(flipM - 0.2) : lover ? D(flipL - 0.2) : ""}">${ui.roleIcon(from ? game.myFrom : game.myRole, "role-icon--face")}<b>${ui.nameBr(game.myRole === "amnesia" ? "？？？" : from ? from.name : info.name)}</b>${from ? "" : ui.mimicTag(game.myRole, game.myMimic)}${from ? "" : ui.personaMask(game.myRole, game.myPersona, D(flip1 + 1.0))}</div>
                    ${from ? `<div class="dl-face dl-face--b dl-team-${info.team}${game.myRole === "drunk" ? " dl-face--drunk" : ""}${game.myRole === "drunk" && game.myCocktail ? " dl-face--cocktail" : ""}" style="${mpP || lover ? `animation:dl-in .25s ease-out both,dl-out .25s ease-in forwards;animation-delay:${(flip2 - elapsed).toFixed(2)}s,${((mpP ? flipM : flipL) - 0.2 - elapsed).toFixed(2)}s;` : D(flip2)}">${ui.roleIcon(game.myRole, "role-icon--face")}<b>${ui.nameBr(info.name)}</b>${ui.mimicTag(game.myRole, game.myMimic)}${ui.personaMask(game.myRole, game.myPersona, D(flip2 + 1.0))}</div>` : ""}
                    ${mpP ? `<div class="dl-face dl-face--b dl-team-${mpInfo.team}" style="${lover ? `animation:dl-in .25s ease-out both,dl-out .25s ease-in forwards;animation-delay:${(flipM - elapsed).toFixed(2)}s,${(flipL - 0.2 - elapsed).toFixed(2)}s;` : D(flipM)}">${ui.roleIcon(mpP, "role-icon--face")}<b>${ui.nameBr(mpInfo.name)}</b></div>` : ""}
                    ${lover ? `<div class="dl-face dl-face--b dl-face--love dl-team-third" style="${D(flipL)}"><span class="dl-love-mark">❤</span><b>恋人</b></div>` : ""}
@@ -1294,12 +1302,15 @@ window.ONW = window.ONW || {};
         <div class="dl-row dl-players">${players}</div>
         <div class="dl-result" style="${D(doneAt)}">
           ${ui.roleIcon(game.myRole, "role-icon--big")}
-          <div class="night-step__role t-${info.team}">${info.name}</div>
+          <div class="night-step__role t-${info.team}">${game.myChem ? game.myChem.map((c) => esc(ONW.roles.getInfo(c.role).name)).join(" ＆ ") + "（+ケミカル）" : info.name}</div>
+          ${game.myChem ? game.myChem.map((c) => `<p class="night-step__hint" style="white-space:pre-line;"><strong>${esc(ONW.roles.getInfo(c.role).name)}</strong>${c.from ? `（${esc(ONW.roles.getInfo(c.from).name)} → ${esc(ONW.roles.getInfo(c.role).name)}）` : ""}${c.role === "persona" && c.persona && ONW.ROLE_INFO[c.persona] ? `（+${esc(ONW.ROLE_INFO[c.persona].name)}）` : ""}
+${esc(ONW.roleDesc(c.role, game))}</p>`).join("") : ""}
           ${from ? `<p class="night-step__hint">${esc(from.name)} → ${esc(info.name)}${game.myRole === "persona" && game.myPersona && ONW.ROLE_INFO[game.myPersona] ? `（+${esc(ONW.ROLE_INFO[game.myPersona].name)}）` : ""} に変化しました。</p>` : ""}
           ${game.myRole === "persona" && game.myPersona && ONW.ROLE_INFO[game.myPersona] ? `<p class="night-step__hint">${esc(ONW.ROLE_INFO[game.myPersona].name)}の仮面を被りました。</p>` : ""}
           ${mpP ? `<p class="night-step__hint">初期人格は<strong>${mpP === "madman" ? "狂人" : "村人"}</strong>です。</p>` : ""}
           ${lover ? `<p class="night-step__hint"><strong>${esc(info.name)}</strong> に加えて <strong>恋人</strong> になっています。相方は夜に分かります。</p>` : ""}
-          <p class="night-step__hint" style="white-space:pre-line;">${esc(ONW.roleDesc(game.myRole, game))}</p>
+          ${(game.myAmn || []).map((t) => `<p class="night-step__hint"><strong>${esc(t)}</strong></p>`).join("")}
+          ${game.myChem ? "" : `<p class="night-step__hint" style="white-space:pre-line;">${esc(ONW.roleDesc(game.myRole, game))}</p>`}
         </div>
       </section>`;
   };
@@ -1334,7 +1345,7 @@ window.ONW = window.ONW || {};
     const pHtml = list.map((p, i) => `
       <div class="dl-player">
         <div class="dl-icon">${ONW.account.avatarHtml(p.name, null, "av--fill")}</div>
-        <div class="dl-slot">${card(p, pStart + pStep * i)}</div>
+        <div class="dl-slot">${p.chem ? `<div class="dl-chem">${card(p, pStart + pStep * i)}${card({ id: p.id, ini: p.chem.ini, from: p.chem.from }, pStart + pStep * i + 0.15)}</div>` : card(p, pStart + pStep * i)}</div>
         <span class="dl-name">${esc(p.name)}</span>
       </div>`).join("");
     // SE: 観戦の配布でも、全員のカードがめくれる瞬間（flip1 / 変化は flip2 / 恋人は flipL）に合わせる。同時にめくれるので時刻ごとに1回だけ
@@ -1577,7 +1588,8 @@ window.ONW = window.ONW || {};
     action = ui.nightLead(game, action);   // やることだけを出し、詳しい説明は「説明」の中にしまう（慣れた人が読まずに済むように。2026-11-28 作者提案）
     return `
       <section class="panel night-step">
-        <p class="lede">${game.myRole === "drunk" ? "夜 — あなたは <strong>酔っ払い</strong>です" : `夜 — あなたは <strong>${info.name}</strong>（配られた役職）`}</p>
+        <p class="lede">${game.myRole === "drunk" ? "夜 — あなたは <strong>酔っ払い</strong>です" : game.myRole === "amnesia" ? "夜 — あなたは <strong>記憶喪失</strong>です（自分の役職は分かりません）" : game.myChem ? `夜 — あなたは <strong>${game.myChem.map((c) => esc(ONW.roles.getInfo(c.role).name)).join(" ＆ ")}</strong>（+ケミカル）` : `夜 — あなたは <strong>${info.name}</strong>（配られた役職）`}</p>
+        ${game.chemSlots ? `<div class="chem-switch">${game.chemSlots.map((c) => `<button class="${game.chemSlot === c.slot ? "on" : ""}" onclick="ONW.net.chemSwitch('${c.slot}')">${esc(ONW.roles.getInfo(c.role).name)}${c.act ? "" : "（夜の行動なし）"}</button>`).join("")}</div>` : ""}
         ${logs}${action}
       </section>`;
   };
@@ -1627,6 +1639,14 @@ window.ONW = window.ONW || {};
     g.abilityOpen = !g.abilityOpen;
     if (!g.abilityOpen) g.nightSel = { players: [], graves: [] };
     ONW.stage.sync(g); ui.render(g);
+  };
+  ui.chemDayPick = function (slot) {
+    const g = ONW.game;
+    g.chemDayPick = null;
+    if (!slot) { ui.render(g); return; }
+    g.chemSlot = slot;
+    ONW.net.dictOpen(slot);
+    ui.render(g);
   };
   ui.abilityConfirm = function () {
     const g = ONW.game;
@@ -2509,7 +2529,8 @@ window.ONW = window.ONW || {};
   ui.coTable = function () {
     const g = ONW.game, me = ONW.net.myId();
     return `<div class="cb-table">` + (g.boardView || []).map((p) => {
-      const [label, cls] = p.dead ? [p.fox ? "呪殺" : p.fx || p.mark || "死亡", "co-dead"] : coLabel(p.co);
+      const [label0, cls] = p.dead ? [p.fox ? "呪殺" : p.fx || p.mark || "死亡", "co-dead"] : coLabel(p.co);
+      const label = !p.dead && p.cos && p.cos.length > 1 ? p.cos.map((co) => coLabel(co)[0]).join("＋") : label0;
       const names = ONW.utils.playerNames();
       const res = (() => {   // 連鎖CO（{t, chain, cid}）は「墓荒らし→ドッペルゲンガー→占い師」の見出し＋最後の役職の結果だけにまとめる（作者指示 2026-11-29）
         const rs = p.results || [], out = [];
@@ -2535,7 +2556,8 @@ window.ONW = window.ONW || {};
     if (!el) return;
     const g = ONW.game, me = ONW.net.myId();
     const chips = (g.boardView || []).map((p) => {
-      const [label, cls] = p.dead ? [p.fox ? "呪殺" : p.fx || p.mark || "死亡", "co-dead"] : coLabel(p.co);
+      const [label0, cls] = p.dead ? [p.fox ? "呪殺" : p.fx || p.mark || "死亡", "co-dead"] : coLabel(p.co);
+      const label = !p.dead && p.cos && p.cos.length > 1 ? p.cos.map((co) => coLabel(co)[0]).join("＋") : label0;
       return `<div class="cb-chip ${p.id === me ? "cb-me" : ""} ${p.dead ? "cb-dead" : ""}">
         <div class="cb-line"><span class="cb-name rs-pl rs-me">${ONW.account.avatarMap[p.name] ? ONW.account.avatarHtml(p.name, null, "av--xs") : ""}${esc(p.name)}${p.cpu ? '<small class="cb-cpu">CPU</small>' : ""}</span><span class="cb-co ${cls}">${label}</span></div></div>`;
     }).join("");
@@ -2986,7 +3008,7 @@ window.ONW = window.ONW || {};
     const news = !smkHide && Array.isArray(g.newsLines)
       ? `<div class="info-news"><div class="info-news__title">混沌新聞</div>${g.newsLines.length ? `<p class="info-news__head">昨夜、動きのあった役職</p>${g.newsLines.map((t) => `<p class="info-news__item">${esc(t)}</p>`).join("")}` : `<p class="info-news__head">昨夜、目立った能力行使はなかったようです。</p>`}</div>`
       : "";
-    return `${role ? `<div class="info-rolebox"><p class="night-step__hint">配られた役職: <span class="rs-chip rs-chip--${role.team || "third"}">${esc(role.name)}</span>${g.myRole === "drunk" ? (g.soberRole ? `（酔いが覚めたあとの役職: <strong>${esc(ONW.roles.getInfo(g.soberRole).name)}</strong>）` : "（酔いが覚めるまで自分の役職は分かりません）") : ""}</p></div>` : ""}
+    return `${role ? `<div class="info-rolebox"><p class="night-step__hint">配られた役職: <span class="rs-chip rs-chip--${role.team || "third"}">${esc(g.myRole === "amnesia" ? "？？？" : role.name)}</span>${g.myRole === "amnesia" ? "（記憶喪失。自分の役職は分かりません）" : ""}${g.myRole === "drunk" ? (g.soberRole ? `（酔いが覚めたあとの役職: <strong>${esc(ONW.roles.getInfo(g.soberRole).name)}</strong>）` : "（酔いが覚めるまで自分の役職は分かりません）") : ""}</p></div>` : ""}
         <div class="info-h">得た情報</div>
         ${logs.length ? logs.map((t) => `<p class="night-step__hint info-log">${esc(t)}</p>`).join("") : `<p class="night-step__hint">まだ得た情報はありません。</p>`}
         ${pub}
@@ -3061,6 +3083,7 @@ window.ONW = window.ONW || {};
         <h2>議論タイム</h2>
         <p class="lede">${game.isDead ? "あなたは死亡しました。発言は霊界チャットになり、死亡者と観戦者にだけ届きます。" : "誰が人狼か話し合いましょう。"}</p>
         ${sober}
+        ${game.chemDayPick ? `<div class="chem-switch">${game.chemDayPick.map((c) => `<button class="${c.usable ? "on" : ""}" onclick="ONW.ui.chemDayPick('${c.slot}')">${esc(ONW.roles.getInfo(c.role).name)}の昼能力</button>`).join("")}<button onclick="ONW.ui.chemDayPick(null)">キャンセル</button></div>` : ""}
         ${ui.dictBlock(game)}
         ${ui.exchBlock(game)}
         ${ui.libraBlock(game)}

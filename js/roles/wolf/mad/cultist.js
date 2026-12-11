@@ -1,6 +1,6 @@
 /** 狂信者: 墓地以外の人狼プレイヤーを知っている狂人 */
 (function (ONW) {
-  const cpuLearn = (g, id, k) => g.players.forEach((q) => { if (k.isVisibleWolf(g.initialRoles[q.id])) k.infoOf(g, id).known[q.id] = k.seenAs(g.initialRoles[q.id]); });
+  const cpuLearn = (g, id, k) => g.players.forEach((q) => { const r = (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [g.initialRoles[q.id]]).find((x) => k.isVisibleWolf(x)); if (r) k.infoOf(g, id).known[q.id] = k.seenAs(r); });
 
     /** 実績（マイクラ版 stats.js の判定に合わせる） */
   function achievements(g, id, won) {
@@ -29,7 +29,7 @@
         ids.forEach((id, i) => later(() => { const k = `p:${id}`; if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return; SK.up[k] = SK.loveMate && SK.loveMate.id === id ? SK.DUO_MARK : SK.WOLF_MARK; SK.glow[k] = true; if (!SK.nightKeys.includes(k)) SK.nightKeys.push(k); paint(G()); }, i * 380));
       },
     },
-    cpuInit(g, id, k) { cpuLearn(g, id, k); const mid = g.players.some((q) => k.isWolf(g.initialRoles[q.id])) ? null : ONW.vote.certainPromotion(g);   // 人狼不在で昇格が確定している狂人 = ご主人
+    cpuInit(g, id, k) { cpuLearn(g, id, k); const mid = g.players.some((q) => (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [g.initialRoles[q.id]]).some((r) => k.isWolf(r))) ? null : ONW.vote.certainPromotion(g);   // 人狼不在で昇格が確定している狂人 = ご主人
       if (mid && mid !== id) k.infoOf(g, id).known[mid] = "werewolf"; },   // CPUは人狼側の仲間として扱う（役職は不明）
     cpuLearn,   // CPU: 人狼系を知っている
     info: { deck: 6, name: "狂信者", team: ONW.TEAM.WOLF, wakeOrder: 20, sort: 1.7,
@@ -38,7 +38,7 @@
     nightMsg(c, p) {
       const g = c.g;
       let cultWolves = null;
-      const seenP = g.players.filter((q) => ONW.WOLF_LOOK.includes(g.initialRoles[q.id])), seen = seenP.map((q) => q.name);
+      const seenP = ONW.wolfLookIds(g, null).map((id) => g.players.find((q) => q.id === id)).filter(Boolean), seen = seenP.map((q) => q.name);
       if (seenP.length) cultWolves = seenP.map((q) => q.id);   // 夜の始まりに、そのカードが表になって🐺が出る
       const mid = seen.length ? null : ONW.vote.certainPromotion(g);   // 人狼が不在で昇格が確定している狂人 = ご主人（役職まではわからない）
       const master = mid ? g.players.find((q) => q.id === mid) : null;
@@ -60,12 +60,12 @@
     },
     soberLines(c, id) {
       const g = c.g;
-      const wolves = g.players.filter((q) => q.id !== id && ONW.WOLF_LOOK.includes(g.initialRoles[q.id])).map((q) => q.name);
+      const wolves = ONW.wolfLookIds(g, id).map((x) => (g.players.find((q) => q.id === x) || {}).name);
       return [wolves.length ? `人狼: ${wolves.join("、")}` : "人狼はいません。"];
     },
     soberPeek(c, id) {
       const g = c.g, pk = {};
-      const ids = g.players.filter((q) => ONW.WOLF_LOOK.includes(g.initialRoles[q.id])).map((q) => q.id);
+      const ids = ONW.wolfLookIds(g, null);
       if (ids.length) pk.wolves = ids;
       else { const mid = ONW.vote.certainPromotion(g); if (mid === id) pk.wolves = [id]; }
       return pk;

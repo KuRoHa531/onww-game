@@ -375,6 +375,11 @@ if (onlyBases) add(id, "only_transform_bases");
 if (animalCount >= 4) add(id, "animal_zoo");
 if (roleLost) add(id, "role_lost");
 if (kittenMoves >= 2) add(id, "lost_kittens");
+// 記憶喪失（重複役職。勝敗は元の役職どおり）
+if (g.amnesiaOverlay && g.amnesiaOverlay[id]) {
+add(id, "first_amnesia");
+if (w) add(id, "win_amnesia"); else add(id, "lose_amnesia");
+}
 // 酔っ払い
 if (g.drunkOverlay && g.drunkOverlay[id]) {
 add(id, "first_drunk");

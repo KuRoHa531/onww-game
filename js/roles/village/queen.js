@@ -8,23 +8,23 @@
   /** 村人陣営に「女王」として知らされるカードか: 本物の女王と、狂った女王（村人陣営からは区別がつかない。王国滅亡の引き金は本物の女王だけ） */
   ONW.isQueenCard = (r) => r === ONW.ROLE.QUEEN || (!!ONW.ROLE.MAD_QUEEN && r === ONW.ROLE.MAD_QUEEN);
   /** 女王を持っている人のID（最終盤面。酔いが覚めていない人は、覚めた瞬間に公開されるので除く） */
-  ONW.queenHolders = (g) => (!g || !g.players) ? [] : g.players.filter((q) => ONW.isQueenCard(ONW.mimic.eff(g, q.id)) && !ONW.hiddenDrunk(g, q.id) && !ONW.seal.is(g, q.id)).map((q) => q.id);   // 模倣の人狼が女王を模倣していても、村人陣営には「女王」として知らされる（王国滅亡の引き金・勝敗は本物の女王のみ。マイクラ版と同じ）
-  /** 女王が誰か知らされる人か: 最終盤面の役職が村人陣営で、酔いが覚めている人（恋人でも最終役職が村人陣営なら対象。本人も含む） */
-  ONW.isQueenViewer = (g, id) => !!g && !!g.currentRoles && !ONW.hiddenDrunk(g, id) && !!ONW.ROLE_INFO[g.currentRoles[id]] && ONW.ROLE_INFO[g.currentRoles[id]].team === ONW.TEAM.VILLAGE;
+  ONW.queenHolders = (g) => (!g || !g.players) ? [] : g.players.filter((q) => (ONW.chemical ? ONW.chemical.effRoles(g, q.id) : [ONW.mimic.eff(g, q.id)]).some((r) => ONW.isQueenCard(r)) && !ONW.hiddenDrunk(g, q.id) && !ONW.seal.is(g, q.id)).map((q) => q.id);   // 模倣の人狼が女王を模倣していても、村人陣営には「女王」として知らされる（王国滅亡の引き金・勝敗は本物の女王のみ。マイクラ版と同じ）。ケミカルは非優先カードが女王でも知らされる
+  /** 女王が誰か知らされる人か: 最終盤面の役職が村人陣営で、酔いが覚めている人（恋人でも最終役職が村人陣営なら対象。本人も含む。ケミカルは村人陣営のカードが優先のときのみ知る。作者決定 2026-12-11） */
+  ONW.isQueenViewer = (g, id) => !!g && !!g.currentRoles && !ONW.hiddenDrunk(g, id) && (ONW.chemical ? ONW.chemical.priorityTeam(g, id) === ONW.TEAM.VILLAGE : !!ONW.ROLE_INFO[g.currentRoles[id]] && ONW.ROLE_INFO[g.currentRoles[id]].team === ONW.TEAM.VILLAGE);
   // ---- ここまで ----
 
   /** 女王の通知文（本家の「女王通知」と同じ文言） */
   ONW.queenNoticeText = (name) => `${name} は女王です。`;
 
   /** 女王が夜の始まりに知る姫君（初期役職の時点で姫君だった人。共有者の相方と同じ考え方。模倣の人狼は模倣先で見る）。id 自身は除く */
-  const princessIds = (g, id) => g.players.filter((q) => q.id !== id && ONW.mimic.actRole(g, q.id, g.initialRoles[q.id]) === ONW.ROLE.PRINCESS).map((q) => q.id);
+  const princessIds = (g, id) => g.players.filter((q) => q.id !== id && (ONW.chemical ? ONW.chemical.actRoles(g, q.id) : [ONW.mimic.actRole(g, q.id, g.initialRoles[q.id])]).includes(ONW.ROLE.PRINCESS)).map((q) => q.id);
   /** 夜に女王へ出す姫君の文。姫君がいないときは何も出さない（「姫君はいません。」は出さない） */
   const princessText = (g, ids) => ids.length ? `姫君: ${ids.map((i) => (g.players.find((q) => q.id === i) || {}).name || "?").join("、")}` : "";
   const cpuPrincess = (g, id, k) => princessIds(g, id).forEach((q) => { k.infoOf(g, id).known[q] = "princess"; });   // CPU: 姫君を知る
 
   const logs = (g, ids) => ids.map((qid) => ONW.queenNoticeText((g.players.find((q) => q.id === qid) || {}).name));
   /** 再入室用: この人にすでに知らせた女王（今も女王のカードを持っている人だけ） */
-  const seenOf = (g, id) => ((g.queenSeen || {})[id] || []).filter((q) => ONW.isQueenCard(ONW.mimic.eff(g, q)));
+  const seenOf = (g, id) => ONW.isQueenViewer(g, id) ? ((g.queenSeen || {})[id] || []).filter((q) => ONW.queenHolders(g).includes(q)) : [];   // 再入室でも閲覧資格（ケミカルは優先カード陣営）で出し分ける
 
   /**
    * 女王（本家 announceQueenNotificationsAtDayStart と同じ考え方）: 最終盤面が村人陣営で酔いが覚めている人にだけ、女王が誰か知らされる（人狼陣営・第三陣営には知らされない）。
@@ -163,7 +163,7 @@
     /** 待機時間: 人間にはこの下の settleMsg で送る。CPUの村人陣営は、ここで女王を知る */
     settlePost: { order: 20, run(c) {
       const g = c.g;
-      g.queenSeen = {};
+      if (!g._chemSubPass) g.queenSeen = {};
       g.players.forEach((q) => { if (q.isCpu) noticeFor(g, q.id); });   // CPUの村人陣営も、待機時間に女王を知る（人間にはこの下で送る）
     } },
     settleMsg: { order: 40, run(c, p, mode) {

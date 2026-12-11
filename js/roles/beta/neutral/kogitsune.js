@@ -58,17 +58,17 @@ const nm = (g, id) => (g.players.find((q) => q.id === id) || {}).name || "?";
 const inspect = (g, t) => { if (ONW.foxInspectKogitsune) ONW.foxInspectKogitsune(g, t);};
 
 /** 最終盤面で子狐を持っている席 */
-const holders = (g) => (g.players || []).filter((p) => (g.currentRoles || {})[p.id] === ID).map((p) => p.id);
+const holders = (g) => (g.players || []).filter((p) => (ONW.chemical ? ONW.chemical.hasRole(g, p.id, ID) : (g.currentRoles || {})[p.id] === ID)).map((p) => p.id);
 /** 子狐が死んだとき後追いする妖狐の席（最終盤面の妖狐。酔いが覚めていない妖狐は、覚めたときに fox.js の lateKogiFollow が扱う＝背徳者の followersOf と同じ作法） */
-const foxFollowers = (g) => (g.players || []).filter((q) => (g.currentRoles || {})[q.id] === ONW.ROLE.FOX &&!ONW.hiddenDrunk(g, q.id)).map((q) => q.id);
+const foxFollowers = (g) => (g.players || []).filter((q) => (ONW.chemical ? ONW.chemical.hasRole(g, q.id, ONW.ROLE.FOX) : (g.currentRoles || {})[q.id] === ONW.ROLE.FOX) && !ONW.hiddenDrunk(g, q.id)).map((q) => q.id);
 /** 妖狐が知っている子狐: 初期役職が子狐の参加者（自分は除く）。子狐のカードが動いても、知っている相手は変わらない（狐狼の foxIds と同じ作法） */
-const childIds = (g, self) => (g.players || []).filter((q) => q.id!== self && (g.initialRoles || {})[q.id] === ID).map((q) => q.id);
+const childIds = (g, self) => (g.players || []).filter((q) => q.id !== self && (ONW.chemical ? ONW.chemical.hasRole(g, q.id, ID, true) : (g.initialRoles || {})[q.id] === ID)).map((q) => q.id);
 /** 妖狐本人への知識の文（情報確認に載る形） */
 const childText = (g, self) => { const ids = childIds(g, self); return ids.length? `子狐は ${ids.map((id) => nm(g, id)).join("、")} です。`: null;};
 
 /** 結果発表の「役職情報」の行（最終役職が妖狐の人だけ。「していました」形で、情報確認とは別版） */
 function lines(g, nm2) {
-return (g.players || []).filter((p) => (g.currentRoles || {})[p.id] === ONW.ROLE.FOX).map((p) => {
+return (g.players || []).filter((p) => ONW.chemical ? ONW.chemical.hasRole(g, p.id, ONW.ROLE.FOX) : (g.currentRoles || {})[p.id] === ONW.ROLE.FOX).map((p) => {
 const ids = childIds(g, p.id);
 return ids.length
 ? `妖狐 ${nm2(p.id)} は ${ids.map((x) => nm2(x)).join("、")} が子狐だと知っていました。`

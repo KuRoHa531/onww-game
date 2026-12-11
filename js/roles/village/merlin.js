@@ -43,7 +43,7 @@
     const dead = ONW.vote && ONW.vote.deadSet ? ONW.vote.deadSet(g) : new Set(g.deadIds || []);
     const players = g.players || [];
     if (has("merlin")) {
-      if ((g.assassinResult || []).some((a) => a && a.target === id) || Object.values(g.assassinTargets || {}).includes(id)) out.push("merlin_assassin_target");
+      if ((g.assassinResult || []).some((a) => a && a.target === id) || Object.values(g.assassinTargets || {}).flatMap((v) => Array.isArray(v) ? v : [v]).includes(id)) out.push("merlin_assassin_target");
       const VISIBLE = ["werewolf", "big_wolf", "lone_wolf", "tofu_wolf", "forgetful_wolf", "assassin", "wolf_king", "wolf_marked", "mapo_wolf", "black_wolf_madman", "cat_pumpkin", "observer_wolf", "mind_wolf", "mimic_wolf", "spy"];
       const n = players.filter((p) => VISIBLE.includes((g.initialRoles || {})[p.id]) || (g.promotedWolfIds || []).includes(p.id)).length;
       if (n <= 0) out.push("merlin_no_wolf"); else out.push("merlin_knows_wolf");

@@ -19,9 +19,9 @@
   const nm = (g, id) => (g.players.find((q) => q.id === id) || {}).name || "?";
   /** 配布直後（初期役職）に妖狐か狐憑きだった席。夜に背徳者が🦊で見るのはこれ（墓荒らし・怪盗などで動く前）。
    *  背徳者から見て、狐憑きも妖狐と区別がつかない（占い結果と同じく「妖狐」に見える）。妖狐の乗っ取りでは本物の妖狐だけを数える（狂人化の判定は、最終盤面に狐憑きがいれば妖狐がいなくても狂人にならない） */
-  const initialFoxIds = (g, self) => g.players.filter((q) => q.id !== self && (g.initialRoles[q.id] === FOX() || g.initialRoles[q.id] === ONW.ROLE.FOX_MARKED)).map((q) => q.id);
+  const initialFoxIds = (g, self) => g.players.filter((q) => q.id !== self && (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [g.initialRoles[q.id]]).some((r) => r === FOX() || r === ONW.ROLE.FOX_MARKED)).map((q) => q.id);
   /** 最終盤面（いま）に妖狐を持っている席。墓地にいる妖狐・上書きで消えた妖狐は含まれない */
-  const finalFoxIds = (g) => g.players.filter((q) => g.currentRoles[q.id] === FOX()).map((q) => q.id);
+  const finalFoxIds = (g) => g.players.filter((q) => ONW.chemical ? ONW.chemical.hasRole(g, q.id, FOX()) : g.currentRoles[q.id] === FOX()).map((q) => q.id);
 
   /** 背徳者の狂人化の判定（マイクラ版 processFoxAndFanaticAtDayStart の「妖狐がいなければ狂人」）。
    *  最終盤面（g.currentRoles）に妖狐も狐憑きも1枚もない（墓地にいる・上書きで消えた）のに、席の役職が背徳者のままなら、その席を狂人にする。
@@ -29,26 +29,32 @@
    *  妖狐が「死んでいる（呪殺・追放など）」のは変化ではなく後追い（3of5）なので、カードが盤面にあれば変化しない。
    *  変化したら g.fanaticConv[席ID] = true を記録して true を返す（二重には変化しない） */
   function judge(g, id) {
-    if (!g || g.currentRoles[id] !== FAN() || (g.fanaticConv || {})[id]) return false;
-    if (finalFoxIds(g).length || g.players.some((q) => g.currentRoles[q.id] === ONW.ROLE.FOX_MARKED)) return false;   // 妖狐がいなくても、最終盤面に狐憑きがいれば狂人にならない（狐憑きも妖狐に見えるため）
+    if (!g || !(ONW.chemical ? ONW.chemical.hasRole(g, id, FAN()) : g.currentRoles[id] === FAN()) || (g.fanaticConv || {})[id]) return false;
+    if (finalFoxIds(g).length || g.players.some((q) => ONW.chemical ? ONW.chemical.hasRole(g, q.id, ONW.ROLE.FOX_MARKED) : g.currentRoles[q.id] === ONW.ROLE.FOX_MARKED)) return false;   // 妖狐がいなくても、最終盤面に狐憑きがいれば狂人にならない（狐憑きも妖狐に見えるため）
     if (ONW.keymaster && ONW.keymaster.locked(g, id)) { (g.fanaticLocked = g.fanaticLocked || {})[id] = true; return false; }   // 鍵師のロック: ご主人のいない背徳者がロックされていると、狂人に変化できず、発狂して死亡する（待機時間にカードが「発狂」にめくれ、昼になった瞬間に死亡 = 昼中死亡。madPending）
     g.fanaticConv = g.fanaticConv || {};
-    g.fanaticConv[id] = true;
-    g.currentRoles[id] = ONW.ROLE.MADMAN;
+    if (ONW.chemical && ONW.chemical.is(g, id) && g.currentRoles[id] !== FAN()) {
+      if (g.fanaticConv[id + "#sub"]) return false;
+      g.fanaticConv[id + "#sub"] = true;
+      ONW.chemical.withSlot(g, id, "sub", () => { g.currentRoles[id] = ONW.ROLE.MADMAN; });
+    } else {
+      g.fanaticConv[id] = true;
+      g.currentRoles[id] = ONW.ROLE.MADMAN;
+    }
     return true;
   }
   /** ロックされて狂人になれなかった背徳者（投票権と勝利条件を失っている席）。いまも背徳者を持っている席だけ */
-  const lostBy = (g, id) => !!((g && g.fanaticLocked) || {})[id] && g.currentRoles[id] === FAN();
+  const lostBy = (g, id) => !!((g && g.fanaticLocked) || {})[id] && (ONW.chemical ? ONW.chemical.hasRole(g, id, FAN()) : g.currentRoles[id] === FAN());
   const LOCK_TEXT = "ご主人のいない背徳者は、役職がロックされていたため狂人に変化できず、発狂して死亡しました。";   // 本人にだけ届く説明。全員の情報確認には「〇〇は狂い死にました。」が載る（net.js killPlayer）
   /** 妖狐が死んだとき後を追う背徳者の席（最終盤面。酔いが覚めていない背徳者は、覚めたときに扱う 5of5） */
-  const followersOf = (g) => g.players.filter((q) => g.currentRoles[q.id] === FAN() && !ONW.hiddenDrunk(g, q.id)).map((q) => q.id);
+  const followersOf = (g) => g.players.filter((q) => (ONW.chemical ? ONW.chemical.hasRole(g, q.id, FAN()) : g.currentRoles[q.id] === FAN()) && !ONW.hiddenDrunk(g, q.id)).map((q) => q.id);
   const CONV_TEXT = "妖狐がいなかったため、背徳者から狂人になりました。";
   /** 妖狐の乗っ取り勝利のとき、いっしょに勝つ背徳者（最終盤面の背徳者のうち、死んでいない人。後追いで死んだ背徳者・狂人になった元背徳者は含まない）。dead: ONW.vote.deadSet(g) */
-  const partners = (g, dead) => g.players.filter((q) => g.currentRoles[q.id] === FAN() && !lostBy(g, q.id) && !(dead || ONW.vote.deadSet(g)).has(q.id)).map((q) => q.id);
+  const partners = (g, dead) => g.players.filter((q) => (ONW.chemical ? ONW.chemical.hasRole(g, q.id, FAN()) : g.currentRoles[q.id] === FAN()) && !lostBy(g, q.id) && !(dead || ONW.vote.deadSet(g)).has(q.id)).map((q) => q.id);
 
   /** 狐憑きだけがご主人の背徳者（最終盤面に妖狐がおらず、狐憑きがいる）。このときの背徳者は妖狐陣営ではなく、村人陣営が勝利したら追加で勝利する。
    *  妖狐がいる（狐憑きとどちらもいる・妖狐だけ）ときは従来どおり（妖狐の乗っ取りにいっしょに勝つ）。最終盤面で見る（judge の狂人化の判定と同じ基準） */
-  const foxMarkedOnly = (g) => !finalFoxIds(g).length && g.players.some((q) => g.currentRoles[q.id] === ONW.ROLE.FOX_MARKED);
+  const foxMarkedOnly = (g) => !finalFoxIds(g).length && g.players.some((q) => ONW.chemical ? ONW.chemical.hasRole(g, q.id, ONW.ROLE.FOX_MARKED) : g.currentRoles[q.id] === ONW.ROLE.FOX_MARKED);
   /** 村人陣営の勝利に追加で勝つ背徳者（foxMarkedOnly のときの、最終盤面の背徳者のうち、死んでいない人・ロックで勝利条件を失っていない人） */
   const villageWinners = (g, dead) => foxMarkedOnly(g) ? partners(g, dead) : [];
 

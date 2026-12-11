@@ -29,11 +29,13 @@
 
   /** 昇格できる姫君の席: 最終盤面で姫君を持っていて、死んでいなくて、封印されていない人（酔っている人も昇格できる。判定は最終盤面）。gone: 結果発表用の「すでに死んでいる人」の Set */
   function candidates(g, gone) {
-    return g.players.map((p) => p.id).filter((id) => g.currentRoles[id] === R().PRINCESS && !sealed(g, id) && !dead(g, id) && !(gone && gone.has(id)));
+    return g.players.map((p) => p.id).filter((id) => (ONW.chemical ? ONW.chemical.hasRole(g, id, R().PRINCESS) : g.currentRoles[id] === R().PRINCESS) && !sealed(g, id) && !dead(g, id) && !(gone && gone.has(id)));
   }
   /** 姫君 id を女王に昇格させる（カードの上で役職だけが書き換わる。履歴 roleTrail にも残る）。when: "settle"（待機時間）| "day"（昼中に女王が死んだ）| "result"（追放された女王の継承）。queen: 倒れた女王の席 */
   function promote(g, id, when, queen, extra) {
-    ONW.promoteRole(g, id, R().QUEEN);
+    // ケミカル: 姫君のカードがあるスロットを女王にする（優先カードを上書きしない）
+    if (ONW.chemical && ONW.chemical.is(g, id) && g.currentRoles[id] !== R().PRINCESS && ONW.chemical.roleAt(g, id, "sub") === R().PRINCESS) ONW.chemical.withSlot(g, id, "sub", () => ONW.promoteRole(g, id, R().QUEEN));
+    else ONW.promoteRole(g, id, R().QUEEN);
     const qs = [queen, ...(extra || [])].filter(Boolean);
     if (qs.length) {   // 倒れた女王は「先代女王」（結果の役職の流れに表示するだけ。currentRoles は女王のまま）。女王が複数いたときは、継承した瞬間に一斉に先代女王になる（同じ世代）
       const fq = (g.formerQueens = g.formerQueens || {}), fresh = qs.filter((q) => !fq[q]);
@@ -78,12 +80,12 @@
     /** 昼中に女王が死んだ（net.killPlayer が、連鎖の前に呼ぶ）。生きている姫君がいれば即座に昇格して全員へ知らせる。戻り値: 昇格した姫君の席（なければ null） */
     onDayDeath(c, deadId) {
       const g = c.g;
-      if (g.currentRoles[deadId] !== R().QUEEN || locked(g, deadId)) return null;
-      if (g.players.some((q) => q.id !== deadId && g.currentRoles[q.id] === R().QUEEN && !dead(g, q.id))) return null;   // 生きている女王がほかにいる間は継承しない（最後の女王が死んだときだけ）   // 封印された女王でも昇格は起こる（封印されて困るのは姫君の側。candidates が封印された姫君を除く）
+      if (!(ONW.chemical ? ONW.chemical.hasRole(g, deadId, R().QUEEN) : g.currentRoles[deadId] === R().QUEEN) || locked(g, deadId)) return null;
+      if (g.players.some((q) => q.id !== deadId && (ONW.chemical ? ONW.chemical.hasRole(g, q.id, R().QUEEN) : g.currentRoles[q.id] === R().QUEEN) && !dead(g, q.id))) return null;   // 生きている女王がほかにいる間は継承しない（最後の女王が死んだときだけ）   // 封印された女王でも昇格は起こる（封印されて困るのは姫君の側。candidates が封印された姫君を除く）
       const cand = candidates(g);
       if (!cand.length) return null;
       const id = ONW.utils.randomChoice(cand);
-      const olds = g.players.map((q) => q.id).filter((q) => q !== deadId && g.currentRoles[q] === R().QUEEN && dead(g, q) && !locked(g, q) && !(g.formerQueens || {})[q]);   // 先に倒れていた女王も、継承の瞬間にいっせいに先代女王になる
+      const olds = g.players.map((q) => q.id).filter((q) => q !== deadId && (ONW.chemical ? ONW.chemical.hasRole(g, q, R().QUEEN) : g.currentRoles[q] === R().QUEEN) && dead(g, q) && !locked(g, q) && !(g.formerQueens || {})[q]);   // 先に倒れていた女王も、継承の瞬間にいっせいに先代女王になる
       promote(g, id, "day", deadId, olds);
       [deadId, ...olds].forEach((q) => { (g.crownShield = g.crownShield || {})[q] = true; });   // この女王の死は王国滅亡にならない
       if (ONW.hiddenDrunk(g, id)) { (g.crownPending = g.crownPending || {})[id] = true; return id; }   // 酔っている姫君: 昇格は済み。本人への通知と全員向けのめくれは、酔いが覚めてから（soberReveal）
@@ -146,7 +148,7 @@
      *  女王が封印されていても「いる」扱い（マイクラ版 hasLivingQueen）。昇格した姫君が女王を知らされる人なら、queen.js の待機時間の公開で自分のカードが「女王」としてめくれる */
     settlePre: { order: 2, run(c) {   // 抹消の人狼（settlePre order 1）が先。抹消で女王が消えた盤面・姫君が消えた盤面を見て決める
       const g = c.g;
-      if (g.players.some((p) => g.currentRoles[p.id] === R().QUEEN)) return;
+      if (g.players.some((p) => ONW.chemical ? ONW.chemical.hasRole(g, p.id, R().QUEEN) : g.currentRoles[p.id] === R().QUEEN)) return;
       const cand = candidates(g);
       if (!cand.length) return;
       promote(g, ONW.utils.randomChoice(cand), "settle");

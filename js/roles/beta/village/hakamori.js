@@ -48,7 +48,7 @@
 
   /** 待機時間開始時点の保持者（実効役職が墓守で、酔っておらず、封印されておらず、ハッキングされていない人） */
   function holders(g) {
-    return (g.players || []).filter((p) => ONW.mimic.eff(g, p.id) === ID && !ONW.hiddenDrunk(g, p.id) && !(ONW.seal && ONW.seal.is(g, p.id)) && !((g.hackRole || {})[p.id])).map((p) => p.id);
+    return (g.players || []).filter((p) => (ONW.chemical ? ONW.chemical.hasEff(g, p.id, ID) : ONW.mimic.eff(g, p.id) === ID) && !ONW.hiddenDrunk(g, p.id) && !(ONW.seal && ONW.seal.is(g, p.id)) && !((g.hackRole || {})[p.id])).map((p) => p.id);
   }
   /** いま現在の保持者（昼の荒らされ通知の宛先。判定は待機時間と同じ作法） */
   function holdersNow(g) { return holders(g); }

@@ -31,6 +31,7 @@
   const FAIL_MARK = "__seerfail";   // stage.js の FAIL_MARK と同じ文字列。失敗した占いで対象のカードがこの面でめくれる
   const succeed = () => Math.random() < 0.5;   // マイクラ版 shouldWhimsicalSeerSucceed（行動ごとに1回だけ引く）
   const markFailed = (g, id) => { (g.whimsicalSeerFailed = g.whimsicalSeerFailed || {})[id] = true; };
+  const trueRoles = (g, id) => ONW.chemical && ONW.chemical.is(g, id) ? ONW.chemical.rolesOf(g, id, true) : [g.initialRoles[id]];   // ケミカルは2枚とも見える
 
   // ---- CPUの夜の行動（占い師の run が土台。結果は本当の役職・失敗抽選つき） ----
   function run(n, p, label, cur, rid) {
@@ -60,11 +61,11 @@
       const t = fp ? g.players.find((q) => q.id === fp) : n.pick(g.players.filter((q) => q.id !== p.id));
       i.mode = "player"; i.target = t.id;
       if (ok) {
-        const seen = rolesNow[t.id];   // 本当の役職（ONW.mimic.seerSeen を通さない）
+        const seenRoles = trueRoles(g, t.id), seen = seenRoles[0];
         i.known[t.id] = seen;
-        if (ONW.foxInspectTrue) ONW.foxInspectTrue(g, t.id);   // 妖狐・妖狸の呪殺は成功したときだけ。本当の役職が見える占いなので「本当の役職で見た」記録も残す（狐狼は狐狼として呪殺される）
-        g.nightLogsAll.push(`${label} ${p.name} は ${t.name} を占い、${n.rn(seen)} でした。`);
-        n.hold(p.id, `${t.name} の役職は「${n.rn(seen)}」でした。`);
+        if (ONW.foxInspectTrue) ONW.foxInspectTrue(g, t.id);
+        g.nightLogsAll.push(`${label} ${p.name} は ${t.name} を占い、${seenRoles.map((r) => n.rn(r)).join("＆")} でした。`);
+        n.hold(p.id, `${t.name} の役職は「${seenRoles.map((r) => n.rn(r)).join("＆")}」でした。`);
       } else {
         i.failed = true; markFailed(g, p.id);
         g.nightLogsAll.push(`${label} ${p.name} は ${t.name} の占いに失敗しました。`);
@@ -127,11 +128,11 @@
         if (sel.players.length === 1) {
           const t = sel.players[0];
           if (ok) {
-            const r = g.initialRoles[t];   // 本当の初期役職（白狼・蜃気狼の化け、ペルソナの仮面も見抜く）
-            if (ONW.foxInspectTrue) ONW.foxInspectTrue(g, t);   // 妖狐: 占われた席を記録（成功したときだけ呪殺の対象になる）。本当の役職が見える占いなので foxInspectTrue（狐狼は狐狼として呪殺される）
-            g.nightLogsAll.push(`${label} ${p.name} は ${nameOf(t)} を占い、${rn(r)} でした。`);
-            hold(p.id, `${nameOf(t)} の役職は「${rn(r)}」でした。`);
-            rev[p.id] = { kind: "peek", items: [{ k: `p:${t}`, role: r }] };
+            const rs = trueRoles(g, t);
+            if (ONW.foxInspectTrue) ONW.foxInspectTrue(g, t);
+            g.nightLogsAll.push(`${label} ${p.name} は ${nameOf(t)} を占い、${rs.map((r) => rn(r)).join("＆")} でした。`);
+            hold(p.id, `${nameOf(t)} の役職は「${rs.map((r) => rn(r)).join("＆")}」でした。`);
+            rev[p.id] = { kind: "peek", items: rs.map((r) => ({ k: `p:${t}`, role: r })) };
           } else {
             markFailed(g, p.id);
             g.nightLogsAll.push(`${label} ${p.name} は ${nameOf(t)} の占いに失敗しました。`);
@@ -179,11 +180,11 @@
         } else if (players.length) {
           const t = players[0];
           if (ok) {
-            const r = g.initialRoles[t];   // 初期役職（マイクラ版 roleForPlayerSeerResult は全経路で初期固定）
-            if (ONW.foxInspectTrue) ONW.foxInspectTrue(g, t);   // 妖狐: 占われた席を記録（成功したときだけ）。本当の役職が見える占いなので foxInspectTrue（狐狼は狐狼として呪殺される）
-            lines = [`${nameOf(t)} の役職は「${rn(r)}」でした。`];
-            g.nightLogsAll.push(`${label} ${me.name} は ${nameOf(t)} を占い、${rn(r)} でした。`);
-            reveal = { kind: "peek", items: [{ k: `p:${t}`, role: r }] };
+            const rs = trueRoles(g, t);
+            if (ONW.foxInspectTrue) ONW.foxInspectTrue(g, t);
+            lines = [`${nameOf(t)} の役職は「${rs.map((r) => rn(r)).join("＆")}」でした。`];
+            g.nightLogsAll.push(`${label} ${me.name} は ${nameOf(t)} を占い、${rs.map((r) => rn(r)).join("＆")} でした。`);
+            reveal = { kind: "peek", items: rs.map((r) => ({ k: `p:${t}`, role: r })) };
           } else {
             markFailed(g, me.id);
             lines = [`${nameOf(t)} の占いに失敗し、役職を確認できませんでした。`];

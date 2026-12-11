@@ -119,7 +119,7 @@ window.ONW = window.ONW || {};
    *  夜の仲間表示・墓荒らし/ドッペル・酔い覚めは、この関数か ONW.WOLF_LOOK を使うこと（VISIBLE_WOLF を直接見るとスパイが抜ける） */
   ONW.wolfLookIds = (g, selfId, all) => {
     const set = all ? ONW.WOLF_LOOK_ALL : ONW.WOLF_LOOK;
-    return g.players.filter((q) => q.id !== selfId && set.includes(g.initialRoles[q.id])).map((q) => q.id);
+    return g.players.filter((q) => q.id !== selfId && (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [g.initialRoles[q.id]]).some((r) => set.includes(r))).map((q) => q.id);
   };
   /** その役職が「人狼」の🐺として見えるか（all=true は一匹狼も含む） */
   ONW.isWolfLook = (role, all) => (all ? ONW.WOLF_LOOK_ALL : ONW.WOLF_LOOK).includes(role);
@@ -130,7 +130,7 @@ window.ONW = window.ONW || {};
   ONW.roleKit.gotTools = (c, p, rev, opts) => {
     const g = c.g, o = opts || {}, i = o.skipGrave, eff = () => g.initialRoles[p.id];
     const nameOf = (id) => (g.players.find((q) => q.id === id) || {}).name || "?";
-    const wolfIds = (self) => g.players.filter((q) => q.id !== self && ONW.WOLF_LOOK.includes(g.initialRoles[q.id])).map((q) => q.id);   // スパイも🐺として見える(WOLF_LOOK)
+    const wolfIds = (self) => ONW.wolfLookIds(g, self);   // スパイも🐺として見える(WOLF_LOOK)
     const names = (xs) => xs.map(nameOf).join("、");
     const seeGraves = (own) => g.center0.map((cr, j) => [j, cr]).filter(([j]) => j !== own);   // 交換した墓地以外の、配役直後（初期役職）の墓地
     const r = rev[p.id];

@@ -37,7 +37,8 @@
 
   /** 見習いの占い判定（マイクラ版 isApprenticeSeerWolfResult）。true = 人狼だった（黒丸） */
   function wolfResult(g, targetId) {
-    const role = (g.currentRoles || {})[targetId];
+    if (ONW.chemical && ONW.chemical.inSubSlot(g, targetId)) return ONW.chemical.withVisible(g, targetId, () => wolfResult(g, targetId));
+    const role = ONW.chemical ? ONW.chemical.visibleRole(g, targetId) : (g.currentRoles || {})[targetId];
     if (ONW.mirage && ONW.mirage.isMirageCard(g, role, targetId)) return isWolfSideRole(ONW.mirage.seerRole(g));   // 蜃気狼: ランダムな役職を引いて、その役職の陣営で判定
     let baseRole = role;
     const mask = ONW.persona ? ONW.persona.maskOf(g, targetId) : null;

@@ -45,6 +45,8 @@ window.ONW.WW_LOCKED = true;
   ONW.ROLE = {
     DRUNK: "drunk",   // 重複役職（配役の枚数には数えず、誰か1人に重なる。表示用の役職で、initialRoles/currentRoles には入らない）
     LOVER: "lover",   // 重複役職（恋人）: 配役の枚数には数えず、2人1組でランダムな参加者に重なる。g.loverOf[id] = 相方のid（役職の移動には関係なく、人についている）
+    AMNESIA: "amnesia",   // 重複役職（記憶喪失・ベータ役職）: 配役の枚数には数えず、ランダムな参加者に重なる。g.amnesiaOverlay[id] = true（人についている。js/roles/beta/dup/amnesia.js、docs/dup-roles.md）
+    CHEMICAL: "chemical",   // 重複役職（ケミカル・ベータ役職）: 役職カードを2枚持ち、両方の能力を使える。1人ごとに配役へ1枚追加。g.chemicalOverlay[id] = もう1枚（人についている。js/roles/beta/dup/chemical.js）
   };
 
   /** 人狼系（人狼判定になる役職）/ 狂人系（人狼陣営だが人狼判定ではない役職） */
@@ -62,8 +64,12 @@ window.ONW.WW_LOCKED = true;
   ONW.SELF_AS_WOLF = [];                                                     // 本人は人狼だと思い込む(相方のいない一人の人狼。groups.selfAsWolf: 狼夢人)
   ONW.SELF_AS_SHERIFF = [];                                                  // 本人は保安官だと思い込む(groups.selfAsSheriff: ヴァニティ)
   ONW.shownRole = (role) => (ONW.SELF_AS_VILLAGER.includes(role) ? ONW.ROLE.VILLAGER : ONW.SELF_AS_WOLF.includes(role) ? ONW.ROLE.WEREWOLF : ONW.SELF_AS_SEER.includes(role) ? ONW.ROLE.SEER : ONW.SELF_AS_SHERIFF.includes(role) ? ONW.ROLE.SHERIFF : role);
-  /** 酔っ払いが重なっていて、まだ酔いが覚めていない人か */
-  ONW.hiddenDrunk = (g, id) => !!(g.drunkOverlay && g.drunkOverlay[id] && !(g.drunkRevealed && g.drunkRevealed[id]));
+  /** 自分の役職を知らない人か（酔っ払いが重なっていてまだ酔いが覚めていない人＋記憶喪失の人）。
+   *  知識系・通知系・保持者判定の中心ゲート。酔い覚めなど「酔っ払いそのもの」を扱う場所は
+   *  g.drunkOverlay / g.drunkRevealed を直接見ること（記憶喪失は覚めない） */
+  ONW.hiddenDrunk = (g, id) => !!((g.drunkOverlay && g.drunkOverlay[id] && !(g.drunkRevealed && g.drunkRevealed[id])) || (g.amnesiaOverlay && g.amnesiaOverlay[id]));
+  // 酔っ払いだけ（記憶喪失を含まない）。後から恋人にされた通知は記憶喪失でも気付けるので、その判定はこちら
+  ONW.drunkHidden = (g, id) => !!(g.drunkOverlay && g.drunkOverlay[id] && !(g.drunkRevealed && g.drunkRevealed[id]));
   /** 配布時の恋人の相方のid（なければ null）。恋人(重複役職)は「人」についているので、役職が入れ替わっても相方は変わらない。夜の「〇〇と恋人です」の表示はこれだけを見る */
   ONW.loverMate = (g, id) => (g && g.loverOf && g.loverOf[id]) || null;
   /** 恋人の相方すべて（配布時の恋人 + 純愛者で成立した恋人。複数の恋人関係を同時に持てる）。純愛者の組は待機時間に g.pureLoverPairs へ確定する(roles/neutral/pure_lover.js) */
@@ -85,12 +91,13 @@ window.ONW.WW_LOCKED = true;
     const out = [];
     ONW.loverMates(g, id).forEach((m) => out.push({ id: m, kind: "lovers" }));
     // 王国滅亡: 女王が昼中に死んだら（死因は問わない。ほかに生きている女王がいるうちは滅亡しない＝最後の女王が死んだときに滅亡）、その場で他の村人陣営も「王国滅亡」で死ぬ（投票のあとの結果発表まで待たない）。女王本人どうしは巻き込まない。ただし、生きている姫君がいて女王に昇格する（昇格済みの）ときは滅亡しない（ONW.princess.shields。docs/princess.md）
-    if (g.currentRoles && g.currentRoles[id] === ONW.ROLE.QUEEN && !(g.players || []).some((q) => q.id !== id && g.currentRoles[q.id] === ONW.ROLE.QUEEN && !(g.deadIds || []).includes(q.id)) && !(ONW.seal && ONW.seal.is(g, id)) && !(ONW.princess && ONW.princess.shields(g, id))) (g.players || []).forEach((q) => { const info = ONW.ROLE_INFO[g.currentRoles[q.id]]; if (q.id !== id && g.currentRoles[q.id] !== ONW.ROLE.QUEEN && info && info.team === ONW.TEAM.VILLAGE && !out.some((o) => o.id === q.id)) out.push({ id: q.id, kind: "queen" }); });
+    const hasQueen = (x) => ONW.chemical ? ONW.chemical.hasRole(g, x, ONW.ROLE.QUEEN) : (g.currentRoles || {})[x] === ONW.ROLE.QUEEN;
+    if (g.currentRoles && hasQueen(id) && !(g.players || []).some((q) => q.id !== id && hasQueen(q.id) && !(g.deadIds || []).includes(q.id)) && !(ONW.seal && ONW.seal.is(g, id)) && !(ONW.princess && ONW.princess.shields(g, id))) (g.players || []).forEach((q) => { const info = ONW.ROLE_INFO[g.currentRoles[q.id]]; if (q.id !== id && !hasQueen(q.id) && (ONW.chemical ? ONW.chemical.hasTeam(g, q.id, ONW.TEAM.VILLAGE) : info && info.team === ONW.TEAM.VILLAGE) && !out.some((o) => o.id === q.id)) out.push({ id: q.id, kind: "queen" }); });
     if (SERVANT_FOLLOW.includes(kind) || ((kind === "shot" || kind === "tomo") && ((ONW.sheriff && ONW.sheriff.followsShot(g, id)) || (ONW.vanity && ONW.vanity.followsShot && ONW.vanity.followsShot(g, id))))) ONW.servantSubPairs(g).filter(([s, m]) => m === id && s !== id).forEach(([s]) => out.push({ id: s, kind: "follow" }));
     if (ONW.cupid) ONW.cupid.pairs(g).filter(([a, b, h]) => (a === id || b === id) && h !== id).forEach(([, , h]) => out.push({ id: h, kind: "cupid" }));
-    if (ONW.fanatic && (g.currentRoles[id] === ONW.ROLE.FOX || (g.currentRoles[id] === ONW.ROLE.FOX_MARKED && kind === "fox"))) ONW.fanatic.followersOf(g).forEach((f) => out.push({ id: f, kind: "fanatic" }));
+    if (ONW.fanatic && ((ONW.chemical ? ONW.chemical.hasRole(g, id, ONW.ROLE.FOX) : g.currentRoles[id] === ONW.ROLE.FOX) || ((ONW.chemical ? ONW.chemical.hasRole(g, id, ONW.ROLE.FOX_MARKED) : g.currentRoles[id] === ONW.ROLE.FOX_MARKED) && kind === "fox"))) ONW.fanatic.followersOf(g).forEach((f) => out.push({ id: f, kind: "fanatic" }));
     // 子狐の後追い: 子狐が死んだら（死因は問わない）、妖狐があとを追って死ぬ（kind "fanatic"＝「後追い」の札。作者仕様 2026-12-10）
-    if (ONW.kogitsune && g.currentRoles[id] === ONW.ROLE.KOGITSUNE) ONW.kogitsune.foxFollowers(g).forEach((f) => { if (!out.some((o) => o.id === f)) out.push({ id: f, kind: "fanatic" }); });
+    if (ONW.kogitsune && (ONW.chemical ? ONW.chemical.hasRole(g, id, ONW.ROLE.KOGITSUNE) : g.currentRoles[id] === ONW.ROLE.KOGITSUNE)) ONW.kogitsune.foxFollowers(g).forEach((f) => { if (!out.some((o) => o.id === f)) out.push({ id: f, kind: "fanatic" }); });
     // 糸紡ぎ: ペアの片方が死んだら、もう片方は1/2の確率で後追いし、糸紡ぎも後追いする（kind "thread"。マイクラ版 applyThreadPairFollowsFromDeadSet。順番は最後）
     if (ONW.threadSpinner) ONW.threadSpinner.followers(g, id, (x) => (g.deadIds || []).includes(x)).forEach((f) => { if (!out.some((o) => o.id === f.id)) out.push(f); });
     // 鼠の狂人: 逃げ込んだ先が昼中に死んだら後追いする（マイクラ版 addPreVoteDeadId と同じ。投票時の後追いは vote.js の resolveChain が処理する）
@@ -250,6 +257,7 @@ window.ONW.WW_LOCKED = true;
     (cd.trail[dstId] = cd.trail[dstId] || []).push(cd.at[dstId]);   // カードは同じ（役職だけが変わる）
     ONW.fixServants(g); if (ONW.avenger) ONW.avenger.fix(g); if (ONW.jesterGhost) ONW.jesterGhost.fix(g); if (ONW.telepathist) ONW.telepathist.fix(g); if (ONW.copylist) ONW.copylist.fix(g); if (ONW.prankster) ONW.prankster.fix(g);
     if (ONW.pureLover) ONW.pureLover.note(g, [dstId]);
+    if (ONW.chemical) ONW.chemical.normalize(g, dstId);
     return role;
   };
   /** 持ち主AとBの「役職に紐づく状態」を入れ替える（キーはプレイヤーID、または墓地の "g:番号"） */
@@ -274,7 +282,7 @@ window.ONW.WW_LOCKED = true;
   /** カードの個体追跡（結果画面で「昇格した狂人」の移動前側にも (+人狼) を付けるため）。最初の移動の直前に初期化する */
   function cards(g) {
     if (g.cards) return g.cards;
-    const at = {}; g.players.forEach((p) => { at[p.id] = "P:" + p.id; }); (g.center || []).forEach((_, i) => { at[holderKeyOfGrave(i)] = "G:" + i; });
+    const at = {}; g.players.forEach((p) => { at[p.id] = "P:" + p.id; if (g.chemicalOverlay && g.chemicalOverlay[p.id]) at[p.id + "#chemical"] = "C:" + p.id; }); (g.center || []).forEach((_, i) => { at[holderKeyOfGrave(i)] = "G:" + i; });
     return (g.cards = { at, trail: {} });   // trail[持ち主キー] = roleTrail / centerTrail と同じ並びのカードID
   }
   ONW.cardAt = (g, holderKey) => (g.cards ? g.cards.at[holderKey] : null) || (String(holderKey).startsWith("g:") ? "G:" + holderKey.slice(2) : "P:" + holderKey);
@@ -294,6 +302,7 @@ window.ONW.WW_LOCKED = true;
     ONW.shufflerStamp(g, a); ONW.shufflerStamp(g, b);   // 印の付いた席の人の、交換後の段階にも「(+シャッフラー)」を付ける
     if (ONW.multiPersona) { ONW.multiPersona.syncOne(g, a); ONW.multiPersona.syncOne(g, b); }   // 多重人格: 入れ替えでなった人は村人固定で登録、離れた人は「なった先」を知らせる（マイクラ版いたずらっ子の登録点）
     if (ONW.pureLover) ONW.pureLover.note(g, [a, b]);   // 結果画面の恋人の印: この移動のあとの状態を記録
+    if (ONW.chemical) { ONW.chemical.normalize(g, a); ONW.chemical.normalize(g, b); }
   };
   ONW.swapGrave = (g, pid, i) => {   // プレイヤーと墓地の i 枚目の入れ替え
     const cd = cards(g), gk = holderKeyOfGrave(i);
@@ -313,6 +322,7 @@ window.ONW.WW_LOCKED = true;
     ONW.fixServants(g); if (ONW.avenger) ONW.avenger.fix(g); if (ONW.jesterGhost) ONW.jesterGhost.fix(g); if (ONW.telepathist) ONW.telepathist.fix(g); if (ONW.copylist) ONW.copylist.fix(g); if (ONW.prankster) ONW.prankster.fix(g);   // 従者: 墓地に入った従者はご主人を失い、墓地から引いた従者には新しいご主人がランダムで決まる
     ONW.shufflerStamp(g, pid);   // 印の付いた席の人の、墓地と交換したあとの段階にも「(+シャッフラー)」を付ける
     if (ONW.pureLover) ONW.pureLover.note(g, [pid]);
+    if (ONW.chemical) ONW.chemical.normalize(g, pid);
   };
   /** ドッペルゲンガーのコピー（コピー先の「その時点の役職」になる。選ばれた側は動かない）。
    *  役職はプレイヤー toId のカードの上で書き換わる（カードそのものは動かない）。ドッペルゲンガーをコピーしたら村人になる。
@@ -356,6 +366,7 @@ window.ONW.WW_LOCKED = true;
     (cd.trail[toId] = cd.trail[toId] || []).push(cd.at[toId]);   // カードは同じ（役職だけが変わる）
     ONW.fixServants(g); if (ONW.avenger) ONW.avenger.fix(g); if (ONW.jesterGhost) ONW.jesterGhost.fix(g); if (ONW.telepathist) ONW.telepathist.fix(g); if (ONW.copylist) ONW.copylist.fix(g); if (ONW.prankster) ONW.prankster.fix(g);
     if (ONW.pureLover) ONW.pureLover.note(g, [toId]);
+    if (ONW.chemical) ONW.chemical.normalize(g, toId);
     return role;
   };
   /** 役職の昇格（姫君→女王）: そのカードの上で役職だけが書き換わる（カードは動かない。copyRole と同じ履歴の積み方）。役職に紐づく記録は役職が変わるだけなので消さない。戻り値: 新しい役職 */
@@ -368,6 +379,7 @@ window.ONW.WW_LOCKED = true;
     ONW.fixServants(g); if (ONW.avenger) ONW.avenger.fix(g); if (ONW.jesterGhost) ONW.jesterGhost.fix(g); if (ONW.telepathist) ONW.telepathist.fix(g); if (ONW.copylist) ONW.copylist.fix(g); if (ONW.prankster) ONW.prankster.fix(g);
     if (ONW.multiPersona) ONW.multiPersona.syncOne(g, id);   // 多重人格: 昇格で役職が変わったら追随する（安全網）
     if (ONW.pureLover) ONW.pureLover.note(g, [id]);
+    if (ONW.chemical) ONW.chemical.normalize(g, id);
     return role;
   };
   /** シャッフラー: 山札から引いたカード(role)を、toId のカードの上に置く（役職はそのカードの上で書き換わる。カードそのものは動かない）。
@@ -395,6 +407,7 @@ window.ONW.WW_LOCKED = true;
     ONW.shufflerStamp(g, toId);   // 結果画面: 置かれた段階に「(+シャッフラー)」
     if (ONW.nanoka) ONW.nanoka.assignDerived(g, toId);   // なのかの形態が置かれたら、長夜・愛する人の対象をその場で割り当てる（マイクラ版 assignSilentNanokaDerivedTarget）
     if (ONW.pureLover) ONW.pureLover.note(g, [toId]);
+    if (ONW.chemical) ONW.chemical.normalize(g, toId);
     return role;
   };
   /** コスプレイヤー: 山札から選んだカード(role)を、id 自身のカードの上に置く（役職はそのカードの上で書き換わる。カードそのものは動かない）。
@@ -413,6 +426,7 @@ window.ONW.WW_LOCKED = true;
     ONW.fixServants(g); if (ONW.avenger) ONW.avenger.fix(g); if (ONW.jesterGhost) ONW.jesterGhost.fix(g); if (ONW.telepathist) ONW.telepathist.fix(g); if (ONW.copylist) ONW.copylist.fix(g); if (ONW.prankster) ONW.prankster.fix(g);
     if (ONW.fixExecutioners) ONW.fixExecutioners(g);
     if (ONW.pureLover) ONW.pureLover.note(g, [id]);
+    if (ONW.chemical) ONW.chemical.normalize(g, id);
     return role;
   };
   /** 結果画面の「(+シャッフラー)」: いま印の付いたカードを持っている人の「最新の段階」(roleTrail の末尾)を記録する。g.shufflerStamp[\"人ID|roleTrailの番号\"] = true。
@@ -477,7 +491,7 @@ window.ONW.WW_LOCKED = true;
   };
   ONW.poetLines = (g) => ONW.poetPick(g).lines;
   /** 詩人（最終盤面で、酔いが覚めている人。封印されていない人）。通知は待機時間に1人1回だけ伝わる（g.poetSeen）。模倣の人狼が詩人を模倣していても受け取れる */
-  ONW.poetHolders = (g) => (g.players || []).filter((p) => ONW.mimic.eff(g, p.id) === ONW.ROLE.POET && !ONW.hiddenDrunk(g, p.id) && !(ONW.seal && ONW.seal.is(g, p.id)));
+  ONW.poetHolders = (g) => (g.players || []).filter((p) => (ONW.chemical ? ONW.chemical.hasEff(g, p.id, ONW.ROLE.POET) : ONW.mimic.eff(g, p.id) === ONW.ROLE.POET) && !ONW.hiddenDrunk(g, p.id) && !(ONW.seal && ONW.seal.is(g, p.id)));
   /** 観測結果の文章（本家の「〇〇は△△に能力を使っていました。」と同じ形。墓地は「墓地N」）。重複は1回にまとめ、誰が使ったか分かるよう並びはランダム */
   ONW.observerLines = (g) => {
     const nm = (id) => ((g.players || []).find((q) => q.id === id) || {}).name || "?";
@@ -491,7 +505,7 @@ window.ONW.WW_LOCKED = true;
     return ONW.utils && ONW.utils.shuffle ? ONW.utils.shuffle(out) : out;
   };
   /** 観測の人狼（最終盤面で、酔いが覚めている人）。観測結果は待機時間に1人1回だけ伝わる（g.observerSeen） */
-  ONW.observerHolders = (g) => (g.players || []).filter((p) => ONW.mimic.eff(g, p.id) === ONW.ROLE.OBSERVER_WOLF && !ONW.hiddenDrunk(g, p.id) && !(ONW.seal && ONW.seal.is(g, p.id)));   // 模倣の人狼が観測の人狼を模倣していても観測できる（9of9）
+  ONW.observerHolders = (g) => (g.players || []).filter((p) => (ONW.chemical ? ONW.chemical.hasEff(g, p.id, ONW.ROLE.OBSERVER_WOLF) : ONW.mimic.eff(g, p.id) === ONW.ROLE.OBSERVER_WOLF) && !ONW.hiddenDrunk(g, p.id) && !(ONW.seal && ONW.seal.is(g, p.id)));   // 模倣の人狼が観測の人狼を模倣していても観測できる（9of9）
 
   /** 道連れ系(めくれたとき別の人を巻き込む役職)。vote.js の resolveChain が参照する */
   ONW.TOMO_ROLES = [];   // groups.tomo
@@ -521,6 +535,8 @@ window.ONW.WW_LOCKED = true;
   // 役職ファイルを作らない「重複役職」(酔っ払い・恋人)の情報。ROLE_INFO の最後(sort が大きい順)に並ぶ。
   ONW.COMMON_ROLE_INFO = {
     [ONW.ROLE.DRUNK]:        { name: "酔っ払い",     team: ONW.TEAM.THIRD,   wakeOrder: null, sort: 9000, desc: "重複役職。議論時間の半分が過ぎるまで、自分の役職も夜の情報も分かりません。覚めると最終的な役職を知り、能力があれば1回使えます。" },
+    [ONW.ROLE.AMNESIA]:      { name: "記憶喪失",     team: ONW.TEAM.THIRD,   wakeOrder: null, sort: 9002, desc: "重複役職。自分の役職が分からず、カードは「？？？」でめくれます。代わりにランダムな2人の役職を知ります。\n勝利条件は元の役職どおりですが、能力は使えず、自動で発動する効果も働きません。人狼でも相方は分かりません。\n役職が入れ替わっても記憶喪失は付いたままです。\n選択や予想をしないと勝てない役職には付きません。\n配布時点で恋人だった場合は気付けませんが、後から恋人にされた場合は気付けます。\n記憶喪失COはできません。" },
+    [ONW.ROLE.CHEMICAL]:    { name: "ケミカル",     team: ONW.TEAM.THIRD,   wakeOrder: null, sort: 9003, desc: "重複役職。役職カードを2枚配られ、両方の能力を使えます。ケミカル1人ごとに配役が1枚増えます。\n勝利条件は2枚のうち勝利優先度が高い方です。能力の対象になったとき、上書き・入れ替えが起きるのも優先度の高い方のカードです。\n占い結果など、他の人から見える役職は優先度の高い方のカードです。気まぐれな占い師には2枚とも見えます。" },
     [ONW.ROLE.LOVER]:        { name: "恋人",         team: ONW.TEAM.THIRD,   wakeOrder: null, sort: 9001, desc: "重複役職。配役の枚数には数えず、2人1組でランダムな参加者（CPU含む）に重なります。夜に相方のカードが❤️でめくれて、お互いが分かります。相方が死亡すると（追放・道連れ・無理心中・王国滅亡・昼中の死亡など、死因は問いません）、同時に自分も心中で死亡します。恋人の二人とも死ななければ恋人陣営の勝利で、恋人以外は敗北です（死亡した恋人は、元の陣営が勝っても敗北します）。投票結果でめくれるとき、恋人のカードの右上に丸いハートが付きます。" },
   };
 
@@ -598,6 +614,15 @@ window.ONW.WW_LOCKED = true;
       loverChance: 100,               // 恋人の組の確率の初期値(%)（古い保存・ルールコードの1つだけの確率。loverChances に無い組はこれを使う）
       loverChances: [],               // 恋人の組ごと(①②…)に、実際に恋人になる確率(%)（js/assign.js A.dupChance）
       loverOf: {},                    // 恋人の相方 id → 相方の id（試合中。2人とも入っている）
+      amnesiaCount: 0,                // 記憶喪失(重複役職・ベータ役職)の人数。配役の枚数には数えない（アドオンONのときだけ付く）
+      amnesiaChance: 100,             // 記憶喪失の枠の確率の初期値(%)（amnesiaChances に無い枠はこれを使う）
+      amnesiaChances: [],             // 記憶喪失の枠ごと(①②…)に、実際に付く確率(%)（js/assign.js A.dupChance）
+      amnesiaOverlay: {},             // 記憶喪失が重なっている人 id → true（試合中。人についている）
+      chemicalCount: 0,               // ケミカル(重複役職・ベータ役職)の人数。1人ごとに配役が1枚増える（アドオンONのときだけ付く）
+      chemicalChance: 100,            // ケミカルの枠の確率の初期値(%)（chemicalChances に無い枠はこれを使う）
+      chemicalChances: [],            // ケミカルの枠ごと(①②…)に、実際に付く確率(%)（js/assign.js A.dupChance）
+      chemicalOverlay: {},            // ケミカルが重なっている人 id → もう1枚のカード（試合中。人についている）
+      amnesiaInfo: {},                // 記憶喪失の人が知っている2人 id → [{ id, role }]（配布時に固定）
       drunkOverlay: {},               // 酔っ払いが重なっている人 id → true（試合中）
       drunkRevealed: {},              // 酔いが覚めた人 id → true
       drunkSober: false,              // 昼の酔い覚めの判定が済んだか

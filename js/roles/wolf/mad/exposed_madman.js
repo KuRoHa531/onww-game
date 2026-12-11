@@ -36,11 +36,11 @@
       if (!t || g.exposeAnnounced[p.id] || ONW.mimic.eff(g, p.id) !== ONW.ROLE.EXPOSED_MADMAN || ONW.hiddenDrunk(g, p.id) || ONW.seal.is(g, p.id) || c.isDead(p.id)) return;
       if (!g.players.some((q) => q.id === t)) return;
       g.exposeAnnounced[p.id] = true;
-      (g.exposeRevealed = g.exposeRevealed || {})[p.id] = g.currentRoles[t];   // 実績用: 公開された時点の役職（最終役職ではなく公開時の役職で判定する。マイクラ版 exposedMadmanRevealedRole 相当）
+      (g.exposeRevealed = g.exposeRevealed || {})[p.id] = ONW.chemical ? ONW.chemical.visibleRole(g, t) : g.currentRoles[t];   // 実績用: 公開された時点の役職（最終役職ではなく公開時の役職で判定する。マイクラ版 exposedMadmanRevealedRole 相当）
       const extras = [];
       if (g.drunkOverlay && g.drunkOverlay[t]) extras.push("酔っ払い");   // 本家: 酔っぱらい・恋人なら付加情報も公開
       if (ONW.isLover(g, t)) extras.push("恋人");
-      rows.push({ role: c.rn(g.currentRoles[t]), extras }); by.push(p.id);
+      rows.push({ role: c.rn(ONW.chemical ? ONW.chemical.visibleRole(g, t) : g.currentRoles[t]), extras }); by.push(p.id);
     });
     const ord = ONW.utils.shuffle(rows.map((r, i) => i));   // 並びはランダム（行と出した人の組を同じ並びにする）
     const rs = ord.map((i) => rows[i]); rows.length = 0; rows.push(...rs); rows.by = ord.map((i) => by[i]);

@@ -72,9 +72,9 @@
   const useCountOf = (g, id) => Number((g && g.renUseCount && g.renUseCount[id]) || 0);
   const remainOf = (g, id) => Math.max(0, capOf(g, id) - useCountOf(g, id));
   /** 対象が初期役職から変化しているか（マイクラ版: finalRoles[target] !== initialRoles[target]） */
-  const changedOf = (g, target) => (g.currentRoles || {})[target] !== (g.initialRoles || {})[target];
+  const changedOf = (g, target) => ONW.chemical ? ONW.chemical.visibleRole(g, target) !== ONW.chemical.visibleRole(g, target, true) : (g.currentRoles || {})[target] !== (g.initialRoles || {})[target];
   /** 対象の最終役職がモーゼスか（マイクラ版: targetCurrentRole === ROLE.MOSES） */
-  const isMosesOf = (g, target) => (g.currentRoles || {})[target] === "moses";
+  const isMosesOf = (g, target) => (ONW.chemical ? ONW.chemical.visibleRole(g, target) : (g.currentRoles || {})[target]) === "moses";
   /** 昼能力を使えるか（カウンセラーと同じ条件に、回数上限の判定を加えたもの） */
   function canUse(g, id) {
     return !!(g && g.phase === ONW.PHASE.ONLINE_DAY && !g.dayStartId && !g.dictator && !g.allDeadSkip && !isDead(g, id) && act(g, id) === ID && remainOf(g, id) > 0 && !ONW.seal.dayBlocked(g, id) && !ONW.hiddenDrunk(g, id));

@@ -47,7 +47,7 @@
 
   /** 狐狼が分かる相手: 初期役職が妖狐の参加者（自分は除く）。黒狐は現行ゲームに無い役職なので対象は妖狐だけ。
    *  子狐・狐憑きは分からない（対象に入れない）。墓地の妖狐は「誰か」ではないので含めない */
-  const foxIds = (g, self) => (g.players || []).filter((q) => q.id !== self && (g.initialRoles || {})[q.id] === "fox").map((q) => q.id);
+  const foxIds = (g, self) => (g.players || []).filter((q) => q.id !== self && (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [(g.initialRoles || {})[q.id]]).includes("fox")).map((q) => q.id);
   /** 本人への知識の文（情報確認に載る形） */
   const foxText = (g, self) => { const ids = foxIds(g, self); return ids.length ? `妖狐は ${ids.map((id) => nm(g, id)).join("、")} です。` : "妖狐はいません。"; };
 

@@ -21,7 +21,7 @@
   const R_ = () => ONW.ROLE.FOX;
   /** 占われると呪殺される役職か: 妖狐と狐憑き（マイクラ版 game.js の cursedFoxIds は FOX と FOX_MARKED）と、狐狼（作者仕様 2026-12-10）。
    *  妖狐は呪殺・妖狐投票の追放で勝利条件を失うが、狐憑き（村人陣営）・狐狼（人狼陣営）は死んでも勝利条件を失わない（vote.js が勝者から外すのは妖狐・背徳者だけ） */
-  const isFoxLike = (g, id) => g.currentRoles[id] === R_() || g.currentRoles[id] === ONW.ROLE.FOX_MARKED || g.currentRoles[id] === ONW.ROLE.KITSUNE_WOLF;
+  const isFoxLike = (g, id) => [R_(), ONW.ROLE.FOX_MARKED, ONW.ROLE.KITSUNE_WOLF].some((r) => ONW.chemical ? ONW.chemical.hasRole(g, id, r) : g.currentRoles[id] === r);   // ケミカルはどちらかのカードが狐系なら対象
   /** 占い師・狂った占い師がプレイヤーを占った（墓地は対象外）。何度呼んでも同じ */
   ONW.foxInspect = function (g, id) {
     if (!g || !id || String(id).startsWith("g:")) return;

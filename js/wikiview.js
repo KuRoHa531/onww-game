@@ -94,7 +94,7 @@ window.ONW = window.ONW || {};
       <p class="gd-note">${g.phase === P.LOBBY ? "設定の変更はホストが、ロビーの「ルーム設定」から行います。" : "試合中は設定を変更できません(確認のみ)。"}</p>
       ${sec("人数設定", line("参加人数", `${total}人${cpu ? `（CPU ${cpu}人を含む）` : ""}`) + line("墓地の枚数", `${g.graveCount ?? 0}枚`) + line("CPU人数", `${cpu}人`))}
       ${sec("タイマー設定", line("役職配布(演出のあとの待ち)", `${t.deal ?? 5}秒`) + line("夜時間", `${t.night ?? "―"}秒`) + line("朝時間", `${t.morning ?? "―"}秒`) + line("待機時間", `${t.settle ?? 5}秒`) + line("昼・議論", `${t.day ?? "―"}秒`) + line("夕方・投票", `${t.vote ?? "―"}秒`))}
-      ${sec("重複役職設定", line("酔っ払い", dupText(g.drunkCount, "人", "drunk")) + line("恋人", dupText(g.loverCount, "組", "lover")))}
+      ${sec("重複役職設定", ((!ONW.addons || ONW.addons.roleEnabled(g, "chemical")) ? line("ケミカル", dupText(g.chemicalCount, "人", "chemical")) : "") + ((!ONW.addons || ONW.addons.roleEnabled(g, "amnesia")) ? line("記憶喪失", dupText(g.amnesiaCount, "人", "amnesia")) : "") + line("酔っ払い", dupText(g.drunkCount, "人", "drunk")) + line("恋人", dupText(g.loverCount, "組", "lover")))}
       ${sec("役職設定（アサイン設定）", asgLines(g))}
       ${sec("役職設定（詳細設定）", line("占い師が占える墓地の枚数", `${seerMax}枚`) + line("偽占い師が占える墓地の枚数", `${fakeSeerMax}枚`) + line("狂った占い師が占える墓地の枚数", `${madSeerMax}枚`) + line("メイヤーの投票数", `${g.mayorVoteCount ?? 2}票`) + line("狂ったメイヤーの投票数", `${g.madMayorVoteCount ?? 2}票`) + line("煙幕: 能力対象のプレイヤー名を隠す", onoff(g.smokeHideAbility === true)) + line("煙幕: 投票対象のプレイヤー名を隠す", onoff(g.smokeHideVote === true)))}
       ${sec("システム設定", line("狂人昇格", onoff(g.fakeWolfWhenNoWolf)) + line("変化公開", onoff(g.revealTransforms)) + line("手動配役を変化公開に表示", onoff(g.revealManualRoles)) + line("勝利の乗っ取り演出", onoff(g.winLadderFx !== false)) + line("吹き出しチャット", onoff(g.bubbleChat === true)) + line("CPU AI議論(β版)", onoff(g.cpuAi === true)) + line("デバッグモード", onoff(g.debugOn)))}
@@ -210,6 +210,8 @@ window.ONW = window.ONW || {};
     const g = ONW.game, counts = deckCounts();
     const baseCounts = { ...counts };   // 酔っ払い・恋人（重複役職）を足す前の、役職だけの配役
     const totalRoles = Object.values(counts).reduce((a, b) => a + b, 0);
+    if (g.chemicalCount > 0 && (!ONW.addons || ONW.addons.roleEnabled(g, "chemical"))) counts.chemical = g.chemicalCount;
+    if (g.amnesiaCount > 0 && (!ONW.addons || ONW.addons.roleEnabled(g, "amnesia"))) counts.amnesia = g.amnesiaCount;
     if (g.drunkCount > 0) counts.drunk = g.drunkCount;
     if (g.loverCount > 0) counts.lover = g.loverCount;   // 重複役職（配役の枚数には数えないが、構成には出す）
     const grave = Math.max(0, Number(g.graveCount) || 0);
@@ -232,7 +234,7 @@ window.ONW = window.ONW || {};
     };
     const teamBlock = (team) => {
       const list0 = [...ORDER[team]];
-      Object.keys(ONW.ROLE_INFO).forEach((r) => { if (info(r).team === team && r !== "drunk" && r !== "lover" && !list0.includes(r)) list0.push(r); });   // 酔っ払いは重複役職として別枠
+      Object.keys(ONW.ROLE_INFO).forEach((r) => { if (info(r).team === team && r !== "drunk" && r !== "lover" && r !== "amnesia" && r !== "chemical" && !list0.includes(r)) list0.push(r); });   // 重複役職は別枠
       const list = ONW.sortByRoleOrder(list0);   // 全部、基準の並び(ONW.ROLE_ORDER)
       const have = list.filter((r) => counts[r] > 0);
       const cand = list.filter((r) => cands.includes(r));
@@ -242,8 +244,8 @@ window.ONW = window.ONW || {};
         ${cand.map((r) => rowOf(r, `<span class="gd-n gd-n--cand">変化候補</span>`)).join("")}</section>`;
     };
     // 重複役職（第三陣営の外に、独立したグループとして出す）
-    const dupBlock = () => (counts.drunk > 0 || counts.lover > 0) ? `<section class="gd-team t-dup"><h3 class="gd-h">重複役職</h3>
-        ${counts.drunk > 0 ? rowOf("drunk", `<span class="gd-n">×${counts.drunk}人</span><span class="gd-n gd-n--cand">${ONW.assign.dupText(g, "drunk", counts.drunk)}</span>`) : ""}${counts.lover > 0 ? rowOf("lover", `<span class="gd-n">×${counts.lover}組</span><span class="gd-n gd-n--cand">${ONW.assign.dupText(g, "lover", counts.lover)}</span>`) : ""}</section>` : "";
+    const dupBlock = () => (counts.chemical > 0 || counts.amnesia > 0 || counts.drunk > 0 || counts.lover > 0) ? `<section class="gd-team t-dup"><h3 class="gd-h">重複役職</h3>
+        ${counts.chemical > 0 ? rowOf("chemical", `<span class="gd-n">×${counts.chemical}人</span><span class="gd-n gd-n--cand">${ONW.assign.dupText(g, "chemical", counts.chemical)}</span>`) : ""}${counts.amnesia > 0 ? rowOf("amnesia", `<span class="gd-n">×${counts.amnesia}人</span><span class="gd-n gd-n--cand">${ONW.assign.dupText(g, "amnesia", counts.amnesia)}</span>`) : ""}${counts.drunk > 0 ? rowOf("drunk", `<span class="gd-n">×${counts.drunk}人</span><span class="gd-n gd-n--cand">${ONW.assign.dupText(g, "drunk", counts.drunk)}</span>`) : ""}${counts.lover > 0 ? rowOf("lover", `<span class="gd-n">×${counts.lover}組</span><span class="gd-n gd-n--cand">${ONW.assign.dupText(g, "lover", counts.lover)}</span>`) : ""}</section>` : "";
     return `
       <p class="gd-summary">${g.assignOn && g.phase === ONW.PHASE.LOBBY ? `アサイン設定ON <b>候補${totalRoles}枚 → ${Math.max(0, (g.villageSize || 0))}人村 / 墓地${grave}枚の${Math.max(0, (g.villageSize || 0)) + grave}枚を抽選</b>` : `現在の配役設定 <b>${Math.max(0, totalRoles - grave)}人村 / 墓地${grave}枚 / 役職${totalRoles}枚</b>`}</p>
       <p class="gd-note">${g.assignOn && g.phase === ONW.PHASE.LOBBY ? "アサイン設定がONなので、ここに出ているのは配役の「候補」です（ゲーム開始のときに抽選され、選ばれなかった役職は結果で「欠け」になります）。" : "現在の配役に含まれる役職です。"}役職名を押すと説明が開きます。${!g.revealTransforms && cands.length ? "「変化候補」は、変化役の変化先として出る可能性がある役職です。" : ""}${g.revealTransforms && !afterDayStart() && !specActualCounts() ? (g.revealManualRoles ? "手動配役を変化公開に表示する設定がONなので、各役職は変化役にまとめて表示しています。本当の役職は昼の開始時に反映されます。" : "変化公開がONなので、変化後の役職は昼の開始時に反映されます。") : ""}</p>

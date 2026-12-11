@@ -89,7 +89,7 @@ window.ONW = window.ONW || {};
   // ---- 重複役職（酔っ払い・恋人）の「1枠ごとの確率」 ----
   // アサイン設定のON/OFFには関係なく、いつでも効く。kind = "drunk"（酔っ払い。1人ごと）/ "lover"（恋人。1組ごと）。
   //   g.drunkChances / g.loverChances: [①の確率, ②の確率, …]（%。書いていない枠は、従来の1つだけの確率 g.drunkChance / g.loverChance。それも無ければ100%）
-  const DUP = { drunk: { arr: "drunkChances", base: "drunkChance", max: 10 }, lover: { arr: "loverChances", base: "loverChance", max: 5 } };
+  const DUP = { drunk: { arr: "drunkChances", base: "drunkChance", max: 10 }, lover: { arr: "loverChances", base: "loverChance", max: 5 }, amnesia: { arr: "amnesiaChances", base: "amnesiaChance", max: 10 }, chemical: { arr: "chemicalChances", base: "chemicalChance", max: 10 } };
   /** kind の k枠目(0始まり)の確率(%) */
   A.dupChance = function (g, kind, k) {
     const d = DUP[kind]; if (!d) return 100;
@@ -126,12 +126,13 @@ window.ONW = window.ONW || {};
       if (role === "daughter") return;   // 娘ちゃんは内部専用役職（マティアスに選ばれた人だけがなる）: 候補の札に入れない
       if (role === "wraith") return;   // 死霊は内部専用役職（ネクロマンサーに死霊化された人だけがなる）: 候補の札に入れない
       if (ONW.addons && !ONW.addons.roleEnabled(g, role)) return;   // OFFのベータ役職（アドオン設定）は候補の札に入れない（js/addons.js）
+      if (ONW.addons && ONW.addons.betaGroupOf(role) === "dup") return;   // 重複役職（記憶喪失等）はカードとして配られないので候補の札に入れない
       for (let k = 0; k < (n || 0); k++) out.push({ role, k, team: A.teamOf(role), p: A.chance(g, role, k) });
     });
     return out;
   };
-  /** 配役数（何人村 + 墓地） */
-  A.need = (g) => (g.villageSize || 0) + (g.graveCount || 0);
+  /** 配役数（何人村 + 墓地 + ケミカル枠ぶん） */
+  A.need = (g) => (ONW.chemical ? ONW.chemical.need(g) : (g.villageSize || 0) + (g.graveCount || 0));
 
   /**
    * 陣営ごとの人数の組み合わせを全部数える: { n:{village,wolf,third}, over: 範囲からはみ出した人数の合計, short: 出る札が足りない人数の合計 }

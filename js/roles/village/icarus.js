@@ -62,7 +62,7 @@
    *   村人陣営の役職で、(+恋人)・(+シャッフラー)・(+反転) がどれも付いていない人 → 1 / それ以外 → 2
    */
   function bonusFor(g, target) {
-    const role = g.currentRoles && g.currentRoles[target], info = (ONW.ROLE_INFO || {})[role];
+    const role = ONW.chemical ? ONW.chemical.visibleRole(g, target) : g.currentRoles && g.currentRoles[target], info = (ONW.ROLE_INFO || {})[role];
     const village = !!info && info.team === ONW.TEAM.VILLAGE;
     const lover = ONW.loverMates ? ONW.loverMates(g, target).length > 0 : false;
     const shuffler = ONW.shuffler && ONW.shuffler.tagged ? !!ONW.shuffler.tagged(g, target) : false;

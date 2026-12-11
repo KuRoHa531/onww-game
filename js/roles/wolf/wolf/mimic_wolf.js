@@ -93,7 +93,11 @@
   /** 模倣の人狼で、模倣先のせいで人狼判定に数えないか（最終盤面） */
   const notWolfJudge = (g, id) => !!(g && g.currentRoles && g.currentRoles[id] === R_().MIMIC_WOLF && NOT_WOLF_JUDGE.has(roleOf(g, id)));
   /** 占い師に占われたとき、カード role（席キー key = p の持ち主ID / "g:墓地番号"）が見える役職。模倣の人狼でなければ ONW.seerSees(role) と同じ */
-  function seerSeen(g, role, key) {
+  function seerSeen(g, role, key, chemPicked) {
+    if (!chemPicked && ONW.chemical && key && !String(key).startsWith("g:") && ONW.chemical.is(g, key) && (role === g.initialRoles[key] || role === (ONW.chemical.ov(g, key) || {}).initial)) {
+      // ケミカル持ちが占いで見えるのは優先カードだけ（作者決定 2026-12-11）
+      return ONW.chemical.withVisible(g, key, () => seerSeen(g, ONW.chemical.visibleRole(g, key, true), key, true));
+    }
     if (ONW.mirage && ONW.mirage.isMirageCard(g, role, key)) { ONW.mirage.noteInspect(g, key, "seer"); return ONW.mirage.seerRole(g); }   // 蜃気狼（模倣先が蜃気狼の模倣の人狼も）: 盤面にあり得るランダムな役職（1回の占いで1回だけ呼ぶこと）
     if (role === "persona" && ONW.persona) { const d = ONW.persona.displayFor(g, key); if (d) { if (d === "mirage_wolf") return ONW.mirage.seerRole(g); return ONW.seerSees(d); } }   // ペルソナ: 仮面の表示役職として見える（マイクラ版 roleForPlayerSeerResult。仮面が蜃気狼ならランダムな役職。蜃気狼本人への確認記録は付けない）
     if (role !== R_().MIMIC_WOLF) return ONW.seerSees(role);

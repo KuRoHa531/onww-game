@@ -1668,6 +1668,15 @@ body.res-phase #big-timer { visibility: hidden; }   /* 結果発表ではタイ�
 .deal-stage .dl-result .night-step__role { font-size: max(14px, calc(26px * var(--dk))); margin: calc(10px * var(--dk)) 0; }
 .deal-stage .dl-result .night-step__hint { font-size: max(10px, calc(13px * var(--dk))); margin-bottom: calc(14px * var(--dk)); }
 .deal-stage .btn-row { margin-top: calc(12px * var(--dk)); }
+.deal-stage .dl-me .dl-slot:has(.dl-chem) { width: auto; }
+.dl-chem { display: flex; gap: calc(8px * var(--dk, 1)); justify-content: center; }
+.deal-stage .dl-me .dl-chem-card { width: calc(var(--dlmw) * .72); height: calc(var(--dlmh) * .72); font-size: calc(var(--dlmfs) * .72); }
+.dl-spec .dl-chem { gap: 4px; }
+.dl-spec .dl-chem-card { width: calc(var(--dlw) * .72); height: calc(var(--dlh) * .72); }
+.chem-switch { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
+.chem-switch button { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--gold-dim); background: transparent; color: inherit; cursor: pointer; }
+.chem-switch button.on { background: var(--gold-dim); color: #1a1408; font-weight: bold; }
+.rs-tag-chemical { background: #6b4fa1; color: #fff; }
 
 /* ---- タイトル・ロビー(2of4): 画面にぴったり収める。js/ui.js の ui.fitMenu が body.menu-fit のあいだ、収まらないときだけ menu-tight（小さくする）→ --mk（縮める）を付ける ---- */
 body.menu-fit { height: 100vh; height: var(--app-h, 100dvh); min-height: 0; overflow: hidden; }
@@ -2134,6 +2143,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 /* 最終結果の役職履歴: 本家どおり (+恋人1) はピンク、(+酔っ払い) は金色 */
 .result-sheet .rs-tag-love { color: #ff77dd; }
 .result-sheet .rs-tag-drunk { color: #ffaa00; }
+.result-sheet .rs-tag-amnesia { color: #b8c4e8; }   /* 記憶喪失: 「(+記憶喪失)」 */
 .result-sheet .rs-tag-keep { color: #ff9ec9; }   /* 悪女のキープ: 「(+キープ)」（恋人ではないので恋人より淡いピンク） */
 .result-sheet .rs-tag-shuffler { color: #c4c9e0; }   /* シャッフラー: 山札から置かれたカードの「(+シャッフラー)」 */
 .result-sheet .rs-tag-thread { color: #f5f5ff; }   /* 糸紡ぎ: ペアのメンバーの「(+ペア)」（白い糸の色） */

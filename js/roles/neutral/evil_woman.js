@@ -127,21 +127,21 @@
      *  持ち主が相手を知らされていなければ（怪盗などでカードを受け取った人）、持ち主にも本命❤・キープ♡がめくれる。
      *  酔いが覚めていない人には出さない（覚めたあとの演出は 3of4）。何度呼んでも同じ結果（知らせた記録で重複を防ぐ） */
     settlePre: { order: 16, run(c) {
-      const g = c.g, set = (g.evilSettle = {});
-      const add = (id, logs, item) => { if (ONW.hiddenDrunk(g, id)) return; const e = (set[id] = set[id] || { logs: [], items: [] }); e.logs.push(...logs); e.items.push(item); };
+      const g = c.g, set = (g.evilSettle = g._chemSubPass ? (g.evilSettle || {}) : {});
+      const add = (id, logs, item) => { if (ONW.drunkHidden(g, id)) return;   const e = (set[id] = set[id] || { logs: [], items: [] }); e.logs.push(...logs); e.items.push(item); };
       ONW.pureLover.sync(g);   // 恋人の組（悪女の本命を含む）を最終盤面から確定する
       ONW.evilWoman.picks(g).forEach(([hold, h, k]) => {
         if (ONW.hiddenDrunk(g, hold)) return;
         const hn = nm(g, hold);
-        if (h) { add(h, [`あなたは悪女の ${hn} に選ばれ、恋人になりました。`], { id: hold, face: "role", love: true }); if (!ONW.hiddenDrunk(g, h)) setTold(g, hold, h, "honmei"); }
-        if (k) { add(k, [`あなたは悪女の ${hn} に選ばれ、恋人になりました。`], { id: hold, face: "role", love: false }); if (!ONW.hiddenDrunk(g, k)) setTold(g, hold, k, "keep"); }
+        if (h) { add(h, [`あなたは悪女の ${hn} に選ばれ、恋人になりました。`], { id: hold, face: "role", love: true }); if (!ONW.drunkHidden(g, h)) setTold(g, hold, h, "honmei"); }
+        if (k) { add(k, [`あなたは悪女の ${hn} に選ばれ、恋人になりました。`], { id: hold, face: "role", love: false }); if (!ONW.drunkHidden(g, k)) setTold(g, hold, k, "keep"); }
         if ((g.akujoSeen || {})[hold] !== sig(h, k)) {
           const logs = [`あなたの本命は ${h ? nm(g, h) : "なし"}、キープは ${k ? nm(g, k) : "なし"} です。`], items = [];
           if (h) items.push({ id: h, face: "heart" }); if (k) items.push({ id: k, face: "keep" });
           items.forEach((it, i) => add(hold, i === 0 ? logs : [], it)); if (!items.length) add(hold, logs, null);
         }
         seen(g, hold, h, k);
-        [[h, false], [k, true]].forEach(([id, isKeep]) => { const tp = id && g.players.find((q) => q.id === id); if (tp && tp.isCpu && !ONW.hiddenDrunk(g, id) && ONW.cpu.noticeEvilWomen) ONW.cpu.noticeEvilWomen(g, id, [hold], isKeep); });   // 選ばれたCPUも、悪女が誰か知る
+        [[h, false], [k, true]].forEach(([id, isKeep]) => { const tp = id && g.players.find((q) => q.id === id); if (tp && tp.isCpu && !ONW.drunkHidden(g, id) && ONW.cpu.noticeEvilWomen) ONW.cpu.noticeEvilWomen(g, id, [hold], isKeep); });   // 選ばれたCPUも、悪女が誰か知る
       });
       Object.keys(set).forEach((id) => { set[id].items = set[id].items.filter(Boolean); });
     } },
@@ -181,7 +181,7 @@
         const hn = nm(g, hold), hp = g.players.find((q) => q.id === hold);
         [[h, "honmei"], [k, "keep"]].forEach(([t, kind]) => {
           const tp = t && g.players.find((q) => q.id === t);
-          if (!tp || told(g, hold, t, kind) || ONW.hiddenDrunk(g, t) || c.isDead(t)) return;
+          if (!tp || told(g, hold, t, kind) || ONW.drunkHidden(g, t) || c.isDead(t)) return;
           setTold(g, hold, t, kind);
           if (tp.isCpu) { if (ONW.cpu.noticeEvilWomen) ONW.cpu.noticeEvilWomen(g, t, [hold], kind === "keep"); return; }
           const text = kind === "honmei" ? `あなたは悪女の ${hn} に選ばれ、恋人になりました。` : `あなたは悪女の ${hn} に選ばれ、恋人になりました。`;

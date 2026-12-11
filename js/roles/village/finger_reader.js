@@ -33,9 +33,10 @@
   const resultsOf = (g, id) => ((g.fingerReaderResults || {})[id] || []).slice();
   /** 確認する相手が見える役職（1回の確認につき1回だけ呼ぶ）。初期役職（配役直後のカード）をそのまま見せる（蜃気狼だけランダム） */
   function seeRole(g, target) {
-    const M = ONW.mirage, ini = (g.initialRoles || {})[target] || R().VILLAGER;
+    if (ONW.chemical && ONW.chemical.inSubSlot(g, target)) return ONW.chemical.withVisible(g, target, () => seeRole(g, target));
+    const M = ONW.mirage, ini = ONW.chemical ? ONW.chemical.visibleRole(g, target, true) : ((g.initialRoles || {})[target] || R().VILLAGER);   // ケミカルは優先カードだけ見える（作者決定 2026-12-11）
     // 蜃気狼（初期・最終のどちらか。模倣先が蜃気狼の模倣の人狼も。封印されている人は除く。マイクラ版 isMirageWolfTarget）: 初期役職ではなく「盤面にあり得るランダムな役職」に見える（1回の確認につき1回だけ引く）
-    const mirage = !!M && !(ONW.seal && ONW.seal.is(g, target)) && (M.isMirageCard(g, (g.initialRoles || {})[target], target) || M.isMirageCard(g, (g.currentRoles || {})[target], target));
+    const mirage = !!M && !(ONW.seal && ONW.seal.is(g, target)) && (M.isMirageCard(g, ONW.chemical ? ONW.chemical.visibleRole(g, target, true) : (g.initialRoles || {})[target], target) || M.isMirageCard(g, ONW.chemical ? ONW.chemical.visibleRole(g, target) : (g.currentRoles || {})[target], target));
     if (mirage) { M.noteInspect(g, target, "finger_reader"); return M.seerRole(g); }   // 実績 mirage_wolf_inspected 用の記録
     return ini;
   }

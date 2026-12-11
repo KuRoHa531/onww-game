@@ -360,6 +360,7 @@ body {
 .tag-team--village { color: var(--village); border-color: var(--village); }
 .tag-team--wolf { color: var(--wolf); border-color: var(--wolf); }
 .tag-team--third { color: var(--tanner); border-color: var(--tanner); }
+.tag-team--dup { color: #f5c518; border-color: #f5c518; }
 .tag-team--none { color: var(--ink-dim); border-color: var(--ink-dim); }
 
 /* ベータ役職の印（陣営タグの左隣に出る） */

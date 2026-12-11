@@ -161,7 +161,7 @@
     // ---- 役職が動いたあと・酔いが覚めたとき・昼のうち: 復讐対象の記録はカードについて動くので、新しい持ち主がまだ知らないときだけ、🔪で知らせる ----
     /** 待機時間（朝のあと）: 最終盤面で復讐者を持っていて、復讐対象をまだ知らされていない人（怪盗・いたずらっ子・交換者・グレムリン・シャッフラーなどでカードが動いた人）を確定する。酔っ払い・自己参照の人は含めない。CPUは記憶に入れる */
     settlePre: { order: 16, run(c) {
-      const g = c.g, set = (g.avengerSettle = {});
+      const g = c.g, set = (g.avengerSettle = g._chemSubPass ? (g.avengerSettle || {}) : {});
       unseen(g).forEach(([h, t]) => {
         const hp = g.players.find((q) => q.id === h);
         seen(g, h, t);

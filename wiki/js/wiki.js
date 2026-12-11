@@ -14,6 +14,7 @@
     village: "村人陣営",
     wolf: "人狼陣営",
     third: "第三陣営",
+    dup: "重複役職",
   };
 
   const SORT_LABEL = {
@@ -115,7 +116,7 @@
   ]);
 
   // ラッキーブロック候補（js/roles/beta/neutral/lucky_block.js の ONW.luckyBlock.candidates() から機械的に転記。
-  // 名前指定の除外（当初13役職＋2026-12-09の作者編集で追加された25役職＋兎の狂人（隠れ先が配役時にしか決まらないため作者決定で除外））＋内部専用役職＋占い結果が異なる役職＋自認が異なる役職＋占われると呪殺される役職を除いた一覧。
+  // 名前指定の除外（当初13役職＋2026-12-09の作者編集で追加された25役職＋兎の狂人（隠れ先が配役時にしか決まらないため作者決定で除外）＋狐狼・子狐（2026-12-10作者指定）＋スパイ・モーゼス・レン（2026-12-11作者指定））＋内部専用役職＋占い結果が異なる役職＋自認が異なる役職＋占われると呪殺される役職を除いた一覧。
   // ただし自認が異なる役職のうち呪われし者・忘却の人狼・狼夢人・ヴァニティ・偽占い師の5役職は作者指定で候補に戻っている）
   const LUCKY_CANDIDATE_KEYS = new Set([
     "BAKER", "CAT_SIDHE", "CHICKEN", "MAYOR", "NEWSPAPER", "QUEEN",
@@ -123,9 +124,9 @@
     "TROUBLEMAKER", "VILLAGER", "VISITOR", "WOLF_DREAMER", "DICTATOR", "EXCHANGER",
     "PENGUIN", "WATCHDOG", "SHERIFF", "CURSED_ONE", "THIEF", "SENSE_SEER",
     "LIBRA", "FAKE_SEER", "WHIMSICAL_SEER", "APPRENTICE_SEER", "LOOKOUT", "AGITATOR",
-    "DONUT_SHOP", "NECROMANCER", "COUNSELOR", "REN", "POET", "SPY",
+    "DONUT_SHOP", "NECROMANCER", "COUNSELOR", "POET",
     "COSPLAYER", "MAJOR", "FINGER_READER", "GAMBLER", "FAIRY", "GORANSHIN",
-    "ICARUS", "ELECTION_MANAGER", "MOSES", "YOMI", "CARMEN", "KNIGHT",
+    "ICARUS", "ELECTION_MANAGER", "YOMI", "CARMEN", "KNIGHT",
     "TRAILBLAZER", "HOKMA", "PSYCHOLOGIST", "BIG_WOLF", "FORGETFUL_WOLF", "LONE_WOLF",
     "OBSERVER_WOLF", "MIND_WOLF", "ERASER_WOLF", "COMMAND_WOLF", "CURSE_WOLF", "TOFU_WOLF",
     "WEREWOLF", "WOLF_KING", "BLACK_CAT", "CAT_PUMPKIN", "CULTIST", "EXPOSED_MADMAN",
@@ -226,6 +227,7 @@
     { id: "village", label: TEAM_LABEL.village, test: (r) => r.team === "village" },
     { id: "wolf", label: TEAM_LABEL.wolf, test: (r) => r.team === "wolf" },
     { id: "third", label: TEAM_LABEL.third, test: (r) => r.team === "third" },
+    { id: "dup", label: TEAM_LABEL.dup, test: (r) => r.team === "dup" },
     { id: "beta", label: "ベータ役職", test: isBetaRole },
     { id: "shuffle", label: "シャッフル候補", test: isShuffleCandidate },
     { id: "mimic", label: "模倣候補", test: isMimicCandidate },

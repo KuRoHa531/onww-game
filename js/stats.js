@@ -102,6 +102,8 @@ window.ONW = window.ONW || {};
       const became = [...new Set((Array.isArray(me.became) && me.became.length ? me.became : [me.ini, me.role]).filter((r) => typeof r === "string" && r))];   // この試合で「なった」役職すべて（マイクラ版の「なった回数」用）
       // 重複役職（状態）の戦績: 結果履歴の自分の行にある印を dup_* の疑似役職として「なった役職」に混ぜる。
       // カウンタ側（setup.sql「12.」）は dup_ で始まるIDにも fin・w を付けるので、経験=play / 勝利=w / 敗北=fin-w で読める
+      if (me.amnesia) became.push("dup_amnesia");
+      if (me.chemical) became.push("dup_chemical");
       if (me.drunk) became.push("dup_drunk");
       if (me.lover) became.push("dup_lover");
       if ((me.rev || 0) > 0) became.push("dup_reverse");

@@ -49,16 +49,21 @@ window.ONW = window.ONW || {};
     if (all || stage === "init") g.cpuInfo = {};
     g.cpuInfo = g.cpuInfo || {};
     // 酔っ払いが重なっているCPUは、酔いが覚める(late)までは夜の行動も情報もない
-    const cpus = stage === "late" ? g.players.filter((p) => (ids || []).includes(p.id)) : g.players.filter((p) => (p.isCpu || (stage !== "morning" && ONW.hack && ONW.hack.autoReal(g, p))) && !(g.drunkOverlay && g.drunkOverlay[p.id]));   // 銀狼にハッキングされた人間の本当の夜の能力も、CPUと同じ動きで裏で自動的に使う（怪盗・いたずらっ子を除く。結果は本人に届けない）
+    const cpus = stage === "late" ? g.players.filter((p) => (ids || []).includes(p.id) && !(ONW.amnesia && ONW.amnesia.is(g, p.id))) : g.players.filter((p) => (p.isCpu || (stage !== "morning" && ONW.hack && ONW.hack.autoReal(g, p))) && !(g.drunkOverlay && g.drunkOverlay[p.id]) && !(ONW.amnesia && ONW.amnesia.is(g, p.id)));   // 記憶喪失の人は夜・朝・酔い覚めの能力を使えない（ハッキングの裏の自動実行も止まる）   // 銀狼にハッキングされた人間の本当の夜の能力も、CPUと同じ動きで裏で自動的に使う（怪盗・いたずらっ子を除く。結果は本人に届けない）
     const role = (p) => g.initialRoles[p.id];
     const act = (p) => ONW.mimic.actRole(g, p.id, role(p));   // 夜に使う能力の役職（模倣の人狼は模倣先。仲間表示など「カードそのもの」は role(p) のまま）
     // 人狼系は互いを知っている（役職ごとの情報は cpuInit: 狂信者・マーリン・共有者・従者・処刑人・大狼・神）
+    if (all || stage === "init") g.players.filter((p) => p.isCpu && ONW.amnesia && ONW.amnesia.is(g, p.id) && !(g.drunkOverlay && g.drunkOverlay[p.id])).forEach((p) => { ((g.amnesiaInfo || {})[p.id] || []).forEach((k) => { infoOf(g, p.id).known[k.id] = k.role; }); });   // 記憶喪失CPU: 知っているのはランダムな2人の初期役職だけ（相方は知らない）
     if (all || stage === "init") cpus.forEach((p) => {
-      const vis = (r) => ONW.VISIBLE_WOLF.includes(r), look = (r) => ONW.WOLF_LOOK.includes(r);   // 見る側は本物の人狼系(一匹狼は誰からも見えない)、見える側はスパイも含む
-      if (vis(role(p)) && role(p) !== "forgetful_wolf") g.players.forEach((q) => { if (q.id !== p.id && look(role(q))) infoOf(g, p.id).known[q.id] = cpu.kit.seenAs(role(q)); });
-      const h = ONW.roleHook(role(p), "cpuInit"), ha = act(p) !== role(p) ? ONW.roleHook(act(p), "cpuInit") : null;   // 模倣の人狼は模倣先の cpuInit（大狼の墓地・共有者・マーリンなど）も知る（9of9）
-      if (h) h(g, p.id, cpu.kit);
-      if (ha) ha(g, p.id, cpu.kit);
+      const initOne = () => {
+        const vis = (r) => ONW.VISIBLE_WOLF.includes(r), look = (r) => ONW.WOLF_LOOK.includes(r);
+        if (vis(role(p)) && role(p) !== "forgetful_wolf") g.players.forEach((q) => { if (q.id !== p.id && look(role(q))) infoOf(g, p.id).known[q.id] = cpu.kit.seenAs(role(q)); });
+        const h = ONW.roleHook(role(p), "cpuInit"), ha = act(p) !== role(p) ? ONW.roleHook(act(p), "cpuInit") : null;
+        if (h) h(g, p.id, cpu.kit);
+        if (ha) ha(g, p.id, cpu.kit);
+      };
+      initOne();
+      if (ONW.chemical && ONW.chemical.is(g, p.id)) ONW.chemical.withSlot(g, p.id, "sub", initOne);   // ケミカルCPUは2枚分の知識を持つ
     });
     // 昼に酔いが覚めたCPUの能力: すでに死んでいる人(g.deadIds)は選ばない。役職ファイルは n.g.players から相手を選ぶので、死んでいる人を除いた見え方の g を渡す（夜・朝は deadIds が空なのでそのまま）
     const deadSet = new Set(g.deadIds || []);
@@ -77,21 +82,25 @@ window.ONW = window.ONW || {};
     const on = (s) => all || stage === s;
     nightSteps().forEach((s) => {
       if (!on(s.nd.stage)) return;
-      const exec = (p) => {
+      const exec = (actor) => { const p = g.players.find((q) => q.id === actor.id) || actor; const runExec = () => {
         const mpFlip = () => { if (ONW.multiPersona) ONW.multiPersona.onAbility(g, p.id, act(p), "night"); };   // 多重人格: 能力が完了したら反転（封印で失敗してもマイクラ版は actionDone が立つ）
         if (s.nd.stage !== "seal" && ONW.seal.failIfSealed(g, p.id, act(p), { hold, mimic: ONW.mimic.cardRole(g, p.id, role(p)) || false })) { mpFlip(); return; }   // 封印されているCPUの夜の能力は失敗（行動しない）
         const kb0 = !!((g.keyBlockedActors || {})[p.id]);
         const go = () => { n.cur = act(p); s.nd.run(n, p, rn(role(p)), false, act(p)); }; if (ONW.mimic.isMimic(g, p.id, role(p))) ONW.mimic.quiet(g, go, p.id, role(p)); else go();
         if (!kb0 && (g.keyBlockedActors || {})[p.id]) (g.actSel = g.actSel || {})[p.id] = true;   // 見張り番用: カードを選んだけれど鍵師のロックで失敗したCPUも「動いていた」（作者指示 2026-12-06）
-        mpFlip(); };   // 模倣の人狼が使った能力は、夜行動結果に「模倣の人狼」の名乗りで残り、新聞には「模倣の人狼」
-      const actors = cpus.filter((p) => s.roles.includes(act(p)) && !noTarget(p) && !deadSet.has(p.id));
+        mpFlip(); }; if (actor._slot === "sub") ONW.chemical.withSlot(g, p.id, "sub", runExec); else runExec(); };   // 模倣の人狼が使った能力は、夜行動結果に「模倣の人狼」の名乗りで残り、新聞には「模倣の人狼」
+      const actors = cpus.flatMap((p) => (ONW.chemical && ONW.chemical.is(g, p.id) ? ["main", "sub"] : ["main"]).filter((slot) => { const get = () => s.roles.includes(act(p)); return slot === "sub" ? ONW.chemical.withSlot(g, p.id, "sub", get) : get(); }).map((slot) => ({ ...p, _slot: slot }))).filter((p) => !noTarget(p) && !deadSet.has(p.id));
       if (plan) plan.push({ roles: s.roles, order: s.order, idx: s.idx, actors, exec }); else actors.forEach(exec);
     });
     // 朝: 墓荒らしが交換した後の役職の能力を即座に使う（朝の時点の実際のカードが対象。いたずらっ子の入れ替えは呼び出し側で反映）
-    if (on("morning") || stage === "late") for (let pass = 0; pass < 2; pass++) cpus.forEach((p) => {   // 朝の連鎖・酔い覚めは任意の使用なので「使った順」（人間は選んだ順、CPUはここで即座に）。夜の同じ役職のランダム順は net.js の runNightStage だけ   // 昼に墓地と交換した先に能力があれば、もう1回（pass 2）続けて使う
-      const i = infoOf(g, p.id), got = i.pendingChain;
+    if (on("morning") || stage === "late") for (let pass = 0; pass < 8; pass++) cpus.forEach((p) => {   // 朝の連鎖・酔い覚めは任意の使用なので「使った順」（人間は選んだ順、CPUはここで即座に）。ケミカルは2枚分＋連鎖の続きまで
+      const i = infoOf(g, p.id);
+      if (!i.pendingChain && i.pendingChains && i.pendingChains.length) { const q = i.pendingChains.shift(); i.pendingChain = q.role || q; i.pendingChainSlot = q.slot || "main"; }
+      const got = i.pendingChain;
       if (!got || noTarget(p) || deadSet.has(p.id)) return;   // 死んだCPUは能力を使わない
       i.pendingChain = null;
+      const chainSlot = i.pendingChainSlot || "main"; i.pendingChainSlot = null;
+      const runChain = () => {
       const label = rn(got), keep = i.relic ? { ...i.relic } : null;
       const nd = (ONW.roleDef(got) || {}).cpuNight;
       const asMimic = ONW.mimic.isMimic(g, p.id, g.currentRoles[p.id]) && ONW.mimic.roleOf(g, p.id) === got;
@@ -107,6 +116,9 @@ window.ONW = window.ONW || {};
       const execMark = () => { exec(); if (!kb0 && (g.keyBlockedActors || {})[p.id]) (g.actSel = g.actSel || {})[p.id] = true; };   // 見張り番用: 朝の連鎖で選んだけれどロックで失敗したCPUも「動いていた」
       if (asMimic) ONW.mimic.quiet(g, execMark, p.id, g.currentRoles[p.id]); else execMark();
       mpFlip();
+      if (i.pendingChain) { (i.pendingChains = i.pendingChains || []).push({ role: i.pendingChain, slot: chainSlot }); i.pendingChain = null; }
+      };
+      if (chainSlot === "sub" && ONW.chemical && ONW.chemical.is(g, p.id)) ONW.chemical.withSlot(g, p.id, "sub", runChain); else runChain();
     });
   };
 
@@ -115,7 +127,7 @@ window.ONW = window.ONW || {};
   cpu.learnInfo = function (g, id, fin) {
     const vis = (r) => ONW.VISIBLE_WOLF.includes(r), look = (r) => ONW.WOLF_LOOK.includes(r), ini = (q) => g.initialRoles[q.id];
     const i = infoOf(g, id);
-    if (vis(fin) && fin !== "forgetful_wolf") g.players.forEach((q) => { if (q.id !== id && look(ini(q))) i.known[q.id] = cpu.kit.seenAs(ini(q)); });
+    if (vis(fin) && fin !== "forgetful_wolf") g.players.forEach((q) => { const r = q.id !== id && (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [ini(q)]).find((x) => look(x)); if (r) i.known[q.id] = cpu.kit.seenAs(r); });
     const h = ONW.roleHook(fin, "cpuLearn"), fa = ONW.mimic.actRole(g, id, fin), ha = fa !== fin ? ONW.roleHook(fa, "cpuLearn") : null;   // 模倣先の cpuLearn も（9of9）
     if (h) h(g, id, cpu.kit);
     if (ha) ha(g, id, cpu.kit);
@@ -125,11 +137,18 @@ window.ONW = window.ONW || {};
     g.cpuInfo = g.cpuInfo || {};
     ids.forEach((id) => {
       const i = infoOf(g, id), fin = g.currentRoles[id], shown = ONW.shownRole(fin);
-      i.known[id] = shown;
-      cpu.learnInfo(g, id, fin);
-      const fa = ONW.mimic.actRole(g, id, fin), hs = ONW.roleHook(fa, "cpuSober");   // 酔い覚めの能力は模倣先（9of9）
-      if (hs) hs(g, id, i, shown);
-      i.pendingChain = cpu.chainRoles().includes(fa) ? fa : null;   // ドッペルゲンガーも酔い覚め後にコピーする
+      if (ONW.amnesia && ONW.amnesia.is(g, id)) { ((g.amnesiaInfo || {})[id] || []).forEach((k) => { i.known[k.id] = k.role; }); i.pendingChain = null; return; }   // 記憶喪失＋酔っ払いCPU: 覚めても役職・仲間は分からず、能力も使えない（知っている2人だけ）
+      const soberOne = (slot) => {
+        const f2 = g.currentRoles[id], sh2 = ONW.shownRole(f2);
+        i.known[id] = sh2;
+        cpu.learnInfo(g, id, f2);
+        const fa = ONW.mimic.actRole(g, id, f2), hs = ONW.roleHook(fa, "cpuSober");
+        if (hs) hs(g, id, i, sh2);
+        if (cpu.chainRoles().includes(fa)) (i.pendingChains = i.pendingChains || []).push({ role: fa, slot });
+      };
+      soberOne("main");
+      if (ONW.chemical && ONW.chemical.is(g, id)) ONW.chemical.withSlot(g, id, "sub", () => soberOne("sub"));
+      i.pendingChain = null;
     });
     cpu.lateVisits = [];
     cpu.runNight(g, "late", ids);
@@ -188,7 +207,7 @@ window.ONW = window.ONW || {};
   };
   /** 夜が全部終わったあと（いたずらっ子の反映後）に、CPUの後覚者が最終役職を知る。中身は insomniac.js の cpuAfter */
   cpu.afterNight = function (g) {
-    g.players.filter((p) => p.isCpu && !(g.drunkOverlay && g.drunkOverlay[p.id])).forEach((p) => {
+    g.players.filter((p) => p.isCpu && !(g.drunkOverlay && g.drunkOverlay[p.id]) && !(ONW.amnesia && ONW.amnesia.is(g, p.id))).forEach((p) => {
       const h = ONW.roleHook(ONW.mimic.actRole(g, p.id, g.initialRoles[p.id]), "cpuAfter");   // 後覚者を模倣したCPUも最終役職を知る（9of9）
       if (h) { h(g, p.id, cpu.kit); return; }
       // 後から後覚者になったCPU（ドッペルゲンガーのコピー・怪盗・いたずらっ子などで、最終役職が後覚者。手にしたあとシャッフルなどで別の役職に変わっていても、夜のうちに一度手にしていれば発動）も最終役職を知る。人間側 insomniac.js の results() と同じ条件（封印中は除く）
@@ -559,7 +578,8 @@ window.ONW = window.ONW || {};
   cpu.plan = function (g, only) {   // only: 指定すると、そのCPUだけの発言予定を作る（酔いが覚めたCPU用）
     const plan = [], spoke = [];   // spoke: COを言うCPUの { p, r, i, c }（あとで情報開示の発言を足すのに使う）
     g.players.filter((p) => p.isCpu && (!only || only.includes(p.id))).forEach((p) => {
-      const od = !!(g.drunkOverlay && g.drunkOverlay[p.id]), hid = ONW.hiddenDrunk(g, p.id);
+      const od = !!(g.drunkOverlay && g.drunkOverlay[p.id]), hid = od && !(g.drunkRevealed && g.drunkRevealed[p.id]);   // 酔いが覚める前のCPUだけ「酔っ払いCO」（記憶喪失は下で別扱い）
+      const am = !hid && ONW.amnesia && ONW.amnesia.is(g, p.id) && !(ONW.hack && ONW.hack.isFakeUi(g, p.id));   // 記憶喪失CPU（ハッキングと重なったら思い込みとして振る舞う）
       // 酔っ払い: 覚めるまでは「酔っ払いCO」だけ。覚めたあとは最終的な役職として振る舞う
       const i = infoOf(g, p.id);
       let r = hid ? "drunk" : ONW.shownRole(g.currentRoles[p.id] !== undefined && od ? g.currentRoles[p.id] : g.initialRoles[p.id]);   // 忘却の人狼のCPUは自分を村人だと思っている
@@ -569,6 +589,7 @@ window.ONW = window.ONW || {};
       const others = g.players.filter((q) => q.id !== p.id);
       const c = { co: null, result: null, extra: null };   // extra: 結果開示のあとに続けて言う2つ目の結果
       if (hid) { plan.push({ p, text: `${rn("drunk")}CO`, co: "drunk", claim: { kind: "villager" }, gap: 3500 }); return; }
+      if (am) { ((g.amnesiaInfo || {})[p.id] || []).forEach((k) => { i.known[k.id] = k.role; }); const co = bareCo(g); plan.push({ p, text: coText(co), co, claim: { kind: "villager" }, gap: 3500 }); return; }   // 記憶喪失CPU: 自分の役職を知らないので村人系の無難なCOだけ（記憶喪失COは禁止。結果開示もしない）
       // スター・女王: 待機時間に知らされるので、本当のCOの扱いが特別（各役職ファイルの cpuFirst。配列を返したらその発言だけで終わり）
       const first = hk ? null : ONW.roleHook(g.currentRoles[p.id], "cpuFirst");
       let fr = first ? first(cpu.kit, g, p, r) : null;

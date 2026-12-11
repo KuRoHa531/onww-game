@@ -53,8 +53,10 @@
   // ---- 封印の状態（席ごと） ----
   /** 封印している人の席（封印されていなければ null） */
   const of = (g, id) => ((g && g.sealedBy) || {})[id] || null;
-  /** その席がいま封印されているか */
-  const is = (g, id) => !!of(g, id);
+  /** その席の能力が封じられているか（封印されている人＋記憶喪失の人）。
+   *  自動発動系・昼能力の中心ゲート。封印通知・演出・申告など「封印そのもの」を扱う場所は
+   *  of() / g.sealedBy を直接見ること（記憶喪失は封印ではない） */
+  const is = (g, id) => !!of(g, id) || !!(g && g.amnesiaOverlay && g.amnesiaOverlay[id]);
   /** 封印されている席すべて */
   const sealedIds = (g) => g.players.filter((p) => is(g, p.id)).map((p) => p.id);
   /** 夜に選んだ相手を控える（段階の終わりの settle で決着する） */
@@ -76,6 +78,7 @@
    *  戻り値: "ok" | "failed"（自分が封印されていて失敗）。呼ぶ側は新聞・観測の記録を、成功のときだけ行う */
   function apply(g, holder, target, io) {
     const label = labelOf(g, holder), hold = (io && io.hold) || (() => {});
+    if (!of(g, holder) && is(g, holder)) return "failed";   // 記憶喪失の人は封印できない（封印の文・ログは出さない）
     if (is(g, holder)) {
       (g.sealFails = g.sealFails || {})[holder] = true;
       (g.nightLogsAll = g.nightLogsAll || []).push(`${label} ${nm(g, holder)} は 封印されていたため能力に失敗しました。`);
@@ -130,7 +133,8 @@
    *  封印の狂人自身は、封印の決着(settle)と朝の連鎖(apply)が失敗を扱うので、ここでは false を返す。
    *  戻り値: true = 失敗した（呼ぶ側は、その能力を実行しない） */
   function failIfSealed(g, id, actRole, io) {
-    if (!is(g, id) || actRole === R_() || actRole === "elfrinde") return false;   // 封印を使う側（封印の狂人・エルフリンデ）の失敗は、決着(settle)と朝の連鎖(apply)が扱う
+    if (!of(g, id)) return is(g, id);   // 記憶喪失だけの人は、封印の文・ログを出さずに能力だけ止める（本人は役職を知らないので失敗の通知もしない）
+    if (actRole === R_() || actRole === "elfrinde") return false;   // 封印を使う側（封印の狂人・エルフリンデ）の失敗は、決着(settle)と朝の連鎖(apply)が扱う
     const o = io || {}, info = ONW.ROLE_INFO[actRole] || {};
     const label = o.mimic ? ONW.ROLE_INFO[typeof o.mimic === "string" ? o.mimic : "mimic_wolf"].name : (info.name || actRole);   // o.mimic = 能力を借りているカードの役職ID（模倣の人狼 / 開拓者）。true のときは模倣の人狼
     (g.nightLogsAll = g.nightLogsAll || []).push(`${label} ${nm(g, id)} は 封印されていたため能力に失敗しました。`);
@@ -151,11 +155,11 @@
     const rows = [], seen = new Set();
     Object.entries(g.sealTargets || {}).forEach(([by, t]) => { seen.add(by); rows.push({ by: nm(by), target: nm(t), fail: false }); });
     Object.keys(g.sealFails || {}).forEach((by) => { const t = (g.sealIntent || {})[by]; rows.push({ by: nm(by), target: t ? nm(t) : null, fail: true }); });
-    return { rows, sealed: (g.players || []).filter((p) => is(g, p.id)).map((p) => p.name) };
+    return { rows, sealed: (g.players || []).filter((p) => of(g, p.id)).map((p) => p.name) };   // 記憶喪失は封印ではないので観戦者の封印欄には出さない
   }
   // ---- 演出（3of4）: 朝の演出データ(reveal)と、本人が封印に気づけるかの判定 ----
   /** 封印されたことを本人が知ってよいか（酔っ払い＝まだ覚めていない人は、能力を使って失敗するまで気づけない） */
-  const noticeable = (g, id) => is(g, id) && !ONW.hiddenDrunk(g, id);
+  const noticeable = (g, id) => !!of(g, id) && !ONW.hiddenDrunk(g, id);   // 記憶喪失の人は封印に気づけない（役職を知らない）
   /** 封印されて失敗した人の画面: 自分のカードに封印が貼られて揺れる（鍵師の「🔒に弾かれる」の封印版）。
    *  mark/by: 封印した側の見た目（"elfrinde" = 鎖と魔法陣。それ以外 = 御札） */
   const revealFail = (id, by) => ({ kind: "seal", mode: "fail", ids: [id], ...(by === "elfrinde" ? { mark: "elfrinde" } : {}) });

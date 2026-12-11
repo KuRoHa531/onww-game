@@ -60,7 +60,7 @@
   /** 霊媒する: 対象の最終役職を記録する（2回目は対象・結果とも上書き＝マイクラ版のマップ方式） */
   function apply(g, id, target) {
     if (!target || !targets(g, id).includes(target)) return null;
-    const role = (g.currentRoles || {})[target] || (g.initialRoles || {})[target] || "villager";
+    const role = (ONW.chemical ? ONW.chemical.visibleRole(g, target) : (g.currentRoles || {})[target]) || (ONW.chemical ? ONW.chemical.visibleRole(g, target, true) : (g.initialRoles || {})[target]) || "villager";
     (g.mediumTarget = g.mediumTarget || {})[id] = target;
     (g.mediumResult = g.mediumResult || {})[id] = role;
     (g.mediumLog = g.mediumLog || []).push({ by: id, target, role });

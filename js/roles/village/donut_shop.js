@@ -44,6 +44,12 @@
     return null;
   }
   const functioningSenders = (g) => (g.players || []).filter((p) => functioningKind(g, p.id));
+  /** ドーナツ屋系のカードを持っている人か（ケミカルは優先でない側のカードでも数える。作者決定 2026-12-11: ドーナツ・粗悪なドーナツは優先に関わらず本人には届かない）。
+   *  クローン・ハッキングの思い込みは数えない（functioningKind と同じ判定を両スロットで見る） */
+  function isDonutHolder(g, id) {
+    if (functioningKind(g, id)) return true;
+    return !!(ONW.chemical && ONW.chemical.is(g, id) && ONW.chemical.withSlot(g, id, "sub", () => functioningKind(g, id)));
+  }
 
   /** 状態の初期化（net.js の startGame でも初期化するが、単体利用・検証でも壊れないように） */
   function ensure(g) {
@@ -83,15 +89,15 @@
     const senders = functioningSenders(g);
     if (!senders.length) return;   // 機能しているドーナツ屋系がいなければ何もしない（プールも作らない。マイクラ版準拠）
     const st = g.donutState;
-    if (!st.resolved) {   // プールは最初の処理で1回だけ作る: ドーナツ屋系全員を除く参加者全員（生存は問わない。マイクラ版の実装どおり）
-      const senderIds = new Set(senders.map((p) => p.id));
-      st.pool = ONW.utils.shuffle((g.players || []).map((p) => p.id).filter((id) => !senderIds.has(id)));
+    if (!st.resolved) {   // プールは最初の処理で1回だけ作る: ドーナツ屋系全員を除く参加者全員（生存は問わない。マイクラ版の実装どおり。ケミカルの非優先カードがドーナツ屋系の人も除く）
+      st.pool = ONW.utils.shuffle((g.players || []).map((p) => p.id).filter((id) => !isDonutHolder(g, id)));
       st.resolved = true;
     }
     const ready = ONW.utils.shuffle(senders.filter((p) => !g.donutStatus[p.id] && !sealed(g, p.id) && !ONW.hiddenDrunk(g, p.id)));
     for (const s of ready) {
       const kind = KINDS[functioningKind(g, s.id)].kind;
-      const rid = st.pool.shift();
+      let rid = st.pool.shift();
+      while (rid !== undefined && isDonutHolder(g, rid)) rid = st.pool.shift();   // プール作成後にドーナツ屋系のカードを持った人（ケミカルのもう1枚含む）にも届けない
       if (rid === undefined || g.donutDelivered[rid]) {   // 届ける相手がいない（プール切れ。受け取り済みの人はプールに残らないので通常は起きない）
         g.donutStatus[s.id] = "failed";
         g.donutFailed[s.id] = kind;
@@ -144,7 +150,7 @@
     return out;
   }
 
-  ONW.donut = { KINDS, KIND_OF, functioningKind, functioningSenders, resolve, sweepNotices, attemptNotice, noticeText, FAIL_TEXT, failText, lines, achievements };
+  ONW.donut = { KINDS, KIND_OF, functioningKind, functioningSenders, isDonutHolder, resolve, sweepNotices, attemptNotice, noticeText, FAIL_TEXT, failText, lines, achievements };
 
   ONW.defineRole("donut_shop", {
     info: { deck: 163, count: 0, name: "ドーナツ屋", team: VILLAGE, wakeOrder: null, sort: 23.9,

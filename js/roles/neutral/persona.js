@@ -89,8 +89,15 @@
   /** 仮面の候補プール（マイクラ版 personaMaskCandidates: 参加者の最終＝初期役職から除外リストを除く。重複あり） */
   function candidates(g) {
     const cur = (g && g.currentRoles) || {}, ini = (g && g.initialRoles) || {};
-    return (g.players || []).map((p) => (cur[p.id] !== undefined ? cur[p.id] : ini[p.id])).filter((r) => r && !EXCLUDED.has(r));
+    return (g.players || []).flatMap((p) => {
+      const main = cur[p.id] !== undefined ? cur[p.id] : ini[p.id];
+      const sub = ONW.chemical && ONW.chemical.is(g, p.id) ? ONW.chemical.roleAt(g, p.id, "sub", cur[p.id] === undefined) : null;
+      return [main, sub];
+    }).filter((r) => r && !EXCLUDED.has(r));
   }
+  const rolesAt = (g, id, final) => ONW.chemical ? ONW.chemical.rolesOf(g, id, !final) : [((final ? g.currentRoles : g.initialRoles) || {})[id]];
+  const maskAt = (g, id, slot) => slot === "sub" && ONW.chemical && ONW.chemical.is(g, id) ? ONW.chemical.withSlot(g, id, "sub", () => maskOf(g, id)) : maskOf(g, id);
+  const personaMasks = (g, id, final) => rolesAt(g, id, final).map((r, i) => r === ID ? maskAt(g, id, i ? "sub" : "main") : null).filter(Boolean);
 
   /** 仮面を1つ引く（デバッグ指定があれば優先。候補が無ければ null） */
   function drawMask(g, key) {
@@ -115,8 +122,10 @@
     if (!g) return;
     g.personaMaskRole = g.personaMaskRole || {};   // 既に決まっている仮面は変えない（マイクラ版の都度割り当てと同じ get-or-assign）
     (g.players || []).forEach((p) => {
-      const ini = (g.initialRoles || {})[p.id], cur = (g.currentRoles || {})[p.id];
-      if (ini === ID || cur === ID) ensure(g, p.id);
+      if (rolesAt(g, p.id, false).includes(ID) || rolesAt(g, p.id, true).includes(ID)) {
+        if (ONW.chemical && ONW.chemical.is(g, p.id)) ONW.chemical.eachSlot(g, p.id, () => { if ((g.currentRoles || {})[p.id] === ID || (g.initialRoles || {})[p.id] === ID) ensure(g, p.id); });
+        else ensure(g, p.id);
+      }
     });
     (g.center || []).forEach((r, i) => { if (r === ID) ensure(g, "g:" + i); });
   }
@@ -153,14 +162,14 @@
   /** 結果発表・観戦者に出す「席キー → 仮面役職ID」（模倣・クローンの pubMap と同じ形）。final=true: 最終役職がペルソナの席 / false: 初期役職がペルソナの席。墓地のペルソナの仮面はどちらの場合も出す（仮面は配布時からカードに付いている） */
   function pubMap(g, final) {
     const out = {}, roles = final ? (g.currentRoles || {}) : (g.initialRoles || {});
-    (g.players || []).forEach((p) => { if (roles[p.id] === ID) { const m = maskOf(g, p.id); if (m) out["p:" + p.id] = m; } });
+    (g.players || []).forEach((p) => { const ms = personaMasks(g, p.id, final); if (ms.length) out["p:" + p.id] = ms[0]; });
     (g.center || []).forEach((r, i) => { if (r === ID) { const m = maskOf(g, "g:" + i); if (m) out["g:" + i] = m; } });
     return out;
   }
 
   /** 結果発表の「役職情報」の行（マイクラ版 vote.js の「ペルソナ {名前} は {仮面役職} の仮面を被っていました。」。最終役職がペルソナの参加者だけ） */
   function infoLines(g) {
-    return (g.players || []).filter((p) => (g.currentRoles || {})[p.id] === ID).map((p) => ({ by: p.name, role: maskOf(g, p.id) }));
+    return (g.players || []).flatMap((p) => personaMasks(g, p.id, true).map((role) => ({ by: p.name, role })));
   }
 
   /** 勝利の整合（マイクラ版 applyPersonaMaskWinnerConsistency）。vote.js の set の最後（勝者が確定したあと）に呼ぶ。
@@ -169,10 +178,12 @@
   function applyWinners(g, w, teams) {
     const won = [];
     (g.players || []).forEach((p) => {
-      if ((g.currentRoles || {})[p.id] !== ID) return;
-      const mask = maskOf(g, p.id);
-      const has = !!mask && [...w].some((id) => (g.currentRoles || {})[id] === mask);
-      if (has) { w.add(p.id); won.push(p.id); } else w.delete(p.id);
+      const roles = rolesAt(g, p.id, true);
+      if (!roles.includes(ID)) return;
+      const masks = personaMasks(g, p.id, true);
+      const has = masks.some((mask) => [...w].some((id) => rolesAt(g, id, true).includes(mask)));
+      if (has) { if (!w.has(p.id)) won.push(p.id); w.add(p.id); }
+      else if (roles[0] === ID) w.delete(p.id);   // ペルソナが非優先側なら、優先カードの勝敗は消さない（追加勝利だけ足す）
     });
     if (won.length && teams && !teams.includes("ペルソナ")) teams.push("ペルソナ");
     return won;
@@ -180,9 +191,9 @@
 
   /** 実績（マイクラ版 stats.js と同じ条件。Web版に保存が無いので判定だけ） */
   function achievements(g, id, won) {
-    const out = [], ini = g.initialRoles && g.initialRoles[id], cur = g.currentRoles && g.currentRoles[id];
-    if (ini === ID || cur === ID) out.push("first_persona");
-    if (cur === ID && won) out.push("win_persona");
+    const out = [];
+    if (rolesAt(g, id, false).includes(ID) || rolesAt(g, id, true).includes(ID)) out.push("first_persona");
+    if (rolesAt(g, id, true).includes(ID) && won) out.push("win_persona");
     // 怪盗にペルソナを盗まれた: 誰かの怪盗が自分を交換相手に選び、奪った役職がペルソナだった（マイクラ版 robberTarget / robberSeen 準拠。自分の初期・最終役職は不問）
     if (Object.keys(g.robberTarget || {}).some((r) => (g.robberTarget || {})[r] === id && (g.robberSeen || {})[r] === ID)) out.push("persona_stolen_by_robber");
     return out;

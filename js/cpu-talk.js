@@ -50,7 +50,7 @@ window.ONW = window.ONW || {};
     if (!p || !p.isCpu) return false;
     if (isDead(g, p.id)) return false;
     if (ONW.muzzle && ONW.muzzle.isMuzzled(g, p.id)) return false;
-    if (ONW.hiddenDrunk && ONW.hiddenDrunk(g, p.id)) return false;   // 酔っ払いは覚めるまで「酔っ払いCO」だけ
+    if (g.drunkOverlay && g.drunkOverlay[p.id] && !(g.drunkRevealed && g.drunkRevealed[p.id])) return false;   // 酔っ払いは覚めるまで「酔っ払いCO」だけ（記憶喪失CPUは普通に話す）
     return true;
   }
   T.canSpeak = canSpeak;

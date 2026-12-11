@@ -178,7 +178,7 @@
     } },
     // ---- 待機時間の演出（朝のあと）: 破局師(最終盤面でそのカードを持っている人)の画面で、壊した恋人のペアのカードが💔でめくれる。選ばれた人・恋人本人には何も出ない ----
     settlePre: { order: 18, run(c) {
-      const g = c.g, set = (g.breakerSettle = {});
+      const g = c.g, set = (g.breakerSettle = g._chemSubPass ? (g.breakerSettle || {}) : {});
       g.players.forEach((p) => {
         if (g.currentRoles[p.id] !== R_() || ONW.hiddenDrunk(g, p.id)) return;
         const L = (g.breakerShow || {})[ONW.cardAt(g, p.id)];

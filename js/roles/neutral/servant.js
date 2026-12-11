@@ -157,9 +157,11 @@
       order: 10, field: "masterReveal",
       run(r, SK) {
         const { paint, G } = SK;
-        const k = `p:${r.id}`;
-        if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return;
-        SK.up[k] = r.mark || SK.MASTER_MARK; SK.glow[k] = true; if (SK.loveMate && SK.loveMate.id === r.id) SK.lov[k] = true; if (!SK.nightKeys.includes(k)) SK.nightKeys.push(k); paint(G());
+        (Array.isArray(r) ? r : [r]).forEach((x, i) => SK.later(() => {
+          const k = `p:${x.id}`;
+          if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return;
+          SK.up[k] = x.mark || SK.MASTER_MARK; SK.glow[k] = true; if (SK.loveMate && SK.loveMate.id === x.id) SK.lov[k] = true; if (!SK.nightKeys.includes(k)) SK.nightKeys.push(k); paint(G());
+        }, i * 380));
       },
     },
     cpuLie: { role: "servant", weight: 6, order: 6, claim: lieClaim },   // 従者は村人陣営以外だけが騙れる（本家も配役にいるときだけ、低めの確率）

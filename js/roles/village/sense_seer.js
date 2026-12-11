@@ -56,16 +56,18 @@
    *   3. それ以外は役職そのもの（classify）
    */
   function realKey(g, target) {
+    if (ONW.chemical && ONW.chemical.inSubSlot(g, target)) return ONW.chemical.withVisible(g, target, () => realKey(g, target));
     if (ONW.isLover(g, target)) return "lover";
     if ((ONW.shuffler && ONW.shuffler.tagged(g, target)) || (ONW.reverser && ONW.reverser.count(g, target) > 0)) return "third";
-    return classify(g, (g.currentRoles || {})[target], target);
+    return classify(g, ONW.chemical ? ONW.chemical.visibleRole(g, target) : (g.currentRoles || {})[target], target);
   }
   /**
    * target の気配を決める（最終盤面 g.currentRoles で）。戻り値: { key, mirage }。
    * 蜃気狼のときは「ランダムな役職」を1回だけ引き、その役職の気配（心眼の人狼と同じ ONW.mirage.dayRole）。1回の能力につき1回だけ呼ぶこと。
    */
   function judge(g, target) {
-    const role = (g.currentRoles || {})[target];
+    if (ONW.chemical && ONW.chemical.inSubSlot(g, target)) return ONW.chemical.withVisible(g, target, () => judge(g, target));
+    const role = ONW.chemical ? ONW.chemical.visibleRole(g, target) : (g.currentRoles || {})[target];
     if (role === "persona" && ONW.persona) {   // ペルソナ: 仮面の表示役職の気配（マイクラ版 senseSeerMessage はペルソナを恋人・蜃気狼より先に見る）。分類はマイクラ版の分岐どおり陣営基準（魔法少女・エルフリンデ・ホタル等の特殊な気配は仮面には適用しない）
       const d = ONW.persona.displayFor(g, target);
       if (d) {

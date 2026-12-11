@@ -75,8 +75,9 @@ const nm = (g, id) => (g.players.find((q) => q.id === id) || {}).name || "?";
 
 /** バーテンダーと「認識される」人のID（マイクラ版 assignRoles の perceived 集合） */
 function perceivedIds(g) {
-const cur = g.currentRoles || {}, hack = g.hackRole || {}, clone = g.cloneThoughtRole || {};
-return (g.players || []).filter((p) => cur[p.id] === ID || hack[p.id] === ID || clone[p.id] === ID).map((p) => p.id);
+// ケミカルは優先でない側のカードがバーテンダー（思い込み含む）でも数える（作者決定 2026-12-11: カクテルは優先に関わらず本人には届かない）
+const one = (id) => (g.currentRoles || {})[id] === ID || (g.hackRole || {})[id] === ID || (g.cloneThoughtRole || {})[id] === ID;
+return (g.players || []).filter((p) => one(p.id) || (ONW.chemical && ONW.chemical.is(g, p.id) && ONW.chemical.withSlot(g, p.id, "sub", () => one(p.id)))).map((p) => p.id);
 }
 /** その人が渡した相手（記録が無ければ null）。記録は配役時点の人に付く */
 function targetOf(g, id) { return ((g && g.bartenderTarget) || {})[id] || null;}

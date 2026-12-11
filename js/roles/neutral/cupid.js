@@ -107,14 +107,14 @@
      *  持ち主が選んだ2人をまだ知らされていなければ（怪盗などでカードを受け取った人）、持ち主にも2人のカードが❤でめくれる。
      *  酔いが覚めていない人には出さない（覚めたあとの演出は 3of4）。何度呼んでも同じ結果（知らせた記録で重複を防ぐ） */
     settlePre: { order: 17, run(c) {
-      const g = c.g, set = (g.cupidSettle = {});
-      const add = (id, logs, items) => { if (ONW.hiddenDrunk(g, id)) return; const e = (set[id] = set[id] || { logs: [], items: [] }); e.logs.push(...logs); items.forEach((it) => { if (!e.items.some((x) => x.id === it.id)) e.items.push(it); }); };
+      const g = c.g, set = (g.cupidSettle = g._chemSubPass ? (g.cupidSettle || {}) : {});
+      const add = (id, logs, items) => { if (ONW.drunkHidden(g, id)) return;   const e = (set[id] = set[id] || { logs: [], items: [] }); e.logs.push(...logs); items.forEach((it) => { if (!e.items.some((x) => x.id === it.id)) e.items.push(it); }); };
       ONW.pureLover.sync(g);   // 恋人の組（キューピッドの2人を含む）を最終盤面から確定する
       picks(g).forEach(([hold, a, b]) => {
         if (ONW.hiddenDrunk(g, hold)) return;
         [[a, b], [b, a]].forEach(([x, y]) => {
           add(x, [`あなたはキューピッドに選ばれ、${nm(g, y)} と恋人になりました。`], [{ id: x, sim: true }, { id: y, sim: true }]);
-          if (!ONW.hiddenDrunk(g, x)) setTold(g, hold, x);
+          if (!ONW.drunkHidden(g, x)) setTold(g, hold, x);
         });
         if (hold !== a && hold !== b && (g.cupidSeen || {})[hold] !== sig(a, b)) add(hold, [`あなたの恋人にした2人は ${nm(g, a)} と ${nm(g, b)} です。`], [{ id: a, sim: true }, { id: b, sim: true }]);
         seen(g, hold, a, b);
@@ -142,7 +142,7 @@
         const hn = nm(g, hold), hp = g.players.find((q) => q.id === hold);
         [[a, b], [b, a]].forEach(([x, y]) => {
           const xp = g.players.find((q) => q.id === x);
-          if (!xp || told(g, hold, x) || ONW.hiddenDrunk(g, x) || c.isDead(x)) return;
+          if (!xp || told(g, hold, x) || ONW.drunkHidden(g, x) || c.isDead(x)) return;
           setTold(g, hold, x);
           if (xp.isCpu) return;
           const text = `あなたはキューピッドに選ばれ、${nm(g, y)} と恋人になりました。`;

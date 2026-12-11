@@ -233,7 +233,7 @@ ONW.newsNote(g, "telepathist");
 * 接続された側が未覚醒の酔っ払いなら知らせない（酔い覚めで dayCheck が届ける）。
 * 持ち主: カードが動いて手にした人がまだ接続先を知らなければ、文章で知らせる（CPUは記憶に入れる） */
 settlePre: { order: 16, run(c) {
-const g = c.g, set = (g.telepathistSettle = {});
+const g = c.g, set = (g.telepathistSettle = g._chemSubPass ? (g.telepathistSettle || {}) : {});
 picks(g).forEach(([h, t]) => {
 const hp = g.players.find((q) => q.id === h), tp = g.players.find((q) => q.id === t);
 if (seenOf(g, h)!== t &&!ONW.hiddenDrunk(g, h)) {

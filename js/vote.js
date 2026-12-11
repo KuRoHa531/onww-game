@@ -12,6 +12,9 @@ window.ONW = window.ONW || {};
 (function (ONW) {
   /** 受動効果で見る役職: 最終盤面のカードを、模倣の人狼なら模倣先に読み替えた役職（マイクラ版 roleForMimicEffect。js/roles/wolf/wolf/mimic_wolf.js）。カードそのものを見る所（陣営・人狼判定）は game.currentRoles のまま */
   const E = (game, id) => (ONW.mimic ? ONW.mimic.eff(game, id) : game.currentRoles[id]);
+  const ES = (game, id) => ONW.chemical ? ONW.chemical.effRoles(game, id) : [E(game, id)];
+  const hasE = (game, id, role) => ES(game, id).includes(role);
+  const hasCard = (game, id, role) => ONW.chemical ? ONW.chemical.hasRole(game, id, role) : game.currentRoles[id] === role;
 
   const vote = {};
 
@@ -129,11 +132,13 @@ window.ONW = window.ONW || {};
     // ギャンブラー（js/roles/village/gambler.js）: 最終盤面で持っていて酔いが覚めている人は、試合開始時に引いた0〜3票（人についた票数）。封印は見ない（マイクラ版 vote.js と同じ）
     if (ONW.gambler && ONW.gambler.active(game, voterId)) return thief(ONW.gambler.of(game, voterId));
     // モーゼス（js/roles/village/moses.js）: 元の票数は0。能力を使われた回数ぶんの票（役職＝カードに付属）。封印中・酔いが覚めていない酔っ払いは1票。盗賊の増減・イカロスの分は他の役職と同じく足される
-    if (game.currentRoles && E(game, voterId) === ONW.ROLE.MOSES && ONW.moses) return thief(ONW.moses.weight(game, voterId));
-    if (game.currentRoles && E(game, voterId) === ONW.ROLE.MAYOR && !ONW.hiddenDrunk(game, voterId) && !ONW.seal.is(game, voterId)) return thief(ONW.mayorVotes(game));
-    if (game.currentRoles && E(game, voterId) === ONW.ROLE.MAD_MAYOR && !ONW.hiddenDrunk(game, voterId) && !ONW.seal.is(game, voterId)) return thief(ONW.madMayorVotes(game));   // 狂ったメイヤー: メイヤーと同じ作りで、票数は別の設定（madMayorVoteCount）
-    // 麻婆の人狼（本家 MAPO_WOLF）が盤面にいる間、豆腐の人狼は2票持ち
-    if (game.currentRoles && E(game, voterId) === ONW.ROLE.TOFU_WOLF && !ONW.hiddenDrunk(game, voterId) && vote.mapoOn(game)) return thief(2);
+    if (game.currentRoles && hasE(game, voterId, ONW.ROLE.MOSES) && ONW.moses && !ES(game, voterId).some((r) => [ONW.ROLE.MAYOR, ONW.ROLE.MAD_MAYOR].includes(r))) return thief(ONW.moses.weight(game, voterId));
+    { const ws = [];
+      if (game.currentRoles && hasE(game, voterId, ONW.ROLE.MAYOR) && !ONW.hiddenDrunk(game, voterId) && !ONW.seal.is(game, voterId)) ws.push(ONW.mayorVotes(game));
+      if (game.currentRoles && hasE(game, voterId, ONW.ROLE.MAD_MAYOR) && !ONW.hiddenDrunk(game, voterId) && !ONW.seal.is(game, voterId)) ws.push(ONW.madMayorVotes(game));
+      if (game.currentRoles && hasE(game, voterId, ONW.ROLE.TOFU_WOLF) && !ONW.hiddenDrunk(game, voterId) && vote.mapoOn(game)) ws.push(2);
+      if (ws.length) return thief(Math.max(...ws));
+    }
     return thief(1);
   };
 
@@ -145,7 +150,7 @@ window.ONW = window.ONW || {};
    * excl（Set）に入っている人は数えない（昼中に先に死亡した人・同じ投票で追放される人）。
    */
   vote.mapoOn = function mapoOn(game, excl) {
-    return game.players.some((p) => E(game, p.id) === ONW.ROLE.MAPO_WOLF && !ONW.hiddenDrunk(game, p.id) && !(excl && excl.has(p.id)));
+    return game.players.some((p) => hasE(game, p.id, ONW.ROLE.MAPO_WOLF) && !ONW.hiddenDrunk(game, p.id) && !(excl && excl.has(p.id)));
   };
 
   /**
@@ -154,7 +159,7 @@ window.ONW = window.ONW || {};
    * excl（Set）に入っている人は数えない（昼中に先に死亡した人・同じ投票で追放される人）。
    */
   vote.mapoOrNegiOn = function mapoOrNegiOn(game, excl) {
-    return game.players.some((p) => (E(game, p.id) === ONW.ROLE.MAPO_WOLF || E(game, p.id) === ONW.ROLE.NEGI_WOLF) && !ONW.hiddenDrunk(game, p.id) && !(excl && excl.has(p.id)));
+    return game.players.some((p) => (hasE(game, p.id, ONW.ROLE.MAPO_WOLF) || hasE(game, p.id, ONW.ROLE.NEGI_WOLF)) && !ONW.hiddenDrunk(game, p.id) && !(excl && excl.has(p.id)));
   };
 
   /**
@@ -165,7 +170,7 @@ window.ONW = window.ONW || {};
    */
   vote.mentalIds = function mentalIds(game, counts, eliminated, gone) {
     if (vote.mapoOrNegiOn(game, new Set([...gone, ...(eliminated || [])]))) return [];
-    return game.players.map((p) => p.id).filter((id) => E(game, id) === ONW.ROLE.TOFU_WOLF && (counts[id] || 0) > 0 && !gone.has(id));
+    return game.players.map((p) => p.id).filter((id) => hasE(game, id, ONW.ROLE.TOFU_WOLF) && (counts[id] || 0) > 0 && !gone.has(id));
   };
 
   /**
@@ -635,7 +640,7 @@ window.ONW = window.ONW || {};
      * 投票結果など、resolveChain が始まる前にすでに死んでいる人は、下の「始めの心中」でまとめて処理される。
      */
     // 道連れ(tomo)だけを受け付けない役職（タフガイ。心中・無理心中ははじき返さない）。酔いが覚めていない酔っ払いは効果なし。受けた攻撃は game.toughBlocks に記録（めくれる演出用）
-    const immune = (t) => { const d = ONW.roleDef(E(game, t)); return !!(d && d.chainImmune) && !ONW.hiddenDrunk(game, t) && !ONW.seal.is(game, t); };
+    const immune = (t) => ES(game, t).some((r) => { const d = ONW.roleDef(r); return !!(d && d.chainImmune); }) && !ONW.hiddenDrunk(game, t) && !ONW.seal.is(game, t);
     let tomoBuf = [], tomoSimul = new Set();   // 同じ時点でめくれた人たちの道連れは、まとめて決める（flushTomo）。tomoSimul: 同時に道連れにされる人
     const tigerDrags = new Set();   // 虎の狂人の道連れ先: マイクラ版は対象をそのまま死亡させるので、kill() の tomo の護衛（タフガイ・騎士）・従者の身代わり分岐をこの対象だけ迂回する
     const hunterDrags = new Set();   // ハンターの道連れ先: マイクラ版 resolveHunterCompanions は従者の身代わりを適用しない（身代わりは追放の初期集合だけ）ので、kill() の従者の身代わり分岐だけをこの対象は迂回する（タフガイの弾き・騎士の護衛は通常どおり）
@@ -675,9 +680,9 @@ window.ONW = window.ONW || {};
       cupidFollowers(t).forEach((h) => kill(h, t, "follow", false));
       // 背徳者の後追い: 妖狐が（追放・道連れ・心中・王国滅亡など、どんな死因でも）死んだら、背徳者も同時に「後追い」で死ぬ（kind: "follow"。従者の後追いと同じ扱い・ほかの人を巻き込まない）。
       //   背徳者が死んだことで、その従者・恋人・キューピッドも上の処理で続けて後追い・心中する
-      if (game.currentRoles[t] === R.FOX && ONW.fanatic) ONW.fanatic.followersOf(game).forEach((f) => kill(f, t, "follow", false));
+      if (hasCard(game, t, R.FOX) && ONW.fanatic) ONW.fanatic.followersOf(game).forEach((f) => kill(f, t, "follow", false));
       // 子狐の後追い: 子狐が（追放・道連れ・心中など、どんな死因でも）死んだら、妖狐も同時に「後追い」で死ぬ（kind: "follow"。背徳者の後追いと同じ扱い・ほかの人を巻き込まない。作者仕様 2026-12-10）
-      if (game.currentRoles[t] === R.KOGITSUNE && ONW.kogitsune) ONW.kogitsune.foxFollowers(game).forEach((f) => kill(f, t, "follow", false));
+      if (hasCard(game, t, R.KOGITSUNE) && ONW.kogitsune) ONW.kogitsune.foxFollowers(game).forEach((f) => kill(f, t, "follow", false));
       // 糸紡ぎの後追い（マイクラ版 threadPairMemberFollowRoll）: t がペアのメンバーのとき、もう片方は1/2の確率で後を追い、糸紡ぎは必ず後を追う（kind: "thread"。後追いで死んだ人は、ほかの人を巻き込まない）
       if (ONW.threadSpinner) ONW.threadSpinner.followers(game, t, (x) => done.has(x) || gone.has(x)).forEach((f) => { if (kill(f.id, t, "thread", false)) ONW.threadSpinner.noteEvent(game, f); });
       // 鼠の狂人の後追い（マイクラ版 applyRatMadmanFollowsFromDeadSet）: t の裏に逃げ込んでいた鼠も後を追う（kind: "follow"。後追いで死んだ人は、ほかの人を巻き込まない）
@@ -782,7 +787,7 @@ window.ONW = window.ONW || {};
       if (ONW.threadSpinner) ONW.threadSpinner.followers(game, id, (x) => done.has(x) || gone.has(x)).forEach((f) => { if (kill(f.id, id, "thread", false)) ONW.threadSpinner.noteEvent(game, f); });   // 糸紡ぎ: ペアの片方がすでに死んでいるなら、もう片方は1/2の確率で・糸紡ぎは必ず後を追う（呪殺で死んだ人は上の filter で除かれている＝貫通）
       if (ONW.telepathist) ONW.telepathist.followersOf(game, id).forEach((f) => { if (kill(f, id, "follow", false)) ONW.telepathist.noteFollow(game, f, id); });   // テレパシスト: 接続先がすでに死んでいる（追放・昼中の死亡）なら後を追う（呪殺で死んだ人は上の filter で除かれている＝貫通）
       ONW.loverMates(game, id).forEach((mate) => { if (ONW.steve && ONW.steve.keepsAfterMate(game, mate, id)) return; kill(mate, id, "lovers"); });   // 昼に復活したスティーブは、自分の死で心中した相方のせいで、もう一度は死なない（ONW.steve.keepsAfterMate）
-      if (game.currentRoles[id] === R.FOX && ONW.fanatic) ONW.fanatic.followersOf(game).forEach((f) => kill(f, id, "follow", false));   // すでに死んでいる妖狐（追放など）のあとを背徳者が追う
+      if (hasCard(game, id, R.FOX) && ONW.fanatic) ONW.fanatic.followersOf(game).forEach((f) => kill(f, id, "follow", false));   // すでに死んでいる妖狐（追放など）のあとを背徳者が追う
     });
     // 鼠の狂人（マイクラ版 applyRatAndDogMadmanProtection → resolveChainDeaths）: 保護の判定（resolveElimination）で確定した後追いを実行する。
     //   あわせて、保護のあとに追放へ加わった人（葱の人狼のメンタル崩壊など）が逃げ先だった場合も後追いする（その時点で追放が決まっていた鼠は除く＝保護が優先）。
@@ -798,8 +803,7 @@ window.ONW = window.ONW || {};
       const wave = queue; queue = [];
       const snap = allIds.filter((id) => !done.has(id) && !gone.has(id));   // この波が始まった時点で、まだめくれていない人（わら人形の候補）
       // 1) 選ばなくていい連鎖（一目惚れ・猫又・黒猫・虎の狂人）を先に確定させる。アサシンの画面に「？」で出す人に、同じ波のこの連鎖ぶんも含めるため
-      wave.forEach((id) => {
-        const role = E(game, id);
+      wave.forEach((id) => { [...new Set(ES(game, id))].forEach((role) => {
         if (loveDead(id, role) || sealedAct(id, role)) return;
         if (role === R.LOVE_TANNER) {
           const t = (game.loveTargets || {})[id];
@@ -835,61 +839,63 @@ window.ONW = window.ONW || {};
             if (killed || subbed) ONW.jesterGhost.noteSuccess(game, id, t);
           }
         }
-      });
+      }); });
       flushTomo();   // 猫又・黒猫の道連れをまとめて実行
       // （恋人の心中は kill() の中で、死んだ瞬間に処理される）
-      // 2) わら人形・アサシンの選択（同じ波は同時に選ぶ）
+      // 2) わら人形・アサシン・賞金稼ぎの選択（同じ波は同時に選ぶ）
+      // ケミカルで同じ役職を2枚持つ場合は枚数分選ぶ（作者決定 2026-12-11: わら人形×2なら2人道連れ。アサシン×2・賞金稼ぎ×2も同様）。
+      // 選択記録は通常は単一ID、2回分あるときだけ配列で持つ。同じ相手は2回選べない（2人目・2回目の候補から1回目を除く）。
+      const picksOf = (map, id) => { const v = map[id]; return v == null ? [] : Array.isArray(v) ? v.slice() : [v]; };
+      const setPicks = (map, id, arr) => { if (!arr.length) delete map[id]; else map[id] = arr.length === 1 ? arr[0] : arr.slice(); };
+      const roleCount = (id, role) => ES(game, id).filter((r) => r === role).length;
+      const askMissing = (id, map, cands, kind, need, skipAll) => {
+        const valid = picksOf(map, id).filter((t, i, a) => cands.includes(t) && a.indexOf(t) === i);
+        setPicks(map, id, valid);
+        for (let n = valid.length; n < need; n++) {
+          const rest = cands.filter((x) => !valid.includes(x));
+          if (!rest.length || (skipAll && rest.every(skipAll))) break;   // 選べる相手がもういない（わら人形は残り全員タフガイ等）: その回は選ばずに終わり
+          asks.push({ id, cands: rest, kind });
+          valid.push(null);   // 次の回ぶんの候補計算用（実際の選択は net.js / auto が記録へ足す）
+        }
+      };
       const asks = [];
-      wave.forEach((id) => {
-        const role = E(game, id);
+      wave.forEach((id) => { [...new Set(ES(game, id))].forEach((role) => {
         if (loveDead(id, role) || sealedAct(id, role)) return;
         if (role === R.STRAW_DOLL) {
           if (!strawCauseOk(id)) return;                                  // 追放・道連れ以外の死因では発動しない（2026-11-28 作者決定）
-          const c = snap.filter((x) => x !== id);
-          if (!c.length || c.every(immune)) return;                       // 道連れにできる人がいない（残りが全員タフガイなど）: 選ばずに終わり
-          const t = game.strawTargets[id];
-          if (t && c.includes(t)) return;
-          delete game.strawTargets[id];
-          asks.push({ id, cands: c, kind: "straw" });
+          askMissing(id, game.strawTargets, snap.filter((x) => x !== id), "straw", roleCount(id, role), immune);
         } else if (role === R.ASSASSIN) {
           // アサシン: めくれたその場で、自分を除く全プレイヤー（すでにめくれた人も含む）から1人を選ぶ。選んだ相手は死なない（マーリンかどうかだけが勝敗に関わる）
-          const c = allIds.filter((x) => x !== id && !gone.has(x));   // 昼中にすでに死んでいる人(game.deadIds)は選べない（この投票でめくれた人は、誰がめくれたか伏せるため候補に残す）
-          if (!c.length) return;
-          const t = game.assassinTargets[id];
-          if (t && c.includes(t)) return;
-          delete game.assassinTargets[id];
-          asks.push({ id, cands: c, kind: "assassin" });
+          askMissing(id, game.assassinTargets, allIds.filter((x) => x !== id && !gone.has(x)), "assassin", roleCount(id, role), null);
         } else if (role === R.BOUNTY_HUNTER) {
           // 賞金稼ぎ: めくれたその場で、自分を除く全プレイヤー（すでにめくれた人も含む）から人狼判定だと思う人を1人選ぶ（選んだ相手は死なない。人狼判定かどうかだけが勝敗に関わる）。心中・無理心中・タフガイのとばっちりでは選ばない
           if (bouncedIds.has(id)) return;
-          const c = allIds.filter((x) => x !== id && !gone.has(x));   // 昼中にすでに死んでいる人は選べない
-          if (!c.length) return;
-          const t = game.bountyTargets[id];
-          if (t && c.includes(t)) return;
-          delete game.bountyTargets[id];
-          asks.push({ id, cands: c, kind: "bounty" });
+          askMissing(id, game.bountyTargets, allIds.filter((x) => x !== id && !gone.has(x)), "bounty", roleCount(id, role), null);
         }
-      });
+      }); });
       if (asks.length) {
-        if (!auto) { game.strawPending = asks; return null; }   // 選択待ち（この波の全員ぶんをまとめて返す）
-        asks.forEach((a) => { const f = a.kind === "straw" && ONW.debug ? ONW.debug.randTarget(game, "straw", a.id) : null; (a.kind === "assassin" ? game.assassinTargets : a.kind === "bounty" ? game.bountyTargets : game.strawTargets)[a.id] = f && a.cands.includes(f) ? f : pick(a.cands); });
+        if (!auto) { game.strawPending = asks; return null; }   // 選択待ち（この波の全員ぶんをまとめて返す。同じ人の2回目は、1回目を選び終わって再実行されたときに改めて聞く）
+        asks.forEach((a) => {
+          const map = a.kind === "assassin" ? game.assassinTargets : a.kind === "bounty" ? game.bountyTargets : game.strawTargets;
+          const cur = picksOf(map, a.id), rest = a.cands.filter((x) => !cur.includes(x));
+          if (!rest.length) return;
+          const f = a.kind === "straw" && ONW.debug ? ONW.debug.randTarget(game, "straw", a.id) : null;
+          cur.push(f && rest.includes(f) ? f : pick(rest));
+          setPicks(map, a.id, cur);
+        });
       }
-      // 3) 選んだ結果を反映
-      wave.forEach((id) => {
-        const role = E(game, id);
+      // 3) 選んだ結果を反映（ケミカルで2枚持つ場合は2回分とも反映する）
+      wave.forEach((id) => { [...new Set(ES(game, id))].forEach((role) => {
         if (loveDead(id, role) || sealedAct(id, role)) return;
         if (role === R.STRAW_DOLL) {
           if (!strawCauseOk(id)) return;                                  // 追放・道連れ以外の死因では発動しない（2026-11-28 作者決定）
-          const t = game.strawTargets[id];
-          if (t && !done.has(t) && !gone.has(t)) take(t, id, "tomo");   // 同じ波の誰かがすでに巻き込んでいたら、そのまま
+          picksOf(game.strawTargets, id).forEach((t) => { if (t && !done.has(t) && !gone.has(t)) take(t, id, "tomo"); });   // 同じ波の誰かがすでに巻き込んでいたら、そのまま
         } else if (role === R.ASSASSIN) {
-          const t = game.assassinTargets[id];
-          if (t) game.assassinList.push({ id, target: t });
+          picksOf(game.assassinTargets, id).forEach((t) => { if (t) game.assassinList.push({ id, target: t }); });
         } else if (role === R.BOUNTY_HUNTER) {
-          const t = game.bountyTargets[id];
-          if (t && !bouncedIds.has(id)) game.bountyList.push({ id, target: t });
+          picksOf(game.bountyTargets, id).forEach((t) => { if (t && !bouncedIds.has(id)) game.bountyList.push({ id, target: t }); });
         }
-      });
+      }); });
       flushTomo();   // わら人形の道連れをまとめて実行
     }
     // 道化の爆弾魔の爆殺（マイクラ版 includeJesterBomberExplosions）: 吊られて（追放・道連れなどで死んで）しまった爆弾魔に、投票していた人が爆発する（kind "bomb"・chain=false）。
@@ -901,17 +907,18 @@ window.ONW = window.ONW || {};
     //   ・女王が倒れる → 村人陣営が倒れる → その中の恋人の相方も心中で倒れる → その相方が女王なら…と続くので、変化がなくなるまで繰り返す
     late = true;
     for (;;) {
-      let queensFell = allIds.filter((id) => game.currentRoles[id] === R.QUEEN && (done.has(id) || gone.has(id)));
-      if (queensFell.length && allIds.some((id) => game.currentRoles[id] === R.QUEEN && !done.has(id) && !gone.has(id))) queensFell = [];   // 女王が2人以上いるとき、まだ倒れていない女王がいる間は王国滅亡しない（最後の女王が倒れたときに滅亡。姫君の継承も最後の女王のときだけ）
+      const hasQueen = (id) => ONW.chemical ? ONW.chemical.hasRole(game, id, R.QUEEN) : game.currentRoles[id] === R.QUEEN;
+      let queensFell = allIds.filter((id) => hasQueen(id) && (done.has(id) || gone.has(id)));
+      if (queensFell.length && allIds.some((id) => hasQueen(id) && !done.has(id) && !gone.has(id))) queensFell = [];   // 女王が2人以上いるとき、まだ倒れていない女王がいる間は王国滅亡しない（最後の女王が倒れたときに滅亡。姫君の継承も最後の女王のときだけ）
       if (ONW.princess) queensFell = ONW.princess.succeedFallen(game, queensFell, new Set([...done, ...gone]));   // 封印された女王も姫君が継承する（昇格は起こる）
       queensFell = queensFell.filter((id) => !ONW.seal.is(game, id));   // 継承されなかった封印の女王が倒れても王国滅亡は起きない（2of4b）   // 姫君: 追放・道連れで倒れた女王は、生きている姫君がいれば姫君が女王に昇格して継承する（王国滅亡は起きない。昼中に継承済みの女王も除く。docs/princess.md）
       if (!queensFell.length) break;
       game.queenFallen = queensFell.slice();
       let changed = false;
       allIds.forEach((id) => {
-        if (done.has(id) || gone.has(id) || game.currentRoles[id] === R.QUEEN) return;   // チキン・恋人（最終役職が村人陣営）も王国滅亡で倒れる
+        if (done.has(id) || gone.has(id) || hasQueen(id)) return;   // チキン・恋人（最終役職が村人陣営）も王国滅亡で倒れる
         const info = ONW.ROLE_INFO[game.currentRoles[id]];
-        if (!info || info.team !== ONW.TEAM.VILLAGE) return;
+        if (!(ONW.chemical ? ONW.chemical.hasTeam(game, id, ONW.TEAM.VILLAGE) : info && info.team === ONW.TEAM.VILLAGE)) return;
         kill(id, queensFell[0], "queen", false); game.kingdomIds.push(id); changed = true;
       });
       if (!changed) break;   // 新しく倒れた人がいなければ終わり（いれば、その心中で新しい女王が倒れていないか、もう一度見る）
@@ -926,7 +933,7 @@ window.ONW = window.ONW || {};
     //   ・選んだ相手は記録される（タフガイに弾かれた・騎士に守られても選び直さない。マイクラ版 game.hunterTarget と同じ）
     if (ONW.hunter) {
       const hSnap = allIds.filter((id) => !done.has(id) && !gone.has(id));   // この時点でまだ死んでいない人（道連れ先の候補。同時に選ぶハンター同士は同じ候補から選ぶ）
-      const hunters = allIds.filter((id) => (done.has(id) || gone.has(id)) && E(game, id) === R.HUNTER && !ONW.seal.is(game, id) && ONW.hunter.qualifies({
+      const hunters = allIds.filter((id) => (done.has(id) || gone.has(id)) && hasE(game, id, R.HUNTER) && !ONW.seal.is(game, id) && ONW.hunter.qualifies({
         gone: gone.has(id), deadKind: (game.deadKind || {})[id], chainKind: game.chainKind[id], bounced: bouncedIds.has(id), substituted: !!game.chainSub[id],
       }));
       const hAsks = [];
@@ -1546,8 +1553,9 @@ window.ONW = window.ONW || {};
     //   ・女王と人狼判定の者が一緒に倒れた → 勝者なし / 人狼判定の者が倒れていない → 人狼陣営の勝利 / 人狼陣営がいない → 勝者なし
     //   ・生存したチキンがいれば、determineWinners が村人陣営の逆転勝利に作り直す（このときは chickenForce で、ここは通らない）
     const villageSideQueen = (id) => !ONW.isLover(game, id) && !(ONW.shuffler && ONW.shuffler.tagged && ONW.shuffler.tagged(game, id)) && !(ONW.reverse && ONW.reverse.is && ONW.reverse.is(game, id)) && !(ONW.copylist && ONW.copylist.is && ONW.copylist.is(game, id));   // 恋人・シャッフラー・反転・コピリストの陣営の女王が倒れても王国滅亡は起きるが、それだけでは村人陣営の敗北にならない（優先度の表の恋人 ＞ シャッフラーなどの陣営判定に任せる。反転・コピリストは未実装）
-    const queenLeft = ids.some((id) => role(id) === R.QUEEN && !dead.has(id));   // 女王がまだ生き残っているときは「倒れた女王」はいない（最後の女王が倒れたときだけ王国滅亡の勝敗）
-    const fallenQueens = queenLeft ? [] : ids.filter((id) => role(id) === R.QUEEN && dead.has(id) && !(game.crownShield || {})[id] && villageSideQueen(id));   // 姫君が継承した女王（昼中・結果発表）は「倒れた女王」に数えない
+    const hasQueenCard = (id) => ONW.chemical ? ONW.chemical.hasRole(game, id, R.QUEEN) : role(id) === R.QUEEN;
+    const queenLeft = ids.some((id) => hasQueenCard(id) && !dead.has(id));   // 女王がまだ生き残っているときは「倒れた女王」はいない（最後の女王が倒れたときだけ王国滅亡の勝敗）
+    const fallenQueens = queenLeft ? [] : ids.filter((id) => hasQueenCard(id) && dead.has(id) && !(game.crownShield || {})[id] && villageSideQueen(id));   // 姫君が継承した女王（昼中・結果発表）は「倒れた女王」に数えない
     if (hit(12, !game.chickenForce && fallenQueens.length)) {
       const wq = ONW.vote.wolfJudgeIds(game), wqDead = wq.filter((id) => dead.has(id));
       if (wqDead.length) return set("勝者なし", [], [], `女王 ${nm(fallenQueens)} と人狼判定の者 ${nm(wqDead)} が同時に倒れました。村人陣営は勝利条件を失い、人狼陣営も勝てないため勝者なしです。`, []);

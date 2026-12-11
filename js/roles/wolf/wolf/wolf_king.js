@@ -6,7 +6,7 @@
 (function (ONW) {
   const K = ONW.wolfKit;
   /** 最終盤面で人狼王を持っている人のID（酔いが覚めていない人は、覚めた瞬間に公開されるので除く） */
-  const holders = (g) => g.players.filter((p) => ONW.mimic.eff(g, p.id) === ONW.ROLE.WOLF_KING && !ONW.hiddenDrunk(g, p.id) && !ONW.seal.is(g, p.id)).map((p) => p.id);   // 模倣の人狼が人狼王を模倣していても人狼王として公開・ガードされる
+  const holders = (g) => g.players.filter((p) => (ONW.chemical ? ONW.chemical.hasEff(g, p.id, ONW.ROLE.WOLF_KING) : ONW.mimic.eff(g, p.id) === ONW.ROLE.WOLF_KING) && !ONW.hiddenDrunk(g, p.id) && !ONW.seal.is(g, p.id)).map((p) => p.id);   // 模倣の人狼が人狼王を模倣していても人狼王として公開・ガードされる
   const nameList = (g, ids) => ids.map((id) => (g.players.find((q) => q.id === id) || {}).name);
   ONW.kingHolders = holders;
   /** 銀狼にハッキングされた人の画面に出す人狼王（思い込んでいる役職の目線: 本当の人狼王でも自分のぶんは出ない / 人狼王と思い込んでいれば自分のぶんが出る）。docs/silver-wolf.md */
@@ -17,7 +17,7 @@
     c.sendSpec({ t: "kingup", ids, names: nameList(g, all) });
   };
   /** 効果が働いている人狼王か（酔いが覚めていない酔っ払いは、まだ人狼王の能力を使えない） */
-  const active = (g, id) => ONW.mimic.eff(g, id) === ONW.ROLE.WOLF_KING && !ONW.hiddenDrunk(g, id) && !(ONW.seal && ONW.seal.is(g, id));   // 封印されている人狼王はガードできない（追放・道連れ・保安官のどれも。2of4b）
+  const active = (g, id) => (ONW.chemical ? ONW.chemical.hasEff(g, id, ONW.ROLE.WOLF_KING) : ONW.mimic.eff(g, id) === ONW.ROLE.WOLF_KING) && !ONW.hiddenDrunk(g, id) && !(ONW.seal && ONW.seal.is(g, id));   // 封印されている人狼王はガードできない（追放・道連れ・保安官のどれも。2of4b）
   ONW.kingActive = active;
   /**
    * 人狼王が「追放・道連れ・とばっちり」で死なずにすむか（ガードされるか）。
@@ -191,6 +191,7 @@
     } },
     /** 昼のうちに役職が動いて、新しく人狼王を持った人（酔いが覚めている人）がいたら、その瞬間に全員の画面でカードが表になって裏に戻る。before: 動く前の g.currentRoles */
     dayCheck(c, before) {
+      if (c.g._chemSubPass) return;
       const g = c.g;
       if (g.phase !== c.PH.ONLINE_DAY) return;
       const ids = holders(g).filter((id) => ONW.mimic.beforeEff(before, id) !== ONW.ROLE.WOLF_KING);
@@ -200,8 +201,9 @@
     },
     /** 酔いが覚めた瞬間に全員へ公開（全員の画面でカードがめくれて裏に戻る） */
     soberReveal: { order: 15, run(c, ids) {
+      if (c.g._chemSubPass) return;
       const g = c.g;
-      const nk = ids.filter((id) => ONW.mimic.eff(g, id) === ONW.ROLE.WOLF_KING);
+      const nk = ids.filter((id) => ONW.chemical ? ONW.chemical.hasEff(g, id, ONW.ROLE.WOLF_KING) : ONW.mimic.eff(g, id) === ONW.ROLE.WOLF_KING);
       if (nk.length) cpuLearn(g, nk);
       const fakeNew = ONW.hack ? ids.filter((id) => ONW.hack.isFakeUi(g, id) && g.hackRole[id] === ONW.ROLE.WOLF_KING) : [];
       if (nk.length || fakeNew.length) sendUp(c, nk, (vid) => ids.includes(vid));
