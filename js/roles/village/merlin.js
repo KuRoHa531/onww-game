@@ -7,7 +7,7 @@
     const mid = ONW.vote.certainPromotion(g);
     return mid && mid !== selfId ? [mid] : [];
   }
-  const cpuLearn = (g, id, k) => g.players.forEach((q) => { if (q.id !== id && k.isLookAll(g.initialRoles[q.id])) k.infoOf(g, id).known[q.id] = k.seenAs(g.initialRoles[q.id]); });
+  const cpuLearn = (g, id, k) => g.players.forEach((q) => { const r = q.id !== id && (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [g.initialRoles[q.id]]).find((x) => k.isLookAll(x)); if (r) k.infoOf(g, id).known[q.id] = k.seenAs(r); });
 
   // ---- CPUの発言(もとは cpu.js。中身は変更なし) ----
   /**
@@ -54,7 +54,7 @@
   ONW.defineRole("merlin", {
     achievements,   // 実績
     cpuClaim(k, g, p, r, i, c) { const lie = merlinLie(k, g, p, i); c.co = lie.co; c.result = lie.result; },   // マーリン: 人狼が見えているので、別の村役職を騙る（マーリンCOは禁止）
-    cpuInit(g, id, k) { cpuLearn(g, id, k); const mid = g.players.some((q) => k.isLookAll(g.initialRoles[q.id])) ? null : ONW.vote.certainPromotion(g);
+    cpuInit(g, id, k) { cpuLearn(g, id, k); const mid = g.players.some((q) => (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [g.initialRoles[q.id]]).some((x) => k.isLookAll(x))) ? null : ONW.vote.certainPromotion(g);
       if (mid && mid !== id) k.infoOf(g, id).known[mid] = "werewolf"; },
     cpuLearn,   // CPU: 墓地以外の人狼を知っている
     info: { deck: 28, name: "マーリン", team: ONW.TEAM.VILLAGE, wakeOrder: 25, sort: 10,
@@ -63,7 +63,7 @@
     sees,
     nightMsg(c, p) {
       const g = c.g;
-      const ids = sees(g, p.id), names = ids.map((id) => (g.players.find((q) => q.id === id) || {}).name);
+      const ids = sees(g, p.id), names = ids.map((id) => { const n = (g.players.find((q) => q.id === id) || {}).name; return ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, id, n) : n; });
       return {
         text: ids.length ? `人狼: ${names.join("、")}` : "人狼はいません。",
         note: "あなたがアサシンに選ばれると、人狼陣営の逆転勝利になります。マーリンCOはしないでください。",
@@ -79,7 +79,7 @@
       t.setPeek(ids.map((id) => ({ k: `p:${id}`, role: "__wolf" })), 380);
     },
     soberLines(c, id) {
-      const g = c.g, nm = (x) => (g.players.find((q) => q.id === x) || {}).name || "?";
+      const g = c.g, nm = (x) => { const n = (g.players.find((q) => q.id === x) || {}).name || "?"; return ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, x, n) : n; };
       return [sees(g, id).length ? `人狼: ${sees(g, id).map(nm).join("、")}` : "人狼はいません。"];
     },
     soberPeek(c, id) {

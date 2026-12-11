@@ -243,7 +243,7 @@ ONW.fox = { isFoxLike, curseTargets, curseNow, lateCurse, takeover, takeoverText
      *  子狐がいなければ従来どおり何も出ない（妖狐に夜の表示は無い） */
     nightMsg(c, p) {
       const g = c.g, ids = ONW.kogitsune ? ONW.kogitsune.childIds(g, p.id) : [];
-      return ids.length ? { lines: [`子狐は ${ids.map((id) => ONW.fox.nm(g, id)).join("、")} です。`], foxMates: ids } : {};
+      return ids.length ? { lines: [`子狐は ${ids.map((id) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, id, ONW.fox.nm(g, id)) : ONW.fox.nm(g, id))).join("、")} です。`], foxMates: ids } : {};
     },
     /** 墓荒らし・ドッペルゲンガーで妖狐を手にしたとき: 子狐の知識（朝に🦊がめくれる） */
     got(c, p, got, rev, opts) {

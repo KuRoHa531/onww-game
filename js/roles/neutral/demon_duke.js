@@ -27,11 +27,11 @@
     return mid && mid !== selfId ? [mid] : [];
   }
   const NONE_TEXT = "見える人狼はいません。";
-  const textOf = (g, ids) => (ids.length ? `人狼の気配: ${ids.map((id) => nm(g, id)).join("、")}` : NONE_TEXT);
+  const textOf = (g, ids) => (ids.length ? `人狼の気配: ${ids.map((id) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, id, nm(g, id)) : nm(g, id))).join("、")}` : NONE_TEXT);
   ONW.demonDuke = { sees, textOf, NONE_TEXT };
 
   // CPU: 人狼が誰か分かっている（マーリンと同じ。人狼不在で昇格が決まっている狂人は、人狼側の仲間として扱う）
-  const cpuLearn = (g, id, k) => g.players.forEach((q) => { if (q.id !== id && k.isLookAll(g.initialRoles[q.id])) k.infoOf(g, id).known[q.id] = k.seenAs(g.initialRoles[q.id]); });
+  const cpuLearn = (g, id, k) => g.players.forEach((q) => { const r = q.id !== id && (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [g.initialRoles[q.id]]).find((x) => k.isLookAll(x)); if (r) k.infoOf(g, id).known[q.id] = k.seenAs(r); });
 
 
   // ================= 2of4: 魔界公爵追放会議の進行（マイクラ版 runDemonDukeMeetingIfNeeded）=================

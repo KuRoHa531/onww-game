@@ -204,7 +204,7 @@
     groups: { "transform:silver_shadow": 21 },   // 銀色の影の変化先（第三陣営の役職は必ずここに入れる）
     nightMsg(c, p) {
       const g = c.g, ids = initialFoxIds(g, p.id);
-      return { text: ids.length ? `妖狐の気配: ${ids.map((id) => nm(g, id)).join("、")}` : NONE_TEXT, foxMates: ids.length ? ids : null };   // 夜の始まりに、妖狐のカードが表になって🦊が出る
+      return { text: ids.length ? `妖狐の気配: ${ids.map((id) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, id, nm(g, id)) : nm(g, id))).join("、")}` : NONE_TEXT, foxMates: ids.length ? ids : null };   // 夜の始まりに、妖狐のカードが表になって🦊が出る
     },
     got(c, p, got, rev, opts) {
       const t = ONW.roleKit.gotTools(c, p, rev, opts), g = c.g, ids = initialFoxIds(g, p.id);
@@ -214,7 +214,7 @@
     },
     soberLines(c, id) {
       const ids = initialFoxIds(c.g, id);
-      return [ids.length ? `妖狐の気配: ${ids.map((x) => nm(c.g, x)).join("、")}` : "妖狐の気配はありません。"];
+      return [ids.length ? `妖狐の気配: ${ids.map((x) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(c.g, x, nm(c.g, x)) : nm(c.g, x))).join("、")}` : "妖狐の気配はありません。"];
     },
     soberPeek(c, id) {
       const ids = initialFoxIds(c.g, id);

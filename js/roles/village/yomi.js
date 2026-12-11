@@ -36,14 +36,14 @@
 
   /** 断ち切った状態のID → 昼行動結果に書く名前（マイクラ版 yomiCutLog の detailText に合わせる） */
   const CUT_LABEL = {
-    shuffler: "シャッフラー", reversal: "反転", lover: "恋人", drunk: "酔っぱらい状態", exec: "処刑人の対象", avenger: "復讐者の対象", love_tanner: "愛する人",
+    shuffler: "シャッフラー", reversal: "反転", lover: "恋人", drunk: "酔っぱらい状態", amnesia: "記憶喪失", exec: "処刑人の対象", avenger: "復讐者の対象", love_tanner: "愛する人",
     freeter: "フリーターの就職先", servant: "従者の主人", gremlin: "グレムリンの対象", fairy: "妖精さんの対象", seal: "封印", muzzle: "口封じ", mercenary: "傭兵の護衛対象",
     exchanger: "交換者の対象", goranshin: "御乱心の対象", icarus: "イカロスの対象", forget: "忘却の人狼状態", dream: "狼夢人状態", hack: "ハッキング状態",
     nanoka_love: "羅刹の愛する人", long_night: "長夜",
     thread_pair: "ペア", thread_pair_owner: "ペア（糸紡ぎ）", telepathist: "テレパシー接続", copylist: "コピー",
   };
   /** 使われた人に「断ち切られた」と分かる状態（マイクラ版 tellParticipantById の「黄泉通知」が出るもの）。Web版: 封印の解除・酔いが覚める・思い出した系 + 反転・シャッフラー・恋人（作者決定 2026-12-08） */
-  const TOLD = ["seal", "drunk", "forget", "dream", "hack", "reversal", "shuffler", "lover"];
+  const TOLD = ["seal", "drunk", "amnesia", "forget", "dream", "hack", "reversal", "shuffler", "lover"];
 
   /** この人が（もう）使ったか */
   const used = (g, id) => (g.yomiCuts || []).filter((e) => e.by === id).length >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);   // カルメンに囁かれた人は昼能力を2回使える（docs/carmen.md）
@@ -99,8 +99,10 @@
       const rels = ONW.heartbreaker.plan(g, target);
       if (rels.length) { g.brokenKeys = g.brokenKeys || {}; rels.forEach((r) => { g.brokenKeys[r.key] = true; }); note(target, LOVER_TEXT); [...new Set(rels.map((r) => (r.a === target ? r.b : r.a)))].forEach((x) => { if (x !== target) note(x, LOVER_TEXT); }); cuts.push("lover"); }
     }
-    // 未覚醒の酔っ払い: 酔いを覚ます（実際の処理は net.js）
-    if (ONW.hiddenDrunk(g, target)) cuts.push("drunk");
+    // 未覚醒の酔っ払い: 酔いを覚ます（実際の処理は net.js）。記憶喪失だけの人は酔っ払いではないので実状態で判定する
+    if (ONW.drunkHidden ? ONW.drunkHidden(g, target) : !!(g.drunkOverlay && g.drunkOverlay[target] && !(g.drunkRevealed && g.drunkRevealed[target]))) cuts.push("drunk");
+    // 記憶喪失: 断ち切ると記憶が戻る（作者決定 2026-12-11）。本人の役職・相方・能力の後処理は net.js の soberUp(wake, true) が酔い覚めと同じ形で行う
+    if (ONW.amnesia && ONW.amnesia.clear(g, target)) cuts.push("amnesia");
     // 役職についた「対象」の記録（持ち主・相手のどちらが target でも消す）
     if (dropPair(g.execTargets, target)) cuts.push("exec");
     if (dropPair(g.avengerTargets, target)) cuts.push("avenger");
@@ -182,7 +184,7 @@
     if (!target || !targets(g, id).includes(target)) return null;
     const info = (ONW.ROLE_INFO || {})[g.currentRoles && g.currentRoles[target]], village = !!info && info.team === ONW.TEAM.VILLAGE;   // 断ち切る前の最終役職で「村人役」か（実績用）
     const notes = [], cuts = cut(g, target, notes);
-    const e = { by: id, target, cuts, told: cuts.includes("drunk") || notes.some((n) => n.id === target), wake: cuts.includes("drunk") ? target : null, notes,
+    const e = { by: id, target, cuts, told: cuts.includes("drunk") || cuts.includes("amnesia") || notes.some((n) => n.id === target), wake: cuts.includes("drunk") || cuts.includes("amnesia") ? target : null, memoryWake: cuts.includes("amnesia"), notes,
       badge: village && cuts.some((c) => c === "shuffler" || c === "reversal" || c === "lover"), memory: cuts.some((c) => c === "drunk" || c === "forget" || c === "dream" || c === "hack") };
     (g.yomiCuts = g.yomiCuts || []).push(e);
     return e;
@@ -283,7 +285,8 @@
 
   ONW.defineRole("yomi", {
     info: { sealTarget: true, deck: 113, name: "黄泉", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 16.95,
-      desc: "村人陣営。夜の能力はありません。昼の議論中に「昼能力」ボタンから、自分を含む生きている1人を選ぶと、その人に付与されている状態（シャッフラー・反転・恋人・未覚醒の酔っ払い・処刑人や復讐者の対象・従者の主人・フリーターの就職先・グレムリンの対象・妖精さんの対象・封印・口封じ・傭兵の護衛対象など）を断ち切ります。使えるのは酔いが覚めたあとの昼に1回だけで、最終的に黄泉を持っている人が使えます。使った人にだけ、カードを刀で切りつける演出が出ます。" },
+      desc: "村人陣営。夜の能力はありません。昼の議論中に「昼能力」ボタンから、自分を含む生きている1人を選ぶと、その人に付与されている状態（シャッフラー・反転・恋人・未覚醒の酔っ払い・記憶喪失・処刑人や復讐者の対象・従者の主人・フリーターの就職先・グレムリンの対象・妖精さんの対象・封印・口封じ・傭兵の護衛対象など）を断ち切ります。使えるのは酔いが覚めたあとの昼に1回だけで、最終的に黄泉を持っている人が使えます。使った人にだけ、カードを刀で切りつける演出が出ます。",
+      descShort: "昼能力で自分を含むプレイヤー1人を選び、付与されている状態を断ち切ります。シャッフラー、反転、恋人、愛する人、長夜、未覚醒の酔っぱらい、記憶喪失、処刑人や復讐者などの対象、交換者や御乱心やイカロスや妖精さんの対象、口封じ、従者の主人、フリーターの就職先、銀狼のハッキング、忘却の人狼状態、狼夢人状態、グレムリンの対象、ケセドの対象を解除できます。" },
     groups: { "transform:light_apostle": 51 },   // 光の使徒の変化先（村人系）。並びは ROLE_ORDER（wiki の order 49）で決まる（番号は所属を表すだけ）
     // 結果開示(COボタン・co.js が kind で引く): 「黄泉CO」だけで終わらせられる(noChain)。結果開示で状態を断ち切った相手を選ぶ → 「〇〇 の状態を断ち切りました。」（マイクラ版 main.js の黄泉の結果開示と同じ）
     coResult: {

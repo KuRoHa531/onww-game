@@ -30,6 +30,8 @@ window.ONW = window.ONW || {};
   A.enabled = (g) => !ONW.addons || ONW.addons.roleEnabled(g, "amnesia");
   /** 記憶喪失が付いている人すべて */
   A.holders = (g) => ((g && g.players) || []).filter((p) => A.is(g, p.id)).map((p) => p.id);
+  /** 記憶喪失を消す（黄泉・抹消の人狼。作者決定 2026-12-11。少佐では消えない）。知っている2人の記録は残す。消えたら true */
+  A.clear = (g, id) => { if (!A.is(g, id)) return false; delete g.amnesiaOverlay[id]; return true; };
 
   /** 選択・予想しないと勝てないので記憶喪失が付かない役職（作者指定 2026-12-11） */
   A.NO_ATTACH = ["nanoka", "jester_ghost", "wagerer", "predictor", "bounty_hunter", "detective", "detective_ghost", "vanity"];

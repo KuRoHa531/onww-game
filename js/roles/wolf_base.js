@@ -5,7 +5,7 @@
 window.ONW = window.ONW || {};
 
 (function (ONW) {
-  const wolfNames = (g, self) => ONW.wolfLookIds(g, self).map((id) => (g.players.find((q) => q.id === id) || {}).name);
+  const wolfNames = (g, self) => ONW.wolfLookIds(g, self).map((id) => { const n = (g.players.find((q) => q.id === id) || {}).name; return ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, id, n) : n; });
   const hidePartners = (g, id, role) => !!(ONW.copylist && ONW.copylist.hideWolfPartners && ONW.copylist.hideWolfPartners(g, id, role));   // コピリスト由来の人狼系は相方が見えない（マイクラ版 hidePartners。統率・模倣は除く）
 
   ONW.wolfKit = {
@@ -55,7 +55,7 @@ window.ONW = window.ONW || {};
     /** 酔い覚め: 仲間の人狼(大狼は墓地も) */
     soberLines(c, id, fin) {
       const g = c.g, rn = c.rn, hide = hidePartners(g, id, fin);
-      const wolves = hide ? [] : ONW.wolfLookIds(g, id).map((id) => (g.players.find((q) => q.id === id) || {}).name);
+      const wolves = hide ? [] : ONW.wolfLookIds(g, id).map((x) => { const n = (g.players.find((q) => q.id === x) || {}).name; return ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, x, n) : n; });
       const graves = () => `墓地: ${g.center0.map((cr, i) => `${i + 1}枚目「${rn(cr)}」`).join(" ")}`;
       return [...(hide ? [] : [wolves.length ? `仲間の人狼: ${wolves.join("、")}` : "仲間の人狼はいません。"]), ...(fin === "big_wolf" ? [graves()] : [])];
     },

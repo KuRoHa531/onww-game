@@ -1006,14 +1006,14 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
         (sp.graves || []).forEach((c, i) => list.push([`g:${i}`, c, true]));
         ONW.roleHooksIn("stageSober", "listLate").forEach((h) => h.fn(sp, list, stage.kit, fx));   // 神: 全員と墓地のカード
         const me = `p:${ONW.net.myId()}`;
-        { const seenK = {}; let at = 300; list.forEach(([k, role]) => { if (seenK[k]) { at += 1450; const kk = k; later(() => { delete up[kk]; paint(G()); }, at - 250); } seenK[k] = true; const t = at; later(() => { if (k === me) return; up[k] = role; glow[k] = true; fx.forEach((f) => f.up && f.up(k, role)); paint(G()); }, t); at += 380; }); list._endAt = at; }
+        { const seenK = {}; let at = 300; list.forEach(([k, role]) => { if (seenK[k]) { at += 1450; const kk = k; later(() => { delete up[kk]; paint(G()); }, at - 250); } seenK[k] = true; const t = at; later(() => { if (k === me) return; up[k] = role; glow[k] = true; if ((sp.chem || []).includes(k.slice(2))) badge[k] = "(+ケミカル)"; fx.forEach((f) => f.up && f.up(k, role)); paint(G()); }, t); at += 380; }); list._endAt = at; }
         if (mateK && mateK !== me) {
           const inList = list.some((x) => x[0] === mateK);
           if (inList) later(() => { delete up[mateK]; paint(G()); }, 1900);   // すでに開いている相方（🐺など）もいったん裏返す
           later(() => { if (mateWolf) up[mateK] = DUO_MARK; else if (inList) { up[mateK] = list.find((x) => x[0] === mateK)[1]; lov[mateK] = true; } else up[mateK] = LOVE_MARK; glow[mateK] = true; paint(G()); }, 2700);
-          later(() => { if (held[mateK]) return; delete up[mateK]; delete glow[mateK]; delete lov[mateK]; paint(G()); }, 5600);
+          later(() => { if (held[mateK]) return; delete up[mateK]; delete glow[mateK]; delete lov[mateK]; if (badge[mateK] === "(+ケミカル)") delete badge[mateK]; paint(G()); }, 5600);
         }
-        later(() => { list.forEach(([k]) => { if (k === me || k === mateK || held[k]) return; delete up[k]; delete glow[k]; delete lov[k]; fx.forEach((f) => f.down && f.down(k)); }); paint(G()); }, (list._endAt || 300 + list.length * 380) + 3500);
+        later(() => { list.forEach(([k]) => { if (k === me || k === mateK || held[k]) return; delete up[k]; delete glow[k]; delete lov[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; fx.forEach((f) => f.down && f.down(k)); }); paint(G()); }, (list._endAt || 300 + list.length * 380) + 3500);
       }
     }
     if (g.yomiFx) {   // 黄泉: 刀で切りつける演出。使った人（選んだ相手のカード）と、黄泉にやられたと分かる使われた人（自分のカード）にだけ届く。観戦者・ホストの観戦には出さない
@@ -1031,8 +1031,9 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (g.phase !== ONW.PHASE.ONLINE_MORNING) ONW.roleHooksIn("stageSettle", "end").forEach((h) => h.fn(stage.kit));   // 昼になったら、待機時間の札を外す（カードは下の行で伏せる）
     if (g.phase === ONW.PHASE.ONLINE_MORNING && g.settling) stage.morningEnd();   // 保険: 待機時間に入ってしまっていたら（ティックを受け取れなかった席）すぐ戻す
     if (g.phase !== ONW.PHASE.ONLINE_MORNING && g.morningUp && g.morningUp.length) { g.morningUp.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; }); g.morningUp = []; paint(G()); }   // 占い結果などは朝時間の間ずっと表のまま。昼になったら伏せる
-    if (g.phase !== ONW.PHASE.ONLINE_NIGHT && nightKeys.length) { nightKeys.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; delete lov[k]; }); nightKeys = []; loveMate = null; paint(G()); }   // 神・大狼のカードは夜時間が終わったら伏せる   // 昼になったら伏せる
+    if (g.phase !== ONW.PHASE.ONLINE_NIGHT && nightKeys.length) { nightKeys.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; delete lov[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; }); nightKeys = []; loveMate = null; paint(G()); }   // 神・大狼のカードは夜時間が終わったら伏せる   // 昼になったら伏せる
     if (g.loveReveal && g.phase === ONW.PHASE.ONLINE_NIGHT) { const r = g.loveReveal; g.loveReveal = null; loveMate = r; if (r.mode === "solo") later(() => lovePeek(r), 700); }   // 恋人: 夜の始まりに相方のカードが❤️でめくれる（人狼の🐺・共有者・神と重なるときは、それぞれの演出の中で出す）
+    if (g.chemReveal && g.phase === ONW.PHASE.ONLINE_NIGHT) { const ids = g.chemReveal; g.chemReveal = null; if (!g.isSpectator && !hostWatching(g)) ids.forEach((id, i) => later(() => { const k = `p:${id}`; if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return; badge[k] = "(+ケミカル)"; if (!nightKeys.includes(k)) nightKeys.push(k); paint(G()); }, 700 + i * 380)); }   // 相方演出: ケミカル保持者に (+ケミカル) バッジ
     // 夜の始まりの演出(従者・神・狂信者・共有者・大狼): 各役職ファイルの stageNight(order 順)。g.<field> が届いていたら、受け取って 700ms 後に開く
     if (g.phase === ONW.PHASE.ONLINE_NIGHT) { const SK = seqKit(); ONW.roleHooks("stageNight").forEach((h) => { const f = h.def.stageNight.field; if (g[f]) { const r = g[f]; g[f] = null; SK.later(() => h.fn(r, SK), 700); } }); }
     if (g.phase === ONW.PHASE.ONLINE_RESULT && g.result && g.resultStage !== "sheet" && !seq) startResult(g);
@@ -1108,7 +1109,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   stage.morningEnd = function () {
     const g = G();
     if (g.phase !== ONW.PHASE.ONLINE_MORNING || !Object.keys(peekUp).length) return;
-    Object.keys(peekUp).forEach((k) => { if (!held[k] && up[k] === peekUp[k]) { delete up[k]; delete glow[k]; } if (g.morningUp) g.morningUp = g.morningUp.filter((x) => x !== k); });
+    Object.keys(peekUp).forEach((k) => { if (!held[k] && up[k] === peekUp[k]) { delete up[k]; delete glow[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; } if (g.morningUp) g.morningUp = g.morningUp.filter((x) => x !== k); });
     peekUp = {}; paint(g);
   };
   stage.onAck = function (d) {      // 朝に使った能力は、結果が返った瞬間に演出する
@@ -1120,13 +1121,13 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       playMorning(d.reveal);
       if (G().phase === ONW.PHASE.ONLINE_DAY) {
         const r = d.reveal;
-        later(() => { dayKeys.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; }); dayKeys = []; paint(G()); }, morningDur(r) + (r.items ? 0 : 0) + 3500);
+        later(() => { dayKeys.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; }); dayKeys = []; paint(G()); }, morningDur(r) + (r.items ? 0 : 0) + 3500);
       }
     }
   };
-  function show(k, role, lit) {
+  function show(k, role, lit, chem) {
     const g = G();
-    up[k] = role; if (lit) glow[k] = true;
+    up[k] = role; if (lit) glow[k] = true; if (chem) badge[k] = "(+ケミカル)";
     if (g.phase === ONW.PHASE.ONLINE_DAY) dayKeys.push(k); else { (g.morningUp = g.morningUp || []).push(k); if (g.phase === ONW.PHASE.ONLINE_MORNING && !g.settling) peekUp[k] = role; }   // 朝のうちにめくれた面は、待機時間になったら裏に戻す（待機時間に出す面は対象外）   // 昼に使った能力: 朝のように出しっぱなしにせず、数秒後に閉じる
     paint(g);
   }
@@ -1152,7 +1153,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   }
   function playMorning(r) {
     if (r.kind === "chemqueue") { let at = 0; r.items.forEach((x) => { later(() => playMorning(x), at); at += morningDur(x) + 500; }); return; }
-    if (r.kind === "peek") r.items.forEach((it, i) => later(() => show(it.k, it.role), i * 450));
+    if (r.kind === "peek") r.items.forEach((it, i) => later(() => show(it.k, it.role, false, it.chem), i * 450));
     if (r.thread) { later(() => threadShow(r.thread[0], r.thread[1]), r.items.length * 450 + 250); later(() => threadCutFx(), r.items.length * 450 + 250 + 3400); }   // 糸紡ぎ: ペアの2人が 🧵 でめくれたあと、白い糸でつなぐ（見えるのは選んだ人の画面だけ）
     else { const h = morningHook(r.kind); if (h) h.play(r, stage.kit); }
     // 墓荒らしで人狼系・狂信者・共有者を取ったとき: 交換の演出のあと、相方のカードが表になる（昼になるまで）
@@ -1160,7 +1161,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (r.muzzle) later(() => show(`p:${r.muzzle}`, MUTE_MARK, true), morningDur(r) + 700);
     if (r.mates) later(() => r.mates.ids.forEach((id, i) => later(() => show(`p:${id}`, r.mates.role), i * 380)), morningDur(r) + 200);
     // 墓荒らしで神・人狼系を取ったとき（見える系の共通形）: 交換のあと、夜の始まりに見えるはずの初期役職のカードが順に表になって光る（昼になるまで）
-    if (r.peek) later(() => r.peek.forEach((it, i) => later(() => show(it.k, it.role, true), i * (r.gap || 340))), morningDur(r) + 200);
+    if (r.peek) later(() => r.peek.forEach((it, i) => later(() => show(it.k, it.role, true, it.chem), i * (r.gap || 340))), morningDur(r) + 200);
     if (r.dragon) later(() => { const h = morningHook("dragon"); if (h) h.play({ kind: "dragon", entries: r.dragon }, stage.kit); }, morningDur(r) + 200);   // 龍の狂人: 本人の別の朝演出がある席では、逆鱗の分をその後ろに付け足す
   }
   function swap(r, temp) {

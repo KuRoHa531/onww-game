@@ -19,7 +19,7 @@
   /** 女王が夜の始まりに知る姫君（初期役職の時点で姫君だった人。共有者の相方と同じ考え方。模倣の人狼は模倣先で見る）。id 自身は除く */
   const princessIds = (g, id) => g.players.filter((q) => q.id !== id && (ONW.chemical ? ONW.chemical.actRoles(g, q.id) : [ONW.mimic.actRole(g, q.id, g.initialRoles[q.id])]).includes(ONW.ROLE.PRINCESS)).map((q) => q.id);
   /** 夜に女王へ出す姫君の文。姫君がいないときは何も出さない（「姫君はいません。」は出さない） */
-  const princessText = (g, ids) => ids.length ? `姫君: ${ids.map((i) => (g.players.find((q) => q.id === i) || {}).name || "?").join("、")}` : "";
+  const princessText = (g, ids) => ids.length ? `姫君: ${ids.map((i) => { const n = (g.players.find((q) => q.id === i) || {}).name || "?"; return ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, i, n) : n; }).join("、")}` : "";
   const cpuPrincess = (g, id, k) => princessIds(g, id).forEach((q) => { k.infoOf(g, id).known[q] = "princess"; });   // CPU: 姫君を知る
 
   const logs = (g, ids) => ids.map((qid) => ONW.queenNoticeText((g.players.find((q) => q.id === qid) || {}).name));

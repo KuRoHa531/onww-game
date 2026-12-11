@@ -49,7 +49,7 @@
    *  子狐・狐憑きは分からない（対象に入れない）。墓地の妖狐は「誰か」ではないので含めない */
   const foxIds = (g, self) => (g.players || []).filter((q) => q.id !== self && (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [(g.initialRoles || {})[q.id]]).includes("fox")).map((q) => q.id);
   /** 本人への知識の文（情報確認に載る形） */
-  const foxText = (g, self) => { const ids = foxIds(g, self); return ids.length ? `妖狐は ${ids.map((id) => nm(g, id)).join("、")} です。` : "妖狐はいません。"; };
+  const foxText = (g, self) => { const ids = foxIds(g, self); return ids.length ? `妖狐は ${ids.map((id) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, id, nm(g, id)) : nm(g, id))).join("、")} です。` : "妖狐はいません。"; };
 
   /** 結果発表の「役職情報」の行（最終役職が狐狼の人だけ。「していました」形で、情報確認とは別版） */
   function lines(g, nm2) {

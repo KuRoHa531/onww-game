@@ -58,7 +58,7 @@
     groups: { "transform:light_apostle": 7 },
     nightMsg(c, p) {
       const g = c.g;
-      const mates = g.players.filter((q) => q.id !== p.id && (ONW.chemical ? ONW.chemical.actRoles(g, q.id) : [ONW.mimic.actRole(g, q.id, g.initialRoles[q.id])]).includes("mason")).map((q) => q.name);
+      const mates = g.players.filter((q) => q.id !== p.id && (ONW.chemical ? ONW.chemical.actRoles(g, q.id) : [ONW.mimic.actRole(g, q.id, g.initialRoles[q.id])]).includes("mason")).map((q) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, q.id, q.name) : q.name));
       const text = mates.length ? `もう一人の共有者: ${mates.join("、")}` : "他の共有者はいません。";
       const mateIds = g.players.filter((q) => q.id !== p.id && (ONW.chemical ? ONW.chemical.actRoles(g, q.id) : [ONW.mimic.actRole(g, q.id, g.initialRoles[q.id])]).includes("mason")).map((q) => q.id);
       return { text, masonMates: mateIds.length ? mateIds : null };   // 夜の始まりに、仲間の共有者のカードが表になる（夜が終わるまで出続ける）
@@ -73,7 +73,7 @@
     },
     soberLines(c, id) {
       const g = c.g;
-      const m = g.players.filter((q) => q.id !== id && (ONW.chemical ? ONW.chemical.actRoles(g, q.id) : [ONW.mimic.actRole(g, q.id, g.initialRoles[q.id])]).includes("mason")).map((q) => q.name);
+      const m = g.players.filter((q) => q.id !== id && (ONW.chemical ? ONW.chemical.actRoles(g, q.id) : [ONW.mimic.actRole(g, q.id, g.initialRoles[q.id])]).includes("mason")).map((q) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, q.id, q.name) : q.name));
       return [m.length ? `もう一人の共有者: ${m.join("、")}` : "もう一人の共有者はいません。"];
     },
     soberPeek(c, id) {

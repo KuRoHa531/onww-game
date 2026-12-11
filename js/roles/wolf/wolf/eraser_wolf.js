@@ -71,6 +71,7 @@
     if (g.reverserTarget) Object.keys(g.reverserTarget).forEach((h) => { if (g.reverserTarget[h] === t) delete g.reverserTarget[h]; });   // 対象についていた (+反転) も消える（反転者の持ち主の記録のうち、対象に付けたもの。docs/reverser.md）
     if (g.shufflerMarks) delete g.shufflerMarks[card];   // シャッフラーの印も消える
     if (g.drunkOverlay) delete g.drunkOverlay[t];        // 酔っ払い(重複役職)も消える
+    const hadAmnesia = !!(ONW.amnesia && ONW.amnesia.clear(g, t));   // 記憶喪失(重複役職)も消える（作者決定 2026-12-11。少佐では消えない）。消えた人は抹消後の役職（村人など）として目覚める（settleMsg）
     if (g.drunkRevealed) delete g.drunkRevealed[t];
     (g.pureLoverGen = g.pureLoverGen || {})[card] = ((g.pureLoverGen || {})[card] || 0) + 1;   // このカードの純愛者などの関係は別の世代 = 切れる
     if (changed) {   // 役職の流れ(roleTrail)には、役職が変わったときだけ積む（もともと村人の人を抹消して「村人 → 村人」と出ないように。人狼・狂人も同じ）
@@ -81,6 +82,7 @@
     if (ONW.fixServants) ONW.fixServants(g);
     if (ONW.fixExecutioners) ONW.fixExecutioners(g);
     if (ONW.pureLover && ONW.pureLover.note) ONW.pureLover.note(g, [t]);
+    return hadAmnesia;
   }
   /**
    * 夜に選ばれた抹消を実行する（待機時間のはじめに1回。c = net.js の RC()）。戻り値: 成功した抹消のリスト
@@ -103,9 +105,9 @@
       }
       const beforeRole = g.currentRoles[t], after = afterRole(beforeRole);
       const hadLover = breakLovers(g, t) > 0;
-      overwrite(g, t, after);
+      const hadAmnesia = overwrite(g, t, after);
       if (ONW.threadSpinner) ONW.threadSpinner.removeByPlayer(g, t, "eraser");   // 抹消された人が糸紡ぎのペアのメンバーなら、そのペアは消える（糸紡ぎは敗北。マイクラ版 removeThreadPairsByPlayer "eraser"）
-      const r = { actorId, targetId: t, beforeRole, afterRole: after, hadLover };
+      const r = { actorId, targetId: t, beforeRole, afterRole: after, hadLover, hadAmnesia };
       g.eraserWolfResults.push(r); done.push(r);
     });
     return done;
@@ -119,6 +121,27 @@
     if ((g.eraserWolfResults || []).some((x) => x.actorId === id && x.targetId === t)) return { ok: true, logs: [] };   // 成功は文を出さない（情報確認には夜の「〇〇 を抹消対象にしました。」だけ）。真っ白のカードの演出は ok で出る
     const ft = failText(g, id);
     return ft ? { ok: false, logs: ["【抹消通知】", ft] } : null;
+  }
+  /**
+   * 記憶喪失の人が抹消された場合の、本人への目覚め通知（作者決定 2026-12-11「抹消の場合、村人として目覚めるべき」）。
+   * 元の役職は分からず、抹消後の役職（村人陣営・第三陣営→村人 / 人狼系→人狼 / 狂人系→狂人）として目覚める。
+   * 待機時間の settleMsg で届き、クライアントは直後に自分のカードをその役職でめくる（net.js の amnWake）。
+   * ハッキングと重なっていたら思い込み優先で出さない。ケミカルのもう1枚を出した盤面（sub pass）では二重に出さない。
+   */
+  function wakeFor(c, p) {
+    const g = c.g, id = p.id;
+    if (p.isCpu) return null;
+    const r = (g.eraserWolfResults || []).find((x) => x.targetId === id && x.hadAmnesia);
+    if (!r) return null;
+    if (ONW.hack && ONW.hack.isFakeUi(g, id)) return null;
+    if (ONW.chemical && ONW.chemical.inSubSlot(g, id)) return null;
+    const rn = c.rn || ((x) => (ONW.ROLE_INFO[x] || {}).name || x);
+    const sub = ONW.chemical && ONW.chemical.is(g, id) ? (ONW.chemical.ov(g, id) || {}).current : null;
+    const chem = sub ? [{ slot: "main", role: ONW.shownRole(r.afterRole) }, { slot: "sub", role: ONW.shownRole(sub) }] : null;
+    const roleName = chem ? chem.map((x) => rn(x.role)).join("＆") : rn(r.afterRole);
+    const lines = [`目覚めました。あなたの役職は「${roleName}」です。`];
+    if (r.afterRole === ONW.ROLE.WEREWOLF && K.soberLines) lines.push(...K.soberLines(c, id, r.afterRole));   // 人狼として目覚めたら相方も分かる
+    return { logs: lines, amnWake: { role: ONW.shownRole(r.afterRole), chem } };
   }
   /** COボタンの結果開示の文（マイクラ版 main.js の「〇〇を抹消対象にしました。」と同じ） */
   const coText = (name) => `${name} を抹消対象にしました。`;
@@ -165,7 +188,7 @@
     if (won && g.currentRoles && g.currentRoles[id] === ONW.ROLE.ERASER_WOLF) out.push("win_eraser_wolf");
     return out.filter((x, k) => out.indexOf(x) === k);
   }
-  ONW.eraserWolf = { targetOf, afterRole, resolve, failText, resultFor, coText, specLines, achievements };
+  ONW.eraserWolf = { targetOf, afterRole, resolve, failText, resultFor, wakeFor, coText, specLines, achievements };
 
   ONW.defineRole("eraser_wolf", {
     info: { observe: "player", sealTarget: true, deck: 70, name: "抹消の人狼", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 1.58,
@@ -204,13 +227,16 @@
         });
       } },
     },
-    // 待機時間のメッセージ: 本人に、抹消の結果（演出用 erase と、情報確認に載る文）。再入室でも同じ内容を返す
+    // 待機時間のメッセージ: 抹消した本人に結果（演出用 erase と、情報確認に載る文）。
+    // 記憶喪失のまま抹消された本人には、抹消後の役職として目覚める通知（amnWake。直後にカードがめくれる）。再入室でも同じ内容を返す
     settleMsg: { order: 40, run(c, p, mode) {
-      const g = c.g, id = p.id, t = ONW.eraserWolf.targetOf(g, id);
-      if (p.isCpu || !t) return {};
+      const g = c.g, id = p.id;
+      const wake = ONW.eraserWolf.wakeFor(c, p);
+      const t = ONW.eraserWolf.targetOf(g, id);
+      if (p.isCpu || !t) return wake || {};
       const res = ONW.eraserWolf.resultFor(g, id);
-      if (!res) return {};
-      return { erase: [{ id: t, ok: res.ok }], logs: res.logs };
+      if (!res) return wake || {};
+      return { erase: [{ id: t, ok: res.ok }], logs: [...res.logs, ...(wake ? wake.logs : [])], ...(wake ? { amnWake: wake.amnWake } : {}) };
     } },
     // 墓荒らし・ドッペルゲンガーで手にしたときの、朝のうちの能力（net.js の mchain が呼ぶ）: 選んだ相手を記録するだけ。抹消の実行は待機時間のはじめの settlePre（夜に選んだ分と同じ）。
     // 昼に入ってから（昼のドッペルのコピーなどで連鎖が出た場合）は、昼になる前に済む能力なので発動しない（マイクラ版 resolveEraserWolfAtDayStart は昼の開始時だけ）

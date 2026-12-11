@@ -122,7 +122,7 @@ window.ONW = window.ONW || {};
     const useCur = info.players.every((p) => p.cur) && info.center.every((c) => c.cur);
     const counts = {};
     const add = (r) => { if (r) counts[r] = (counts[r] || 0) + 1; };
-    info.players.forEach((p) => add(useCur ? p.cur : p.ini));
+    info.players.forEach((p) => { add(useCur ? p.cur : p.ini); if (p.chem) add(useCur ? p.chem.cur : p.chem.ini); });   // 観戦者の実配役: ケミカル2枚目も数える
     info.center.forEach((c) => add(useCur ? c.cur : c.ini));
     return Object.keys(counts).length ? { counts, cur: useCur } : null;
   }

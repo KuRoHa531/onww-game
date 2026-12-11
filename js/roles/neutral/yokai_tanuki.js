@@ -34,7 +34,7 @@
   const holders = (g) => g.players.filter((p) => g.currentRoles[p.id] === ID).map((p) => p.id);
   const nm = (g, id) => (g.players.find((q) => q.id === id) || {}).name || "?";
   /** 妖狸から「人狼」として見える席（初期役職が本物の人狼系＝WOLF_KIND（一匹狼含む）かスパイ。自分は除く。昇格狂人・他の妖狸は見えない） */
-  const visibleWolfIds = (g, selfId) => g.players.filter((q) => q.id !== selfId && (ONW.WOLF_KIND.includes(g.initialRoles[q.id]) || g.initialRoles[q.id] === ONW.ROLE.SPY)).map((q) => q.id);
+  const visibleWolfIds = (g, selfId) => g.players.filter((q) => q.id !== selfId && (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [g.initialRoles[q.id]]).some((r) => ONW.WOLF_KIND.includes(r) || r === ONW.ROLE.SPY)).map((q) => q.id);   // ケミカルの2枚目が人狼系でも相方として見える
   const isTanuki = (g, id) => g.currentRoles[id] === ID;
 
   /** 占いで呪殺される妖狸（占い師・狂った占い師が占った席＝g.foxInspected のうち、現在の役職が妖狸で、酔っ払いに隠れていない人。
@@ -117,7 +117,7 @@
     });
   }
 
-  const cpuLearn = (g, id, k) => { const vis = visibleWolfIds(g, id); g.players.forEach((q) => { if (vis.includes(q.id)) k.infoOf(g, id).known[q.id] = k.seenAs(g.initialRoles[q.id]); }); };
+  const cpuLearn = (g, id, k) => { const vis = visibleWolfIds(g, id); g.players.forEach((q) => { if (vis.includes(q.id)) { const r = (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [g.initialRoles[q.id]]).find((x) => ONW.WOLF_KIND.includes(x) || x === ONW.ROLE.SPY); k.infoOf(g, id).known[q.id] = k.seenAs(r || g.initialRoles[q.id]); } }); };
 
   ONW.defineRole(ID, {
     info: { deck: 125, name: "妖狸", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 51.5,
@@ -127,7 +127,7 @@
     // 夜の知らせ: 人狼の気配（初期役職の人狼系＋スパイ）。カードのめくりは狂信者と共通の cultWolves 経路（🐺マーク）を使う
     nightMsg(c, p) {
       const g = c.g, ids = visibleWolfIds(g, p.id);
-      const text = ids.length ? `人狼の気配: ${ids.map((x) => nm(g, x)).join("、")}` : "見える人狼はいません。";
+      const text = ids.length ? `人狼の気配: ${ids.map((x) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, x, nm(g, x)) : nm(g, x))).join("、")}` : "見える人狼はいません。";
       return { text, cultWolves: ids.length ? ids : null };
     },
     // 墓荒らし・ドッペルゲンガーで妖狸を手にしたとき: その時点の初期役職で人狼の気配を知る
@@ -141,7 +141,7 @@
     // 酔い覚め（妖狸だと思い込んでいた／妖狸を手にしていた人）: 人狼の気配を改めて知る
     soberLines(c, id) {
       const g = c.g, ids = visibleWolfIds(g, id);
-      return [ids.length ? `人狼の気配: ${ids.map((x) => nm(g, x)).join("、")}` : "見える人狼はいません。"];
+      return [ids.length ? `人狼の気配: ${ids.map((x) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, x, nm(g, x)) : nm(g, x))).join("、")}` : "見える人狼はいません。"];
     },
     soberPeek(c, id) {
       const ids = visibleWolfIds(c.g, id), pk = {};

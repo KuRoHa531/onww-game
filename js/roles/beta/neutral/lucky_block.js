@@ -333,12 +333,12 @@
       return { flips: rows, line: ONW.commandWolf.infoText(g, id, (x) => nm(g, x), rn) };
     }
     if (role === "cultist") {   // 狂信者: 初期役職の人狼が🐺でめくれる（cultist.js の nightMsg と同じ判定）
-      const seenP = g.players.filter((q) => (ONW.WOLF_LOOK || []).includes((g.initialRoles || {})[q.id]));
+      const seenP = g.players.filter((q) => q.id !== id && ONW.wolfLookIds(g, id).includes(q.id));
       const mid = seenP.length ? null : (ONW.vote && ONW.vote.certainPromotion ? ONW.vote.certainPromotion(g) : null);
       const master = mid ? g.players.find((q) => q.id === mid) : null;
       const flips = seenP.map((q) => ({ id: q.id, role: "__wolf" }));
       if (!seenP.length && master && master.id === id) flips.push({ id, role: "__wolf" });
-      const line = seenP.length ? `人狼の気配: ${seenP.map((q) => q.name).join("、")}` : master ? `ご主人: ${master.name}${master.id === id ? "（あなた）" : ""}` : "見える人狼はいません。";
+      const line = seenP.length ? `人狼の気配: ${seenP.map((q) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, q.id, q.name) : q.name)).join("、")}` : master ? `ご主人: ${master.name}${master.id === id ? "（あなた）" : ""}` : "見える人狼はいません。";
       return { flips, line };
     }
     if (role === "demon_duke" && ONW.demonDuke) {   // 魔界公爵: 人狼の気配が🐺でめくれる

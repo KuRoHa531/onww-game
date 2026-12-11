@@ -54,18 +54,23 @@
     const rows = [];
     (g.players || []).forEach((q) => {
       if (q.id === selfId) return;
-      const i = ini[q.id], f = fin[q.id] || i;
-      const madIni = (ONW.MAD_KIND || []).includes(i), loneIni = i === "lone_wolf";
-      if ((ONW.WOLF_KIND || []).includes(f) || loneIni || madIni || f === "spy" || f === "yokai_tanuki") {
-        rows.push({ id: q.id, role: madIni || loneIni ? i : f });
-      }
+      // ケミカルは2枚とも見る（2枚目が人狼系・狂人系でも統率情報に載る。作者指摘 2026-12-11）
+      const iniRoles = ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [ini[q.id]];
+      const finRoles = finMap ? iniRoles : (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, false) : [fin[q.id] || ini[q.id]]);
+      const seen = new Set();
+      finRoles.forEach((f, k) => {
+        const i = iniRoles[k] || ini[q.id];
+        const madIni = (ONW.MAD_KIND || []).includes(i), loneIni = i === "lone_wolf";
+        const role = madIni || loneIni ? i : f;
+        if (((ONW.WOLF_KIND || []).includes(f) || loneIni || madIni || f === "spy" || f === "yokai_tanuki") && !seen.has(role)) { seen.add(role); rows.push({ id: q.id, role }); }
+      });
     });
     return rows;
   }
   /** 統率情報の文（マイクラ版の「統率情報」ブロックを1行に） */
   const infoText = (g, selfId, nameOf, rn, finMap) => {
     const rows = visibleRows(g, selfId, finMap);
-    return rows.length ? `統率情報: ${rows.map((r) => `${nameOf(r.id)}：${rn(r.role)}`).join("、")}` : "統率情報: 対象はいません。";
+    return rows.length ? `統率情報: ${rows.map((r) => `${ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, r.id, nameOf(r.id)) : nameOf(r.id)}：${rn(r.role)}`).join("、")}` : "統率情報: 対象はいません。";
   };
   /** 実績（マイクラ版 stats.js と同じ条件。確認系は夜の始まりに見たはずの行で判定） */
   function achievements(g, id, won) {

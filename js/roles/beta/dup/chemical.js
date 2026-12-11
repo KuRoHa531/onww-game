@@ -280,5 +280,7 @@
   }
 
   const missing = (g) => (g && g.chemicalMissing) || [];
-  ONW.chemical = { ID, rank, ADDITIONAL, LADDER, is, holders, enabled, slots, need, rolesOf, hasRole, roleAt, swapSlots, normalize, normalizeAll, withSlot, eachSlot, withAllSub, effRoles, actRoles, hasEff, holdersEff, hasTeam, priorityRole, priorityTeam, visibleRole, withVisible, inSubSlot, materialize, assign, assignSubDerived, seerPick, seerSeen, ov, missing };
+  /** 相方・知識の文でケミカル保持者の名前に付ける印（作者指摘 2026-12-11: 相方表示に (+ケミカル) が付いていなかった） */
+  const tagName = (g, id, name) => (is(g, id) ? `${name}(+ケミカル)` : name);
+  ONW.chemical = { ID, rank, ADDITIONAL, LADDER, is, holders, enabled, slots, need, rolesOf, hasRole, roleAt, swapSlots, normalize, normalizeAll, withSlot, eachSlot, withAllSub, effRoles, actRoles, hasEff, holdersEff, hasTeam, priorityRole, priorityTeam, visibleRole, withVisible, inSubSlot, materialize, assign, assignSubDerived, seerPick, seerSeen, ov, missing, tagName };
 })(window.ONW);

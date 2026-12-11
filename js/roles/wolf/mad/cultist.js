@@ -38,7 +38,7 @@
     nightMsg(c, p) {
       const g = c.g;
       let cultWolves = null;
-      const seenP = ONW.wolfLookIds(g, null).map((id) => g.players.find((q) => q.id === id)).filter(Boolean), seen = seenP.map((q) => q.name);
+      const seenP = ONW.wolfLookIds(g, null).map((id) => g.players.find((q) => q.id === id)).filter(Boolean), seen = seenP.map((q) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, q.id, q.name) : q.name));
       if (seenP.length) cultWolves = seenP.map((q) => q.id);   // 夜の始まりに、そのカードが表になって🐺が出る
       const mid = seen.length ? null : ONW.vote.certainPromotion(g);   // 人狼が不在で昇格が確定している狂人 = ご主人（役職まではわからない）
       const master = mid ? g.players.find((q) => q.id === mid) : null;
@@ -60,7 +60,7 @@
     },
     soberLines(c, id) {
       const g = c.g;
-      const wolves = ONW.wolfLookIds(g, id).map((x) => (g.players.find((q) => q.id === x) || {}).name);
+      const wolves = ONW.wolfLookIds(g, id).map((x) => { const n = (g.players.find((q) => q.id === x) || {}).name; return ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, x, n) : n; });
       return [wolves.length ? `人狼: ${wolves.join("、")}` : "人狼はいません。"];
     },
     soberPeek(c, id) {

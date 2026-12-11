@@ -57,7 +57,7 @@ window.ONW = window.ONW || {};
     if (all || stage === "init") cpus.forEach((p) => {
       const initOne = () => {
         const vis = (r) => ONW.VISIBLE_WOLF.includes(r), look = (r) => ONW.WOLF_LOOK.includes(r);
-        if (vis(role(p)) && role(p) !== "forgetful_wolf") g.players.forEach((q) => { if (q.id !== p.id && look(role(q))) infoOf(g, p.id).known[q.id] = cpu.kit.seenAs(role(q)); });
+        if (vis(role(p)) && role(p) !== "forgetful_wolf") g.players.forEach((q) => { const r = q.id !== p.id && (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [role(q)]).find((x) => look(x)); if (r) infoOf(g, p.id).known[q.id] = cpu.kit.seenAs(r); });   // ケミカルの2枚目が人狼系でも相方として覚える
         const h = ONW.roleHook(role(p), "cpuInit"), ha = act(p) !== role(p) ? ONW.roleHook(act(p), "cpuInit") : null;
         if (h) h(g, p.id, cpu.kit);
         if (ha) ha(g, p.id, cpu.kit);
@@ -583,7 +583,7 @@ window.ONW = window.ONW || {};
       const am = !hid && ONW.amnesia && ONW.amnesia.is(g, p.id) && !(ONW.hack && ONW.hack.isFakeUi(g, p.id));   // 記憶喪失CPU（ハッキングと重なったら思い込みとして振る舞う）
       // 酔っ払い: 覚めるまでは「酔っ払いCO」だけ。覚めたあとは最終的な役職として振る舞う
       const i = infoOf(g, p.id);
-      let r = hid ? "drunk" : ONW.shownRole(g.currentRoles[p.id] !== undefined && od ? g.currentRoles[p.id] : g.initialRoles[p.id]);   // 忘却の人狼のCPUは自分を村人だと思っている
+      let r = hid ? "drunk" : ONW.shownRole(g.currentRoles[p.id] !== undefined && (od || (g.drunkRevealed && g.drunkRevealed[p.id])) ? g.currentRoles[p.id] : g.initialRoles[p.id]);   // 酔い覚め・黄泉で記憶が戻ったCPUは最終役職で振る舞う   // 忘却の人狼のCPUは自分を村人だと思っている
       const hk = !hid && ONW.hack ? ONW.hack.roleOf(g, p.id) : null;   // 銀狼にハッキングされたCPU: 思い込んだ役職として振る舞う（本当の夜の能力は裏で使っているが、結果は思い込みの役職のものではないので、COだけ。docs/silver-wolf.md）
       if (hk) r = hk;
       if (!hid && i.shuffledTo && !hk) r = i.shuffledTo;   // 自分に置いたCPUシャッフラーだけは、自分で見た新しい役職として振る舞う（shuffler.js の cpuRun）。他人に役職を変えられたCPUは通知されないので、元の役職のつもりのまま（マイクラ版 selfPerceivedRole と同じ）

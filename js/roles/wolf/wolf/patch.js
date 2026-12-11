@@ -73,7 +73,7 @@
   const rn = (r) => (ONW.ROLE_INFO[r] || {}).name || r;
 
   /** 相方の人狼（他の参加者の初期役職が「人狼として見える」役職。一匹狼は含まない） */
-  const partnersOf = (g, id) => (g.players || []).filter((q) => q.id !== id && (ONW.WOLF_LOOK || []).includes((g.initialRoles || {})[q.id])).map((q) => q.id);
+  const partnersOf = (g, id) => (g.players || []).filter((q) => q.id !== id && (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [(g.initialRoles || {})[q.id]]).some((r) => (ONW.WOLF_LOOK || []).includes(r))).map((q) => q.id);
 
   /** 奪う墓地の番号: 賞金稼ぎ・妖狸を避けてランダム（避けた先が無ければ全部から）。forced = デバッグ指定 */
   function pickGrave(g, forced) {
