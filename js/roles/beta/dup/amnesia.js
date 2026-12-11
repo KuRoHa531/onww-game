@@ -33,8 +33,8 @@ window.ONW = window.ONW || {};
   /** 記憶喪失を消す（黄泉・抹消の人狼。作者決定 2026-12-11。少佐では消えない）。知っている2人の記録は残す。消えたら true */
   A.clear = (g, id) => { if (!A.is(g, id)) return false; delete g.amnesiaOverlay[id]; return true; };
 
-  /** 選択・予想しないと勝てないので記憶喪失が付かない役職（作者指定 2026-12-11） */
-  A.NO_ATTACH = ["nanoka", "jester_ghost", "wagerer", "predictor", "bounty_hunter", "detective", "detective_ghost", "vanity"];
+  /** 選択・予想しないと勝てないので記憶喪失が付かない役職（作者指定 2026-12-11。復讐者・純愛者・破局師・悪女・キューピッド・フリーターも同日追加） */
+  A.NO_ATTACH = ["nanoka", "jester_ghost", "wagerer", "predictor", "bounty_hunter", "detective", "detective_ghost", "vanity", "avenger", "pure_lover", "heartbreaker", "evil_woman", "cupid", "freeter"];
   /** その初期役職に記憶喪失が付くか */
   A.eligible = (role) => !!role && !A.NO_ATTACH.includes(role);
 
