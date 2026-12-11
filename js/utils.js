@@ -145,15 +145,15 @@ window.ONW = window.ONW || {};
    * 戻り値: { role, from, soberRole, logs[] }（同じ文章の重複は除く）
    */
   utils.infoFromMsgs = function infoFromMsgs(msgs) {
-    const out = { role: null, from: null, soberRole: null, logs: [] };
+    const out = { role: null, from: null, chem: null, soberRole: null, soberChem: null, logs: [] };
     const add = (...a) => a.flat().forEach((t) => { if (t && !out.logs.includes(String(t))) out.logs.push(String(t)); });
     (msgs || []).forEach((d) => {
       if (!d) return;
       switch (d.t) {
-        case "role": out.role = d.role || null; out.from = d.from || null; break;
+        case "role": out.role = d.role || null; out.from = d.from || null; out.chem = d.chem || null; break;
         case "night": add(d.text, d.text2, d.loveText, d.lines || []); break;
         case "morning": case "settle": case "queenup": case "crownup": add(d.logs || []); break;
-        case "sober": out.soberRole = d.role || null; add(d.lines || []); break;
+        case "sober": out.soberRole = d.role || null; if (d.chem) out.soberChem = d.chem; add(d.lines || []); break;
         case "ack": add(d.lines || []); break;
         case "muzzle": add(d.text); break;
         case "poetday": add("【詩人通知】", (d.lines && d.lines.length) ? d.lines : ["対象を選ぶ夜能力は使われていませんでした。"]); break;

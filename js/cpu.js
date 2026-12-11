@@ -127,7 +127,8 @@ window.ONW = window.ONW || {};
   cpu.learnInfo = function (g, id, fin) {
     const vis = (r) => ONW.VISIBLE_WOLF.includes(r), look = (r) => ONW.WOLF_LOOK.includes(r), ini = (q) => g.initialRoles[q.id];
     const i = infoOf(g, id);
-    if (vis(fin) && fin !== "forgetful_wolf") g.players.forEach((q) => { const r = q.id !== id && (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [ini(q)]).find((x) => look(x)); if (r) i.known[q.id] = cpu.kit.seenAs(r); });
+    const hidePartners = !!(ONW.copylist && ONW.copylist.hideWolfPartners && ONW.copylist.hideWolfPartners(g, id, fin));   // コピリスト由来の人狼系CPUは相方を覚えない（統率・模倣は除く）
+    if (!hidePartners && vis(fin) && fin !== "forgetful_wolf") g.players.forEach((q) => { const r = q.id !== id && (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [ini(q)]).find((x) => look(x)); if (r) i.known[q.id] = cpu.kit.seenAs(r); });
     const h = ONW.roleHook(fin, "cpuLearn"), fa = ONW.mimic.actRole(g, id, fin), ha = fa !== fin ? ONW.roleHook(fa, "cpuLearn") : null;   // 模倣先の cpuLearn も（9of9）
     if (h) h(g, id, cpu.kit);
     if (ha) ha(g, id, cpu.kit);

@@ -193,6 +193,7 @@
   // ---- 付与（配布直後。余分に配った札は墓地の末尾に置かれている） ----
   function assign(g, forced) {
     g.chemicalOverlay = {};
+    g.chemicalMissing = [];   // ケミカルが欠けて実盤面から消えた札 { role: 変化後, from: 変化前|null }。変化公開・公開情報には残す（作者決定 2026-12-11）
     if (!enabled(g)) return;
     const n = slots(g);
     if (!n) return;
@@ -201,17 +202,36 @@
     if (!want) return;
     const amn = (id) => ONW.amnesia && ONW.amnesia.is(g, id);
     const eligibleSub = (role) => !ONW.amnesia || ONW.amnesia.eligible(role);
-    const takeSub = (id) => {
-      // 墓地の末尾（余分に配った札）から先に取る。記憶喪失と重なる人は、記憶喪失にならない役職を含まない札だけ取る
-      const idxs = g.center.map((r, i) => i).sort((a, b) => b - a);
-      let i = idxs.find((k) => !amn(id) || eligibleSub(g.center[k]));
-      if (i == null) return null;
+    // 墓地の i 番目の札を取り除き、変化前の記録（centerTransformFrom）を詰め直す
+    const removeCenter = (i) => {
       const role = g.center.splice(i, 1)[0];
       const from = (g.centerTransformFrom || {})[i];
       const ctf = {};
       Object.keys(g.centerTransformFrom || {}).forEach((k) => { const kk = +k; if (kk < i) ctf[kk] = g.centerTransformFrom[k]; else if (kk > i) ctf[kk - 1] = g.centerTransformFrom[k]; });
       g.centerTransformFrom = ctf;
+      return { role, from };
+    };
+    const takeSub = (id) => {
+      // 墓地の末尾（余分に配った札）から先に取る。記憶喪失と重なる人は、記憶喪失にならない役職を含まない札だけ取る
+      const idxs = g.center.map((r, i) => i).sort((a, b) => b - a);
+      let i = idxs.find((k) => !amn(id) || eligibleSub(g.center[k]));
+      if (i == null) return null;
+      const { role, from } = removeCenter(i);
       return { initial: role, current: role, from, trail: [], bound: {}, state: {}, tieKey: null };
+    };
+    // ケミカルが欠けた枠の分、墓地からランダムな役職1枚が欠ける（作者決定 2026-12-11）。
+    // 実盤面（墓地）からは消えて墓地枚数は設定どおりに戻るが、変化公開・ガイド枚数・
+    // CO候補・CPUの公開知識では「いる」扱いのままにする（selectedRoles / deckCnt は減らさない。
+    // 欠けた札は g.chemicalMissing に残し、net.js が変化公開とCO候補へ足す）。
+    // 結果の「欠け」表示（g.missingRoles）は従来どおり。
+    // デバッグで固定した墓地の札は欠けない。全部固定なら欠けさせない（墓地が増える）。
+    const dropRandom = () => {
+      const dbgRoles = (g.debugOn && g.dbg && g.dbg.roles) || {};
+      const cand = g.center.map((r, i) => i).filter((i) => !dbgRoles["center:" + i]);
+      if (!cand.length) return;
+      const { role, from } = removeCenter(cand[Math.floor(Math.random() * cand.length)]);
+      (g.missingRoles = g.missingRoles || []).push(role);
+      (g.chemicalMissing = g.chemicalMissing || []).push({ role, from: from || null });
     };
     const attach = (id) => {
       if (is(g, id)) return false;
@@ -230,8 +250,10 @@
     const pool = ONW.utils.shuffle(g.players.map((p) => p.id).filter((id) => !is(g, id)));
     for (let i = 0; used < want && i < pool.length; i++, used++) {
       const chance = ONW.assign ? ONW.assign.dupChance(g, ID, used) : 100;
-      if (Math.random() * 100 < chance) attach(pool[i]);   // 外れた枠は繰り上がらない（余った札は墓地が増える）
+      if (Math.random() * 100 < chance) attach(pool[i]);   // 外れた枠は繰り上がらない
     }
+    // 付かなかった枠（抽選外れ・付けられなかった分）の数だけ、ランダムな役職が欠ける
+    for (let k = holders(g).length; k < want; k++) dropRandom();
     // 記憶喪失が知る2人の役職も、ケミカル付与後の優先カードにそろえる（記憶喪失の割当が先のため）
     Object.values(g.amnesiaInfo || {}).forEach((list) => (list || []).forEach((k) => { if (k && k.id) k.role = visibleRole(g, k.id, true); }));
   }
@@ -257,5 +279,6 @@
     return withVisible(g, id, () => ONW.mimic.seerSeen(g, visibleRole(g, id, initial), id, true));
   }
 
-  ONW.chemical = { ID, rank, ADDITIONAL, LADDER, is, holders, enabled, slots, need, rolesOf, hasRole, roleAt, swapSlots, normalize, normalizeAll, withSlot, eachSlot, withAllSub, effRoles, actRoles, hasEff, holdersEff, hasTeam, priorityRole, priorityTeam, visibleRole, withVisible, inSubSlot, materialize, assign, assignSubDerived, seerPick, seerSeen, ov };
+  const missing = (g) => (g && g.chemicalMissing) || [];
+  ONW.chemical = { ID, rank, ADDITIONAL, LADDER, is, holders, enabled, slots, need, rolesOf, hasRole, roleAt, swapSlots, normalize, normalizeAll, withSlot, eachSlot, withAllSub, effRoles, actRoles, hasEff, holdersEff, hasTeam, priorityRole, priorityTeam, visibleRole, withVisible, inSubSlot, materialize, assign, assignSubDerived, seerPick, seerSeen, ov, missing };
 })(window.ONW);

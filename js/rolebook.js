@@ -21,8 +21,28 @@
     g.rbSeen = [];
     g.rbSkip = [];
     g.rbOpen = {};
+    if (Array.isArray(g.myChem) && g.myChem.length > 1) { rb.addChemSelf(g, g.myChem); return; }   // ケミカル: 優先カードともう1枚を、変化の流れではなく2枚の組で出す
     if (g.myFrom) rb.addSelf(g, g.myFrom);   // 光の使徒などの変化役 → 変化先
     if (g.myRole) rb.addSelf(g, g.myRole);
+  };
+
+  /** ケミカルの2枚を自認の流れへ1組として足す。chem は配布/酔い覚めで本人へ届いた
+   *  [{ slot, role, from, mimic, persona }, ...]（先頭が優先カード）。記憶喪失なら両方 amnesia、
+   *  ハッキングなら両方とも思い込んでいる墓地役職が入っているので、そのまま出す。 */
+  rb.addChemSelf = function (g, chem) {
+    if (!g || !Array.isArray(chem) || chem.length < 2) return;
+    const cards = chem.slice(0, 2).map((c, i) => ({
+      id: c && c.role, from: c && c.from || null, mimic: c && c.mimic || null,
+      persona: c && c.persona || null, slot: c && c.slot || (i ? "sub" : "main"), priority: i === 0,
+    })).filter((c) => c.id && (ONW.ROLE_INFO[c.id] || (ONW.COMMON_ROLE_INFO || {})[c.id]));
+    if (cards.length < 2) return;
+    g.rbSelf = g.rbSelf || [];
+    const key = cards.map((c) => `${c.from || ""}>${c.id}`).join("|");
+    const last = g.rbSelf[g.rbSelf.length - 1];
+    if (last && last.chemKey === key) return;
+    const e = { chem: cards, chemKey: key };
+    if (ONW.ui && ONW.ui.logsHeld && ONW.ui.logsHeld(g)) e.late = true;
+    g.rbSelf.push(e);
   };
 
   /** 自認の流れに役職を足す(直前と同じ役職は足さない)。
@@ -121,7 +141,11 @@
 
   /** 能力結果として載せる役職: 拾った役職から、自認の流れに載っている役職を除いたもの（自認の流れが優先） */
   rb.visibleSeen = function (g) {
-    const mine = new Set(rb.visibleSelf(g).map((e) => e.id));
+    const mine = new Set();
+    rb.visibleSelf(g).forEach((e) => {
+      if (e.chem) e.chem.forEach((c) => { mine.add(c.id); if (c.from) mine.add(c.from); });
+      else mine.add(e.id);
+    });
     return (g.rbSeen || []).filter((id) => !mine.has(id));
   };
 
@@ -147,9 +171,28 @@
   };
 
   /** 役職1つぶん: 名前（古紙の帯）を押すと、画面をずらさず、背景が半透明の重なりメニューで説明が出る。fate: 開拓者の運命（自認の流れの開拓者だけ） */
+  const TEAM_LABEL = { village: "村人陣営", wolf: "人狼陣営", third: "第三陣営", dup: "重複役職" };
   const roleRow = (g, id, fate) => {
     const i = ONW.roles.getInfo(id);
     return `<div class="rb-role"><button type="button" class="rb-role__btn" onclick="ONW.roleBook.showRole('${id}','${esc(fate || "")}')"><span class="gd-name t-${i.team}">${esc(i.name)}</span></button></div>`;
+  };
+  /** ケミカルの2枚: スマホでも崩れないよう2列に並べ、優先カード・陣営・変化前を各カードに付ける。
+   *  役職名を押すと、そのカードの説明（候補リストボタン付き）が開く。 */
+  const chemRow = (g, e) => {
+    const card = (c) => {
+      const i = ONW.roles.getInfo(c.id) || {}, from = c.from && ONW.roles.getInfo(c.from);
+      const fate = c.id === "trailblazer" && ONW.trailblazer && ONW.trailblazer.fateOfView ? ONW.trailblazer.fateOfView(c.mimic) || (c.priority ? rb.myFate(g) : null) : null;
+      const name = c.id === "amnesia" ? "？？？" : i.name || c.id;
+      const persona = c.id === "persona" && c.persona && ONW.ROLE_INFO[c.persona] ? `<span class="rb-chem__sub">仮面: ${esc(ONW.ROLE_INFO[c.persona].name)}</span>` : "";
+      return `<div class="rb-chem__card${c.priority ? " is-priority" : ""}">
+        <span class="rb-chem__tag">${c.priority ? "優先カード" : "もう1枚"}</span>
+        ${from ? `<span class="rb-chem__from">${esc(from.name)} →</span>` : ""}
+        <button type="button" class="rb-role__btn rb-chem__btn" onclick="ONW.roleBook.showRole('${c.id}','${esc(fate || "")}')"><span class="gd-name t-${i.team || "third"}">${esc(name)}</span></button>
+        <span class="rb-chem__team t-${i.team || "third"}">${esc(TEAM_LABEL[i.team] || i.team || "")}</span>${persona}
+      </div>`;
+    };
+    const pair = e.chem.map((c) => c.id === "amnesia" || c.id === "drunk" ? "？？？" : (ONW.roles.getInfo(c.id) || {}).name || c.id).join("＆");
+    return `<div class="rb-role rb-chem"><div class="rb-chem__h">ケミカル: ${esc(pair)}</div><div class="rb-chem__grid">${e.chem.map(card).join("")}</div></div>`;
   };
 
   /** 役職の説明メニュー（#rbd-overlay）: 背景は半透明・スクロールなし（長いときは文字を縮めて画面に収める）。背景か「閉じる」で閉じる */
@@ -176,7 +219,7 @@
     rb.scan(g);
     const self = rb.visibleSelf(g), seen = rb.visibleSeen(g);
     const selfHtml = self.length
-      ? self.map((e, k) => `${k ? '<div class="rb-arrow" aria-hidden="true">↓</div>' : ""}${roleRow(g, e.id, rb.fateAt(g, self, k))}`).join("")
+      ? self.map((e, k) => `${k ? '<div class="rb-arrow" aria-hidden="true">↓</div>' : ""}${e.chem ? chemRow(g, e) : roleRow(g, e.id, rb.fateAt(g, self, k))}`).join("")
       : `<p class="night-step__hint">まだありません。</p>`;
     const seenHtml = seen.length ? seen.map((id) => roleRow(g, id)).join("") : `<p class="night-step__hint">まだありません。</p>`;
     return `<div class="rb-h">自身の役職（自認）</div>${selfHtml}<div class="rb-h">能力結果</div>${seenHtml}`;
@@ -228,7 +271,7 @@
   };
 
   /** ボタンの出し入れ(フェーズが変わっても拾えるよう、短い間隔で見る)。出せないフェーズになったら開いている画面も閉じる */
-  rb.key = function (g) { const self = rb.visibleSelf(g); return self.map((e, k) => e.id + (rb.fateAt(g, self, k) || "")).join(",") + "|" + rb.visibleSeen(g).join(","); };   // 運命が（あとから）分かったときも描き直す
+  rb.key = function (g) { const self = rb.visibleSelf(g); return self.map((e, k) => e.chem ? "chem:" + e.chemKey : e.id + (rb.fateAt(g, self, k) || "")).join(",") + "|" + rb.visibleSeen(g).join(","); };   // 運命が（あとから）分かったときも描き直す
   rb.sync = function () {
     const btn = document.getElementById("rb-btn");
     const on = rb.canShow();

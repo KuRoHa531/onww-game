@@ -23,7 +23,7 @@ window.ONW = window.ONW || {};
   const A = {};
   const TEAMS = ["village", "wolf", "third"];
   A.TEAMS = TEAMS;
-  A.TEAM_NAME = { village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" };
+  A.TEAM_NAME = { village: "村人陣営", wolf: "人狼陣営", third: "第三陣営", dup: "重複役職" };
   A.MAX = 10;            // 陣営ごとの最大人数の上限（配役設定の1役職の枚数の上限と同じ）
   A.MAX_COPIES = 10;     // 1役職の枚数の上限（配役設定）
 

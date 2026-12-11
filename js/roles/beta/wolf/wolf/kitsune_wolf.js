@@ -78,8 +78,9 @@
     /** 墓荒らし・ドッペルゲンガーで狐狼を手にしたとき: 仲間の人狼＋妖狐の知識（朝に🐺と🦊がめくれる） */
     got(c, p, got, rev, opts) {
       const t = ONW.roleKit.gotTools(c, p, rev, opts), g = c.g;
-      const mates = t.wolfIds(p.id), foxes = foxIds(g, p.id);
-      c.hold(p.id, mates.length ? `仲間の人狼: ${t.names(mates)}` : "仲間の人狼はいません。");
+      const hide = !!(ONW.copylist && ONW.copylist.hideWolfPartners && ONW.copylist.hideWolfPartners(g, p.id, got));
+      const mates = hide ? [] : t.wolfIds(p.id), foxes = foxIds(g, p.id);
+      if (!hide) c.hold(p.id, mates.length ? `仲間の人狼: ${t.names(mates)}` : "仲間の人狼はいません。");
       c.hold(p.id, foxText(g, p.id));
       t.both(t.eff());
       t.setPeek([...mates.map((id) => ({ k: `p:${id}`, role: "__wolf" })), ...foxes.map((id) => ({ k: `p:${id}`, role: "__foxsee" }))], 380);

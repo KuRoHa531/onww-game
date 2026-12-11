@@ -112,7 +112,7 @@ window.ONW = window.ONW || {};
     wolf: ONW.sortByRoleOrder(["dark_avatar", "werewolf", "big_wolf", "lone_wolf", "white_wolf", "tofu_wolf", "forgetful_wolf", "assassin", "wolf_king", "mapo_wolf", "observer_wolf", "mind_wolf", "mimic_wolf", "eraser_wolf", "mirage_wolf", "silver_wolf", "command_wolf", "curse_wolf", "negi_wolf", "patch", "cat_pumpkin", "madman", "mad_seer", "cultist", "black_cat", "rebel_madman", "mad_queen", "black_wolf_madman", "mad_mayor", "seal_madman", "mad_exchanger", "tenacious_madman", "jester_madman", "smoke_madman", "mad_priest", "rat_madman", "ox_madman", "tiger_madman", "rabbit_madman", "dragon_madman", "snake_madman", "horse_madman", "sheep_madman", "monkey_madman", "rooster_madman", "dog_madman", "boar_madman", "mad_agitator", "crazy_donut_shop"]),
     third: ONW.sortByRoleOrder(["silver_shadow", "tanner", "love_tanner", "god", "opportunist", "amanojaku", "freeter", "servant", "winner", "loser", "doppelganger", "schrodinger_cat", "executioner", "gremlin", "pure_lover", "evil_woman", "cupid", "heartbreaker", "shuffler", "bounty_hunter", "fox", "fanatic", "balancer", "avenger", "prankster", "jester_bomber", "detective", "demon_duke", "martyr", "predictor", "reverser", "lawyer", "watcher", "vanity", "beggar", "magical_girl", "matthias", "chesed", "yokai_tanuki", "nanoka", "agent", "elfrinde", "hotaru", "mercenary", "thread_spinner", "magician", "wagerer", "persona", "multi_personality", "odd_one", "even_one", "jester_ghost", "telepathist", "copylist", "detective_ghost"]),
   };
-  const TEAM_TITLE = { village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" };
+  const TEAM_TITLE = { village: "村人陣営", wolf: "人狼陣営", third: "第三陣営", dup: "重複役職" };
 
   /** 観戦者（観戦ホスト含む）には全員の役職が specInfo で出ている。その場合は「現在の配役」も実際の役職で数える（作者指示 2026-12-06: 誰がどの役職か出た時点で、光の使徒などの変化後の役も見れてよい）。
    *  夜が明けて cur が出ていれば変化・交換後の役職、出ていなければ配られた役職（変化後の姿）で数える。参加者には specInfo が届かないので影響しない */
@@ -369,6 +369,7 @@ window.ONW = window.ONW || {};
   // 変化公開や配役の更新(コボード等)は ui.render を通らないことがあるので、開いている間だけ軽く見張る
   setInterval(() => { if (wikiView.isOpen() && tab !== "all" && tab !== "synergy") paint(); }, 1000);
 
+  wikiView.__deckCounts = deckCounts;   // テスト用に公開
   ONW.wikiView = wikiView;
 
 })(window.ONW);

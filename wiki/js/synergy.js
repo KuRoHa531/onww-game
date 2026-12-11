@@ -99,7 +99,7 @@
   document.getElementById("syn-source").textContent = live ? "ゲーム本体の最新のルールを表示中" : "単体表示（ゲームから切り離した控えのデータ）";
 
   // 陣営ごと(村人 → 人狼 → 第三)に、役職はwiki順(ゲーム内順＝wiki-data の order)で並べる。トリガーのない「常に適用」は、対象の先頭の役職で並べる
-  const TEAM_TITLE = { village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" };
+  const TEAM_TITLE = { village: "村人陣営", wolf: "人狼陣営", third: "第三陣営", dup: "重複役職" };
   const items = [
     ...rules.map((r, i) => ({ html: ruleCard(r), team: teamOf(r.trigger), ord: orderOf(r.trigger), i })),
     ...counts.map((c, i) => { const k = c.trigger || c.anyOf[0]; return { html: countCard(c), team: teamOf(k), ord: orderOf(k), i: 1000 + i }; }),

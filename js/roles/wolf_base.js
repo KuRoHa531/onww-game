@@ -6,15 +6,17 @@ window.ONW = window.ONW || {};
 
 (function (ONW) {
   const wolfNames = (g, self) => ONW.wolfLookIds(g, self).map((id) => (g.players.find((q) => q.id === id) || {}).name);
+  const hidePartners = (g, id, role) => !!(ONW.copylist && ONW.copylist.hideWolfPartners && ONW.copylist.hideWolfPartners(g, id, role));   // コピリスト由来の人狼系は相方が見えない（マイクラ版 hidePartners。統率・模倣は除く）
 
   ONW.wolfKit = {
     /** 夜の始まり: 仲間の人狼を知る（スパイも🐺として見える = ONW.WOLF_LOOK）(人狼・大狼・白狼・豆腐の人狼・アサシン) */
     nightMsg(c, p, r) {
       const g = c.g;
       let text = "", text2 = "", note = "", bigGraves = null, cultWolves = null;
-      const mates = wolfNames(g, p.id);
-      text = mates.length ? `仲間の人狼: ${mates.join("、")}` : "仲間の人狼はいません。";
-      const mateIds = ONW.wolfLookIds(g, p.id);
+      const hide = hidePartners(g, p.id, r);
+      const mates = hide ? [] : wolfNames(g, p.id);
+      text = hide ? "" : mates.length ? `仲間の人狼: ${mates.join("、")}` : "仲間の人狼はいません。";
+      const mateIds = hide ? [] : ONW.wolfLookIds(g, p.id);
       if (r === "white_wolf") note = "あなたは占い師に占われると村人と出ます。";
       if (r === "mirage_wolf") note = "あなたは占い師・狂った占い師・心眼の人狼・感覚の占い師からは、盤面にあり得るランダムな役職に見えます（自分が何に見えるかは分かりません）。墓地にいても同じです。";
       if (r === "assassin") note = "あなたが追放されたら、自分以外の全員から1人を選びます。選んだ相手がマーリンなら、人狼陣営の逆転勝利です。";
@@ -33,8 +35,9 @@ window.ONW = window.ONW || {};
     /** 墓荒らし・ドッペルで人狼系を手にしたとき(一匹狼も同じ関数。忘却の人狼は何も見えないので使わない) */
     got(c, p, got, rev, opts) {
       const t = ONW.roleKit.gotTools(c, p, rev, opts), g = c.g, hold = c.hold, rn = c.rn;
-      const ids = got === "lone_wolf" ? [] : t.wolfIds(p.id);
-      hold(p.id, ids.length ? `仲間の人狼: ${t.names(ids)}` : "仲間の人狼はいません。");
+      const hide = hidePartners(g, p.id, got);
+      const ids = got === "lone_wolf" || hide ? [] : t.wolfIds(p.id);
+      if (!hide) hold(p.id, ids.length ? `仲間の人狼: ${t.names(ids)}` : "仲間の人狼はいません。");
       if (got === "lone_wolf") {
         // 一匹狼は従来どおり（誰も見えない）
       } else {
@@ -51,15 +54,15 @@ window.ONW = window.ONW || {};
     },
     /** 酔い覚め: 仲間の人狼(大狼は墓地も) */
     soberLines(c, id, fin) {
-      const g = c.g, rn = c.rn;
-      const wolves = ONW.wolfLookIds(g, id).map((id) => (g.players.find((q) => q.id === id) || {}).name);
+      const g = c.g, rn = c.rn, hide = hidePartners(g, id, fin);
+      const wolves = hide ? [] : ONW.wolfLookIds(g, id).map((id) => (g.players.find((q) => q.id === id) || {}).name);
       const graves = () => `墓地: ${g.center0.map((cr, i) => `${i + 1}枚目「${rn(cr)}」`).join(" ")}`;
-      return [wolves.length ? `仲間の人狼: ${wolves.join("、")}` : "仲間の人狼はいません。", ...(fin === "big_wolf" ? [graves()] : [])];
+      return [...(hide ? [] : [wolves.length ? `仲間の人狼: ${wolves.join("、")}` : "仲間の人狼はいません。"]), ...(fin === "big_wolf" ? [graves()] : [])];
     },
     /** 酔い覚めの演出: 仲間の人狼のカードに🐺(大狼は墓地も) */
     soberPeek(c, id, fin) {
       const g = c.g, pk = {};
-      const ids = ONW.wolfLookIds(g, id);
+      const ids = hidePartners(g, id, fin) ? [] : ONW.wolfLookIds(g, id);
       if (ids.length) pk.wolves = ids;
       if (fin === "big_wolf") pk.graves = g.center0.slice();
       return pk;

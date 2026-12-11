@@ -622,6 +622,7 @@ window.ONW.WW_LOCKED = true;
       chemicalChance: 100,            // ケミカルの枠の確率の初期値(%)（chemicalChances に無い枠はこれを使う）
       chemicalChances: [],            // ケミカルの枠ごと(①②…)に、実際に付く確率(%)（js/assign.js A.dupChance）
       chemicalOverlay: {},            // ケミカルが重なっている人 id → もう1枚のカード（試合中。人についている）
+      chemicalMissing: [],            // ケミカルが欠けて実盤面から消えた札 [{ role, from }]（変化公開・公開情報には残す。結果の欠けは missingRoles）
       amnesiaInfo: {},                // 記憶喪失の人が知っている2人 id → [{ id, role }]（配布時に固定）
       drunkOverlay: {},               // 酔っ払いが重なっている人 id → true（試合中）
       drunkRevealed: {},              // 酔いが覚めた人 id → true

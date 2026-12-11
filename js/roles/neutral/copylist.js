@@ -85,6 +85,12 @@
   /** その人が「コピリストがコピーして得た役職」を持っているか（マイクラ版 isCopyistCopiedHolder / transformFrom === COPYIST 相当）。
    *  魔法使いに奪われて村人になった人も、記録が残っている間は true（マイクラ版どおり） */
   function isCopied(g, id) { return !!(g && g.copylistTarget && g.copylistTarget[id]); }
+  /** コピリストがコピーして得た人狼系か（マイクラ版 hidePartners）。統率の人狼は統率情報ごと相方が見え、
+   *  模倣の人狼も本来の人狼系として相方が見えるため除く。それ以外の人狼系は相方が見えない。 */
+  function hideWolfPartners(g, id, role) {
+    const r = role || (g && g.currentRoles && g.currentRoles[id]);
+    return !!r && r !== "command_wolf" && r !== "mimic_wolf" && (ONW.WOLF_KIND || []).includes(r) && targetOf(g, id) === r;
+  }
   /** 記録の持ち主（プレイヤーID、または墓地の "g:番号"）が、いまコピリスト由来のカードを持っているか */
   function holdsCard(g, key) {
     const t = (g.copylistTarget || {})[key];
@@ -195,7 +201,7 @@
     return out;
   }
 
-  ONW.copylist = { BLOCKED, candidates, usableOf, ensureDraw, validPick, setTarget, targetOf, is: isCopied, holdsCard, fix, copies, doCopy, lines, applyWinners, achievements, rn };
+  ONW.copylist = { BLOCKED, candidates, usableOf, ensureDraw, validPick, setTarget, targetOf, is: isCopied, hideWolfPartners, holdsCard, fix, copies, doCopy, lines, applyWinners, achievements, rn };
 
   const cardsMsg = (c, p) => { const d = ensureDraw(c.g, p.id, "night"); return { cosplay: { cards: d.roles.slice() } }; };
 
@@ -234,7 +240,7 @@
     g.nightLogsAll.push(`コピリスト ${p.name} は ${n.rn(role)} をコピーしました。`);
     n.hold(p.id, `あなたは${n.rn(role)}をコピーしました。`);
     if (role === "screw_gum" && !r.stolen && ONW.screwGum) n.hold(p.id, ONW.screwGum.silverText(g));
-    if (!r.stolen) ONW.cpu.learnInfo(g, p.id, role);   // コピー先の「夜の始まりに見える情報」も知る。魔法使いに奪われたときは村人なので知らない
+    if (!r.stolen) ONW.cpu.learnInfo(g, p.id, role);   // コピー先の「夜の始まりに見える情報」も知る（人狼系の相方は learnInfo 側で隠す）。魔法使いに奪われたときは村人なので知らない
     const ga = ONW.mimic.gotAct(g, p.id, role);   // 模倣の人狼になったら模倣先の能力
     i.pendingChain = !r.stolen && ONW.cpu.chainRoles(ID).includes(ga) ? ga : null;   // コピー先に夜の行動があれば、朝のうちに続けて使う
     if (!cur) n.nn(rid);

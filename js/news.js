@@ -119,7 +119,7 @@ window.ONW = window.ONW || {};
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") N.close(); });
 
   /* ---- 役職リンク（本文の〈役職名〉→ wiki役職情報オーバーレイ） ---- */
-  const TEAM_LABEL = { village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" };
+  const TEAM_LABEL = { village: "村人陣営", wolf: "人狼陣営", third: "第三陣営", dup: "重複役職" };
 
   /** wiki役職データから表示名で引く（無ければ null） */
   N.roleEntry = (name) => (window.ONW_WIKI_ROLES || []).find((r) => r.name === name) || null;

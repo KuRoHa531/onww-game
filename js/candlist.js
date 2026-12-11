@@ -30,7 +30,7 @@ window.ONW = window.ONW || {};
   /** OFFのベータ役職（アドオン設定）は候補に出さない（本体の各プールと同じ判定） */
   const betaOk = (r) => !ONW.addons || ONW.addons.roleEnabled(ONW.game, r);
   const TEAM_ORDER = ["village", "wolf", "third"];
-  const TEAM_TITLE = { village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" };
+  const TEAM_TITLE = { village: "村人陣営", wolf: "人狼陣営", third: "第三陣営", dup: "重複役職" };
 
   const DEFS = {
     shuffler: { label: "シャッフラー候補", list: () => (ONW.shuffler ? ONW.shuffler.pool() : []) },

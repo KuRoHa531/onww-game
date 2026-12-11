@@ -3180,8 +3180,10 @@ body.smoke-on .onw-app .chat-log:not(.result-chat), body.smoke-on .onw-app .chat
 /* 送信ボタン: 入力欄の行(.chat-input)ごと煙の上に出ているが、地が透明で白い煙が透けて見えにくかったので、ほかの欄と同じ暗い地を敷く */
 body.smoke-on .onw-app .chat-input { padding: 4px 6px; border-radius: 8px; background: rgba(18,19,28,.97); }
 body.smoke-on .onw-app .chat-input .btn { position: relative; z-index: 1; text-shadow: none; box-shadow: none; }
-/* 昼能力の操作欄(.sober-box)も曇らせない: 昼能力ボタンで開くメニューが煙の下に隠れて見えなかった（作者指摘 2026-11-27）。ほかの曇らせない欄と同じ暗い地を敷く */
-body.smoke-on .onw-app .sober-box { position: relative; z-index: 3; padding: 4px 6px; border-radius: 8px; background: rgba(18,19,28,.97); }
+/* 昼能力の操作欄(.sober-box)とケミカルの能力選択欄(.chem-switch)も曇らせない:
+   昼能力ボタンで開くメニュー（作者指摘 2026-11-27）と、どちらの能力を使うか選ぶボタン（作者指摘 2026-12-11）が
+   煙の下に隠れて見えなかった。ほかの曇らせない欄と同じ暗い地を敷く */
+body.smoke-on .onw-app .sober-box, body.smoke-on .onw-app .chem-switch { position: relative; z-index: 3; padding: 4px 6px; border-radius: 8px; background: rgba(18,19,28,.97); }
 body.smoke-on .tb-name { padding: 1px 6px; border-radius: 8px; background: rgba(18,19,28,.9); box-sizing: border-box; text-shadow: none; box-shadow: none; }
 /* 2026-11-07(4): タイマーも曇らせない（光らせない）。議論タイムの大きな時計(.timer-display)・ヘッダーの時間表示(#phase-label / #day-clock)・PC版の左の大きなタイマー(#big-timer。stage-col が z-index 3 で煙の上）。
    ヘッダーは z-index:1 の層を作って煙の下になっていたので、煙幕中だけ層を作らない(auto)にして、時間表示の2つを煙の上に出す。議論タイムの時計は見出し・案内と同じ暗い地を敷く */
@@ -3394,6 +3396,17 @@ body.chat-mode .em-line--bg { stroke-width: 4.2; }
 .rb-role .gd-name.t-village { color: #55ff55; }
 .rb-role .gd-name.t-wolf { color: #ff5555; }
 .rb-role .gd-name.t-third { color: #bdbdc6; }
+/* ケミカル: 優先カードともう1枚を2列で並べる（名前を押すと各カードの説明） */
+.rb-chem { padding: 6px 0 8px; }
+.rb-chem__h { margin: 2px 0 6px; color: var(--gold); font-size: 13px; font-weight: 700; letter-spacing: .06em; }
+.rb-chem__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 0 6px; }
+.rb-chem__card { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.rb-chem__tag { padding: 1px 8px; border: 1px solid var(--rb-line); border-radius: 999px; color: var(--ink-dim); font-size: 11px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.rb-chem__card.is-priority .rb-chem__tag { border-color: var(--gold); color: var(--gold); background: rgba(217,196,143,.12); }
+.rb-chem__from, .rb-chem__sub { color: var(--ink-dim); font-size: 11.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.rb-chem__btn .gd-name { width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+.rb-chem__team { font-size: 11.5px; font-weight: 700; line-height: 1.4; }
+.rb-chem__team.t-village { color: #55ff55; } .rb-chem__team.t-wolf { color: #ff5555; } .rb-chem__team.t-third { color: #bdbdc6; } .rb-chem__team.t-dup { color: #e8d26a; }
 /* 役職の説明メニュー: 背景は半透明（後ろの役職確認が透けて見える）・画面はずらさない・スクロールなし */
 #rbd-overlay { position: fixed; inset: 0; z-index: 975; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .55); overscroll-behavior: contain; touch-action: none; }
 .rbd-card { width: min(360px, 100%); padding: 14px 14px 12px; border: 1px solid var(--gold-dim, #8a7a4d); border-radius: 12px; background: rgba(27, 29, 43, .94); box-shadow: 0 8px 28px rgba(0, 0, 0, .6); font-size: 14px; overflow: hidden; }
@@ -3470,6 +3483,13 @@ body.chat-mode .em-line--bg { stroke-width: 4.2; }
 #rb-body .rb-h:first-child { margin-top: calc(4px * var(--rbs)); }
 #rb-body .rb-arrow { margin: calc(6px * var(--rbs)) 0; font-size: calc(24px * var(--rbs)); }
 #rb-body .rb-role .gd-name { padding: calc(10px * var(--rbs)) calc(20px * var(--rbs)); font-size: calc(20px * var(--rbs)); }
+#rb-body .rb-chem { padding: calc(6px * var(--rbs)) 0 calc(8px * var(--rbs)); }
+#rb-body .rb-chem__h { margin: calc(2px * var(--rbs)) 0 calc(6px * var(--rbs)); font-size: calc(13px * var(--rbs)); }
+#rb-body .rb-chem__grid { gap: calc(8px * var(--rbs)); }
+#rb-body .rb-chem__card { gap: calc(3px * var(--rbs)); }
+#rb-body .rb-chem__btn .gd-name { padding: calc(8px * var(--rbs)) calc(6px * var(--rbs)); font-size: calc(17px * var(--rbs)); }
+#rb-body .rb-chem__tag { font-size: calc(11px * var(--rbs)); }
+#rb-body .rb-chem__from, #rb-body .rb-chem__sub, #rb-body .rb-chem__team { font-size: calc(11.5px * var(--rbs)); }
 #rb-body .night-step__hint { margin: calc(6px * var(--rbs)) 0; font-size: calc(13px * var(--rbs)); }
 
 /* 霊媒師の演出: 死んだ人のカードから幽霊が木の札を持って現れる（霊媒師本人の画面だけ。js/roles/village/medium.js の play） */

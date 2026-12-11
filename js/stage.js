@@ -872,7 +872,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (specBusy) return;                       // 演出中は触らない（終わってから最新を反映）
     const want = specWant(g);
     const changed = Object.keys(want).filter((k) => specShown[k] && specShown[k] !== want[k]);
-    const chemBadge = () => (g.specInfo.players || []).forEach((p) => { const r = p.chem && (p.chem.cur || p.chem.ini); if (r && ONW.ROLE_INFO[r] && !badge[`p:${p.id}`]) badge[`p:${p.id}`] = "+" + ONW.ROLE_INFO[r].name; });
+    const chemBadge = () => (g.specInfo.players || []).forEach((p) => { const r = p.chem && (p.chem.cur || p.chem.ini); if (r && ONW.ROLE_INFO[r] && !badge[`p:${p.id}`]) badge[`p:${p.id}`] = "＆" + ONW.ROLE_INFO[r].name; });
     if (!changed.length) { Object.keys(want).forEach((k) => { specShown[k] = want[k]; up[k] = want[k]; }); chemBadge(); return; }
     specBusy = true;
     const old = { ...specShown };
@@ -1604,11 +1604,11 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     { const chemHs = res.history.filter((h) => h.chemRole);
       chemHs.forEach((h, i) => {
         const k = P(h.id), at = R.t + i * 2600;
-        later(() => { setCap(`<div class="res-cap__t">ケミカル</div><div>${esc(h.name)} のもう1枚</div>`); delete up[k]; paint(G()); }, at);
+        later(() => { setCap(`<div class="res-cap__t">ケミカル</div><div>${esc(h.name)}: ${esc((ONW.ROLE_INFO[h.role] || {}).name || h.role)}＆${esc((ONW.ROLE_INFO[h.chemRole] || {}).name || h.chemRole)}</div>`); delete up[k]; paint(G()); }, at);
         later(() => {
           const savedBadge = badge[k], savedPersona = g.personaView && g.personaView[k];
           if (h.chemRole !== "persona" && g.personaView) delete g.personaView[k];
-          up[k] = h.chemRole; badge[k] = "+ケミカル"; paint(G());
+          up[k] = h.chemRole; badge[k] = "＆" + ((ONW.ROLE_INFO[h.chemRole] || {}).name || h.chemRole); paint(G());
           later(() => { delete up[k]; if (savedBadge) badge[k] = savedBadge; else delete badge[k]; if (savedPersona && g.personaView) g.personaView[k] = savedPersona; paint(G()); }, 1450);
           later(() => { up[k] = h.role; lovOn(h.id); paint(G()); }, 1700);
         }, at + 500);
