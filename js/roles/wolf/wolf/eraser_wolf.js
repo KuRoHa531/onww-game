@@ -138,7 +138,7 @@
     const rn = c.rn || ((x) => (ONW.ROLE_INFO[x] || {}).name || x);
     const sub = ONW.chemical && ONW.chemical.is(g, id) ? (ONW.chemical.ov(g, id) || {}).current : null;
     const chem = sub ? [{ slot: "main", role: ONW.shownRole(r.afterRole) }, { slot: "sub", role: ONW.shownRole(sub) }] : null;
-    const roleName = chem ? chem.map((x) => rn(x.role)).join("＆") : rn(r.afterRole);
+    const roleName = chem ? `${chem.map((x) => rn(x.role)).join("＆")}(+ケミカル)` : rn(r.afterRole);
     const lines = [`目覚めました。あなたの役職は「${roleName}」です。`];
     if (r.afterRole === ONW.ROLE.WEREWOLF && K.soberLines) lines.push(...K.soberLines(c, id, r.afterRole));   // 人狼として目覚めたら相方も分かる
     return { logs: lines, amnWake: { role: ONW.shownRole(r.afterRole), chem } };

@@ -51,7 +51,7 @@ window.ONW = window.ONW || {};
     sep(); head("役職履歴");
     res.history.forEach((h) => {
       const segs = [T(h.name + " ", C.ink)];
-      h.segs.forEach((s, i) => { if (i) segs.push(T(" → ", C.dim)); segs.push(T(s.name, team(s.team))); if (s.chem) segs.push(T("＆", C.dim), T(s.chem.name, team(s.chem.team))); if (s.sfx) segs.push(T(s.sfx, C.wolf)); (s.tags || []).forEach((t) => segs.push(T(t.t, t.k === "love" ? "#ff77dd" : t.k === "keep" ? "#ff9ec9" : t.k === "cat" ? C.third : t.k === "mgdark" ? C.wolf : t.k === "mgvillage" ? C.village : t.k === "hackvillage" ? C.village : t.k === "hackwolf" ? C.wolf : t.k === "hackthird" ? C.third : t.k === "personavillage" ? C.village : t.k === "personawolf" ? C.wolf : t.k === "personathird" ? C.third : t.k === "reverse" ? "#6fc3ff" : "#ffaa00"))); });
+      h.segs.forEach((s, i) => { if (i) segs.push(T(" → ", C.dim)); segs.push(T(s.name, team(s.team))); if (s.chem) segs.push(T("＆", C.dim), T(s.chem.name, team(s.chem.team))); if (s.sfx) segs.push(T(s.sfx, C.wolf)); (s.tags || []).forEach((t) => segs.push(T(t.t, t.k === "love" ? "#ff77dd" : t.k === "keep" ? "#ff9ec9" : t.k === "cat" ? C.third : t.k === "mgdark" ? C.wolf : t.k === "mgvillage" ? C.village : t.k === "hackvillage" ? C.village : t.k === "hackwolf" ? C.wolf : t.k === "hackthird" ? C.third : t.k === "personavillage" ? C.village : t.k === "personawolf" ? C.wolf : t.k === "personathird" ? C.third : t.k === "reverse" ? "#6fc3ff" : t.k === "chemical" ? "#c792ff" : t.k === "amnesia" ? "#b8c4e8" : "#ffaa00"))); });
       if (h.statusParts) { segs.push(T(" " + h.statusParts.death, C.dead), T(" → ", C.dim), T(h.statusParts.revive, C.alive)); if (h.statusParts.tail) segs.push(T(h.statusParts.tail, C.dead)); }   // スティーブ: ［死因］（赤）→ ［復活］（生存の水色）
       else segs.push(T(" " + h.status, h.dead || h.day ? C.dead : C.alive));
       L.push({ segs, fit: true });   // 1人ぶんの役職履歴は、長くても1行に収める（画像の横幅を広げる）
@@ -255,7 +255,7 @@ window.ONW = window.ONW || {};
       add({ t: q.name, c: ONW.utils.isSelf && ONW.utils.isSelf(q.name) ? C.me : C.player, b: true }, ...(q.cpu ? [T("  [CPU]", C.dim)] : []));
       const r = role(q.role), f = role(q.from), sr = role(q.soberRole);
       const chem = Array.isArray(q.chem) && q.chem.length > 1 ? q.chem : null;
-      const chemSegs = (cs) => cs.flatMap((c, i) => [...(i ? [T("＆", C.dim)] : []), ...(c.from && role(c.from) ? [role(c.from), T(" → ", C.dim)] : []), c.role === "amnesia" || c.role === "drunk" ? T("？？？", C.dim) : role(c.role) || T(c.role, C.dim)]);
+      const chemSegs = (cs) => [...cs.flatMap((c, i) => [...(i ? [T("＆", C.dim)] : []), ...(c.from && role(c.from) ? [role(c.from), T(" → ", C.dim)] : []), c.role === "amnesia" || c.role === "drunk" ? T("？？？", C.dim) : role(c.role) || T(c.role, C.dim)]), T("(+ケミカル)", "#c792ff")];
       if (chem) {
         const segs = [T("配られた役職: ", C.dim), ...chemSegs(chem)];
         if (chem.every((c) => c.role === "drunk")) { if (q.soberChem) segs.push(T("（酔いが覚めたあとの役職: ", C.dim), ...chemSegs(q.soberChem), T("）", C.dim)); else segs.push(T("（酔いが覚める前に試合が終わりました）", C.dim)); }

@@ -158,36 +158,43 @@ window.ONW = window.ONW || {};
 
   /** 従者通知を受けたCPUのご主人: 自分に従者がいることを知る（誰かは分からない）。役職ごとの中身は servant.js の cpuNotice */
   cpu.noticeServant = function (g, id) {
+    if (g.smokeOn) return;   // 煙幕: 昼の通知はCPUも受け取らない（人間の情報確認と同じ分類）
     g.cpuInfo = g.cpuInfo || {};
     ONW.roleHook("servant", "cpuNotice")(g, id, cpu.kit);
   };
   /** 訪問されたCPU: 待機時間に、訪問してきた人（最終盤面で訪問者のカードを持っている人）を知る。中身は visitor.js の cpuNotice */
   cpu.noticeVisitors = function (g, id, visitorIds) {
+    if (g.smokeOn) return;   // 煙幕: 昼の通知はCPUも受け取らない（人間の情報確認と同じ分類）
     g.cpuInfo = g.cpuInfo || {};
     ONW.roleHook("visitor", "cpuNotice")(g, id, visitorIds, cpu.kit);
   };
   /** 就職されたCPU: 待機時間に、就職してきた人（最終盤面でフリーターのカードを持っている人）を知る。中身は freeter.js の cpuNotice */
   cpu.noticeEmployers = function (g, id, freeterIds) {
+    if (g.smokeOn) return;   // 煙幕: 昼の通知はCPUも受け取らない（人間の情報確認と同じ分類）
     g.cpuInfo = g.cpuInfo || {};
     ONW.roleHook("freeter", "cpuNotice")(g, id, freeterIds, cpu.kit);
   };
   /** 純愛者に選ばれたCPU: 待機時間に、純愛者のカードを持っている人を知る。中身は pure_lover.js の cpuNotice */
   cpu.noticePureLovers = function (g, id, holderIds) {
+    if (g.smokeOn) return;   // 煙幕: 昼の通知はCPUも受け取らない（人間の情報確認と同じ分類）
     g.cpuInfo = g.cpuInfo || {};
     ONW.roleHook("pure_lover", "cpuNotice")(g, id, holderIds, cpu.kit);
   };
   /** 悪女に選ばれたCPU（本命もキープも）: 待機時間に、悪女のカードを持っている人を知る。中身は evil_woman.js の cpuNotice */
   cpu.noticeEvilWomen = function (g, id, holderIds, keep) {
+    if (g.smokeOn) return;   // 煙幕: 昼の通知はCPUも受け取らない（人間の情報確認と同じ分類）
     g.cpuInfo = g.cpuInfo || {};
     ONW.roleHook("evil_woman", "cpuNotice")(g, id, holderIds, cpu.kit, !!keep);
   };
   /** 女王を知らされたCPU（最終盤面が村人陣営で酔いが覚めている）: 誰が女王かを知る。中身は queen.js の cpuNotice */
   cpu.noticeQueens = function (g, id, queenIds) {
+    if (g.smokeOn) return;   // 煙幕: 昼の通知はCPUも受け取らない（人間の情報確認と同じ分類）
     g.cpuInfo = g.cpuInfo || {};
     ONW.roleHook("queen", "cpuNotice")(g, id, queenIds, cpu.kit);
   };
   /** 狂った女王を知らされたCPU（最終盤面が人狼陣営で酔いが覚めている）: 誰が狂った女王かを知る。中身は mad_queen.js の cpuNotice */
   cpu.noticeMadQueens = function (g, id, queenIds) {
+    if (g.smokeOn) return;   // 煙幕: 昼の通知はCPUも受け取らない（人間の情報確認と同じ分類）
     g.cpuInfo = g.cpuInfo || {};
     ONW.roleHook("mad_queen", "cpuNotice")(g, id, queenIds, cpu.kit);
   };

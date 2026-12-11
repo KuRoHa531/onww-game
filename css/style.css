@@ -2031,6 +2031,8 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 
 /* アサシンが選んでいる間に、めくれた人のカードへ出す「？」 */
 .tb-front .tb-wolfmark.tb-unk { color: #cfcfd6; font-weight: 700; filter: drop-shadow(0 0 6px rgba(201,70,61,.8)); }
+.tb-front .tb-wolfmark.tb-amn { flex-direction: column; justify-content: space-evenly; color: #cfcfd6; font-weight: 700; font-size: calc(var(--cw) * .34); letter-spacing: -.04em; filter: drop-shadow(0 0 6px rgba(201,70,61,.8)); }
+.tb-front .tb-wolfmark.tb-amn small { font-size: max(8px, calc(var(--cw) * .2)); line-height: 1.1; letter-spacing: 0; }
 
 /* 道連れ・暗殺を選んでいる間、そのカードが揺れ続ける */
 .tb-seat.choosing .tb-card { animation: tb-choosing .16s linear infinite; }
@@ -2144,6 +2146,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .result-sheet .rs-tag-love { color: #ff77dd; }
 .result-sheet .rs-tag-drunk { color: #ffaa00; }
 .result-sheet .rs-tag-amnesia { color: #b8c4e8; }   /* 記憶喪失: 「(+記憶喪失)」 */
+.result-sheet .rs-tag-chemical { color: #c792ff; background: transparent; }   /* ケミカル: 「役職＆役職(+ケミカル)」 */
 .result-sheet .rs-tag-keep { color: #ff9ec9; }   /* 悪女のキープ: 「(+キープ)」（恋人ではないので恋人より淡いピンク） */
 .result-sheet .rs-tag-shuffler { color: #c4c9e0; }   /* シャッフラー: 山札から置かれたカードの「(+シャッフラー)」 */
 .result-sheet .rs-tag-thread { color: #f5f5ff; }   /* 糸紡ぎ: ペアのメンバーの「(+ペア)」（白い糸の色） */
@@ -3162,20 +3165,21 @@ body.duke-meeting::before, body.dk-result::before { content: ""; position: fixed
 .smk-fresh .smk-puff { animation: smk-puff-in 2.4s cubic-bezier(.2,.7,.3,1) var(--dl) both, smk-drift 9s ease-in-out calc(2.4s + var(--dl)) infinite alternate; }
 @keyframes smk-fog-in { from { opacity: 0; } 35% { opacity: .3; } to { opacity: 1; } }
 @keyframes smk-puff-in { from { opacity: 0; transform: translateY(14vmax) scale(.2); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
-/* テーブルを煙より手前へ（PC は左の列ごと、スマホは .tb-wrap）。テーブルの中にも薄い白をかける */
+/* テーブルを煙より手前へ（PC は左の列ごと、スマホは .tb-wrap）。
+   カード・プレイヤー名・墓地名・カード上の演出（バッジ・札・めくれ等、席の中の表示）は煙で隠さない（作者要望 2026-12-11）。
+   テーブル面に薄い白をかけるのもやめ、通常の見た目のまま煙の上に出す。
+   PC・横向きの2カラムでは body:has(#table.on) .stage-col { z-index: 1 }（詳細度が高い）が勝って
+   テーブルと大きなタイマーごと煙の下に落ちていたので、:has 付きで詳細度を揃えて後勝ちにする */
 body.smoke-on .tb-wrap { z-index: 3; }
-body.smoke-on .stage-col { z-index: 3; }
-body.smoke-on .tb-table { position: relative; background: radial-gradient(ellipse at 50% 35%, #7b7f99, #565a74 78%); }
-body.smoke-on .tb-table::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(255,255,255,.34); pointer-events: none; }
-body.smoke-on .tb-row { position: relative; z-index: 1; }
+body.smoke-on .stage-col, body.smoke-on:has(#table.on) .stage-col { z-index: 3; }
 /* 2026-11-07: カード・役職名（プレイヤー名）の光る飾りは廃止。ボタン（情報確認・COボタン）と変化公開の欄は煙で曇らせない:
    #app（.onw-app）は z-index:1 の層を作り、煙(z-index 2)の下になって曇っていた。煙幕中だけ層を作らない(auto)にして、下の .co-dock(z-index 10)を煙の上に出す。
-   ほかの中身（チャット・投票ボタンなど）は今までどおり煙の下で曇る */
+   ほかの中身は、個別に煙の上へ出したもの（見出し・チャット・タイマー・昼能力欄・選択ボタン等）以外は煙の下で曇る */
 body.smoke-on .onw-app { z-index: auto; }
 /* 「議論タイム」の見出しと「誰が人狼か話し合いましょう」の案内も曇らせない（煙の上に出す。白い煙の上で読めるよう、COボタンの欄と同じ暗い地を敷く） */
 body.smoke-on .onw-app .panel > h2, body.smoke-on .onw-app .panel > .lede { position: relative; z-index: 3; padding: 2px 8px; border-radius: 8px; background: rgba(18,19,28,.97); }
-/* 2026-11-07(3): 煙幕中でも、チャットの文字と、墓地名・プレイヤー名（.tb-name）は普通に読める。光らせない（発光・影・縁取りなし）。
-   チャット(.chat-log / .chat-input)は煙(z-index 2)の上に出す。名前は、テーブルの薄い白の上でも通常と同じ読みやすさになるよう、通常の色のまま暗い地だけ敷く */
+/* 2026-11-07(3): 煙幕中でもチャットの文字は普通に読める。チャット(.chat-log / .chat-input)は煙(z-index 2)の上に出す。
+   墓地名・プレイヤー名（.tb-name）はテーブルごと煙の上に出るので通常の見た目のまま（2026-12-11） */
 body.smoke-on .onw-app .chat-log:not(.result-chat), body.smoke-on .onw-app .chat-input { position: relative; z-index: 3; }
 /* 送信ボタン: 入力欄の行(.chat-input)ごと煙の上に出ているが、地が透明で白い煙が透けて見えにくかったので、ほかの欄と同じ暗い地を敷く */
 body.smoke-on .onw-app .chat-input { padding: 4px 6px; border-radius: 8px; background: rgba(18,19,28,.97); }
@@ -3184,11 +3188,16 @@ body.smoke-on .onw-app .chat-input .btn { position: relative; z-index: 1; text-s
    昼能力ボタンで開くメニュー（作者指摘 2026-11-27）と、どちらの能力を使うか選ぶボタン（作者指摘 2026-12-11）が
    煙の下に隠れて見えなかった。ほかの曇らせない欄と同じ暗い地を敷く */
 body.smoke-on .onw-app .sober-box, body.smoke-on .onw-app .chem-switch { position: relative; z-index: 3; padding: 4px 6px; border-radius: 8px; background: rgba(18,19,28,.97); }
-body.smoke-on .tb-name { padding: 1px 6px; border-radius: 8px; background: rgba(18,19,28,.9); box-sizing: border-box; text-shadow: none; box-shadow: none; }
+/* 投票・選択ボタンのプレイヤー名も煙で隠さない（詳細設定で名前を？？？にする仕様は stage.js 側でそのまま）。
+   選択中のボタンは地が半透明で白い煙が透けて薄くなるので、煙幕中は不透明な地にする */
+body.smoke-on .onw-app .vote-target { position: relative; z-index: 3; }
+body.smoke-on .onw-app .vote-target.selected { background: rgba(90, 34, 30, .97); }
 /* 2026-11-07(4): タイマーも曇らせない（光らせない）。議論タイムの大きな時計(.timer-display)・ヘッダーの時間表示(#phase-label / #day-clock)・PC版の左の大きなタイマー(#big-timer。stage-col が z-index 3 で煙の上）。
    ヘッダーは z-index:1 の層を作って煙の下になっていたので、煙幕中だけ層を作らない(auto)にして、時間表示の2つを煙の上に出す。議論タイムの時計は見出し・案内と同じ暗い地を敷く */
 body.smoke-on .onw-header { z-index: auto; }
 body.smoke-on .onw-header__phase, body.smoke-on .onw-header__day { position: relative; z-index: 3; }
+/* PC版の大きなタイマーも隠さない: stage-col ごと煙の上に出るが、地が白い煙で金文字が薄くなるので暗い地を敷く */
+body.smoke-on .big-timer { align-self: center; padding: 4px 28px 8px; border-radius: 14px; background: rgba(18,19,28,.97); }
 body.smoke-on .onw-app .timer-display { position: relative; z-index: 3; display: table; margin-left: auto; margin-right: auto; padding: 2px 16px; border-radius: 10px; background: rgba(18,19,28,.97); }
 
 /* 役職設定 > 詳細設定: 役職を押すと、画面をずらさず上に重なって出る設定メニュー（ロビーの名前メニュー #pm-overlay と同じ重ね方。設定ウィンドウ(z-index 800)より上） */

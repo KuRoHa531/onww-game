@@ -41,6 +41,7 @@
     const last = g.rbSelf[g.rbSelf.length - 1];
     if (last && last.chemKey === key) return;
     const e = { chem: cards, chemKey: key };
+    if (cards.every((c) => c.id === "amnesia")) e.late = true;   // 記憶喪失: 夜のめくれが終わるまで載せない（配布では伏せたまま）
     if (ONW.ui && ONW.ui.logsHeld && ONW.ui.logsHeld(g)) e.late = true;
     g.rbSelf.push(e);
   };
@@ -53,6 +54,7 @@
     const last = g.rbSelf[g.rbSelf.length - 1];
     if (last && last.id === role) return;
     const e = { id: role };
+    if (role === "amnesia") e.late = true;   // 記憶喪失: 夜のめくれが終わるまで載せない（配布では伏せたまま）
     if (role === "trailblazer") { const f = rb.myFate(g); if (f) e.fate = f; }   // 開拓者: 手にした時点で知らされた運命を覚えておく（あとで別の開拓者を手にしても、前のカードの運命は変わらない）
     if (ONW.ui && ONW.ui.logsHeld && ONW.ui.logsHeld(g)) e.late = true;
     g.rbSelf.push(e);
@@ -192,7 +194,7 @@
       </div>`;
     };
     const pair = e.chem.map((c) => c.id === "amnesia" || c.id === "drunk" ? "？？？" : (ONW.roles.getInfo(c.id) || {}).name || c.id).join("＆");
-    return `<div class="rb-role rb-chem"><div class="rb-chem__h">ケミカル: ${esc(pair)}</div><div class="rb-chem__grid">${e.chem.map(card).join("")}</div></div>`;
+    return `<div class="rb-role rb-chem"><div class="rb-chem__h">${esc(pair)}(+ケミカル)</div><div class="rb-chem__grid">${e.chem.map(card).join("")}</div></div>`;
   };
 
   /** 役職の説明メニュー（#rbd-overlay）: 背景は半透明・スクロールなし（長いときは文字を縮めて画面に収める）。背景か「閉じる」で閉じる */

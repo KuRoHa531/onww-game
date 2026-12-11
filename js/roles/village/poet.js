@@ -26,7 +26,7 @@
   const textOf = (lines) => [TITLE, ...lines];
 
   /** CPU の詩人: 通知（どの役職の能力が誰に使われたか）を覚える（発言・投票判断に使う） */
-  function cpuLearn(g, id, lines) {
+  function cpuLearn(g, id, lines) { if (g.smokeOn) return;   // 煙幕: 詩人通知はCPUも受け取らない
     const i = ONW.cpu && ONW.cpu.kit && ONW.cpu.kit.infoOf ? ONW.cpu.kit.infoOf(g, id) : null;
     if (!i) return;
     i.poetLines = lines.slice();

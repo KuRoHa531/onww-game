@@ -237,7 +237,7 @@ window.ONW = window.ONW || {};
     if (flow[flow.length - 1] !== fin) flow.push(fin);
     let h = flow.map((r) => seg(r)).join(" → ");
     const tags = [];
-    if (g.chemicalOverlay && g.chemicalOverlay[id]) tags.push("＆" + rn(g.chemicalOverlay[id].current));
+    if (g.chemicalOverlay && g.chemicalOverlay[id]) h += `＆${esc(rn(g.chemicalOverlay[id].current))}(+ケミカル)`;
     if (g.amnesiaOverlay && g.amnesiaOverlay[id]) tags.push("記憶喪失");
     if (g.drunkOverlay && g.drunkOverlay[id]) tags.push("酔っ払い");
     if (ONW.isLover && ONW.isLover(g, id)) tags.push("恋人");

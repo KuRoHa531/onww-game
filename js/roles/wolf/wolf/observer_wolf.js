@@ -20,7 +20,7 @@
   const textOf = (lines) => ["【観測通知】", ...(lines.length ? lines : ["観測できる夜能力はありませんでした。"])];
 
   /** CPU の観測の人狼: 観測結果（誰が誰・どの墓地に能力を使ったか）を覚える（人狼側CPUの知識。発言への利用は今後） */
-  function cpuLearn(g, id) {
+  function cpuLearn(g, id) { if (g.smokeOn) return;   // 煙幕: 観測通知はCPUも受け取らない
     g.cpuInfo = g.cpuInfo || {};
     const i = ONW.cpu && ONW.cpu.kit && ONW.cpu.kit.infoOf ? ONW.cpu.kit.infoOf(g, id) : null;
     if (!i) return;

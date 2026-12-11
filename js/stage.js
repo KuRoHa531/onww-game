@@ -128,6 +128,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   const SENSE_PRE = "__sense@";   // 感覚の占い師: 感じ取った気配の面（"__sense@village" / wolf / mad / third / lover。役職名は出さない）
   const SENSE_FACE = { village: ["🌿", "村人"], wolf: ["🐺", "人狼"], mad: ["🌀", "狂気"], third: ["✨", "第三陣営"], lover: ["❤️", "恋人"] };   // 気配ごとの印と一言（札の「👁 気配」と合わせて「〇〇の気配」と読む）
   const UNK_MARK = "__unk";   // アサシンが選んでいる間、めくれた人のカードに出す「？」（役職は見せない）
+  const AMN_MARK = "__amn";   // 記憶喪失: 夜の始まりに自分のカードに出る「？？？」（ケミカル重なりは __amn@1 → __amn@2 と順にめくれる）
   let nightKeys = [];                  // 夜の始まりに開いたカード（神・大狼）。夜時間が終わるまで裏に戻さない
   let held = {};                       // 呪殺の演出(妖狐・心中・後追い)で表にしているカード: 酔い覚め・昼の公開などの「あとで自動で伏せる」処理で裏返さない
   let busy = false;                   // 演出中は操作を受け付けない
@@ -294,6 +295,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (role === KEYTURN_MARK) return `<div class="tb-wolfmark tb-key tb-key--turn"><span>🔓</span><i>🔑</i></div>`;
     if (role === KEYTURNU_MARK) return `<div class="tb-wolfmark tb-key tb-key--turn tb-key--turnu"><span>🔒</span><i>🔑</i></div>`;
     if (role === UNK_MARK) return `<div class="tb-wolfmark tb-unk">？</div>`;
+    if (String(role).startsWith(AMN_MARK)) return `<div class="tb-wolfmark tb-amn"><span>？？？</span><small>記憶喪失</small></div>`;
     if (role === BREAK_MARK) return `<div class="tb-wolfmark tb-love tb-break">💔</div>`;
     if (role === LOVE_MARK) return `<div class="tb-wolfmark tb-love">❤️</div>`;
     if (role === CUPID_MARK) return `<div class="tb-wolfmark tb-love">💘</div>`;
@@ -774,7 +776,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
         if (role === FAIL_MARK && ONW.sound) ONW.sound.seKey("glass_break", k, 3000);   // SE: 気まぐれな占い師の失敗の面がめくれる瞬間の「パリン」（同じ席の再描画では鳴らさない）
         const f = s.querySelector(".tb-front");
         f.innerHTML = faceHtml(role, k);
-        f.className = `tb-front tb-team-${String(role).startsWith(BNT + "@") ? "bounty" : String(role).startsWith(SENSE_PRE) ? ({ village: "village", wolf: "wolf", third: "third", lover: "love", mad: "sensemad" }[String(role).slice(SENSE_PRE.length)] || "village") : String(role).startsWith(CUR + "@") ? "wolf" : String(role).startsWith("wraith@") ? String(role).split("@")[1] : String(role).startsWith(TB + "@") ? "village" : String(role).startsWith("queen@") ? "village" : String(role).startsWith(CAT + "@") ? (["village", "wolf"].includes(String(role).split("@")[1]) ? String(role).split("@")[1] : "third") : role === UNK_MARK || role === FOXSEE_MARK ? "third" : role === WOLF_MARK || role === DUO_MARK ? "wolf" : role === FLAT_MARK || role === COFFIN_MARK || role === SHIELD_MARK || role === THREAD_MARK ? "third" : role === LOVE_MARK || role === CUPID_MARK || role === DAUGHTER_MARK || role === KEEP_MARK || role === BREAK_MARK ? "love" : role === BLANK_MARK ? "blank" : role === BLANKCARD_MARK ? "blankcard" : role === BLANKX_MARK ? "key" : role === SEAL_MARK ? "seal" : role === ELFRINDE_MARK ? "elfseal" : role === GRASS_MARK ? "village" : role === FAIL_MARK ? "village" : role === APPW_MARK ? "village" : role === AGIT_MARK ? "village" : role === TRAP_MARK ? "village" : role === TRAP_SPRUNG_MARK ? "village" : role === COUNSEL_MARK ? "village" : role === COUNSEL_FAIL_MARK ? "village" : role === PSY_MATCH_MARK ? "village" : role === PSY_MISMATCH_MARK ? "village" : String(role).startsWith("__ren") ? "village" : role === APPB_MARK ? "wolf" : role === MONKEY_MARK ? "wolf" : role === BOAR_MARK ? "wolf" : String(role).startsWith(COFFEE_PRE) ? "coffee" : role === DARKFALL_MARK ? "darkfall" : KEY_MARKS.includes(role) ? "key" : role === TARGET_MARK ? "target" : role === AVENGER_MARK ? "avenger" : role === JESTER_GHOST_MARK ? "jester" : role === MUTE_MARK ? "mute" : role === HACK_MARK ? "hack" : role === FOX_MARK || role === TANUKI_MARK ? "fox" : String(role).startsWith(DEAD_PRE) ? "third" : role === MASTER_MARK || role === SELF_LOVE || role === BONE_MARK ? "master" : role === "hotaru" ? "village" : ONW.roles.getInfo(role).team}`;
+        f.className = `tb-front tb-team-${String(role).startsWith(BNT + "@") ? "bounty" : String(role).startsWith(SENSE_PRE) ? ({ village: "village", wolf: "wolf", third: "third", lover: "love", mad: "sensemad" }[String(role).slice(SENSE_PRE.length)] || "village") : String(role).startsWith(CUR + "@") ? "wolf" : String(role).startsWith("wraith@") ? String(role).split("@")[1] : String(role).startsWith(TB + "@") ? "village" : String(role).startsWith("queen@") ? "village" : String(role).startsWith(CAT + "@") ? (["village", "wolf"].includes(String(role).split("@")[1]) ? String(role).split("@")[1] : "third") : role === UNK_MARK || String(role).startsWith(AMN_MARK) || role === FOXSEE_MARK ? "third" : role === WOLF_MARK || role === DUO_MARK ? "wolf" : role === FLAT_MARK || role === COFFIN_MARK || role === SHIELD_MARK || role === THREAD_MARK ? "third" : role === LOVE_MARK || role === CUPID_MARK || role === DAUGHTER_MARK || role === KEEP_MARK || role === BREAK_MARK ? "love" : role === BLANK_MARK ? "blank" : role === BLANKCARD_MARK ? "blankcard" : role === BLANKX_MARK ? "key" : role === SEAL_MARK ? "seal" : role === ELFRINDE_MARK ? "elfseal" : role === GRASS_MARK ? "village" : role === FAIL_MARK ? "village" : role === APPW_MARK ? "village" : role === AGIT_MARK ? "village" : role === TRAP_MARK ? "village" : role === TRAP_SPRUNG_MARK ? "village" : role === COUNSEL_MARK ? "village" : role === COUNSEL_FAIL_MARK ? "village" : role === PSY_MATCH_MARK ? "village" : role === PSY_MISMATCH_MARK ? "village" : String(role).startsWith("__ren") ? "village" : role === APPB_MARK ? "wolf" : role === MONKEY_MARK ? "wolf" : role === BOAR_MARK ? "wolf" : String(role).startsWith(COFFEE_PRE) ? "coffee" : role === DARKFALL_MARK ? "darkfall" : KEY_MARKS.includes(role) ? "key" : role === TARGET_MARK ? "target" : role === AVENGER_MARK ? "avenger" : role === JESTER_GHOST_MARK ? "jester" : role === MUTE_MARK ? "mute" : role === HACK_MARK ? "hack" : role === FOX_MARK || role === TANUKI_MARK ? "fox" : String(role).startsWith(DEAD_PRE) ? "third" : role === MASTER_MARK || role === SELF_LOVE || role === BONE_MARK ? "master" : role === "hotaru" ? "village" : ONW.roles.getInfo(role).team}`;
       }
       const sel = (k.startsWith("c:") && !!m && (m.type === "night" || m.type === "morning") && !!g.nightSel && g.nightSel.pick === +k.slice(2)) || (m && m.type === "vote" && g.voteSel === k.slice(2) && isP) || (m && (m.type === "night" || m.type === "morning" || m.type === "dictate" || m.type === "shoot" || m.type === "steal" || m.type === "barrier" || m.type === "hide" || m.type === "sheep" || m.type === "medium" || m.type === "yomi" || m.type === "icarus" || m.type === "goranshin" || m.type === "agent" || m.type === "rejob" || m.type === "mind" || m.type === "exchange" || m.type === "libra" || m.type === "psy" || m.type === "counsel" || m.type === "ren" || m.type === "predict") && (isP ? (g.nightSel && g.nightSel.players || []).includes(k.slice(2)) : (g.nightSel && g.nightSel.graves || []).includes(+k.slice(2)))) || (g.voted && g.myVote && k === `p:${g.myVote}`);
       s.classList.toggle("up", !!role);
@@ -872,7 +874,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (specBusy) return;                       // 演出中は触らない（終わってから最新を反映）
     const want = specWant(g);
     const changed = Object.keys(want).filter((k) => specShown[k] && specShown[k] !== want[k]);
-    const chemBadge = () => (g.specInfo.players || []).forEach((p) => { const r = p.chem && (p.chem.cur || p.chem.ini); if (r && ONW.ROLE_INFO[r] && !badge[`p:${p.id}`]) badge[`p:${p.id}`] = "＆" + ONW.ROLE_INFO[r].name; });
+    const chemBadge = () => (g.specInfo.players || []).forEach((p) => { const r = p.chem && (p.chem.cur || p.chem.ini); if (r && ONW.ROLE_INFO[r] && !badge[`p:${p.id}`]) badge[`p:${p.id}`] = "＆" + ONW.ROLE_INFO[r].name + "(+ケミカル)"; });
     if (!changed.length) { Object.keys(want).forEach((k) => { specShown[k] = want[k]; up[k] = want[k]; }); chemBadge(); return; }
     specBusy = true;
     const old = { ...specShown };
@@ -1036,6 +1038,18 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (g.chemReveal && g.phase === ONW.PHASE.ONLINE_NIGHT) { const ids = g.chemReveal; g.chemReveal = null; if (!g.isSpectator && !hostWatching(g)) ids.forEach((id, i) => later(() => { const k = `p:${id}`; if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return; badge[k] = "(+ケミカル)"; if (!nightKeys.includes(k)) nightKeys.push(k); paint(G()); }, 700 + i * 380)); }   // 相方演出: ケミカル保持者に (+ケミカル) バッジ
     // 夜の始まりの演出(従者・神・狂信者・共有者・大狼): 各役職ファイルの stageNight(order 順)。g.<field> が届いていたら、受け取って 700ms 後に開く
     if (g.phase === ONW.PHASE.ONLINE_NIGHT) { const SK = seqKit(); ONW.roleHooks("stageNight").forEach((h) => { const f = h.def.stageNight.field; if (g[f]) { const r = g[f]; g[f] = null; SK.later(() => h.fn(r, SK), 700); } }); }
+    if (g.amnReveal && g.phase === ONW.PHASE.ONLINE_NIGHT) {   // 記憶喪失: 夜の始まりに自分のカードが「？？？」でめくれ（ケミカル重なりは2枚順に）、続いて知っている2人のカードがめくれる。夜の間ずっと開いたまま（文章は net.js の holdLogs でめくれ終わってから）
+      const r = g.amnReveal; g.amnReveal = null;
+      if (!g.isSpectator && !hostWatching(g)) {
+        const SK = seqKit(), me = `p:${ONW.net.myId()}`;
+        const open = (k, role, chem) => { if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return; SK.up[k] = role; SK.glow[k] = true; if (chem) badge[k] = "(+ケミカル)"; if (!nightKeys.includes(k)) nightKeys.push(k); paint(G()); };
+        SK.later(() => {
+          open(me, r.chem ? AMN_MARK + "@1" : AMN_MARK, false);
+          if (r.chem) SK.later(() => open(me, AMN_MARK + "@2", true), 380);   // 同じ席の2枚目: seqKit が1枚目を見せてから裏返して出す
+          (r.known || []).forEach((x, i) => SK.later(() => open(`p:${x.id}`, x.role, x.chem), (r.chem ? 2080 : 380) + i * 380));
+        }, 700);
+      }
+    }
     if (g.phase === ONW.PHASE.ONLINE_RESULT && g.result && g.resultStage !== "sheet" && !seq) startResult(g);
   };
 
@@ -1605,11 +1619,11 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     { const chemHs = res.history.filter((h) => h.chemRole);
       chemHs.forEach((h, i) => {
         const k = P(h.id), at = R.t + i * 2600;
-        later(() => { setCap(`<div class="res-cap__t">ケミカル</div><div>${esc(h.name)}: ${esc((ONW.ROLE_INFO[h.role] || {}).name || h.role)}＆${esc((ONW.ROLE_INFO[h.chemRole] || {}).name || h.chemRole)}</div>`); delete up[k]; paint(G()); }, at);
+        later(() => { setCap(`<div class="res-cap__t">ケミカル</div><div>${esc(h.name)}: ${esc((ONW.ROLE_INFO[h.role] || {}).name || h.role)}＆${esc((ONW.ROLE_INFO[h.chemRole] || {}).name || h.chemRole)}(+ケミカル)</div>`); delete up[k]; paint(G()); }, at);
         later(() => {
           const savedBadge = badge[k], savedPersona = g.personaView && g.personaView[k];
           if (h.chemRole !== "persona" && g.personaView) delete g.personaView[k];
-          up[k] = h.chemRole; badge[k] = "＆" + ((ONW.ROLE_INFO[h.chemRole] || {}).name || h.chemRole); paint(G());
+          up[k] = h.chemRole; badge[k] = "＆" + ((ONW.ROLE_INFO[h.chemRole] || {}).name || h.chemRole) + "(+ケミカル)"; paint(G());
           later(() => { delete up[k]; if (savedBadge) badge[k] = savedBadge; else delete badge[k]; if (savedPersona && g.personaView) g.personaView[k] = savedPersona; paint(G()); }, 1450);
           later(() => { up[k] = h.role; lovOn(h.id); paint(G()); }, 1700);
         }, at + 500);

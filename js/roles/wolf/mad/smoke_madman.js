@@ -37,8 +37,47 @@
     return (g.players || []).filter((p) => ONW.mimic.eff(g, p.id) === R_() && !ONW.hiddenDrunk(g, p.id) && !(ONW.seal && ONW.seal.is(g, p.id)) && !dead.has(p.id));
   }
   const TEXT = "煙幕の狂人に煙幕を投げられたため、変化公開以外の昼の通知や演出が見えなくなりました。";
+  /** 煙幕中に隠す待機時間の通知（settleMsg フックの役職ID）。マイクラ版 announceDayStartNotificationsInOrder が煙幕で出さない昼通知に対応する:
+   *  従者・弁護士(依頼人)・フリーター(就職先)・訪問者(訪問先)・女王/狂った女王・カルメン・口封じ・封印・鈴・ドーナツ・詩人・見張り・観測・
+   *  ケセド(受け取り側)・スクリューガム・多重人格・反転(された側)。
+   *  隠さない例外: 変化公開・死亡の知らせ(妖狐/妖狸/背徳者)・代行者の指令・ホタル/サム・魔法少女の闇堕ち本人・
+   *  自分の役職/変化の知らせ(後覚者・姫君昇格・娘ちゃん・背徳者の狂人化・弁護士のオポチュニスト化・ラッキーブロック本人)・
+   *  自分の能力結果(魔法使い・抹消・猪の突進先・復讐/恨み対象・接続先など持ち主側)。
+   *  持ち主と受け手が混ざる役職(純愛者・悪女・キューピッド・テレパシスト・弁護士・墓守の全体公開)は下の hiddenLog の文面で受け手側だけ隠す。 */
+  const HIDDEN_SETTLE = new Set(["servant", "freeter", "visitor", "queen", "mad_queen", "carmen", "muzzle_madman", "seal_madman", "elfrinde", "bell_miko", "donut_shop", "crazy_donut_shop", "poet", "lookout", "observer_wolf", "chesed", "screw_gum", "multiple_personality", "reverser"]);
+  /** 煙幕中に隠す昼メッセージ（他者から届く通知）。自分の昼能力の結果・死亡の知らせ・指令/ホタル/闇堕ちの例外は含めない */
+  const HIDDEN_DAY = new Set(["servantday", "lawyerday", "carmenday", "jobday", "revday", "queenup", "crownup", "muzzle", "bellnews", "donutnews", "mpnews", "screwnews", "chesednews", "icarusnote"]);
+  /** 受け手側だけ隠す通知文（朝ログ hold の重複・酔い覚め文・再入室の再送でも情報確認に漏れないための文面判定） */
+  const HIDDEN_LOG_RES = [
+    /^あなたの従者がいるようです。$/,
+    /^あなたに弁護士がついています。$/,
+    /あなたのところにフリーターの .* が就職しました。/,
+    /あなたのところに訪問者の .* が訪問してきました。/,
+    /^あなたは.*に囁かれました。$/,
+    /^【口封じ通知】/,
+    /^鈴の音が.*聞こえました。$/,
+    /^銀狼の気配は(あります|ありません)。$/,
+    /^テレパシストに接続されました。$/,
+    /^あなたは純愛者の .* に選ばれ、恋人になりました。$/,
+    /^あなたは悪女の .* に選ばれ、恋人になりました。$/,
+    /^あなたはキューピッドに選ばれ、.* と恋人になりました。$/,
+    /^ケセドから(コーヒー|占い結果)を受け取りました。/,
+    /が墓地にいるようです。$/,   // 墓守の全体公開（本人の墓地知識・荒らされ通知は隠さない）
+    /^【観測通知】$/, /^【詩人通知】$/, /に能力を使っていました。$/, /の能力が .* に使われていました。$/,
+    /^対象を選ぶ夜能力は使われていませんでした。$/, /^観測できる夜能力はありませんでした。$/,
+    / は女王です。$| は狂った女王です。$/,
+    /^【封印通知】/,
+    /^(粗悪な)?ドーナツが届きました。$/,
+    /^あなたは反転者に選ばれたため、勝利条件が反転しました。/,
+    
+    /^イカロスが誰かに投票を分け与えたようです。$/,
+    /ラッキーブロックから.*出てきたようです。|ラッキーブロック.*は.*を出したようです。|ラッキーブロック.*は何も出せなかったようです。/,
+  ];
+  const hiddenLog = (t) => typeof t === "string" && HIDDEN_LOG_RES.some((re) => re.test(t));
   ONW.smoke = {
-    TEXT, holders,
+    TEXT, holders, HIDDEN_SETTLE, HIDDEN_DAY, hiddenLog,
+    /** 煙幕が見えている画面か（観戦者・観戦中のホストは煙幕自体が出ないので隠さない） */
+    hiding: (g) => !!(g && g.smokeOn && !g.isSpectator && !(g.hostSpec && ONW.net && ONW.net.isHost)),
     /** 煙幕が焚かれているか（待機時間の最後に決まる。酔っ払いの煙幕の狂人は酔い覚めから） */
     on: (g) => !!(g && g.smokeOn),
     /** 待機時間の最後（net.js の toSettle の settlePost）: 最終盤面で判定して g.smokeOn に入れる。戻り値: 煙幕が焚かれるか */

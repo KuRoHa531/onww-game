@@ -116,9 +116,13 @@
   }
   const normalizeAll = (g) => { if (g && g.chemicalOverlay) holders(g).forEach((id) => normalize(g, id)); };
 
-  /** スロット slot の能力として fn を実行する（sub は通常の席へ入れ替えてから）。終わったら戻して優先度を決め直す */
+  /** スロット slot の能力として fn を実行する（sub は通常の席へ入れ替えてから）。終わったら戻して優先度を決め直す。
+   *  すでに sub が通常の席へ出ている中（入れ子・withAllSub の中）では入れ替え直さない。
+   *  入れ替え直すと優先カードが席へ戻ってしまい、sub の能力として読んだつもりが優先カード側になる
+   *  （黒子の狂人＆墓荒らしで墓荒らしの夜UIが開かなかった不具合。作者報告 2026-12-11） */
   function withSlot(g, id, slot, fn) {
     if (!is(g, id) || slot !== "sub") { const r = fn(); normalize(g, id); return r; }
+    if (depth(g)[id]) return fn();
     swapSlots(g, id);
     depth(g)[id] = (depth(g)[id] || 0) + 1;
     try { return fn(); } finally {

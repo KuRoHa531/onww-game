@@ -2,7 +2,9 @@
  * 記憶喪失: 重複役職・ベータ役職5つ目（作者仕様 2026-12-11。完全新役職）。
  * ・元の役職に重なって「人」に付く重複役職。カードとしては配られず、配役の枚数にも数えない
  *   （酔っ払い・恋人と同じ作法。docs/dup-roles.md）。名前・説明は state.js の COMMON_ROLE_INFO。
- * ・配布時、自分のカードは「？？？」でめくれ、代わりにランダムな2人の初期役職を知る。
+ * ・配布時は自分のカードも伏せたまま。夜の始まりに自分のカードが「？？？」でめくれ
+ *   （ケミカル重なりは2枚順に）、続いてランダムな2人のカードがめくれて初期役職を知る
+ *   （作者要望 2026-12-11。演出は stage.js の amnReveal、文章はめくれ終わってから）。
  * ・勝利条件は元の役職どおり。ただし能力は使えず、自動発動系も働かない。人狼でも相方は分からない。
  *   無効化の中心ゲートは2つ: ONW.hiddenDrunk（自分の役職を知らない人）と
  *   ONW.seal.is / dayBlocked（能力が封じられている人）に記憶喪失を含める。
@@ -65,7 +67,15 @@ window.ONW = window.ONW || {};
     });
   };
 
-  /** 本人に見せる「知っている2人」の文（配布・夜・酔い覚め・情報確認で共用） */
+  /** 夜の始まりのめくれ演出の指示（stage.js が受け取る）。chem: 自分がケミカル重なりか。
+   *  known: 知っている2人 [{ id, role, chem }]（chem はその人がケミカル保持者か＝バッジ用） */
+  A.reveal = function (g, id) {
+    return {
+      chem: !!(ONW.chemical && ONW.chemical.is(g, id)),
+      known: ((g.amnesiaInfo || {})[id] || []).map((k) => ({ id: k.id, role: k.role, chem: !!(ONW.chemical && ONW.chemical.is(g, k.id)) })),
+    };
+  };
+  /** 本人に見せる「知っている2人」の文（夜・酔い覚め・情報確認で共用。配布時には出さない） */
   A.knowLines = function (g, id) {
     const nm = (pid) => ((g.players || []).find((q) => q.id === pid) || {}).name || "?";
     const rn = (r) => (ONW.ROLE_INFO[r] || {}).name || r || "?";
