@@ -35,7 +35,7 @@
     "yokai_tanuki", "chesed", "nanoka", "mitsuki_nanoka", "long_night_moon", "rasetsu", "agent", "elfrinde",
     "hotaru", "sam", "mercenary", "thread_spinner", "magician", "wagerer", "persona", "multi_personality",
     "odd_one", "even_one", "jester_ghost", "telepathist", "copylist", "detective_ghost",
-    "hakamori", "lucky_block", "kitsune_wolf", "kogitsune", "amnesia", "chemical", "kitsune_hunter", "black_fox", "proxy_agent", "client", "twins", "twins3", "twins4", "twins5", "twins6", "twins7", "twins8", "twins9", "twins10", "twins11", "twins12",
+    "hakamori", "lucky_block", "kitsune_wolf", "kogitsune", "amnesia", "chemical", "kitsune_hunter", "black_fox", "proxy_agent", "client", "twins", "twins3", "twins4", "twins5", "twins6", "twins7", "twins8", "twins9", "twins10", "twins11", "twins12", "blasphemer",
   ];
   const rank = new Map(); ONW.ROLE_ORDER.forEach((id, i) => rank.set(id, i));
   // 役職IDの並び順の番号(wiki に無い役職は大きい数=末尾)

@@ -85,6 +85,7 @@ function takeover(g) {
 }
 function takeoverText(g, ids) {
   const fan = (g.foxTake && g.foxTake.fanatics) || [];   // いっしょに勝つ背徳者（5of5）
+  const bla = (g.foxTake && g.foxTake.blasphemers) || [];   // いっしょに勝つ冒涜者
   const foxIds = ids.filter((id) => g.currentRoles[id] === R_());
   const kogiIds = ids.filter((id) => g.currentRoles[id] === ONW.ROLE.KOGITSUNE);
   const blackIds = ids.filter((id) => g.currentRoles[id] === "black_fox");
@@ -92,7 +93,7 @@ function takeoverText(g, ids) {
     kogiIds.length ? `子狐 ${kogiIds.map((id) => ONW.fox.nm(g, id)).join("、")}` : null,
     blackIds.length ? `黒狐 ${blackIds.map((id) => ONW.fox.nm(g, id)).join("、")}` : null].filter(Boolean).join("と");
   const head = `${who} が生き残っていたため、`;
-  return head + `${(g.foxTake && g.foxTake.from) || "村人陣営または人狼陣営"}の勝利を乗っ取りました。` + (fan.length ? `背徳者 ${fan.map((id) => ONW.fox.nm(g, id)).join("、")} もいっしょに勝利しました。` : "");
+  return head + `${(g.foxTake && g.foxTake.from) || "村人陣営または人狼陣営"}の勝利を乗っ取りました。` + (fan.length ? `背徳者 ${fan.map((id) => ONW.fox.nm(g, id)).join("、")} もいっしょに勝利しました。` : "") + (bla.length ? `冒涜者 ${bla.map((id) => ONW.fox.nm(g, id)).join("、")} もいっしょに勝利しました。` : "");
 }
 ONW.fox = { isFoxLike, curseTargets, curseNow, lateCurse, takeover, takeoverText, isKwCurse, isBfCurse, nm: (g, id) => (g.players.find((q) => q.id === id) || {}).name || "?" };
 

@@ -108,7 +108,7 @@ n.ob(p.id, [], picked);
 const t = fp? g.players.find((q) => q.id === fp): n.pick(g.players.filter((q) => q.id!== p.id));
 i.mode = "player"; i.target = t.id;
 if (ok) {
-const seen = ONW.mimic.seerSeen(g, rolesNow[t.id], t.id); // 通常の占い師と同じ結果（蜃気狼はランダム。1回の占いで1回だけ引く）
+const seen = ONW.seerSeenOf ? ONW.seerSeenOf(g, t.id) : ONW.mimic.seerSeen(g, rolesNow[t.id], t.id); // 通常の占い師と同じ結果（蜃気狼はランダム。1回の占いで1回だけ引く）
 i.known[t.id] = seen;
 inspect(g, t.id); // 子狐の占いの記録（妖狐は呪殺しない）
 g.nightLogsAll.push(`${label} ${p.name} は ${t.name} を占い、${n.rn(seen)} でした。`);
@@ -165,7 +165,7 @@ const sel = c.selOf(p), label = rn(c.eff(p)), ok = succeed();
 if (sel.players.length === 1) {
 const t = sel.players[0];
 if (ok) {
-const r = ONW.mimic.seerSeen(g, g.initialRoles[t], t); // 通常の占い師と同じ結果（蜃気狼はランダム。1回だけ引く）
+const r = ONW.seerSeenOf ? ONW.seerSeenOf(g, t) : ONW.mimic.seerSeen(g, g.initialRoles[t], t); // 通常の占い師と同じ結果（蜃気狼はランダム。1回だけ引く）
 inspect(g, t); // 子狐の占いの記録（妖狐は呪殺しない）
 g.nightLogsAll.push(`${label} ${p.name} は ${nameOf(t)} を占い、${rn(r)} でした。`);
 hold(p.id, `${nameOf(t)} の役職は「${rn(r)}」でした。`);
@@ -218,7 +218,7 @@ reveal = { kind: "peek", items: graves.map((i) => ({ k: `g:${i}`, role: FAIL_MAR
 } else if (players.length) {
 const t = players[0];
 if (ok) {
-const r = ONW.mimic.seerSeen(g, g.initialRoles[t], t);
+const r = ONW.seerSeenOf ? ONW.seerSeenOf(g, t) : ONW.mimic.seerSeen(g, g.initialRoles[t], t);
 inspect(g, t); // 子狐の占いの記録（妖狐は呪殺しない。朝・昼の占いでも呪殺は fox.js / yokai_tanuki.js の dayCheck が処理する）
 lines = [`${nameOf(t)} の役職は「${rn(r)}」でした。`];
 g.nightLogsAll.push(`${label} ${me.name} は ${nameOf(t)} を占い、${rn(r)} でした。`);

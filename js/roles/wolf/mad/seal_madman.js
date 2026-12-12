@@ -136,6 +136,7 @@
     if (!of(g, id)) return is(g, id);   // 記憶喪失だけの人は、封印の文・ログを出さずに能力だけ止める（本人は役職を知らないので失敗の通知もしない）
     if (actRole === R_() || actRole === "elfrinde") return false;   // 封印を使う側（封印の狂人・エルフリンデ）の失敗は、決着(settle)と朝の連鎖(apply)が扱う
     const o = io || {}, info = ONW.ROLE_INFO[actRole] || {};
+    if (actRole === "blasphemer" && o.attempted !== false && ONW.blasphemer) ONW.blasphemer.noteFailed(g, o.owner || id);   // 冒涜者: 封印で能力が失敗したら発狂死する（作者追加仕様 2026-12-12。対象を選んで使おうとしたときだけ）
     const label = o.mimic ? ONW.ROLE_INFO[typeof o.mimic === "string" ? o.mimic : "mimic_wolf"].name : (info.name || actRole);   // o.mimic = 能力を借りているカードの役職ID（模倣の人狼 / 開拓者）。true のときは模倣の人狼
     (g.nightLogsAll = g.nightLogsAll || []).push(`${label} ${nm(g, id)} は 封印されていたため能力に失敗しました。`);
     if (o.hold) o.hold(id, failText(g, id));

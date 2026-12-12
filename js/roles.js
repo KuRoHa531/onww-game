@@ -243,7 +243,7 @@ window.ONW = window.ONW || {};
     //   ・黒狐→キツネ狩り40%は確率ルール（銀狼→スクリューガムと同じ専用ステップ。記録は synLottery.blackFoxHunter）
     //   ・闇鍋排他: 黒狐は（コピー・シャッフルによる増加を除き）2人以上出ず、妖狐・子狐・背徳者・狐狼も一緒に出ない。
     //     手動配役は対象外（最初から配役に入れた枠は動かさず、変化から出た枠だけを置き換える）
-    const BF_EXCL = ["fox", "kogitsune", "fanatic", "kitsune_wolf"];   // 黒狐と一緒に出ない役職（狐憑きは排他対象ではない。ただし狐憑きの必須の妖狐は排他で出せないため、黒狐と同居した狐憑きは孤児後始末で置き換わる）
+    const BF_EXCL = ["fox", "kogitsune", "fanatic", "kitsune_wolf", "blasphemer"];   // 黒狐と一緒に出ない役職（狐憑きは排他対象ではない。ただし狐憑きの必須の妖狐は排他で出せないため、黒狐と同居した狐憑きは孤児後始末で置き換わる）
     const BLACK_FOX_RULE = { trigger: "black_fox", label: "黒狐の闇鍋排他" };   // slog 用の印（排他の記録）
     const BLACK_HUNTER_RULE = { trigger: "black_fox", label: "キツネ狩り（40%）" };   // slog 用の印（黒狐→キツネ狩りの記録）
     let blackHunterLot = null;   // 黒狐→キツネ狩りの抽選の対象になったら { fired: 追加されたか }
@@ -948,7 +948,7 @@ window.ONW = window.ONW || {};
         const foundSlots = [...bfSlots, ...exclSlots];
         out.push({
           trigger: rname("black_fox"), holders: bfSlots.map(lbl),
-          count: { label: "黒狐の闇鍋排他（妖狐・子狐・背徳者・狐狼と一緒に出ず、黒狐も1人まで）", n: 5, anyOf: ["black_fox", ...BF_EXCL].map(rname), min: 0, max: 1, have: foundSlots.length, found: foundSlots.map((s) => rname(s.role)), state: violation ? "over" : "capped", adds: [], caps: addsOf(caps), reason: violation ? "置き換えられる枠がありませんでした（役職固定など）" : null },
+          count: { label: "黒狐の闇鍋排他（妖狐・子狐・背徳者・狐狼・冒涜者と一緒に出ず、黒狐も1人まで）", n: 6, anyOf: ["black_fox", ...BF_EXCL].map(rname), min: 0, max: 1, have: foundSlots.length, found: foundSlots.map((s) => rname(s.role)), state: violation ? "over" : "capped", adds: [], caps: addsOf(caps), reason: violation ? "置き換えられる枠がありませんでした（役職固定など）" : null },
         });
       }
     }
@@ -1091,6 +1091,7 @@ window.ONW = window.ONW || {};
     { trigger: "ren", label: "役職が変化しうる役職", get anyOf() { return ONW.existingRoles(ONW.REN_CHANGER_ROLES); }, min: 1 },   // レンが出る闇鍋には、役職変更系（マイクラ版 YAMINABE_REN_CHANGER_ROLES = 鍵師の対象から蜃気狼・銀狼・エルフリンデを除きコピリストを加えたもの）をモーゼスとは別に最低1枚出す。マイクラ版は 1枚（50%）または 2枚（50%）だが、Web版の個数ルールに確率の仕組みが無いため最低1枚で置き換えた（見張り番・ハンターと同じ考え方）
     { trigger: "trap_master", label: "罠の対象になる役職", anyOf: ["vanity", "mind_wolf", "mad_exchanger", "sheep_madman", "rat_madman"], min: 2 },   // 罠師が出る闇鍋には、罠が効く昼能力を持つ役職（マイクラ版 YAMINABE_TRAP_MASTER_TARGET_ROLES）を合わせて最低2枚出す（マイクラ版 ensureResolvedRoleGroupForYaminabe(..., 2)）。狂った交換者は未移植のため文字列のまま入れてあり、移植時に自動で効く。罠師は役職ファイルが後から読み込まれるので trigger は文字列
     { trigger: "kitsune_hunter", label: "狐系の役職", anyOf: ["fox", "fox_marked", "kogitsune", "black_fox", "kitsune_wolf"], min: 1 },   // キツネ狩りが出る闇鍋には、狐系（妖狐・狐憑き・子狐・黒狐・狐狼）のどれかを最低1枚出す（作者指定 2026-12-11）。出した役職自身のシナジーも連鎖する: 黒狐→占い師・人狼必須＋キツネ狩り40%（既にいるので抽選なし）／子狐・狐狼→妖狐必須→占い師必須／狐憑き→妖狐・占い師・村人必須／妖狐→占い師必須。黒狐の排他に触れる対象は bfOk で置かない。キツネ狩りは役職ファイルが後から読み込まれるので trigger は文字列
+    { trigger: "blasphemer", playersOnly: true, label: "妖狐（現世）", anyOf: ["fox"], min: 1 },   // 冒涜者が出る闇鍋には、妖狐が必ず現世にいる（作者指定 2026-12-12。占い師は妖狐のシナジーで付いてくる。役職ファイルが後から読み込まれるので trigger は文字列）
     { trigger: "proxy_agent", playersOnly: true, label: "夜能力または昼能力を持つ役職", get anyOf() { return ONW.proxyAgent ? ONW.proxyAgent.abilityRoles() : []; }, min: 1 },   // エージェントが現世にいるときは、クライアントになれる夜能力・昼能力持ちが必ず現世にいる（作者指定 2026-12-12）。対象は proxy_agent.js の abilityRoles から自動
   ];
   /**
@@ -1104,7 +1105,7 @@ window.ONW = window.ONW || {};
     { id: "seer_exclusive", trigger: "seer", anyOf: ["whimsical_seer"], label: "占い師と気まぐれな占い師は同時に出ない", text: "占い師と気まぐれな占い師は、同じ盤面に同時には出ない（同居する配役になったときは、シナジー処理で片方を置き換える）。" },
     { id: "seer_whim_sub", trigger: "whimsical_seer", anyOf: ["seer"], label: "占い師の代わりに気まぐれな占い師（30%）", text: "シナジーで占い師を出すとき、30%の確率で代わりに気まぐれな占い師が出る。気まぐれな占い師がいるときは、それで占い師の必須を満たす。ただし偽占い師のシナジーは必ず本物の占い師。" },
     { id: "black_fox_hunter", trigger: "black_fox", label: "キツネ狩り（40%）", text: "黒狐が出る闇鍋でキツネ狩りが入っていないとき、40%の確率でキツネ狩りも出る。" },
-    { id: "black_fox_exclusive", trigger: "black_fox", anyOf: ["fox", "kogitsune", "fanatic", "kitsune_wolf"], label: "黒狐の闇鍋排他", text: "黒狐が出る闇鍋では、妖狐・子狐・背徳者・狐狼は一緒に出ず、黒狐も1人までしか出ない（コピー・シャッフルによる増加と、手動配役は除く）。" },
+    { id: "black_fox_exclusive", trigger: "black_fox", anyOf: ["fox", "kogitsune", "fanatic", "kitsune_wolf", "blasphemer"], label: "黒狐の闇鍋排他", text: "黒狐が出る闇鍋では、妖狐・子狐・背徳者・狐狼・冒涜者は一緒に出ず、黒狐も1人までしか出ない（コピー・シャッフルによる増加と、手動配役は除く）。" },
   ];
   /**
    * 本人に見せる「変化前」の役職。思い込み系（忘却の人狼・狼憑き・狼夢人）は、本当の変化前ではなく

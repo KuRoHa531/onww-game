@@ -347,8 +347,9 @@ window.ONW_WIKI_SYNERGY = {
     "mercenary",
     "thread_spinner",
     "jester_ghost",
-    "telepathist"
-   ],
+    "telepathist",
+   "blasphemer"
+  ],
    "min": 2,
    "max": null,
    "force": false,
@@ -405,8 +406,9 @@ window.ONW_WIKI_SYNERGY = {
     "mercenary",
     "thread_spinner",
     "jester_ghost",
-    "telepathist"
-   ],
+    "telepathist",
+   "blasphemer"
+  ],
    "min": 2,
    "max": null,
    "force": false,
@@ -1466,6 +1468,19 @@ window.ONW_WIKI_SYNERGY = {
   "unlessLover": false
  },
  {
+  "trigger": "blasphemer",
+  "always": false,
+  "label": "妖狐（現世）",
+  "anyOf": [
+   "fox"
+  ],
+  "min": 1,
+  "max": null,
+  "force": false,
+  "early": false,
+  "unlessLover": false
+ },
+ {
   "trigger": "proxy_agent",
   "always": false,
   "label": "夜能力または昼能力を持つ役職",
@@ -1542,7 +1557,8 @@ window.ONW_WIKI_SYNERGY = {
    "jester_ghost",
    "telepathist",
    "copylist",
-   "black_fox"
+   "black_fox",
+   "blasphemer"
   ],
   "min": 1,
   "max": null,
@@ -1617,10 +1633,11 @@ window.ONW_WIKI_SYNERGY = {
     "fox",
     "kogitsune",
     "fanatic",
-    "kitsune_wolf"
+    "kitsune_wolf",
+    "blasphemer"
    ],
    "label": "黒狐の闇鍋排他",
-   "text": "黒狐が出る闇鍋では、妖狐・子狐・背徳者・狐狼は一緒に出ず、黒狐も1人までしか出ない（コピー・シャッフルによる増加と、手動配役は除く）。"
+   "text": "黒狐が出る闇鍋では、妖狐・子狐・背徳者・狐狼・冒涜者は一緒に出ず、黒狐も1人までしか出ない（コピー・シャッフルによる増加と、手動配役は除く）。"
   }
  ],
  "notes": {
@@ -1654,6 +1671,7 @@ window.ONW_WIKI_SYNERGY = {
   "snake_madman": "蛇の狂人が出る闇鍋には、毒殺（貫通）で無効化される能力を持つ役職（猫又・ペンギンなど）を最低1枚出す。"
  },
  "countNotes": {
+  "妖狐（現世）": "冒涜者が出る闇鍋には、妖狐が必ず現世にいる（占い師は妖狐のシナジーで付いてくる）。",
   "占い系の役職": "蜃気狼が出る闇鍋には、占い系の役職（占い師・偽占い師・感覚の占い師・指読み・気まぐれな占い師）のどれかを最低1枚出す（占われてランダムな役職に見えるのが活きる盤面）。",
   "役職を変える役職": "後覚者は「最終的な役職」を知る役職なので、役職を動かす役職がちょうど2枚出る（合計2枚以上・2枚まで）。",
   "詩人が見られる役職": "詩人が出る闇鍋には、詩人の通知に出る役職（夜に対象を選ぶ能力を使う役職。墓地だけを対象にする墓荒らしは除く）を合わせて最低2枚出す。",

@@ -235,7 +235,7 @@
   /** 三つ子化などの知らせ文（まだ知らされていないメンバー分） */
   function noticeFor(g, id) {
     const n = (g.twinPending || {})[id];
-    if (!n || !T.isMember(g, id) || ONW.hiddenDrunk(g, id)) return null;
+    if (!n || !T.isMember(g, id) || ONW.hiddenDrunk(g, id) || (ONW.hack && ONW.hack.isFakeUi(g, id))) return null;   // ハッキング中は本物の相方を漏らさない
     const mates = T.mates(g, id).map((m) => nm(g, m)).join("、");
     return { n, text: `あなたは${T.nameFor(n)}になりました。相方は${mates}です。`, mates: T.mates(g, id) };
   }
@@ -245,7 +245,7 @@
   }
   /** 恋人になった知らせ（双子由来の追加恋人分。純愛者等の通常通知とは別に、相方へ出す） */
   function loverNotices(g, id) {
-    if (ONW.hiddenDrunk(g, id)) return [];
+    if (ONW.hiddenDrunk(g, id) || (ONW.hack && ONW.hack.isFakeUi(g, id))) return [];   // ハッキング中は本物の恋人関係を漏らさない
     const mates = ONW.loverMates ? ONW.loverMates(g, id) : [];
     const told = (g.twinLoverTold = g.twinLoverTold || {});
     const seen = told[id] || [];

@@ -6,6 +6,9 @@
    *  actualSeen = 本物の占い師が見たはずの結果（偽占い師の「結果が一致したか」の判定用。占い師・狂った占い師では seen と同じ） */
   function noteSeer(g, actorId, roleUsed, rec) { (g.seerData = g.seerData || {})[actorId] = Object.assign({ role: roleUsed }, rec); }
   ONW.seerNote = noteSeer;
+  /** 占い結果: 初期役職が基準だが、冒涜者に狐憑きにされた相手は妖狐と出る（処理順が鍵師→冒涜者→占いのため。呪殺は狐憑きとして既存経路） */
+  const seenOf = (g, t) => (ONW.blasphemer && ONW.blasphemer.marked(g, t) ? "fox" : ONW.mimic.seerSeen(g, g.initialRoles[t], t));
+  ONW.seerSeenOf = seenOf;
 
   /** 実績（マイクラ版 stats.js の占い系判定。狂った占い師は like でこの定義を継承するので、両方の分をここで判定する） */
   function achievements(g, id, won) {
@@ -52,7 +55,7 @@
       noteSeer(g, p.id, rid, { mode: "grave", graves: i.grave.map((x) => ({ idx: x.idx, seen: x.role, actualSeen: x.role })) });
     } else {
       const t = fp ? g.players.find((q) => q.id === fp) : n.pick(g.players.filter((q) => q.id !== p.id));
-      const seen = ONW.mimic.seerSeen(g, rolesNow[t.id], t.id);   // 蜃気狼はランダムなので、1回の占いで1回だけ引く（ログ・本人の文・CPUの記憶を同じ結果にそろえる）
+      const seen = seenOf(g, t.id);   // 蜃気狼はランダムなので、1回の占いで1回だけ引く（ログ・本人の文・CPUの記憶を同じ結果にそろえる）
       i.mode = "player"; i.target = t.id; i.known[t.id] = seen;
       if (ONW.foxInspect) ONW.foxInspect(g, t.id);   // 妖狐: 占われた席を記録（呪殺の判定は最終盤面で）
       g.nightLogsAll.push(`${label} ${p.name} は ${t.name} を占い、${n.rn(seen)} でした。`);
@@ -108,12 +111,12 @@
       const c = {}; if (!(i.mode === "player" ? i.target && i.known && i.known[i.target] : i.mode === "grave" && i.grave && i.grave.length)) return null;
       cpuClaim(k, g, p, "seer", i, c); return c.result || null;
     },
-    cpuNight: { order: 10, stage: "seer", chain: true, run },   // CPUの夜の行動(order が小さいほど先 / chain: 墓荒らし・ドッペル・酔い覚めの後に朝のうちに使える)
+    cpuNight: { order: 25, stage: "seer", chain: true, run },   // 鍵師(23)・冒涜者(24)のあと（冒涜者が狐憑きにした相手は占い結果が妖狐になる。作者確認 2026-12-12）   // CPUの夜の行動(order が小さいほど先 / chain: 墓荒らし・ドッペル・酔い覚めの後に朝のうちに使える)
     info: { observe: "player", sealTarget: true, deck: 8, count: 1, name: "占い師", team: ONW.TEAM.VILLAGE, wakeOrder: 40, sort: 23,
       desc: "プレイヤー1人を見るか、墓地カードを確認できます。" },
     groups: { "transform:light_apostle": 2 },
     night: {
-      kind: "seer", order: 10,
+      kind: "seer", order: 25,   // 鍵師(23)・冒涜者(24)のあと
       complete: (np, ng) => np === 1 || ng >= 1,
       normalize(c, players, graves, sel, id, role) {   // プレイヤー1人 か 墓地(設定枚数まで)。同時には選べない（role: 使っている役職。占い師・偽・狂で枚数が別）
         if (graves.length) { players = []; graves = graves.slice(0, ONW.seerGraveMax(c.g, role)); if (!graves.length) players = []; }
@@ -125,7 +128,7 @@
         const g = c.g, rn = c.rn, hold = c.hold, nameOf = c.nameOf, rev = c.rev;
         const sel = c.selOf(p), label = rn(c.eff(p));
         if (sel.players.length === 1) {
-          const t = sel.players[0], r = ONW.mimic.seerSeen(g, g.initialRoles[t], t);   // 蜃気狼はランダム（1回だけ引く）
+          const t = sel.players[0], r = seenOf(g, t);   // 蜃気狼はランダム（1回だけ引く）。冒涜者に狐憑きにされた相手は妖狐
           if (ONW.foxInspect) ONW.foxInspect(g, t);   // 妖狐: 占われた席を記録
           g.nightLogsAll.push(`${label} ${p.name} は ${nameOf(t)} を占い、${rn(r)} でした。`);
           hold(p.id, `${nameOf(t)} の役職は「${rn(r)}」でした。`);
@@ -156,7 +159,7 @@
           noteSeer(g, me.id, c.ar, { mode: "grave", graves: seenG.map((x) => ({ idx: x.i, seen: x.role, actualSeen: x.role })) });
           reveal = { kind: "peek", items: seenG.map((x) => ({ k: `g:${x.i}`, role: x.role })) };
         } else if (players.length) {
-          const t = players[0], r = ONW.mimic.seerSeen(g, g.initialRoles[t], t);   // 朝・昼の連鎖でも初期役職を見る（マイクラ版共用処理）
+          const t = players[0], r = seenOf(g, t);   // 朝・昼の連鎖でも初期役職を見る（冒涜者に狐憑きにされた相手は妖狐）
           if (ONW.foxInspect) ONW.foxInspect(g, t);   // 妖狐: 占われた席を記録（朝・昼のうちの占い）
           lines = [`${nameOf(t)} の役職は「${rn(r)}」でした。`];
           g.nightLogsAll.push(`${label} ${me.name} は ${nameOf(t)} を占い、${rn(r)} でした。`);

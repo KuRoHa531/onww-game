@@ -180,9 +180,11 @@
         m.text = V.wolves.length ? `仲間の人狼: ${V.wolves.map(nm).join("、")}` : "仲間の人狼はいません。";
         if (V.wolves.length) m.cultWolves = V.wolves.slice();
         const nFox = ONW.kitsuneWolf && ONW.kitsuneWolf.foxIds ? ONW.kitsuneWolf.foxIds(g, p.id).length : 0;
-        const ids = shuf((g.players || []).filter((q) => q.id !== p.id).map((q) => q.id)).slice(0, nFox);
-        m.lines = [ids.length ? `妖狐は ${ids.map(nm).join("、")} です。` : "妖狐はいません。"];
-        m.foxMates = ids.length ? ids : null;   // 妖狐のカードが🦊でめくれる（本物と同じ演出）
+        const nBlack = ONW.kitsuneWolf && ONW.kitsuneWolf.blackFoxIds ? ONW.kitsuneWolf.blackFoxIds(g, p.id).length : 0;
+        const rest = shuf((g.players || []).filter((q) => q.id !== p.id).map((q) => q.id));
+        const ids = rest.slice(0, nFox), bids = rest.slice(nFox, nFox + nBlack);
+        m.lines = [[ids.length ? `妖狐は ${ids.map(nm).join("、")} です。` : "妖狐はいません。", bids.length ? `黒狐は ${bids.map(nm).join("、")} です。` : null].filter(Boolean).join("")];
+        m.foxMates = [...ids, ...bids].length ? [...ids, ...bids] : null;   // 妖狐・黒狐のカードが🦊でめくれる（本物と同じ演出）
       } else if (WOLFVIEW.includes(fake)) {
         const pre = fake === "cultist" || fake === "demon_duke" || fake === "yokai_tanuki" ? "人狼の気配" : fake === "merlin" ? "人狼" : "仲間の人狼";
         const W = fake === "merlin" || fake === "demon_duke" || fake === "yokai_tanuki" ? V.wolvesAll : V.wolves;   // マーリン・魔界公爵・妖狸には一匹狼も見える（本物と同じ）
@@ -320,6 +322,10 @@
       if (fake === "watchdog") return a ? { text: `${A} を飼い主にしました。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: "__bone" }] } } : t(null);   // 本物と同じ: 飼い主のカードが🦴でめくれる
       if (fake === "dog_madman") return a ? { text: `${A} を飼い主にしました。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: "__bone" }] } } : t(null);   // 本物と同じ: 飼い主のカードが🦴でめくれる
       if (fake === "boar_madman") return a ? { text: `あなたは${A}にしか投票できません。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: "__boar" }] } } : t(null);   // 猪の狂人と思い込んだ人（文はマイクラ版の偽の夜結果文と同じ。本物と同じく対象のカードが🐗でめくれる。本物の記録・投票の強制には影響しない）
+      if (fake === "blasphemer") {   // 冒涜者と思い込んだ人: 偽の狐憑き化の文＋対象のカードが狐憑きでめくれる（本物の盤面・呪殺には影響しない。使わなければその文）
+        if (a) return { text: `${A} を狐憑きにしました。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: "fox_marked" }] } };
+        return t("能力を使いませんでした。");
+      }
       if (fake === "keymaster") { const lock = Math.random() < 0.5; return { text: lock ? `${A} の役職をロックしました。` : `${A} の役職のロックを解除しました。`, rev: a ? { kind: "key", mode: lock ? "lock" : "unlock", ids: [a] } : null }; }
       if (fake === "major") return t(`${A} を救済しようとしました。`);
       if (fake === "carmen") return t(`${A} に囁きました。`);
@@ -541,6 +547,17 @@
       } else if (role === "proxy_agent") {   // エージェントを手にしたと思い込んだ人: 偽のクライアントの役職だけ知らされる（代行の連鎖は付けない）
         const cli = H.proxyClientOf(g, id) || (() => { const P = ONW.proxyAgent, deck = [...new Set(pool(g))].filter((r) => P && P.hasAbility(r)); return { role: deck.length ? pick(deck) : "seer" }; })();
         out.lines.push(`クライアントは${roleName(cli.role)}です。その能力はあなたが代行します。`);
+      } else if (role === "kitsune_wolf") {   // 狐狼を手にしたと思い込んだ人: 偽の仲間の人狼＋偽の妖狐・黒狐（人数だけ本物の配役どおり）
+        if (!asSub) {
+          if (!V.wolves.length) out.lines.push("仲間の人狼はいません。");
+          else { out.lines.push(`仲間の人狼: ${V.wolves.map(nm).join("、")}`); out.both = true; V.wolves.forEach((w) => out.peek.push({ k: "p:" + w, role: "__wolf" })); }
+        }
+        const nFox = ONW.kitsuneWolf && ONW.kitsuneWolf.foxIds ? ONW.kitsuneWolf.foxIds(g, id).length : 0;
+        const nBlack = ONW.kitsuneWolf && ONW.kitsuneWolf.blackFoxIds ? ONW.kitsuneWolf.blackFoxIds(g, id).length : 0;
+        const rest = shuf((g.players || []).filter((q) => q.id !== id).map((q) => q.id));
+        const ids = rest.slice(0, nFox), bids = rest.slice(nFox, nFox + nBlack);
+        out.lines.push([ids.length ? `妖狐は ${ids.map(nm).join("、")} です。` : "妖狐はいません。", bids.length ? `黒狐は ${bids.map(nm).join("、")} です。` : null].filter(Boolean).join(""));
+        [...ids, ...bids].forEach((x) => out.peek.push({ k: "p:" + x, role: "__foxsee" }));
       } else if (role === "mason") {
         out.both = true;
         if (V.masons.length) { out.lines.push(`もう一人の共有者: ${V.masons.map(nm).join("、")}`); V.masons.forEach((x) => out.peek.push({ k: "p:" + x, role: "mason" })); } else out.lines.push("他の共有者はいません。");

@@ -116,6 +116,7 @@
     "black_fox",   // 黒狐（作者指定 2026-12-11: ラッキーブロック候補から除外）
     "proxy_agent",   // エージェント（作者指定 2026-12-12: ラッキーブロック候補から除外）
     "twins",   // 双子（作者指定 2026-12-12: ラッキーブロック候補から除外）
+    "blasphemer",   // 冒涜者（変化候補は背徳者と同じ＝背徳者と同じく候補から除外。作者指定 2026-12-12）
     "spy", "moses", "ren"];   // スパイ・モーゼス・レン（作者指定 2026-12-11: ラッキーブロック候補から除外）
   /** 直接配役できない内部専用役職と、役職ファイルを持たない共通役職（シャッフラーの山札と同じ扱い） */
   const INTERNAL = ["daughter", "mitsuki_nanoka", "long_night_moon", "rasetsu", "sam", "wraith", "drunk", "lover", "twins3", "twins4", "twins5", "twins6", "twins7", "twins8", "twins9", "twins10", "twins11", "twins12"];
@@ -214,8 +215,9 @@
   }
 
   function applyAll(g, c) {
-    g.luckyResult = {};
+    g.luckyResult = g.luckyResult || {};   // ケミカル2枚目の発効で通常側の結果を消さない（chemHooks が2回呼ぶ）
     holders(g).forEach((id) => {
+      if (g.luckyResult[id]) return;   // 発効済みは二重に発効しない
       const d = ensure(g, id) || { kind: "win" };
       const sealed = !!(ONW.seal && ONW.seal.is(g, id));
       const locked = !!(ONW.keymaster && ONW.keymaster.locked && ONW.keymaster.locked(g, id));
@@ -470,8 +472,21 @@
     dayStart: { order: 95, run(c) {
       const g = c.g;
       if (g.phase !== ONW.PHASE.ONLINE_DAY) return;
+      // ハッキングでラッキーブロックと思い込み、夜能力持ちに偽変化した人: 昼に偽の連鎖能力を渡す（本物と同じ見え方。盤面は動かない）
+      (g.players || []).forEach((p) => {
+        if (p.isCpu || c.isDead(p.id) || ONW.hiddenDrunk(g, p.id) || !(ONW.hack && ONW.hack.isFakeUi(g, p.id)) || (g.hackRole || {})[p.id] !== ID || (g.luckyDayGiven || {})[p.id]) return;
+        const f = fakeData(g, p.id, "day");
+        if (!f || f.kind !== "change" || !ONW.roleIsActive(f.role) || (ONW.roleDef(f.role) || {}).noDayChain || (g.morningAct || {})[p.id]) return;
+        (g.luckyDayGiven = g.luckyDayGiven || {})[p.id] = true;
+        (g.morningAct = g.morningAct || {})[p.id] = f.role;
+        (g.morningDone = g.morningDone || {})[p.id] = false;
+        (g.hackChain = g.hackChain || {})[p.id] = f.role;
+        c.hold(p.id, "この能力を、議論中に1回だけ使えます。");
+        c.send(p.id, { t: "carmenact", role: ONW.shownRole(f.role), chain: f.role, draw: ONW.hack.chainDraw ? ONW.hack.chainDraw(g, p.id, f.role) : null });
+      });
       Object.keys(g.luckyResult || {}).forEach((id) => {
         const res = g.luckyResult[id];
+        if (ONW.hack && ONW.hack.isFakeUi(g, id)) return;   // 本物のラッキーブロックがハッキング中: 本物の連鎖能力を渡さない（最終役職も漏らさない）
         if (!res || res.kind !== "change" || (g.luckyDayGiven || {})[id]) return;
         const p = g.players.find((q) => q.id === id);
         if (!p || c.isDead(id) || ONW.hiddenDrunk(g, id)) return;

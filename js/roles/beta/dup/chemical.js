@@ -17,7 +17,7 @@
   // その他の第三陣営(600) ＞ 人狼陣営(500) ＞ 村人陣営(100) ＞ 負け組(-1000)。
   // 同じ優先度どうしはランダムにどちらか（組み合わせが変わるまで固定）。
   const ADDITIONAL = new Set(["proxy_agent", "winner", "lucky_block", "opportunist", "martyr", "odd_one", "even_one", "jester_ghost", "jester_bomber", "vanity", "beggar", "matthias", "daughter", "chesed", "nanoka", "mitsuki_nanoka", "long_night_moon", "rasetsu", "agent", "wagerer", "elfrinde", "mercenary", "magician", "heartbreaker", "amanojaku", "schrodinger_cat", "cupid", "pure_lover", "evil_woman", "freeter", "gremlin", "servant", "avenger", "telepathist", "detective_ghost", "lawyer", "persona", "copylist", "reverser"]);
-  const LADDER = { chicken: 890, prankster: 880, god: 870, shuffler: 860, watcher: 850, detective: 840, predictor: 830, demon_duke: 820, bounty_hunter: 810, balancer: 800, tanner: 790, love_tanner: 790, executioner: 790, thread_spinner: 780, yokai_tanuki: 760, fox: 760, kogitsune: 760, black_fox: 760, fanatic: 760, assassin: 750, jester_madman: 750 };
+  const LADDER = { chicken: 890, prankster: 880, god: 870, shuffler: 860, watcher: 850, detective: 840, predictor: 830, demon_duke: 820, bounty_hunter: 810, balancer: 800, tanner: 790, love_tanner: 790, executioner: 790, thread_spinner: 780, yokai_tanuki: 760, fox: 760, kogitsune: 760, black_fox: 760, fanatic: 760, blasphemer: 760, assassin: 750, jester_madman: 750 };
   function rank(role, g, id) {
     if (!role) return -9999;
     // 呪われし者は吊られた時点で人狼陣営になるので、その分だけ優先度も人狼陣営（500）として比べる

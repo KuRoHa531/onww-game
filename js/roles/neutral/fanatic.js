@@ -81,7 +81,7 @@
     }, (delay || 0) + 3200);
   }
   /** 発狂（鍵師のロックで狂人になれなかった背徳者）の演出つき連鎖: [{ id, label: "発狂", depth: 0 }, ...連鎖で死ぬ人(心中・従者・キューピッドの後追い)]。待機時間・昼のうちで共通 */
-  const madChainOf = (g, ids) => [...ids.map((id) => ({ id, label: "発狂", depth: 0 })), ...ONW.fox.chainView(g, ids, "mad")];
+  const madChainOf = (g, ids) => [...ids.map((id) => ({ id, label: "発狂", depth: 0, lock: lostBy(g, id) || undefined })), ...ONW.fox.chainView(g, ids, "mad")];   // lock: 鍵師のロックで発狂する背徳者だけ（冒涜者の発狂では鍵の失敗演出を出さない）
   /** 昼のうちの発狂（酔いが覚めた背徳者がロックされていたとき）: 本人のカードが背徳者とめくれ終わってから（delay ms）全員の画面で「発狂」にめくれて灰色になり、死亡する。何度呼んでも二重にならない */
   function lateMad(c, delay) {
     const g = c.g;
@@ -173,7 +173,7 @@
     /** 待機時間の演出（発狂）: 鍵師のロックで狂人になれなかった背徳者のカードが、全員の画面で「発狂」にめくれて灰色になる（連鎖で死ぬ人は同じ深さごとに続けてめくれる） */
     //   失敗する背徳者本人の画面だけは、先に鍵の失敗演出（カードが🔒に弾かれて揺れる）→ そのあと一度裏返ってから「発狂」にめくれる。ほかの人は「発狂」にめくれるだけ
     stageSettle: { field: "settleMad", shown: "settleMadShown", run: { order: 46, run(chain, SK) {
-      const me = ONW.net.myId(), mine = chain.some((e) => e.id === me && e.depth === 0);
+      const me = ONW.net.myId(), mine = chain.some((e) => e.id === me && e.depth === 0 && e.lock);
       let base = 900;
       if (mine) {
         const k = `p:${me}`;

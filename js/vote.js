@@ -144,7 +144,7 @@ window.ONW = window.ONW || {};
    * モーゼスは元の票数が0で、能力を使われた回数ぶんの票（封印中・酔い中は1票）。
    */
   vote.weightOf = function weightOf(game, voterId, foxVote) {   // foxVote: 妖狐投票時点の票数（結果の妖狐投票欄用。キツネ狩りの成功で増える2票は通常投票からなので数えない）
-    if (ONW.fanatic && ONW.fanatic.lostBy(game, voterId) && !ONW.hiddenDrunk(game, voterId)) return 0;   // 鍵師のロックで狂人になれなかった背徳者: 投票権を失う
+    if (ONW.fanatic && ONW.fanatic.lostBy(game, voterId) && !ONW.hiddenDrunk(game, voterId)) return 0; if (ONW.blasphemer && ONW.blasphemer.lostBy(game, voterId) && !ONW.hiddenDrunk(game, voterId)) return 0;   // 発狂死する冒涜者も投票権を失う   // 鍵師のロックで狂人になれなかった背徳者: 投票権を失う
     if (ONW.trapMaster && ONW.trapMaster.noVote(game, voterId)) return 0;   // 罠師の罠を踏んだ人: 投票権を失う（マイクラ版 noVoteIds。妖狐投票も同じ weightOf を使うため無効になる）
     // 盗賊（js/roles/village/thief.js）: 元の票数に、盗んだ分(+)と盗まれた分(−)を反映する（下限0）。マイクラ版 vote.js の盗賊と同じ
     // イカロス（js/roles/village/icarus.js）: 盗賊の増減を反映したあとで、分け与えられた票数を足す（マイクラ版 vote.js: 盗賊のあとで icarusVoteBonus を足す）。メイヤー・ギャンブラーなど全ての票数に足される。投票権を失った人（背徳者）は上で 0 を返す
@@ -703,7 +703,7 @@ window.ONW = window.ONW || {};
       cupidFollowers(t).forEach((h) => kill(h, t, "follow", false));
       // 背徳者の後追い: 妖狐が（追放・道連れ・心中・王国滅亡など、どんな死因でも）死んだら、背徳者も同時に「後追い」で死ぬ（kind: "follow"。従者の後追いと同じ扱い・ほかの人を巻き込まない）。
       //   背徳者が死んだことで、その従者・恋人・キューピッドも上の処理で続けて後追い・心中する
-      if (hasCard(game, t, R.FOX) && ONW.fanatic) ONW.fanatic.followersOf(game).forEach((f) => kill(f, t, "follow", false));
+      if (hasCard(game, t, R.FOX) && ONW.fanatic) ONW.fanatic.followersOf(game).forEach((f) => kill(f, t, "follow", false)); if (hasCard(game, t, R.FOX) && ONW.blasphemer) ONW.blasphemer.followersOf(game).forEach((f) => kill(f, t, "follow", false));
       // 子狐の後追い: 子狐が（追放・道連れ・心中など、どんな死因でも）死んだら、妖狐も同時に「後追い」で死ぬ（kind: "follow"。背徳者の後追いと同じ扱い・ほかの人を巻き込まない。作者仕様 2026-12-10）
       if (hasCard(game, t, R.KOGITSUNE) && ONW.kogitsune) ONW.kogitsune.foxFollowers(game).forEach((f) => kill(f, t, "follow", false));
       // 糸紡ぎの後追い（マイクラ版 threadPairMemberFollowRoll）: t がペアのメンバーのとき、もう片方は1/2の確率で後を追い、糸紡ぎは必ず後を追う（kind: "thread"。後追いで死んだ人は、ほかの人を巻き込まない）
@@ -810,7 +810,7 @@ window.ONW = window.ONW || {};
       if (ONW.threadSpinner) ONW.threadSpinner.followers(game, id, (x) => done.has(x) || gone.has(x)).forEach((f) => { if (kill(f.id, id, "thread", false)) ONW.threadSpinner.noteEvent(game, f); });   // 糸紡ぎ: ペアの片方がすでに死んでいるなら、もう片方は1/2の確率で・糸紡ぎは必ず後を追う（呪殺で死んだ人は上の filter で除かれている＝貫通）
       if (ONW.telepathist) ONW.telepathist.followersOf(game, id).forEach((f) => { if (kill(f, id, "follow", false)) ONW.telepathist.noteFollow(game, f, id); });   // テレパシスト: 接続先がすでに死んでいる（追放・昼中の死亡）なら後を追う（呪殺で死んだ人は上の filter で除かれている＝貫通）
       ONW.loverMates(game, id).forEach((mate) => { if (ONW.steve && ONW.steve.keepsAfterMate(game, mate, id)) return; kill(mate, id, "lovers"); });   // 昼に復活したスティーブは、自分の死で心中した相方のせいで、もう一度は死なない（ONW.steve.keepsAfterMate）
-      if (hasCard(game, id, R.FOX) && ONW.fanatic) ONW.fanatic.followersOf(game).forEach((f) => kill(f, id, "follow", false));   // すでに死んでいる妖狐（追放など）のあとを背徳者が追う
+      if (hasCard(game, id, R.FOX) && ONW.fanatic) ONW.fanatic.followersOf(game).forEach((f) => kill(f, id, "follow", false)); if (hasCard(game, id, R.FOX) && ONW.blasphemer) ONW.blasphemer.followersOf(game).forEach((f) => kill(f, id, "follow", false));   // すでに死んでいる妖狐（追放など）のあとを背徳者・冒涜者が追う
     });
     // 双子の後追いは呪殺で死んだ場合も起きる（作者仕様「片方が死亡すると後追い」を優先。恋人心中等の貫通扱いの例外）
     if (ONW.twins) [...(game.eliminated || []), ...gone].forEach((id) => { ONW.twins.followersOf(game, id).forEach((mate) => kill(mate, id, "follow", false)); });
@@ -1238,7 +1238,7 @@ window.ONW = window.ONW || {};
     const set = (title, teams, winners, detail, winnerTeams) => {
       // シャッフラーの乗っ取り勝利（determineWinnersCore が、1回目の結果を見て成立したときだけ game.shufflerTake を付けてもう一度ここへ来る）: 勝者はシャッフラーと変化させた人だけ。追加勝利の役職などは下で通常どおり足す
       if (game.tanukiTake) { title = "妖狸勝利"; teams = ["妖狸"]; winners = game.tanukiTake.ids.slice(); detail = `人狼陣営の勝利に紛れ、生存していた妖狸 ${nm(game.tanukiTake.ids)} が単独勝利しました。`; winnerTeams = [ONW.TEAM.THIRD]; }   // 妖狸の単独勝利（マイクラ版 applyYokaiTanukiOverride。determineWinnersCore が成立を確かめたときだけ game.tanukiTake を付けて、もう一度ここへ来る。妖狐より先）
-      if (game.foxTake) { title = "妖狐陣営勝利"; teams = ["妖狐陣営"]; game.foxTake.fanatics = ONW.fanatic ? ONW.fanatic.partners(game, dead) : []; winners = [...game.foxTake.ids, ...game.foxTake.fanatics]; detail = ONW.fox.takeoverText(game, game.foxTake.ids); winnerTeams = [ONW.TEAM.THIRD]; }   // 妖狐の乗っ取り（determineWinnersCore が成立を確かめたときだけ game.foxTake を付けて、もう一度ここへ来る）
+      if (game.foxTake) { title = "妖狐陣営勝利"; teams = ["妖狐陣営"]; game.foxTake.fanatics = ONW.fanatic ? ONW.fanatic.partners(game, dead) : []; game.foxTake.blasphemers = ONW.blasphemer ? ONW.blasphemer.partners(game, dead) : []; winners = [...game.foxTake.ids, ...game.foxTake.fanatics, ...game.foxTake.blasphemers]; detail = ONW.fox.takeoverText(game, game.foxTake.ids); winnerTeams = [ONW.TEAM.THIRD]; }   // 妖狐の乗っ取り（determineWinnersCore が成立を確かめたときだけ game.foxTake を付けて、もう一度ここへ来る）
       if (game.lawyerTake) { title = "弁護士勝利"; teams = ["弁護士"]; winners = game.lawyerTake.ids.slice(); detail = `依頼人が勝利し、弁護士 ${nm(game.lawyerTake.ids)} が生存していたため、弁護士の単独勝利です。（元の結果: ${game.lawyerTake.from}）`; winnerTeams = [ONW.TEAM.THIRD]; }   // 弁護士の単独勝利（docs/lawyer.md。勝利優先度: 神 ＞ 弁護士(単独勝利時) ＞ 妖狐）
       if (game.shufflerTake) { title = "シャッフラー勝利"; teams = ["シャッフラー"]; winners = game.shufflerTake.ids.slice(); detail = ONW.shuffler.takeoverText(game, game.shufflerTake, game.shufflerBase); winnerTeams = [ONW.TEAM.THIRD]; }
       if (game.wagererTake) { title = "勝負師勝利"; teams = ["勝負師"]; winners = game.wagererTake.ids.slice(); detail = "勝負師が単独第三陣営の勝利を的中させ、勝利を乗っ取りました。"; winnerTeams = [ONW.TEAM.THIRD]; }   // 勝負師の乗っ取り（マイクラ版 applyWagererOutcome の文言。determineWinnersCore が成立を確かめたときだけ game.wagererTake を付けて、もう一度ここへ来る。シャッフラーより上）
@@ -1254,7 +1254,7 @@ window.ONW = window.ONW || {};
       (game.negiNoWinIds || []).forEach((id) => w.delete(id));   // 葱の人狼の冷奴崩壊で倒れた人は勝利できない（マイクラ版 noVictoryIds。勝ち組・殉職者・反転が奇数の人は negiNoWinIds に入っていない）
       ids.forEach((id) => { if ((role(id) === R.FOX || role(id) === R.FANATIC) && dead.has(id)) w.delete(id); });
       ids.forEach((id) => { if (role(id) === R.YOKAI_TANUKI && dead.has(id)) w.delete(id); });   // 妖狸: 死んだ妖狸は勝てない（神の祝福でも、呪殺・執行されていれば勝てない。マイクラ版 applyYokaiTanukiOverride の deadIds 除外。生きている妖狸は神の祝福の勝者にそのまま入る）
-    ids.forEach((id) => { if (ONW.fanatic && ONW.fanatic.lostBy(game, id) && !ONW.hiddenDrunk(game, id)) w.delete(id); });   // 鍵師のロックで狂人になれなかった背徳者は勝利条件を失う（2of4b）   // 背徳者: 後追いなどで死んだ背徳者も勝利条件を失う（5of5）
+    ids.forEach((id) => { if (ONW.fanatic && ONW.fanatic.lostBy(game, id) && !ONW.hiddenDrunk(game, id)) w.delete(id); if (ONW.blasphemer && ONW.blasphemer.lostBy(game, id) && !ONW.hiddenDrunk(game, id)) w.delete(id); });   // 鍵師のロックで狂人になれなかった背徳者は勝利条件を失う（2of4b）   // 背徳者: 後追いなどで死んだ背徳者も勝利条件を失う（5of5）
       //   // 妖狐: 呪殺・追放・昼中死亡などで死んだ妖狐は勝利条件を失う（神の祝福でも勝てない。生きている妖狐は祝福で勝つ）   // 王国滅亡: 倒れた女王と、巻き込まれた村人陣営は勝利できない
       // 背徳者（ご主人が狐憑きだけ = 最終盤面に妖狐がいない）: 妖狐陣営ではなく、村人陣営が勝利したら追加で勝利（生きている・ロックされていない背徳者。勝てなかった恋人は下で外れる）
       if (teams.includes("村人陣営") && ONW.fanatic && ONW.fanatic.villageWinners) { const fv = ONW.fanatic.villageWinners(game, dead); fv.forEach((id) => w.add(id)); if (fv.length && !teams.includes("背徳者")) teams.push("背徳者"); }

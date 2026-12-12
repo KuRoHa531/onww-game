@@ -72,7 +72,7 @@
       g.nightLogsAll.push(`${label} ${p.name} は ${t.name} を占い、${n.rn(seen)} でした。`);
       n.hold(p.id, `${t.name} の役職は「${n.rn(seen)}」でした。`);
       n.ob(p.id, [t.id]);
-      if (ONW.seerNote) ONW.seerNote(g, p.id, "fake_seer", { mode: "player", targetId: t.id, seen, actualSeen: ONW.mimic.seerSeen(g, rolesNow[t.id], t.id) });
+      if (ONW.seerNote) ONW.seerNote(g, p.id, "fake_seer", { mode: "player", targetId: t.id, seen, actualSeen: ONW.seerSeenOf ? ONW.seerSeenOf(g, t.id) : ONW.mimic.seerSeen(g, rolesNow[t.id], t.id) });
     }
     n.nn(rid);
   }
@@ -112,7 +112,7 @@
           const t = sel.players[0], r = seenPlayer(g, g.initialRoles[t], t);
           g.nightLogsAll.push(`${label} ${p.name} は ${nameOf(t)} を占い、${rn(r)} でした。`);
           hold(p.id, `${nameOf(t)} の役職は「${rn(r)}」でした。`);
-          if (ONW.seerNote) ONW.seerNote(g, p.id, "fake_seer", { mode: "player", targetId: t, seen: r, actualSeen: ONW.mimic.seerSeen(g, g.initialRoles[t], t) });
+          if (ONW.seerNote) ONW.seerNote(g, p.id, "fake_seer", { mode: "player", targetId: t, seen: r, actualSeen: ONW.seerSeenOf ? ONW.seerSeenOf(g, t) : ONW.mimic.seerSeen(g, g.initialRoles[t], t) });
           rev[p.id] = { kind: "peek", items: [{ k: `p:${t}`, role: r }] };
           ONW.observeNote(g, p.id, [t], null, c.eff(p));
           ONW.newsNote(g, c.eff(p));
@@ -143,7 +143,7 @@
           const t = players[0], r = seenPlayer(g, g.initialRoles[t], t);   // 朝・昼のうちでも妖狐は記録しない。基準は初期役職（マイクラ版共用処理）
           lines = [`${nameOf(t)} の役職は「${rn(r)}」でした。`];
           g.nightLogsAll.push(`${label} ${me.name} は ${nameOf(t)} を占い、${rn(r)} でした。`);
-          if (ONW.seerNote) ONW.seerNote(g, me.id, "fake_seer", { mode: "player", targetId: t, seen: r, actualSeen: ONW.mimic.seerSeen(g, g.initialRoles[t], t) });
+          if (ONW.seerNote) ONW.seerNote(g, me.id, "fake_seer", { mode: "player", targetId: t, seen: r, actualSeen: ONW.seerSeenOf ? ONW.seerSeenOf(g, t) : ONW.mimic.seerSeen(g, g.initialRoles[t], t) });
           reveal = { kind: "peek", items: [{ k: `p:${t}`, role: r }] };
         }
         return lines ? { lines, reveal, nextChain: null } : null;

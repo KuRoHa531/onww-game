@@ -73,4 +73,5 @@ window.ONW = window.ONW || {};
   A.registerBetaRole("black_fox");   // 黒狐（ベータ役職8つ目。js/roles/beta/neutral/black_fox.js）
   A.registerBetaRole("proxy_agent");   // エージェント（ベータ役職9つ目。js/roles/beta/neutral/proxy_agent.js）
   A.registerBetaRole("twins");   // 双子（ベータ役職10つ目。js/roles/beta/village/twins.js）
+  A.registerBetaRole("blasphemer");   // 冒涜者（ベータ役職11つ目。js/roles/beta/neutral/blasphemer.js）
 })(window.ONW);
