@@ -109,7 +109,7 @@
   ONW.defineRole("whimsical_seer", {
     like: "seer",   // 夜の画面・選び方・COの種類・夜の処理の枠組みは占い師の定義を土台にする（結果の出し方に関わる night.resolve / morning.run / cpuNight.run と、発言の cpuClaim / cpuLie は下で差し替え）
     info: { observe: "player", sealTarget: true, deck: 156, count: 0, name: "気まぐれな占い師", team: ONW.TEAM.VILLAGE, wakeOrder: 40, sort: 23.2,
-      desc: "村人陣営。プレイヤー1人を見るか、墓地カードを確認できます。ただし占いは半分の確率で失敗し、成功すれば対象の本当の初期役職が分かります。" },
+      desc: "プレイヤー1人を見るか、墓地カードを確認できます。ただし占いは半分の確率で失敗し、成功すれば対象の本当の初期役職が分かります。" },
     groups: { "transform:light_apostle": 35 },   // 光の使徒の変化先（村人系）のみ。並びは ROLE_ORDER で決まる（番号は所属を表すだけ）
     achievements,
     cpuLie: { role: "whimsical_seer", weight: 20, order: 2, claim: lieClaim },   // 騙りで名乗る確率の重み(order 順に抽選)と、騙りの結果開示

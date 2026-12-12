@@ -46,7 +46,7 @@
     // CPUの発言: 待機時間に全員へ公開済みなので、必ずスターCOする
     cpuFirst: (k, g, p) => [{ p, text: `${k.rn("star")}CO`, co: "star", claim: { kind: "villager" }, gap: 3500 }],
     info: { deck: 33, name: "スター", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 16,
-      desc: "村人陣営。夜の能力はありません。最終盤面でスターを持っている人のカードは、朝のあとの待機時間に全員の画面で表になり、誰がスターか公開されます。" },
+      desc: "夜の能力はありません。最終盤面でスターを持っている人のカードは、朝のあとの待機時間に全員の画面で表になり、誰がスターか公開されます。" },
     groups: { "transform:light_apostle": 14 },
     settleMsg: { order: 60, run(c, p, mode) {
       const g = c.g, stars = viewOf(g, p.id, holders(g), true);   // ハッキングされた人は、思い込んでいる役職の目線のスター

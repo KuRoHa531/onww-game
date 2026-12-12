@@ -3,7 +3,7 @@
   const K = ONW.wolfKit;
   ONW.defineRole("lone_wolf", {
     info: { deck: 24, name: "一匹狼", team: ONW.TEAM.WOLF, wakeOrder: 12, sort: 1.15,
-      desc: "人狼陣営。相方が分からず、他の人狼からも見えません。" },
+      desc: "相方が分からず、他の人狼からも見えません。" },
     groups: { wolf: 3, "transform:dark_avatar": 3 },
     hiddenWolf: true,   // 人狼系だが、夜に仲間の人狼から見えない(ONW.VISIBLE_WOLF から外れる)
     nightMsg: () => ({ note: "あなたは一匹狼です。誰も見えず、誰からも見えません。" }),

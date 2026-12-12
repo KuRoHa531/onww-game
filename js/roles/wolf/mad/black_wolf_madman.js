@@ -31,7 +31,7 @@
   ONW.defineRole("black_wolf_madman", {
     achievements,   // 実績
     info: { deck: 73, name: "黒子の狂人", team: ONW.TEAM.WOLF, wakeOrder: null, sort: 1.66,
-      desc: "人狼陣営（狂人系）。夜の能力はなく、人狼が誰かも分かりません。占い師に占われると「人狼」と出ます（人狼判定には数えません）。人狼を勝たせるのが目的です。" },
+      desc: "夜の能力はなく、人狼が誰かも分かりません。占い師に占われると「人狼」と出ます（人狼判定には数えません）。人狼を勝たせるのが目的です。" },
     seerSees: "werewolf",   // 占われたときに見える役職
     groups: { mad: 2.8, "transform:dark_avatar": 17 },
   });

@@ -78,7 +78,7 @@
 
   ONW.defineRole(ID, {
     info: { observe: "player", sealTarget: true, deck: 173, count: 0, name: "狂った煽動者", team: ONW.TEAM.WOLF, wakeOrder: 40, sort: 1.7007,
-      desc: "人狼陣営（狂人系）。人狼が誰かは分かりません。夜に煽るプレイヤーを1人選択します。煽られたプレイヤーは投票される票数が1票加算されます。" },
+      desc: "人狼が誰かは分かりません。夜に煽るプレイヤーを1人選択します。煽られたプレイヤーは投票される票数が1票加算されます。" },
     groups: { mad: 3.008, "transform:dark_avatar": 37 },   // 狂人系・闇の化身の変化先。並びは ROLE_ORDER（wiki の order 120）で決まる
     achievements,
     uiNight: {

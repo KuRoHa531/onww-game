@@ -216,7 +216,7 @@
 
   ONW.defineRole(ID, {
     info: { observe: "player", sealTarget: true, deck: 171, count: 0, name: "罠師", team: ONW.TEAM.VILLAGE, wakeOrder: 40, sort: 24.6,
-      desc: "村人陣営。夜に選んだプレイヤーに罠を張ります。人狼陣営か第三陣営が罠を張られたプレイヤーに昼能力を使おうとすると失敗し投票権が失われます。" },
+      desc: "夜に選んだプレイヤーに罠を張ります。人狼陣営か第三陣営が罠を張られたプレイヤーに昼能力を使おうとすると失敗し投票権が失われます。" },
     groups: { "transform:light_apostle": 70 },   // 光の使徒の変化先（村人系）のみ。並びは ROLE_ORDER で決まる（番号は所属を表すだけ）
     achievements,
     uiNight: {

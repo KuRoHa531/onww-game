@@ -207,7 +207,7 @@
 
   ONW.defineRole(ID, {
     info: { sealTarget: true, deck: 183, name: "墓守", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 67,
-      desc: "村人陣営。待機時間のはじめに、ランダムな墓地1枚の役職を知ります。その役職は他の全員にも知らされます。\n墓地に能力が使われると、自分にだけ知らされます。" },
+      desc: "待機時間のはじめに、ランダムな墓地1枚の役職を知ります。その役職は他の全員にも知らされます。\n墓地に能力が使われると、自分にだけ知らされます。" },
     groups: { "transform:light_apostle": 182 },   // 光の使徒の変化先（村人系）。並びは ROLE_ORDER で決まる（番号は所属を表すだけ）
     achievements,
     // 結果開示(COボタン)の流れ: 公開した墓地を選ぶ → その役職を選ぶ → 荒らされていた墓地（回数つき）を選ぶ（co.js の hakamori フォーム）

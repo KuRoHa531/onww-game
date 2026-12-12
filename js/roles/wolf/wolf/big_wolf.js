@@ -38,7 +38,7 @@
     // CPU: 夜のはじめ/情報取得で墓地をすべて知る
     cpuInit: cpuGraves, cpuLearn: cpuGraves,
     info: { deck: 2, name: "大狼", team: ONW.TEAM.WOLF, wakeOrder: 11, sort: 1.1,
-      desc: "人狼陣営。他の人狼系を確認できます。さらに墓地カードをすべて確認できます。" },
+      desc: "他の人狼系を確認できます。さらに墓地カードをすべて確認できます。" },
     groups: { wolf: 2, "transform:dark_avatar": 2 },
     nightMsg: K.nightMsg, got: K.got, soberLines: K.soberLines, soberPeek: K.soberPeek });
 })(window.ONW);

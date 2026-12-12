@@ -109,7 +109,7 @@
 
   ONW.defineRole("chesed", {
     info: { observe: "player", sealTarget: true, deck: 124, name: "ケセド", team: ONW.TEAM.THIRD, wakeOrder: 45, sort: 52,
-      desc: "第三陣営。夜に自分以外の2人を選び、1人目を占って、その結果とコーヒーを2人目に渡します（ケセド自身は占い結果を知りません）。ケセドとコーヒーを渡された人はコーヒータイムのため、議論時間の1/3が経過するまでCOと発言ができません。コーヒーを渡された人が勝利すると、ケセドも勝利します。" },
+      desc: "夜に自分以外の2人を選び、1人目を占って、その結果とコーヒーを2人目に渡します（ケセド自身は占い結果を知りません）。ケセドとコーヒーを渡された人はコーヒータイムのため、議論時間の1/3が経過するまでCOと発言ができません。コーヒーを渡された人が勝利すると、ケセドも勝利します。" },
     groups: { "transform:silver_shadow": 27 },   // 銀色の影の変化先（マイクラ版 TRANSFORM_ROLE_GROUPS の SILVER_SHADOW に CHESED が入る）
     uiNight: {
       action(X) {

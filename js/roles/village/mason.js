@@ -54,7 +54,7 @@
     cpuVoteExclude: (k, g, p, q, i) => i.known[q.id] === "mason",   // 投票先候補から、共有者の相方は除く
     cpuInit: cpuMates, cpuLearn: cpuMates,   // CPU: 他の共有者を知る
     info: { deck: 13, name: "共有者", team: ONW.TEAM.VILLAGE, wakeOrder: 30, sort: 20,
-      desc: "村人陣営。他の共有者がいれば確認できます。" },
+      desc: "他の共有者がいれば確認できます。" },
     groups: { "transform:light_apostle": 7 },
     nightMsg(c, p) {
       const g = c.g;

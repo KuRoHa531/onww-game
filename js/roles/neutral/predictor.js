@@ -204,7 +204,7 @@
 
   ONW.defineRole("predictor", {
     info: { sealTarget: true, deck: 95, name: "予想屋", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 35.98,
-      desc: "第三陣営。昼に最終的に死亡するプレイヤーを何人でも選べます。最終死亡者全員と完全に一致すると単独勝利します。" },
+      desc: "昼に最終的に死亡するプレイヤーを何人でも選べます。最終死亡者全員と完全に一致すると単独勝利します。" },
     // CPU（3of4）: 本物は半分の確率で「予想屋CO」（CPUは結果開示しない。COボタンの結果開示は下の coResult）。しないときは村人などを騙る（cpu.js の既定）。
     //   騙りは「予想屋CO」だけ（結果なし）。予想の決め方・投票判断は上の cpuPick / cpuVoteSee
     cpuClaim(k, g, p, r, i, c) { if (Math.random() < 0.5) { c.co = "predictor"; return true; } return false; },

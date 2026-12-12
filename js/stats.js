@@ -7,7 +7,7 @@
  *   試合数に上限はない。カウンタは match_results のトリガーで差分更新される（setup.sql「11.」）
  * ・setup.sql「11.」が未実行のDBでは、カウンタが無いので従来方式（最新500戦をブラウザ側で集計）に
  *   フォールバックする。その間は死因別の集計は出ない（death_reason 列自体が無いため）
- * ・死因の分類はマイクラ版 stats.js の deathReasonKey / DEFAULT_DEATH_REASONS と同じ22種＋子狐の弱点・狩猟（docs/stats.md）
+ * ・死因の分類はマイクラ版 stats.js の deathReasonKey / DEFAULT_DEATH_REASONS と同じ22種＋子狐の弱点・狩猟・暴走（docs/stats.md）
  * ・役職別の集計は最終役職ベース（勝利は最終役職で見る）＋「なった回数」（その試合でなった役職すべて。
  *   結果の history.became を match_results.roles_became に保存する）。直近の戦いの役職表示も最終役職
  */
@@ -35,7 +35,7 @@ window.ONW = window.ONW || {};
 
   /** マイクラ版 DEFAULT_DEATH_REASONS と同じ並びの死因ラベル */
   const DEATH_REASONS = [
-    "追放", "執行", "誤爆", "噛殺", "心中", "後追い", "王国滅亡", "道連れ", "メンタル崩壊", "ショック死", "子狐の弱点", "狩猟",
+    "追放", "執行", "誤爆", "噛殺", "心中", "後追い", "王国滅亡", "道連れ", "メンタル崩壊", "ショック死", "子狐の弱点", "狩猟", "暴走",
     "とばっちり", "身代わり", "犠牲", "呪殺", "毒殺", "爆殺", "無理心中", "独裁処刑", "クーデター", "魔界断罪",
     "拒絶", "恨殺",
   ];
@@ -67,6 +67,7 @@ window.ONW = window.ONW || {};
     if (h.shock) return "ショック死";
     if (h.kogiVote) return "子狐の弱点";
     if (h.hunt || h.dayLabel === "狩猟") return "狩猟";   // キツネ狩りの1票で吊られた狐系（妖狐投票。dayKind は foxvote のまま、札 dayLabel で区別する）
+    if (h.runaway) return "暴走";   // 投票で人狼判定が追放され、黒魔術の暴走で死亡した黒狐（昼の失敗・暴走は dayKind blackfox_runaway で判定）
     if (h.reject) return "拒絶";
     if (h.poisonKill) return "毒殺";
     if (h.curseKill) return "呪殺";
@@ -75,7 +76,7 @@ window.ONW = window.ONW || {};
     if (h.day) {
       const dm = {
         fox: "呪殺", foxvote: "追放", queen: "王国滅亡", lovers: "心中", cupid: "後追い", fanatic: "後追い",
-        follow: "後追い", thread: "後追い", tomo: "道連れ", bite: "噛殺", bomb: "爆殺", grudge: "恨殺", sacrifice: "犠牲",
+        follow: "後追い", thread: "後追い", tomo: "道連れ", bite: "噛殺", bomb: "爆殺", grudge: "恨殺", sacrifice: "犠牲", blackfox_kill: "呪殺", blackfox_runaway: "暴走",
       };
       if (h.dayKind === "shot") { const t = lastStatusToken(h); return DEATH_REASONS.includes(t) ? t : "執行"; }
       if (dm[h.dayKind]) return dm[h.dayKind];

@@ -169,7 +169,7 @@
 
   ONW.defineRole(ID, {
     info: { sealTarget: true, deck: 167, name: "ネクロマンサー", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 24.3,
-      desc: "村人陣営。夜の行動はありません。自分が生存した状態で村人陣営が勝利した場合、敗北している死亡者の中からランダムに1人を「死霊」にして勝者に加えます。模倣の人狼が模倣した場合は、人狼陣営が勝利したときに発動します。封印されている場合は発動しません。" },
+      desc: "夜の行動はありません。自分が生存した状態で村人陣営が勝利した場合、敗北している死亡者の中からランダムに1人を「死霊」にして勝者に加えます。模倣の人狼が模倣した場合は、人狼陣営が勝利したときに発動します。封印されている場合は発動しません。" },
     groups: { "transform:light_apostle": 67 },   // 光の使徒の変化先（村人系）のみ。並びはマイクラ版 TRANSFORM_ROLE_GROUPS の順（ハンターの次）
     achievements,
     uiNight: {
@@ -205,7 +205,7 @@
 
   ONW.defineRole(WRAITH, {
     info: { deck: 168, name: "死霊", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 42.5,
-      desc: "第三陣営。ネクロマンサーの能力によって、敗北していた死亡者から変化する役職です。変化した時点で勝者に加わります。" },
+      desc: "ネクロマンサーの能力によって、敗北していた死亡者から変化する役職です。変化した時点で勝者に加わります。" },
     uiNight: {
       idle(X) {
         if (X.logs) return null;

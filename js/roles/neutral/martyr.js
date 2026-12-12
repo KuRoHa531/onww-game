@@ -28,7 +28,7 @@
 (function (ONW) {
   ONW.defineRole("martyr", {
     info: { deck: 94, name: "殉職者", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 35.97,
-      desc: "第三陣営。最終的に死亡していれば追加勝利します。" },
+      desc: "最終的に死亡していれば追加勝利します。" },
     groups: { "transform:silver_shadow": 27 },   // 銀色の影の変化先（第三陣営の役職は必ずここに入れる）
   });
 

@@ -224,7 +224,7 @@
 
   ONW.defineRole(ID, {
     info: { observe: "player", sealTarget: true, deck: 141, name: "糸紡ぎ", team: ONW.TEAM.THIRD, wakeOrder: 47, sort: 56,
-      desc: "第三陣営。夜に自分以外のプレイヤー2人を選び、ペア状態にします。ペアの片方が死亡すると、もう片方は1/2の確率で後追いし、糸紡ぎも後追いします。ペアがどちらも生存していれば、糸紡ぎは単独勝利します。ペアが黄泉や抹消の人狼で消された場合、糸紡ぎは敗北します。" },
+      desc: "夜に自分以外のプレイヤー2人を選び、ペア状態にします。ペアの片方が死亡すると、もう片方は1/2の確率で後追いし、糸紡ぎも後追いします。ペアがどちらも生存していれば、糸紡ぎは単独勝利します。ペアが黄泉や抹消の人狼で消された場合、糸紡ぎは敗北します。" },
     groups: { "transform:silver_shadow": 31 },   // 銀色の影の変化先（マイクラ版 TRANSFORM_ROLE_GROUPS の SILVER_SHADOW に THREAD_SPINNER が入る）。光の使徒・闇の化身には入らない
     uiNight: {
       action(X) {

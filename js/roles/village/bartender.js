@@ -149,7 +149,7 @@ const B = (ONW.bartender = { perceivedIds, targetOf, isCocktailDrunk, ensureTarg
 
 ONW.defineRole(ID, {
 info: { sealTarget: true, deck: 138, name: "バーテンダー", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 17.01,
-desc: "村人陣営。開始時にランダムな1人へカクテルを渡し、酔っぱらい状態にします（自分で選ぶことはありません）。元々酔っぱらいがいる場合は別の人を酔わせます。バーテンダー自身は酔っぱらいになりません。カクテルで酔った人は🍸の面でめくれ、カードの色もライム色になります（酔いの効果そのものは通常の酔っ払いと同じです）。"},
+desc: "開始時にランダムな1人へカクテルを渡し、酔っぱらい状態にします（自分で選ぶことはありません）。元々酔っぱらいがいる場合は別の人を酔わせます。バーテンダー自身は酔っぱらいになりません。カクテルで酔った人は🍸の面でめくれ、カードの色もライム色になります（酔いの効果そのものは通常の酔っ払いと同じです）。"},
 groups: { "transform:light_apostle": 56}, // 光の使徒の変化先（村人系）。並びは ROLE_ORDER（wiki の order 54）で決まる
 // 夜の始まり: 本人への通知（対象は配役で確定済み。ここでは読むだけ）
 nightMsg(c, p) {

@@ -36,7 +36,7 @@
     cpuClaim,
     cpuVoteScore: () => 1.0,   // 投票: てるてる系は追放されたいので、評価点に少し足す
     info: { deck: 15, name: "てるてる坊主", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 34,
-      desc: "第三陣営。自分が追放されると勝利です。" },
+      desc: "自分が追放されると勝利です。" },
     groups: { "transform:silver_shadow": 1 },
   });
 })(window.ONW);

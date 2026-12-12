@@ -104,7 +104,7 @@
 
   ONW.defineRole(ID, {
     info: { sealTarget: true, deck: 132, name: "呪術の人狼", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 1.597,
-      desc: "人狼陣営。自分が投票した相手が最多得票になった場合、その相手を追放ではなく呪殺します。呪殺は追放時に発動する能力や身代わり、護衛を貫通します。封印されている場合は発動しません。" },
+      desc: "自分が投票した相手が最多得票になった場合、その相手を追放ではなく呪殺します。呪殺は追放時に発動する能力や身代わり、護衛を貫通します。封印されている場合は発動しません。" },
     groups: { wolf: 8.98, "transform:dark_avatar": 9.48 },   // 人狼系（闇の化身の変化先。並びは ROLE_ORDER = wiki の order 89）
     nightMsg: K.nightMsg, got: K.got, soberLines: K.soberLines, soberPeek: K.soberPeek,   // 人狼系共通の夜情報（仲間の人狼）
     // 結果発表の演出: 呪殺されたカードが呪われていく（めくれた直後、黒〜濃紫の呪いのオーラと大きな「呪」の字が広がり、カードが震えながら呪いに染まる）

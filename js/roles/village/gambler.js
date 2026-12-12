@@ -64,7 +64,7 @@
     achievements,   // 実績
     cpuClaim,
     info: { sealTarget: true, deck: 104, name: "ギャンブラー", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 15.8,
-      desc: "村人陣営。夜の能力はありません。昼の投票の票数が、試合ごとに0〜3票のどれかになります。自分の票数は分かりません（結果発表で分かります）。" },
+      desc: "夜の能力はありません。昼の投票の票数が、試合ごとに0〜3票のどれかになります。自分の票数は分かりません（結果発表で分かります）。" },
     groups: { "transform:light_apostle": 42 },   // 光の使徒の変化先（村人系）。並びは ROLE_ORDER（wiki の order 40）で決まる（番号は所属を表すだけ）
   });
 })(window.ONW);

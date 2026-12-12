@@ -156,11 +156,11 @@
         if (ONW.watcher) ONW.watcher.touch(g, id, [target]);
       }
     } else if (outcome === "kill") {
-      plan.deaths = [{ id: target, kind: "blackfox" }];
+      plan.deaths = [{ id: target, kind: "blackfox_kill" }];   // 死因は「呪殺」（作者決定 2026-12-12）
       plan.lines = [`黒魔術で ${nm(g, target)} を死亡させました。`];
       if (ONW.watcher) ONW.watcher.touch(g, id, [target]);
     } else {   // fail
-      plan.deaths = [{ id, kind: "blackfox" }];
+      plan.deaths = [{ id, kind: "blackfox_runaway" }];   // 失敗（キツネ狩り相手の必ず失敗も含む）の死因は「暴走」（作者決定 2026-12-12）
       plan.lines = [hunter
         ? `黒魔術は ${nm(g, target)} に弾かれて失敗し、あなたは死亡しました。`
         : `黒魔術に失敗し、あなたは死亡しました。`];
@@ -207,7 +207,7 @@
     setTimeout(() => {
       const cur = ONW.game;
       if (!cur || cur !== g || ![ONW.PHASE.ONLINE_DAY, ONW.PHASE.ONLINE_VOTE].includes(g.phase)) return;
-      ids.forEach((id) => { if (!isDead(g, id) && ONW.net && ONW.net.killPlayer) ONW.net.killPlayer(id, null, "blackfox"); });
+      ids.forEach((id) => { if (!isDead(g, id) && ONW.net && ONW.net.killPlayer) ONW.net.killPlayer(id, null, "blackfox_runaway"); });   // 人狼判定の死亡による暴走死も死因「暴走」で統一
     }, delay == null ? 1800 : delay);
     return ids;
   }
@@ -275,7 +275,7 @@
 
   ONW.defineRole(ID, {
     info: { deck: 188, name: "黒狐", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 71,
-      desc: "第三陣営・妖狐陣営勝利。占い結果は人狼で、気まぐれな占い師に占われたときだけ呪殺されます。\n妖狐投票の対象になり、黒狐だけでも妖狐投票が発生します。\n現世に人狼判定がいるとき、昼に1回だけ対象1人に黒魔術を使えます。人狼判定が死亡すると黒魔術が暴走し、黒狐は死亡します。\n黒魔術は各20％で、ランダムな村人陣営の能力／ランダムな人狼陣営の能力が発動する・対象が背徳者になる・対象が死亡する・失敗して自身が死亡します。キツネ狩りに使うと必ず失敗します。\n妖狐が死亡・不在でも、黒狐が生きていれば妖狐陣営が勝利します。" },
+      desc: "占い結果は人狼で、気まぐれな占い師に\n占われたときだけ呪殺されます。\n現世に人狼判定がいるとき、\n昼に1回だけ対象1人に黒魔術を使えます。\n人狼判定が死亡すると黒魔術が暴走し、\n黒狐は死亡します。\n黒魔術は各20％で、\nランダムな村人陣営の能力\nランダムな人狼陣営の能力\n対象が背徳者になる\n対象が死亡する\n黒魔術に失敗し自身が死亡\nキツネ狩りに使うと必ず失敗し暴走死します。\n黒狐と共に他の妖狐陣営が\n出現することはありません。" },
     seerSees: "werewolf",   // 占われたときに見える役職（人狼）
     groups: { "transform:silver_shadow": 43 },   // 銀色の影の変化先（闇の化身候補ではない。作者最終訂正 2026-12-12）
     // CPUの発言: 第三陣営の役職は名乗らない（妖狐と同じく他の村役職を騙る）

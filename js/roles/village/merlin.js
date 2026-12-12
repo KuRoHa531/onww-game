@@ -58,7 +58,7 @@
       if (mid && mid !== id) k.infoOf(g, id).known[mid] = "werewolf"; },
     cpuLearn,   // CPU: 墓地以外の人狼を知っている
     info: { deck: 28, name: "マーリン", team: ONW.TEAM.VILLAGE, wakeOrder: 25, sort: 10,
-      desc: "村人陣営。墓地以外の人狼を知っています。狂人が人狼に昇格する場合も人狼として見えます。アサシンに選ばれると人狼陣営の逆転勝利になるので、マーリンCOはしてはいけません。" },
+      desc: "墓地以外の人狼を知っています。狂人が人狼に昇格する場合も人狼として見えます。アサシンに選ばれると人狼陣営の逆転勝利になるので、マーリンCOはしてはいけません。" },
     groups: { "transform:light_apostle": 10 },
     sees,
     nightMsg(c, p) {

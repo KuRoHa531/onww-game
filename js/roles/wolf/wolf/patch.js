@@ -209,7 +209,7 @@
     cpuFakeGot: { kind: "relic", make: fakeGot },
     cpuNight: { order: 50, stage: "relic", chain: true, run },   // CPUの夜の行動（墓荒らしと同じ段階・起床順。chain: 墓荒らし・ドッペル・酔い覚めの後に朝のうちに使える）
     info: { observe: "grave", sealTarget: true, deck: 172, name: "パッチ", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 1.599,
-      desc: "人狼陣営。相方の人狼がいないとき、夜に自動で墓地の役職と自分の役職を交換します。交換後の役職に夜行動があればその能力も使えます。" },
+      desc: "相方の人狼がいないとき、夜に自動で墓地の役職と自分の役職を交換します。交換後の役職に夜行動があればその能力も使えます。" },
     groups: { wolf: 9.49, "transform:dark_avatar": 9.99 },   // 人狼系（闇の化身の変化先。並びは ROLE_ORDER = wiki の order 91）
     nightMsg: K.nightMsg, got: K.got, soberLines: K.soberLines, soberPeek: K.soberPeek,   // 人狼系共通の夜情報（仲間の人狼）。got = 墓荒らし/ドッペルでパッチを手にしたときの情報
     night: {

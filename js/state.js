@@ -119,7 +119,7 @@ window.ONW.WW_LOCKED = true;
     return out.filter((e) => !(seeds || []).includes(e.id));
   };
   /** 昼中死亡の札の文字（呪殺は妖狐の🦊の面なのでここには出ない）。死因そのものを出す（女王が心中で死んだなら「心中」。王国滅亡は、女王が倒れたせいで死んだ村人陣営の側 kind "queen" に付く） */
-  ONW.deathMarkOf = (kind, g, id) => kind === "tomo" ? "道連れ" : kind === "shot" ? (ONW.sheriff && ONW.sheriff.labelOf && g ? ONW.sheriff.labelOf(g, id) : "執行") : kind === "queen" ? "王国滅亡" : kind === "lovers" ? "心中" : kind === "cupid" || kind === "fanatic" || kind === "follow" || kind === "thread" ? "後追い" : kind === "mad" ? "発狂" : null;
+  ONW.deathMarkOf = (kind, g, id) => kind === "tomo" ? "道連れ" : kind === "shot" ? (ONW.sheriff && ONW.sheriff.labelOf && g ? ONW.sheriff.labelOf(g, id) : "執行") : kind === "queen" ? "王国滅亡" : kind === "lovers" ? "心中" : kind === "cupid" || kind === "fanatic" || kind === "follow" || kind === "thread" ? "後追い" : kind === "mad" ? "発狂" : kind === "blackfox_kill" ? "呪殺" : kind === "blackfox_runaway" ? "暴走" : null;   // 黒魔術: 対象死亡=呪殺 / 失敗・暴走=暴走（作者決定 2026-12-12）
   /** 結果画面・PNG共通: 「道連れ・後追い」欄の行。従者の身代わり（追放）→ 連鎖で死んだ順（道連れ・心中・無理心中・後追い・王国滅亡、道連れの身代わり）。
    *  返り値: [{ k: "sub"|"chain"|"chainSub", name, by, master, label }]（何も起きていなければ空） */
   ONW.chainRows = (res) => {
@@ -525,7 +525,7 @@ window.ONW.WW_LOCKED = true;
   /** 配布時・役職確認・ガイドに出す説明文の元: ①差し込み(descFor)を持つ役職は info.desc のまま（メイヤーの票数）→ ②役職ファイルの info.descShort（Web版だけ動きが違う役職を手で書き換えるとき）
    *  → ③マイクラ版の説明（js/role-desc-mc.js。陣営名の頭書きは付けない）→ ④info.desc（マイクラ版に無い役職・重複役職） */
   /** 陣営は役職の色で分かるので、説明文の頭の「村人陣営。」「人狼陣営。」「第三陣営。」は出さない（付けない・元の文にあっても外す） */
-  const stripTeamPre = (t) => String(t || "").replace(/^(?:村人|人狼|第三)陣営。\s*/, "");
+  const stripTeamPre = (t) => String(t || "").replace(/^(?:村人|人狼|第三)陣営(?:（[^）]*）|・[^。]*)?。\s*/, "");
   ONW.roleDesc = (role, g) => {
     const info = ONW.ROLE_INFO[role] || {};
     const f = g && ONW.roleHook ? ONW.roleHook(role, "descFor") : null;   // メイヤーの票数の差し込みは roles/mayor.js の descFor

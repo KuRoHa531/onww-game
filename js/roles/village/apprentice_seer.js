@@ -117,7 +117,7 @@
   ONW.defineRole("apprentice_seer", {
     like: "seer",   // 夜の処理の枠組み（night.kind "seer"・order 10）は占い師の定義を土台にする（結果の出し方に関わる night.resolve / morning.run / cpuNight.run と、選び方・夜画面・CO・発言は下で差し替え）
     info: { observe: "player", sealTarget: true, deck: 159, count: 0, name: "見習いの占い師", team: ONW.TEAM.VILLAGE, wakeOrder: 40, sort: 23.5,
-      desc: "村人陣営。プレイヤー1人の初期役職が人狼かどうかを占います。結果は白丸（村人側）か黒丸（人狼側）で分かります。墓地は占えず、呪殺もできません。" },
+      desc: "プレイヤー1人の初期役職が人狼かどうかを占います。結果は白丸（村人側）か黒丸（人狼側）で分かります。墓地は占えず、呪殺もできません。" },
     groups: { "transform:light_apostle": 36 },   // 光の使徒の変化先（村人系）のみ。並びは ROLE_ORDER で決まる（番号は所属を表すだけ）
     achievements,
     // 夜の画面: 墓地は占えないのでプレイヤー専用の文にする

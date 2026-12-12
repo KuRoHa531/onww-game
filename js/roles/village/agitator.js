@@ -187,7 +187,7 @@
 
   ONW.defineRole(ID, {
     info: { observe: "player", sealTarget: true, deck: 161, count: 0, name: "煽動者", team: ONW.TEAM.VILLAGE, wakeOrder: 40, sort: 23.7,
-      desc: "村人陣営。夜に煽るプレイヤーを1人選択します。煽られたプレイヤーは投票される票数が1票加算されます。" },
+      desc: "夜に煽るプレイヤーを1人選択します。煽られたプレイヤーは投票される票数が1票加算されます。" },
     groups: { "transform:light_apostle": 61 },   // 光の使徒の変化先（村人系）のみ。並びは ROLE_ORDER で決まる（番号は所属を表すだけ）
     achievements,
     uiNight: {

@@ -88,7 +88,7 @@
       return k.pick(sc.filter((x) => x.n === top).map((x) => x.c));
     },
     info: { deck: 59, name: "賞金稼ぎ", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 35.5,
-      desc: "第三陣営。追放されたとき、自分以外から人狼判定だと思う人を1人選びます。選んだ相手が最終的に人狼判定（人狼系・昇格した狂人）なら単独勝利です。" },
+      desc: "追放されたとき、自分以外から人狼判定だと思う人を1人選びます。選んだ相手が最終的に人狼判定（人狼系・昇格した狂人）なら単独勝利です。" },
     groups: { "transform:silver_shadow": 19 },
   });
 })(window.ONW);

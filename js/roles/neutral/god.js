@@ -82,7 +82,7 @@
     // CPU: 全員の初期役職と墓地を知る
     cpuInit: cpuAll, cpuLearn: cpuAll,
     info: { deck: 18, name: "神", team: ONW.TEAM.THIRD, wakeOrder: 1, sort: 36,
-      desc: "第三陣営。全員の役職と墓地の役職を知っています。追放されなければ神の勝利です。追放された場合は神の祝福が発生し、神以外の全員が勝利します（オポチュニストは追放されていない場合のみ）。" },
+      desc: "全員の役職と墓地の役職を知っています。追放されなければ神の勝利です。追放された場合は神の祝福が発生し、神以外の全員が勝利します（オポチュニストは追放されていない場合のみ）。" },
     groups: { "transform:silver_shadow": 3 },
     nightMsg(c, p) {
       const g = c.g, rn = c.rn;   // 全員の初期役職（変化後）と墓地の役職を知っている

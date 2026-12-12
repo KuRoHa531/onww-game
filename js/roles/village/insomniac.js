@@ -88,7 +88,7 @@
     cpuSober(g, id, i, shown) { i.mode = "insomniac"; i.finalRole = shown; },
     cpuAfter: cpuFinal, cpuNotice: cpuFinal,
     info: { sealTarget: true, deck: 12, name: "後覚者", team: ONW.TEAM.VILLAGE, wakeOrder: 70, sort: 28,
-      desc: "村人陣営。夜行動がすべて終わったあと、自分の最終役職を確認できます。" },
+      desc: "夜行動がすべて終わったあと、自分の最終役職を確認できます。" },
     groups: { "transform:light_apostle": 6 },
     settleMsg: { order: 10, run(c, p, mode) {
       const g = c.g, tx = results(c)[p.id];

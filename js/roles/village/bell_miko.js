@@ -184,7 +184,7 @@ return { co, result: claimOf(count)};
 
 ONW.defineRole(ID, {
 info: { deck: 162, count: 0, name: "鈴の巫女", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 23.8,
-desc: "村人陣営。昼開始時、自身が夜の間に能力を使われた回数分だけ鈴の音が鳴ります。また、自身に昼能力が使われるたびに鈴の音が鳴ります。"},
+desc: "昼開始時、自身が夜の間に能力を使われた回数分だけ鈴の音が鳴ります。また、自身に昼能力が使われるたびに鈴の音が鳴ります。"},
 groups: { "transform:light_apostle": 62}, // 光の使徒の変化先（村人系）のみ
 achievements,
 uiNight: {

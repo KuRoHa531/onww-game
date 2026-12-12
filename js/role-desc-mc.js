@@ -1,7 +1,7 @@
 /**
  * role-desc-mc.js — 配布時・役職確認・ガイドに出す役職の説明文（マイクラ版 scripts/state.js の ROLE_INFO から転記）
  * ・マイクラ版の折り返し用の改行は取り除いてある（段落の区切りと箇条書きだけ改行を残す）。
- * ・陣営名の頭書きが無い役職は ONW.roleDesc が自動で付ける。
+ * ・陣営名の頭書きは付けない（ONW.roleDesc が元の文にあっても外す）。
  * ・Web版だけ動きが違う役職は、役職ファイルの info.descShort で上書きできる（ONW.roleDesc の優先順は state.js を参照）。
  */
 window.ONW_MC_ROLE_DESC = {

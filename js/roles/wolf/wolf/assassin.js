@@ -53,7 +53,7 @@
       return k.pick(pool.length ? pool : cands);
     },
     info: { sealTarget: true, deck: 29, name: "アサシン", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 1.35,
-      desc: "人狼陣営。他の人狼を確認できます。追放されたら、その場で自分以外の全員から1人を選びます。選んだ相手がマーリンなら、人狼陣営の逆転勝利です。" },
+      desc: "他の人狼を確認できます。追放されたら、その場で自分以外の全員から1人を選びます。選んだ相手がマーリンなら、人狼陣営の逆転勝利です。" },
     groups: { wolf: 7, "transform:dark_avatar": 7 },
     nightMsg: K.nightMsg, got: K.got, soberLines: K.soberLines, soberPeek: K.soberPeek });
 })(window.ONW);

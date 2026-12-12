@@ -29,7 +29,7 @@
   ONW.defineRole("spy", {
     achievements,   // 実績
     info: { deck: 98, name: "スパイ", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 23.3,
-      desc: "村人陣営。人狼が分かる役職からは人狼として見えます。占い結果はスパイで、保安官に撃たれると誤爆になります。" },
+      desc: "人狼が分かる役職からは人狼として見えます。占い結果はスパイで、保安官に撃たれると誤爆になります。" },
     wolfLook: true,   // 人狼が分かる役職からは人狼の🐺として見える（ONW.WOLF_LOOK / WOLF_LOOK_ALL）
     groups: { "transform:light_apostle": 36 },   // 光の使徒の変化先（村人陣営）
   });
