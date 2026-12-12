@@ -73,10 +73,11 @@
     return c.length ? rand(c) : p.id;
   };
 
-  /** 追放会議の票を数えて結果を確定する（g.eliminated・g.dukeJudged・g.dukeResult を更新）。ペンギン・交換者・メイヤーなどは効かない（1人1票） */
+  /** 追放会議の票を数えて結果を確定する（g.eliminated・g.dukeJudged・g.dukeResult を更新）。ペンギン・交換者・メイヤーなどは効かない（1人1票。
+   *  例外: 狐系への妖狐投票に成功したキツネ狩りは2票。作者仕様 2026-12-12） */
   D.resolve = function resolve(g, rawVotes, plan) {
     const counts = {};
-    Object.values(rawVotes).forEach((t) => { counts[t] = (counts[t] || 0) + 1; });
+    Object.entries(rawVotes).forEach(([v, t]) => { counts[t] = (counts[t] || 0) + (ONW.kitsuneHunter ? ONW.kitsuneHunter.voteWeight(g, v) : 1); });
     const max = Math.max(0, ...Object.values(counts));
     const topIds = Object.keys(counts).filter((id) => counts[id] === max);
     const pickedId = rand(topIds) || null;

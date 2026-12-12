@@ -21,7 +21,8 @@
   const R_ = () => ONW.ROLE.FOX;
   /** 占われると呪殺される役職か: 妖狐と狐憑き（マイクラ版 game.js の cursedFoxIds は FOX と FOX_MARKED）と、狐狼（作者仕様 2026-12-10）。
    *  妖狐は呪殺・妖狐投票の追放で勝利条件を失うが、狐憑き（村人陣営）・狐狼（人狼陣営）は死んでも勝利条件を失わない（vote.js が勝者から外すのは妖狐・背徳者だけ） */
-  const isFoxLike = (g, id) => [R_(), ONW.ROLE.FOX_MARKED, ONW.ROLE.KITSUNE_WOLF].some((r) => ONW.chemical ? ONW.chemical.hasRole(g, id, r) : g.currentRoles[id] === r);   // ケミカルはどちらかのカードが狐系なら対象
+  const hasR = (g, id, r) => ONW.chemical ? ONW.chemical.hasRole(g, id, r) : g.currentRoles[id] === r;
+  const isFoxLike = (g, id) => [R_(), ONW.ROLE.FOX_MARKED, ONW.ROLE.KITSUNE_WOLF, "black_fox"].some((r) => hasR(g, id, r));   // ケミカルはどちらかのカードが狐系なら対象。黒狐も妖狐投票の対象（発生条件にも入る＝foxvote.js の triggers はキツネ狩り担当）
   /** 占い師・狂った占い師がプレイヤーを占った（墓地は対象外）。何度呼んでも同じ */
   ONW.foxInspect = function (g, id) {
     if (!g || !id || String(id).startsWith("g:")) return;
@@ -43,9 +44,16 @@
     (g.foxInspectedKogi = g.foxInspectedKogi || {})[id] = true;
   };
   /** その席が呪殺の対象になる占い記録を持っているか（子狐の記録だけの席は、最終役職が妖狐なら対象外） */
-  const curseRecorded = (g, id) => !!((g.foxInspected || {})[id] || ((g.foxInspectedKogi || {})[id] && g.currentRoles[id] !== R_()));
+  const curseRecorded = (g, id) => {
+    // 黒狐だけの席は、気まぐれな占い師（本当の役職が見える占い）に占われたときだけ呪殺される
+    // （通常の占い師・子狐の占いでは呪殺されない。ケミカルで妖狐等も持っていれば通常どおり）
+    if (hasR(g, id, "black_fox") && ![R_(), ONW.ROLE.FOX_MARKED, ONW.ROLE.KITSUNE_WOLF].some((r) => hasR(g, id, r))) return !!((g.foxTrueSeen || {})[id]);
+    return !!((g.foxInspected || {})[id] || ((g.foxInspectedKogi || {})[id] && g.currentRoles[id] !== R_()));
+  };
   /** 狐狼として呪殺される席か（最終役職が狐狼で、本当の役職が見える占いに占われた席） */
   const isKwCurse = (g, id) => g.currentRoles[id] === ONW.ROLE.KITSUNE_WOLF && !!((g.foxTrueSeen || {})[id]);
+  /** 黒狐として呪殺される席か（最終役職が黒狐で、気まぐれな占い師に占われた席。カードは黒狐の面でめくれる） */
+  const isBfCurse = (g, id) => hasR(g, id, "black_fox") && !!((g.foxTrueSeen || {})[id]);
   /** 最終盤面で妖狐を持っていて、占われている席 [席ID, ...]。
    *  opts.hidden: true なら「酔いが覚めていない席だけ」（酔い覚めで呪殺される予定の席）、省略なら「酔いが覚めている席だけ」。
    *  すでに昼中に死亡している席・すでに呪殺済みの席は含めない（二重に呪殺しない） */
@@ -62,22 +70,31 @@
 function takeover(g) {
   const foxes = g.players.map((p) => p.id).filter((id) => g.currentRoles[id] === R_());
   const kogis = ONW.ROLE.KOGITSUNE ? g.players.map((p) => p.id).filter((id) => g.currentRoles[id] === ONW.ROLE.KOGITSUNE) : [];
-  if (!foxes.length && !kogis.length) return [];
+  const blacks = g.players.map((p) => p.id).filter((id) => g.currentRoles[id] === "black_fox");
+  if (!foxes.length && !kogis.length && !blacks.length) return [];
   const dead = ONW.vote.deadSet(g);
   const lost = (id) => dead.has(id) || (g.foxCursed || []).includes(id);
   const kogiAlive = kogis.filter((id) => !lost(id));
-  if (foxes.length && !foxes.some(lost)) return [...foxes, ...kogiAlive];
-  return kogiAlive;
+  // 黒狐（子狐の前例に合わせる）: 妖狐が死亡・不在でも、生きている黒狐がいれば妖狐陣営が乗っ取る。
+  // ただし人狼判定が死亡している盤面では黒魔術の暴走で死んでいるはずなので、乗っ取りの起点にはしない
+  // （投票の連鎖で人狼判定が死に、暴走の死亡が記録に残らなかった場合の安全網）
+  const judgeDead = ONW.vote.wolfJudgeIds ? ONW.vote.wolfJudgeIds(g).some((id) => dead.has(id)) : false;
+  const blackAlive = judgeDead ? [] : blacks.filter((id) => !lost(id));
+  if (foxes.length && !foxes.some(lost)) return [...foxes, ...kogiAlive, ...blackAlive];
+  return [...kogiAlive, ...blackAlive];
 }
 function takeoverText(g, ids) {
   const fan = (g.foxTake && g.foxTake.fanatics) || [];   // いっしょに勝つ背徳者（5of5）
   const foxIds = ids.filter((id) => g.currentRoles[id] === R_());
-  const head = foxIds.length
-    ? `妖狐 ${foxIds.map((id) => ONW.fox.nm(g, id)).join("、")} が生き残っていたため、`
-    : `子狐 ${ids.map((id) => ONW.fox.nm(g, id)).join("、")} が生き残っていたため、`;
+  const kogiIds = ids.filter((id) => g.currentRoles[id] === ONW.ROLE.KOGITSUNE);
+  const blackIds = ids.filter((id) => g.currentRoles[id] === "black_fox");
+  const who = [foxIds.length ? `妖狐 ${foxIds.map((id) => ONW.fox.nm(g, id)).join("、")}` : null,
+    kogiIds.length ? `子狐 ${kogiIds.map((id) => ONW.fox.nm(g, id)).join("、")}` : null,
+    blackIds.length ? `黒狐 ${blackIds.map((id) => ONW.fox.nm(g, id)).join("、")}` : null].filter(Boolean).join("と");
+  const head = `${who} が生き残っていたため、`;
   return head + `${(g.foxTake && g.foxTake.from) || "村人陣営または人狼陣営"}の勝利を乗っ取りました。` + (fan.length ? `背徳者 ${fan.map((id) => ONW.fox.nm(g, id)).join("、")} もいっしょに勝利しました。` : "");
 }
-ONW.fox = { isFoxLike, curseTargets, curseNow, lateCurse, takeover, takeoverText, isKwCurse, nm: (g, id) => (g.players.find((q) => q.id === id) || {}).name || "?" };
+ONW.fox = { isFoxLike, curseTargets, curseNow, lateCurse, takeover, takeoverText, isKwCurse, isBfCurse, nm: (g, id) => (g.players.find((q) => q.id === id) || {}).name || "?" };
 
   /** 呪殺で連鎖して死ぬ人（恋人の心中・キューピッドと背徳者の後追い）の演出用リスト [{ id, label: "心中"|"後追い", depth }]（killPlayer の連鎖と同じ ONW.deathPlan から） */
   function chainView(g, seeds, seedKind) {
@@ -120,13 +137,13 @@ ONW.fox = { isFoxLike, curseTargets, curseNow, lateCurse, takeover, takeoverText
   }
   /** 呪殺の演出: 妖狐のカードが🦊に裏返って光り、1.4秒後に灰色(札「呪殺」)。全員が灰色になった380ms後に、連鎖で死ぬ人(心中・後追い)の演出が始まる。d: 始まるまでの待ち(ms)。
    *  kwIds に入っている席（気まぐれな占い師に占われた狐狼）は、🦊ではなく狐狼のカードそのものでめくれて灰色になる（狐狼として呪殺） */
-  function playCurse(ids, chain, d, SK, kwIds) {
+  function playCurse(ids, chain, d, SK, kwIds, bfIds) {
     if (ONW.sound && ids && ids.length) { const g0 = SK.G(), ds0 = (g0 && g0.dealStart) || 0; ids.forEach((id) => SK.later(() => ONW.sound.seKey("curse_kill", ds0 + ":curse:" + id, 60000), d + 700)); }   // SE: 呪殺（🦊にめくれる瞬間。キーは stage 側の盤面検出と共通で二重に鳴らさない）
     let left = ids.length;
     const next = () => { if (--left <= 0) playChain(chain || [], 380, SK); };
     ids.forEach((id, i) => {
-      const k = `p:${id}`, kw = (kwIds || []).includes(id);
-      SK.later(() => flipUp(SK, k, kw ? ONW.ROLE.KITSUNE_WOLF : SK.FOX_MARK, () => SK.later(() => { SK.curse[k] = kw ? SK.KW_MARK : true; SK.badge[k] = "呪殺"; delete SK.glow[k]; SK.paint(SK.G()); next(); }, 1400)), d + 700 + i * 380);
+      const k = `p:${id}`, kw = (kwIds || []).includes(id), bf = (bfIds || []).includes(id);
+      SK.later(() => flipUp(SK, k, kw ? ONW.ROLE.KITSUNE_WOLF : bf ? "black_fox" : SK.FOX_MARK, () => SK.later(() => { SK.curse[k] = kw ? SK.KW_MARK : bf ? SK.BF_MARK : true; SK.badge[k] = "呪殺"; delete SK.glow[k]; SK.paint(SK.G()); next(); }, 1400)), d + 700 + i * 380);
     });
   }
   ONW.fox.chainView = chainView; ONW.fox.playChain = playChain; ONW.fox.playCurse = playCurse; ONW.fox.flipUp = flipUp;
@@ -138,7 +155,7 @@ ONW.fox = { isFoxLike, curseTargets, curseNow, lateCurse, takeover, takeoverText
   function curseNow(c, only) {
     const g = c.g, all = (g.foxPending || []).slice(), ids = only ? all.filter((id) => only.includes(id)) : all;
     g.foxPending = all.filter((id) => !ids.includes(id));
-    ids.forEach((id) => { if (!(g.foxCursed || []).includes(id)) (g.foxCursed = g.foxCursed || []).push(id); if (isKwCurse(g, id) && !(g.kwCursed || []).includes(id)) (g.kwCursed = g.kwCursed || []).push(id); });   // 🦊の灰色で見せた席は、全員「呪殺済み」にする。狐狼として呪殺される席は kwCursed にも入れ、盤面では狐狼の面で出す
+    ids.forEach((id) => { if (!(g.foxCursed || []).includes(id)) (g.foxCursed = g.foxCursed || []).push(id); if (isKwCurse(g, id) && !(g.kwCursed || []).includes(id)) (g.kwCursed = g.kwCursed || []).push(id); if (isBfCurse(g, id) && !(g.bfCursed || []).includes(id)) (g.bfCursed = g.bfCursed || []).push(id); });   // 黒狐として呪殺される席は bfCursed にも入れ、盤面では黒狐の面で出す   // 🦊の灰色で見せた席は、全員「呪殺済み」にする。狐狼として呪殺される席は kwCursed にも入れ、盤面では狐狼の面で出す
     ids.forEach((id) => {
       if ((g.deadIds || []).includes(id)) { if (!(g.deadKind || {})[id] || ["follow", "lovers", "cupid", "fanatic"].includes(g.deadKind[id])) (g.deadKind = g.deadKind || {})[id] = "fox"; return; }   // 先に妖狐同士の心中などで死んでいても、死因は呪殺
       ONW.net.killPlayer(id, null, "fox");
@@ -154,7 +171,7 @@ ONW.fox = { isFoxLike, curseTargets, curseNow, lateCurse, takeover, takeoverText
     const pend = new Set(g.foxPending || []), ids = curseTargets(g).filter((id) => !pend.has(id));
     if (!ids.length) return;
     g.foxPending = [...(g.foxPending || []), ...ids];
-    const m = { t: "foxcurse", ids: ids.slice(), kw: ids.filter((id) => isKwCurse(g, id)), chain: chainView(g, ids), delay: delay || 0 };
+    const m = { t: "foxcurse", ids: ids.slice(), kw: ids.filter((id) => isKwCurse(g, id)), bf: ids.filter((id) => isBfCurse(g, id)), chain: chainView(g, ids), delay: delay || 0 };
     c.sendAll(m); c.sendSpec(m);
     setTimeout(() => {   // 演出(めくれ → 灰色)が終わってから死亡にする。その間に投票へ進んでいても、結果が出るまでなら呪殺できる
       const cur = ONW.game;
@@ -212,20 +229,20 @@ ONW.fox = { isFoxLike, curseTargets, curseNow, lateCurse, takeover, takeoverText
     // ---- 待機時間の演出（朝のあと）: 最終盤面で決まるので、墓荒らし・ドッペル・怪盗など、どの経由でも同じように出る ----
     /** 占われた妖狐の席（酔いが覚めている席だけ）を決める。呪殺は昼になる瞬間(dayCurse)。酔っ払いの妖狐は 3of4（酔い覚め）で扱う。
      *  狐狼として呪殺される席（気まぐれな占い師に占われた狐狼）は kwSettleIds にも入れておき、🦊ではなく狐狼の面で出す（foxSettleIds 自体は全席入り＝演出フックの発火条件を変えない） */
-    settlePre: { order: 18, run(c) { const g = c.g; g.foxPending = curseTargets(g); g.foxSettleIds = g.foxPending.slice(); g.kwSettleIds = g.foxPending.filter((id) => isKwCurse(g, id)); g.foxChainSettle = chainView(g, g.foxSettleIds); } },
+    settlePre: { order: 18, run(c) { const g = c.g; g.foxPending = curseTargets(g); g.foxSettleIds = g.foxPending.slice(); g.kwSettleIds = g.foxPending.filter((id) => isKwCurse(g, id)); g.bfSettleIds = g.foxPending.filter((id) => isBfCurse(g, id)); g.foxChainSettle = chainView(g, g.foxSettleIds); } },
     /** 全員の画面へ: 呪殺される席のカードが🦊に裏返って灰色になる（再入室でも同じものを送る）。狐狼として呪殺される席は kwFox にも入れて送る */
-    settleMsg: { order: 28, run(c) { const ids = c.g.foxSettleIds || []; return ids.length ? { fox: ids.slice(), foxChain: (c.g.foxChainSettle || []).slice(), kwFox: (c.g.kwSettleIds || []).slice() } : {}; } },
+    settleMsg: { order: 28, run(c) { const ids = c.g.foxSettleIds || []; return ids.length ? { fox: ids.slice(), foxChain: (c.g.foxChainSettle || []).slice(), kwFox: (c.g.kwSettleIds || []).slice(), bfFox: (c.g.bfSettleIds || []).slice() } : {}; } },
     // 昼の呪殺演出(foxcurse): 待機時間と同じ見た目(🦊に裏返る → 灰色)。観戦者・ホストの観戦には出さない(昼中死亡の印で同じ見た目になる)
     stageFlash: {
       field: "dayFox", when: "late",
       run(ids, SK) {
-        playCurse(ids, SK.G().dayFoxChain || [], SK.G().dayFoxDelay || 0, SK, SK.G().dayKwFox || []);   // 呪殺された妖狐 → そのあと、連鎖で死ぬ人（心中・後追い）。表の❤のカードはいったん裏返してから
+        playCurse(ids, SK.G().dayFoxChain || [], SK.G().dayFoxDelay || 0, SK, SK.G().dayKwFox || [], SK.G().dayBfFox || []);   // 呪殺された妖狐 → そのあと、連鎖で死ぬ人（心中・後追い）。表の❤のカードはいったん裏返してから
       },
     },
     stageSettle: {
       field: "settleFox", shown: "settleFoxShown",
       run: { order: 38, run(ids, SK) {
-        playCurse(ids, SK.G().settleFoxChain || [], 0, SK, SK.G().settleKw || []);   // カードが裏返って🦊 → 灰色に呪殺された見た目へ（昼の議論中も、結果発表までそのまま）→ 連鎖で死ぬ人（心中・後追い）が同じ深さごとに同時にめくれる。狐狼として呪殺される席（settleKw）は狐狼の面でめくれる
+        playCurse(ids, SK.G().settleFoxChain || [], 0, SK, SK.G().settleKw || [], SK.G().settleBf || []);   // カードが裏返って🦊 → 灰色に呪殺された見た目へ（昼の議論中も、結果発表までそのまま）→ 連鎖で死ぬ人（心中・後追い）が同じ深さごとに同時にめくれる。狐狼として呪殺される席（settleKw）は狐狼の面でめくれる
       } },
     },
     /** 昼になった瞬間に呪殺（昼中死亡 → 霊界チャット・後追い心中）。net.js の toDay から呼ばれる */

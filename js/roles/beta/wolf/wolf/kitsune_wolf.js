@@ -13,11 +13,10 @@
  *     （作者の公式説明文 2026-12-10 で確定。?v=246 の初期実装は狐憑きの前例で単体でも発生させていた）。
  *     ただし勝敗は人狼陣営のまま（死んでも陣営の勝利には参加する。妖狐のように
  *     勝利条件を失うのは妖狐・背徳者だけ＝vote.js の作法どおり）。
- *     黒狐は現行ゲームに無い役職で、呪殺グループにも妖狐投票の対象にも入っていないため、
- *     黒狐単体では妖狐投票は発生しない（作者注記どおり）。
+ *     黒狐は対象にも発生条件にも入るため、黒狐単体でも妖狐投票は発生する（作者訂正 2026-12-12）。
  *   ・常に妖狐・黒狐が誰か分かる: 夜の始まりに、初期役職が妖狐の参加者が分かる（背徳者の妖狐の気配と
- *     同じ作法: 本人への文＋対象のカードが🦊でめくれる foxMates）。黒狐は現行ゲームに無い役職なので、
- *     いま分かる対象は妖狐だけ（分かる対象の判定は foxIds の1か所に集約）。
+ *     同じ作法: 本人への文＋対象のカードが🦊でめくれる foxMates）。黒狐も同じく分かる
+ *     （分かる対象の判定は foxIds / blackFoxIds に集約）。
  *     子狐・狐憑きは分からない（狐憑きは対象に入れない。背徳者は狐憑きも区別がつかず「妖狐」に見えるが、
  *     狐狼は本物の妖狐だけを見分ける）。
  *   ・人狼陣営の相方関係は人狼系共通（ONW.wolfKit）: 夜に仲間の人狼が分かり、他の人狼・統率の人狼・
@@ -45,41 +44,49 @@
   const K = ONW.wolfKit;
   const nm = (g, id) => (g.players.find((q) => q.id === id) || {}).name || "?";
 
-  /** 狐狼が分かる相手: 初期役職が妖狐の参加者（自分は除く）。黒狐は現行ゲームに無い役職なので対象は妖狐だけ。
-   *  子狐・狐憑きは分からない（対象に入れない）。墓地の妖狐は「誰か」ではないので含めない */
-  const foxIds = (g, self) => (g.players || []).filter((q) => q.id !== self && (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [(g.initialRoles || {})[q.id]]).includes("fox")).map((q) => q.id);
+  /** 狐狼が分かる相手: 初期役職が妖狐・黒狐の参加者（自分は除く）。
+   *  子狐・狐憑きは分からない（対象に入れない）。墓地の妖狐・黒狐は「誰か」ではないので含めない */
+  const idsOf = (g, self, role) => (g.players || []).filter((q) => q.id !== self && (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [(g.initialRoles || {})[q.id]]).includes(role)).map((q) => q.id);
+  const foxIds = (g, self) => idsOf(g, self, "fox");
+  const blackFoxIds = (g, self) => idsOf(g, self, "black_fox");
+  const tag = (g, id) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, id, nm(g, id)) : nm(g, id));
   /** 本人への知識の文（情報確認に載る形） */
-  const foxText = (g, self) => { const ids = foxIds(g, self); return ids.length ? `妖狐は ${ids.map((id) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, id, nm(g, id)) : nm(g, id))).join("、")} です。` : "妖狐はいません。"; };
+  const foxText = (g, self) => {
+    const f = foxIds(g, self), b = blackFoxIds(g, self);
+    return [f.length ? `妖狐は ${f.map((id) => tag(g, id)).join("、")} です。` : "妖狐はいません。",
+      b.length ? `黒狐は ${b.map((id) => tag(g, id)).join("、")} です。` : null].filter(Boolean).join("");
+  };
 
   /** 結果発表の「役職情報」の行（最終役職が狐狼の人だけ。「していました」形で、情報確認とは別版） */
   function lines(g, nm2) {
     return (g.players || []).filter((p) => (g.currentRoles || {})[p.id] === ID).map((p) => {
-      const ids = foxIds(g, p.id);
-      return ids.length
+      const ids = foxIds(g, p.id), bids = blackFoxIds(g, p.id);
+      const fox = ids.length
         ? `狐狼 ${nm2(p.id)} は ${ids.map((x) => nm2(x)).join("、")} が妖狐だと知っていました。`
         : `狐狼 ${nm2(p.id)} は妖狐がいないと知っていました。`;
+      return bids.length ? `${fox} ${bids.map((x) => nm2(x)).join("、")} が黒狐だと知っていました。` : fox;
     });
   }
   /** CPU: 妖狐が誰か覚える（妖狐投票などで「妖狐」と扱えるように） */
-  const cpuLearn = (g, id, k) => { foxIds(g, id).forEach((fid) => { k.infoOf(g, id).known[fid] = "fox"; }); };
+  const cpuLearn = (g, id, k) => { foxIds(g, id).forEach((fid) => { k.infoOf(g, id).known[fid] = "fox"; }); blackFoxIds(g, id).forEach((fid) => { k.infoOf(g, id).known[fid] = "black_fox"; }); };
 
-  ONW.kitsuneWolf = { foxIds, foxText, lines };
+  ONW.kitsuneWolf = { foxIds, blackFoxIds, foxText, lines };
 
   ONW.defineRole(ID, {
     info: { deck: 185, name: "狐狼", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 69,
-      desc: "人狼陣営。占われると妖狐として呪殺されます。\n狐狼単体で妖狐投票は発生しませんが\n妖狐投票でも死亡します。\n妖狐が誰かが常にわかります。" },
+      desc: "人狼陣営。占われると妖狐として呪殺されます。\n狐狼単体で妖狐投票は発生しませんが\n妖狐投票でも死亡します。\n妖狐と黒狐が誰かが常にわかります。" },
     seerSees: "fox",   // 占われたときに見える役職（妖狐）
     groups: { wolf: 10, "transform:dark_avatar": 10 },   // 人狼系（闇の化身の変化先）
     /** 夜の始まり: 仲間の人狼（人狼系共通）＋妖狐の知識（文＋妖狐のカードが🦊でめくれる。背徳者と同じ受け皿 foxMates） */
     nightMsg(c, p, r) {
-      const g = c.g, base = K.nightMsg(c, p, r), ids = foxIds(g, p.id);
+      const g = c.g, base = K.nightMsg(c, p, r), ids = [...foxIds(g, p.id), ...blackFoxIds(g, p.id)];
       return { ...base, lines: [foxText(g, p.id)], foxMates: ids.length ? ids : null };
     },
     /** 墓荒らし・ドッペルゲンガーで狐狼を手にしたとき: 仲間の人狼＋妖狐の知識（朝に🐺と🦊がめくれる） */
     got(c, p, got, rev, opts) {
       const t = ONW.roleKit.gotTools(c, p, rev, opts), g = c.g;
       const hide = !!(ONW.copylist && ONW.copylist.hideWolfPartners && ONW.copylist.hideWolfPartners(g, p.id, got));
-      const mates = hide ? [] : t.wolfIds(p.id), foxes = foxIds(g, p.id);
+      const mates = hide ? [] : t.wolfIds(p.id), foxes = [...foxIds(g, p.id), ...blackFoxIds(g, p.id)];
       if (!hide) c.hold(p.id, mates.length ? `仲間の人狼: ${t.names(mates)}` : "仲間の人狼はいません。");
       c.hold(p.id, foxText(g, p.id));
       t.both(t.eff());
@@ -91,7 +98,7 @@
     },
     /** 酔い覚めの演出: 仲間の人狼は🐺、妖狐は🦊でめくれる */
     soberPeek(c, id, fin) {
-      const pk = K.soberPeek(c, id, fin), ids = foxIds(c.g, id);
+      const pk = K.soberPeek(c, id, fin), ids = [...foxIds(c.g, id), ...blackFoxIds(c.g, id)];
       if (ids.length) pk.foxes = ids;
       return pk;
     },

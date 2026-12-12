@@ -46,6 +46,7 @@ window.ONW.WW_LOCKED = true;
     DRUNK: "drunk",   // 重複役職（配役の枚数には数えず、誰か1人に重なる。表示用の役職で、initialRoles/currentRoles には入らない）
     LOVER: "lover",   // 重複役職（恋人）: 配役の枚数には数えず、2人1組でランダムな参加者に重なる。g.loverOf[id] = 相方のid（役職の移動には関係なく、人についている）
     AMNESIA: "amnesia",   // 重複役職（記憶喪失・ベータ役職）: 配役の枚数には数えず、ランダムな参加者に重なる。g.amnesiaOverlay[id] = true（人についている。js/roles/beta/dup/amnesia.js、docs/dup-roles.md）
+    CLIENT: "client",   // 重複役職（クライアント）: エージェントの代行先。人についている。g.proxyAgentOf[クライアント席] = エージェント席（js/roles/beta/neutral/proxy_agent.js）
     CHEMICAL: "chemical",   // 重複役職（ケミカル・ベータ役職）: 役職カードを2枚持ち、両方の能力を使える。1人ごとに配役へ1枚追加。g.chemicalOverlay[id] = もう1枚（人についている。js/roles/beta/dup/chemical.js）
   };
 
@@ -195,7 +196,7 @@ window.ONW.WW_LOCKED = true;
    *     確認: node _wip/groupcheck.js .（登録もれがあれば FAIL。node _wip/viewall.js . の一覧にも出る）
    *  【必須・役職追加のたびに入れること】並びは js/roleorder.js の ONW.ROLE_ORDER(wikiの順)の末尾にIDを足す(groups の数字では並ばない)。確認: node _wip/orderAll.js .
    * ===================================================================================== */
-  ONW.ROLE_BOUND_KEYS = ["carmenTarget", "loveTargets", "freeterTargets", "freeterHist", "visitorTargets", "servantMasters", "servantNotified", "execTargets", "gremlinPicks", "muzzleTargets", "pureLoverTargets", "akujoHonmei", "akujoKeep", "cupidPair", "breakerTargets", "keyTargets", "watchdogOwners", "dogMadmanOwners", "boarMadmanTarget", "mimicRole", "mimicTrailFate", "cloneThoughtRole", "sealTargets", "avengerTargets", "jesterGhostTarget", "telepathistTarget", "copylistTarget", "pranksterPicks", "reverserTarget", "lawyerClient", "lawyerClientRole", "majorTargets", "mosesBonus", "matthiasDaughters", "nanokaMode", "nanokaLongNightTarget", "nanokaLoveTarget", "nanokaPhotoTarget", "elfrindeTarget", "elfrindeTargetTeam", "elfrindeCorrupted", "elfrindeCutByYomi", "mercenaryTarget", "mercenaryProtected", "mercenaryProtectionLog", "threadPair", "threadPairNo", "ratHideTarget", "personaMaskRole", "lookoutTarget", "lookoutBy", "luckyDraw"];   // personaMaskRole[持ち主ID] = ペルソナの仮面役職（カードに付いて動く。persona.js）   // 例: 一目惚れしてるてる(loveTargets[持ち主ID] = 選んだ相手のID)。役職に紐づく状態を足すときはここへ。matthiasDaughters[持ち主ID] = 娘ちゃんのカードIDの配列（娘側はカードで追うので、値の中身は移動では書き換えない）。なのかの4キーは nanoka.js: 形態・長夜の相手・愛する人・撮影した相手（すべて持ち主IDキー。値の中身は書き換えない）
+  ONW.ROLE_BOUND_KEYS = ["carmenTarget", "loveTargets", "freeterTargets", "freeterHist", "visitorTargets", "servantMasters", "servantNotified", "execTargets", "gremlinPicks", "muzzleTargets", "pureLoverTargets", "akujoHonmei", "akujoKeep", "cupidPair", "breakerTargets", "keyTargets", "watchdogOwners", "dogMadmanOwners", "boarMadmanTarget", "mimicRole", "mimicTrailFate", "cloneThoughtRole", "sealTargets", "avengerTargets", "jesterGhostTarget", "telepathistTarget", "copylistTarget", "pranksterPicks", "reverserTarget", "lawyerClient", "lawyerClientRole", "majorTargets", "mosesBonus", "matthiasDaughters", "nanokaMode", "nanokaLongNightTarget", "nanokaLoveTarget", "nanokaPhotoTarget", "elfrindeTarget", "elfrindeTargetTeam", "elfrindeCorrupted", "elfrindeCutByYomi", "mercenaryTarget", "mercenaryProtected", "mercenaryProtectionLog", "threadPair", "threadPairNo", "ratHideTarget", "personaMaskRole", "lookoutTarget", "lookoutBy", "luckyDraw", "proxyClientOf"];   // personaMaskRole[持ち主ID] = ペルソナの仮面役職（カードに付いて動く。persona.js）   // 例: 一目惚れしてるてる(loveTargets[持ち主ID] = 選んだ相手のID)。役職に紐づく状態を足すときはここへ。matthiasDaughters[持ち主ID] = 娘ちゃんのカードIDの配列（娘側はカードで追うので、値の中身は移動では書き換えない）。なのかの4キーは nanoka.js: 形態・長夜の相手・愛する人・撮影した相手（すべて持ち主IDキー。値の中身は書き換えない）
   const holderKeyOfGrave = (i) => "g:" + i;
   ONW.setRoleBound = (g, key, holderId, value) => { (g[key] = g[key] || {})[holderId] = value; if ((key === "pureLoverTargets" || key === "akujoHonmei" || key === "cupidPair") && ONW.pureLover) { const c = ONW.cardAt(g, holderId); (g.pureLoverGen = g.pureLoverGen || {})[c] = ((g.pureLoverGen || {})[c] || 0) + 1; ONW.pureLover.note(g, []); } };   // 選び直したカードは、新しい恋人関係（次の番号）   // 純愛者が選んだ瞬間も、結果画面の「恋人の印」の履歴に残す
   ONW.getRoleBound = (g, key, holderId) => (g[key] || {})[holderId];
@@ -303,6 +304,7 @@ window.ONW.WW_LOCKED = true;
     if (ONW.multiPersona) { ONW.multiPersona.syncOne(g, a); ONW.multiPersona.syncOne(g, b); }   // 多重人格: 入れ替えでなった人は村人固定で登録、離れた人は「なった先」を知らせる（マイクラ版いたずらっ子の登録点）
     if (ONW.pureLover) ONW.pureLover.note(g, [a, b]);   // 結果画面の恋人の印: この移動のあとの状態を記録
     if (ONW.chemical) { ONW.chemical.normalize(g, a); ONW.chemical.normalize(g, b); }
+    if (ONW.proxyAgent) ONW.proxyAgent.fix(g);   // エージェント: カードと一緒にクライアント関係が動く／消えたら孤児
   };
   ONW.swapGrave = (g, pid, i) => {   // プレイヤーと墓地の i 枚目の入れ替え
     const cd = cards(g), gk = holderKeyOfGrave(i);
@@ -323,6 +325,7 @@ window.ONW.WW_LOCKED = true;
     ONW.shufflerStamp(g, pid);   // 印の付いた席の人の、墓地と交換したあとの段階にも「(+シャッフラー)」を付ける
     if (ONW.pureLover) ONW.pureLover.note(g, [pid]);
     if (ONW.chemical) ONW.chemical.normalize(g, pid);
+    if (ONW.proxyAgent) ONW.proxyAgent.fix(g);
   };
   /** ドッペルゲンガーのコピー（コピー先の「その時点の役職」になる。選ばれた側は動かない）。
    *  役職はプレイヤー toId のカードの上で書き換わる（カードそのものは動かない）。ドッペルゲンガーをコピーしたら村人になる。
@@ -367,6 +370,7 @@ window.ONW.WW_LOCKED = true;
     ONW.fixServants(g); if (ONW.avenger) ONW.avenger.fix(g); if (ONW.jesterGhost) ONW.jesterGhost.fix(g); if (ONW.telepathist) ONW.telepathist.fix(g); if (ONW.copylist) ONW.copylist.fix(g); if (ONW.prankster) ONW.prankster.fix(g);
     if (ONW.pureLover) ONW.pureLover.note(g, [toId]);
     if (ONW.chemical) ONW.chemical.normalize(g, toId);
+    if (ONW.proxyAgent) ONW.proxyAgent.fix(g);
     return role;
   };
   /** 役職の昇格（姫君→女王）: そのカードの上で役職だけが書き換わる（カードは動かない。copyRole と同じ履歴の積み方）。役職に紐づく記録は役職が変わるだけなので消さない。戻り値: 新しい役職 */
@@ -380,6 +384,7 @@ window.ONW.WW_LOCKED = true;
     if (ONW.multiPersona) ONW.multiPersona.syncOne(g, id);   // 多重人格: 昇格で役職が変わったら追随する（安全網）
     if (ONW.pureLover) ONW.pureLover.note(g, [id]);
     if (ONW.chemical) ONW.chemical.normalize(g, id);
+    if (ONW.proxyAgent) ONW.proxyAgent.fix(g);
     return role;
   };
   /** シャッフラー: 山札から引いたカード(role)を、toId のカードの上に置く（役職はそのカードの上で書き換わる。カードそのものは動かない）。
@@ -408,6 +413,7 @@ window.ONW.WW_LOCKED = true;
     if (ONW.nanoka) ONW.nanoka.assignDerived(g, toId);   // なのかの形態が置かれたら、長夜・愛する人の対象をその場で割り当てる（マイクラ版 assignSilentNanokaDerivedTarget）
     if (ONW.pureLover) ONW.pureLover.note(g, [toId]);
     if (ONW.chemical) ONW.chemical.normalize(g, toId);
+    if (ONW.proxyAgent) ONW.proxyAgent.fix(g);
     return role;
   };
   /** コスプレイヤー: 山札から選んだカード(role)を、id 自身のカードの上に置く（役職はそのカードの上で書き換わる。カードそのものは動かない）。
@@ -427,6 +433,7 @@ window.ONW.WW_LOCKED = true;
     if (ONW.fixExecutioners) ONW.fixExecutioners(g);
     if (ONW.pureLover) ONW.pureLover.note(g, [id]);
     if (ONW.chemical) ONW.chemical.normalize(g, id);
+    if (ONW.proxyAgent) ONW.proxyAgent.fix(g);
     return role;
   };
   /** 結果画面の「(+シャッフラー)」: いま印の付いたカードを持っている人の「最新の段階」(roleTrail の末尾)を記録する。g.shufflerStamp[\"人ID|roleTrailの番号\"] = true。
@@ -534,10 +541,11 @@ window.ONW.WW_LOCKED = true;
   ONW.ROLE_INFO = {};
   // 役職ファイルを作らない「重複役職」(酔っ払い・恋人)の情報。ROLE_INFO の最後(sort が大きい順)に並ぶ。
   ONW.COMMON_ROLE_INFO = {
-    [ONW.ROLE.DRUNK]:        { name: "酔っ払い",     team: ONW.TEAM.THIRD,   wakeOrder: null, sort: 9000, desc: "重複役職。議論時間の半分が過ぎるまで、自分の役職も夜の情報も分かりません。覚めると最終的な役職を知り、能力があれば1回使えます。" },
-    [ONW.ROLE.AMNESIA]:      { name: "記憶喪失",     team: ONW.TEAM.THIRD,   wakeOrder: null, sort: 9002, desc: "重複役職。夜に自分のカードが「？？？」でめくれ、代わりにランダムな2人のカードがめくれて役職を知ります。\n勝利条件は元の役職どおりですが、能力は使えず、自動で発動する効果も働きません。人狼でも相方は分かりません。\n役職が入れ替わっても記憶喪失は付いたままです。\n選択や予想をしないと勝てない役職には付きません。\n配布時点で恋人だった場合は気付けませんが、後から恋人にされた場合は気付けます。\n黄泉と抹消の人狼では消えますが、少佐では消えません。\n記憶喪失COはできません。" },
-    [ONW.ROLE.CHEMICAL]:    { name: "ケミカル",     team: ONW.TEAM.THIRD,   wakeOrder: null, sort: 9003, desc: "重複役職。役職カードを2枚配られ、両方の能力を使えます。ケミカル1人ごとに配役が1枚増えます。\n勝利条件は2枚のうち勝利優先度が高い方です。能力の対象になったとき、上書き・入れ替えが起きるのも優先度の高い方のカードです。\n占い結果など、他の人から見える役職は優先度の高い方のカードです。気まぐれな占い師には2枚とも見えます。" },
-    [ONW.ROLE.LOVER]:        { name: "恋人",         team: ONW.TEAM.THIRD,   wakeOrder: null, sort: 9001, desc: "重複役職。配役の枚数には数えず、2人1組でランダムな参加者（CPU含む）に重なります。夜に相方のカードが❤️でめくれて、お互いが分かります。相方が死亡すると（追放・道連れ・無理心中・王国滅亡・昼中の死亡など、死因は問いません）、同時に自分も心中で死亡します。恋人の二人とも死ななければ恋人陣営の勝利で、恋人以外は敗北です（死亡した恋人は、元の陣営が勝っても敗北します）。投票結果でめくれるとき、恋人のカードの右上に丸いハートが付きます。" },
+    [ONW.ROLE.DRUNK]:        { name: "酔っ払い",     team: ONW.TEAM.THIRD,   wakeOrder: null, sort: 9000, desc: "議論時間の半分が過ぎるまで、自分の役職も夜の情報も分かりません。覚めると最終的な役職を知り、能力があれば1回使えます。" },
+    [ONW.ROLE.AMNESIA]:      { name: "記憶喪失",     team: ONW.TEAM.THIRD,   wakeOrder: null, sort: 9002, desc: "夜に自分のカードが「？？？」でめくれ、代わりにランダムな2人のカードがめくれて役職を知ります。\n勝利条件は元の役職どおりですが、能力は使えず、自動で発動する効果も働きません。人狼でも相方は分かりません。\n役職が入れ替わっても記憶喪失は付いたままです。\n選択や予想をしないと勝てない役職には付きません。\n配布時点で恋人だった場合は気付けませんが、後から恋人にされた場合は気付けます。\n黄泉と抹消の人狼では消えますが、少佐では消えません。\n記憶喪失COはできません。" },
+    [ONW.ROLE.CHEMICAL]:    { name: "ケミカル",     team: ONW.TEAM.THIRD,   wakeOrder: null, sort: 9003, desc: "役職カードを2枚配られ、両方の能力を使えます。ケミカル1人ごとに配役が1枚増えます。\n勝利条件は2枚のうち勝利優先度が高い方です。能力の対象になったとき、上書き・入れ替えが起きるのも優先度の高い方のカードです。\n占い結果など、他の人から見える役職は優先度の高い方のカードです。気まぐれな占い師には2枚とも見えます。" },
+    [ONW.ROLE.CLIENT]:      { name: "クライアント", team: ONW.TEAM.THIRD,   wakeOrder: null, sort: 9004, desc: "エージェントに能力の代行を依頼しています。\n自身の能力は使えず、結果も分かりません。" },
+    [ONW.ROLE.LOVER]:        { name: "恋人",         team: ONW.TEAM.THIRD,   wakeOrder: null, sort: 9001, desc: "配役の枚数には数えず、2人1組でランダムな参加者（CPU含む）に重なります。夜に相方のカードが❤️でめくれて、お互いが分かります。相方が死亡すると（追放・道連れ・無理心中・王国滅亡・昼中の死亡など、死因は問いません）、同時に自分も心中で死亡します。恋人の二人とも死ななければ恋人陣営の勝利で、恋人以外は敗北です（死亡した恋人は、元の陣営が勝っても敗北します）。投票結果でめくれるとき、恋人のカードの右上に丸いハートが付きます。" },
   };
 
 

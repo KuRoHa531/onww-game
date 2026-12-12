@@ -560,7 +560,8 @@
     exchanger: { kinds: ["exchange"], n: 2, self: true, ok: (f) => ({ t: "exchok", on: true, role: f }), text: (g, A, B) => `${A} と ${B} の票数を入れ替えます。` },
     mad_exchanger: { kinds: ["exchange"], n: 2, self: true, ok: (f) => ({ t: "exchok", on: true, role: f }), text: (g, A, B) => `${A} と ${B} の票数を入れ替えます。` },
     sheriff: { kinds: ["shoot"], n: 1, ok: () => ({ t: "sheriffok", on: true }), text: (g, A) => `${A} を撃ちました。` },
-    vanity: { kinds: ["shoot"], n: 1, ok: () => ({ t: "sheriffok", on: true }), text: (g, A) => `${A} を撃ちました。` },   // ヴァニティを思い込んだ人: 本人は保安官だと思い込んでいる（shownRole でも保安官に見える）ので、保安官と同じ偽の撃つ画面・偽の結果文
+    vanity: { kinds: ["shoot"], n: 1, ok: () => ({ t: "sheriffok", on: true }), text: (g, A) => `${A} を撃ちました。` },
+    black_fox: { kinds: ["blackfox"], n: 1, ok: () => ({ t: "blackfoxok", on: true }), text: (g, A) => `${A} に黒魔術を使いました。` },   // 黒狐を思い込んだ人: 偽の黒魔術画面・偽の結果文（盤面・死亡は何も起きない）   // ヴァニティを思い込んだ人: 本人は保安官だと思い込んでいる（shownRole でも保安官に見える）ので、保安官と同じ偽の撃つ画面・偽の結果文
     thief: { kinds: ["steal"], n: 1, ok: () => ({ t: "thiefok", on: true }), text: (g, A) => `${A} の票数を1票分盗みました。` },
     fairy: { kinds: ["barrier"], n: 1, ok: () => ({ t: "fairyok", on: true }), text: (g, A) => `${A} にバリアを付与しました。` },
     icarus: { kinds: ["icarus"], n: 1, repeat: true, ok: () => ({ t: "icarusok", on: true, max: 1 }), text: (g, A) => `${A} に票を分け与えました。` },

@@ -159,6 +159,7 @@ window.ONW = window.ONW || {};
     if (kind === "poet") return set({ step: "poetrole", kind, chain });
     if (kind === "dragon") return set({ step: "dragonrole", kind, chain });   // 龍の狂人: 使われた役職を選ぶ → 自分以外の参加者を選ぶ
     if (kind === "agent") return set({ step: "agentcmd", kind, chain });   // 代行者: 受けた指令を選ぶ（対象を守れ のときは対象も選ぶ）
+    if (kind === "proxyagent") return set({ step: "proxyrole", kind, chain });   // エージェント: クライアントの役職を選ぶ → その役職の結果開示へ続く
     return set({ step: "target", kind, chain });
   }
   // 詩人の結果開示（マイクラ版どおり: 使われていた役職を選ぶ → 対象を選ぶ（2人を対象にする役職は2人）/ 「情報がなかった」）
@@ -257,6 +258,18 @@ co.poetPick = function (id) {
   co.luckyBack = () => set({ step: "lucky", kind: "lucky", chain: (G().co || {}).chain });
   co.pickSam = function () { const h = hookOfKind("sam"); if (h && h.fixedText) return done(h.fixedText, { kind: "sam" }, null, "disclose", h.fixedShort); };   // サムの結果開示: 固定文（マイクラ版のサムCO結果）をそのまま言う
   co.magicRole = function (role) { const h = hookOfKind("magician"); if (h && h.pickRole) return done(...h.pickRole(role, K)); };   // 魔法使いの結果開示: 奪った役職を選ぶ（マイクラ版「○○を奪いました。」）
+  // エージェントの結果開示: 「私は○○の代行依頼を受けています。」＋その役職の結果開示（作者仕様）
+  co.proxyRole = function (role) {
+    if (role === "hide") return done("私は代行依頼を受けています。", { kind: "proxyagent", hide: true }, null, "disclose", "代行依頼（役職は伏せる）");
+    const text = `私は${rn(role)}の代行依頼を受けています。`;
+    const k = kindOf(role);
+    if (!k) return done(text, { kind: "proxyagent", role }, null, "disclose", `${rn(role)}の代行`);
+    const pth = G().coPath && G().coPath.length ? G().coPath : [G().myCo].filter(Boolean);
+    if (!G().coCid) G().coCid = ++coCidSeq;
+    ONW.net.sendCo(text, { kind: "proxyagent", role }, null, "holddisclose", `${rn(role)}の代行`, { path: pth.slice(), cid: G().coCid });
+    G().coPath = [...pth, role];
+    return startResult(k, true);
+  };
   co.magicFail = function () { return done("ロックされていて失敗しました。", null, null, "disclose", "ロックで失敗"); };   // 魔法使いの結果開示: 封印・ロックで盗めなかった場合（マイクラ版の選択肢どおりの文面）
   // 代行者の結果開示（マイクラ版どおり: 指令を6種から選ぶ → 「対象を守れ」のときは対象を選ぶ。嘘もつける）
   co.pickAgentCmd = function (key) { if (key === "protect") return set({ step: "agenttgt", kind: "agent", chain: (G().co || {}).chain }); const h = hookOfKind("agent"); if (h && h.pickCommand) return done(...h.pickCommand(key, K)); };
@@ -330,6 +343,8 @@ co.poetPick = function (id) {
   co.pickVisitor = (id) => done(...hookOfKind("visitor").infoVisited(id, K));
   // カクテルを渡されたことを伝える（情報開示。マイクラ版 main.js のカクテル情報CO「カクテルが渡されてました。」。誰からかは言わない）
   co.cocktailInfo = () => done("カクテルが渡されてました。", null, null, "disclose", "カクテルを渡された");
+  // クライアントであることを伝える（情報開示。作者仕様の文面）
+  co.clientInfo = () => done("エージェントに能力代行を依頼しました。", { kind: "client" }, null, "info", "クライアントである");
   // ドーナツが届いたことを伝える（情報開示。マイクラ版 openDonutInfoCoMenu: ドーナツ / 粗悪なドーナツ を選ぶ。誰からかは言わない）
   co.donutInfo = () => set({ step: "donutinfo" });
   // テレパシストに接続されたことを伝える（情報開示。マイクラ版 openTelepathistConnectedInfoCoMenu: 誰に接続されたか言える。伏せると「テレパシストに接続されました。」）
@@ -531,6 +546,9 @@ co.poetPick = function (id) {
     } else if (s.step === "sam") {
       title = "結果開示";
       body = `<p class="night-step__hint">結果を選んでください。</p>` + btn("サムに変身していました", "ONW.co.pickSam()") + back;
+    } else if (s.step === "proxyrole") {
+      title = "結果開示";
+      body = `<p class="night-step__hint">クライアントの役職を選んでください。</p>` + deckList().filter((x) => ONW.proxyAgent && ONW.proxyAgent.hasAbility(x.r)).map((x) => btn(rc(x.r) + (x.cand ? " (変化候補)" : ""), `ONW.co.proxyRole('${x.r}')`)).join("") + btn("伏せる", "ONW.co.proxyRole('hide')") + back;
     } else if (s.step === "magicrole") {
       title = "結果開示";
       body = `<p class="night-step__hint">奪った役職を選んでください。</p>` + roleBtns("magicRole", btn("伏せる", "ONW.co.magicRole('hide')")) + candBtns("magicRole") + btn("ロックされていて失敗しました", "ONW.co.magicFail()") + back;
@@ -610,7 +628,7 @@ co.poetPick = function (id) {
     } else if (s.step === "info") {
       title = "情報開示";
       body = `<p class="night-step__hint">伝える情報を選んでください。</p>` +
-        `<div class="co-sub">自分が受けたこと</div>` + btn("訪問された", "ONW.co.visited()") + btn("フリーターに就職されている", "ONW.co.freeterInfo()") + btn("従者がいる", "ONW.co.servantInfo()") + btn("囁かれていた", "ONW.co.whisperInfo()") + btn("カクテルを渡された", "ONW.co.cocktailInfo()") + btn("ドーナツが届いた", "ONW.co.donutInfo()") + btn("テレパシストに接続された", "ONW.co.telepathistInfo()") +
+        `<div class="co-sub">自分が受けたこと</div>` + btn("訪問された", "ONW.co.visited()") + btn("フリーターに就職されている", "ONW.co.freeterInfo()") + btn("従者がいる", "ONW.co.servantInfo()") + btn("クライアントである", "ONW.co.clientInfo()") + btn("囁かれていた", "ONW.co.whisperInfo()") + btn("カクテルを渡された", "ONW.co.cocktailInfo()") + btn("ドーナツが届いた", "ONW.co.donutInfo()") + btn("テレパシストに接続された", "ONW.co.telepathistInfo()") +
         `<div class="co-sub">自分の役職への影響</div>` + btn("役職が変わっている", "ONW.co.changedInfo()") + btn("ロックされて失敗した", "ONW.co.lockFailed()") + btn("封印されていた", "ONW.co.sealedMenu()") + btn("反転されている", "ONW.co.reversedInfo()");
     } else if (s.step === "sealedby") {
       title = "封印されていた";

@@ -148,6 +148,13 @@ window.ONW_WIKI_SYNERGY = {
    "priority": []
   },
   {
+   "trigger": "black_fox",
+   "required": [
+    "seer"
+   ],
+   "priority": []
+  },
+  {
    "trigger": "princess",
    "required": [
     "villager",
@@ -1432,6 +1439,108 @@ window.ONW_WIKI_SYNERGY = {
   "early": false,
   "unlessLover": false
  },
+ {
+  "trigger": "kitsune_hunter",
+  "always": false,
+  "label": "狐系の役職",
+  "anyOf": [
+   "fox",
+   "fox_marked",
+   "kogitsune",
+   "black_fox",
+   "kitsune_wolf"
+  ],
+  "min": 1,
+  "max": null,
+  "force": false,
+  "early": false,
+  "unlessLover": false
+ },
+ {
+  "trigger": "proxy_agent",
+  "always": false,
+  "label": "夜能力または昼能力を持つ役職",
+  "anyOf": [
+   "mind_wolf",
+   "eraser_wolf",
+   "patch",
+   "mad_seer",
+   "seal_madman",
+   "mad_exchanger",
+   "rat_madman",
+   "sheep_madman",
+   "dog_madman",
+   "boar_madman",
+   "mad_agitator",
+   "exposed_madman",
+   "visitor",
+   "major",
+   "finger_reader",
+   "fairy",
+   "goranshin",
+   "icarus",
+   "yomi",
+   "carmen",
+   "hokma",
+   "medium",
+   "dictator",
+   "exchanger",
+   "watchdog",
+   "sheriff",
+   "sense_seer",
+   "libra",
+   "thief",
+   "seer",
+   "fake_seer",
+   "whimsical_seer",
+   "cosplayer",
+   "apprentice_seer",
+   "lookout",
+   "agitator",
+   "keymaster",
+   "counselor",
+   "ren",
+   "trap_master",
+   "psychologist",
+   "robber",
+   "relic_robber",
+   "troublemaker",
+   "love_tanner",
+   "avenger",
+   "prankster",
+   "predictor",
+   "reverser",
+   "pure_lover",
+   "evil_woman",
+   "cupid",
+   "heartbreaker",
+   "kogitsune",
+   "freeter",
+   "gremlin",
+   "shuffler",
+   "doppelganger",
+   "vanity",
+   "matthias",
+   "chesed",
+   "nanoka",
+   "mitsuki_nanoka",
+   "agent",
+   "elfrinde",
+   "hotaru",
+   "mercenary",
+   "thread_spinner",
+   "wagerer",
+   "jester_ghost",
+   "telepathist",
+   "copylist",
+   "black_fox"
+  ],
+  "min": 1,
+  "max": null,
+  "force": false,
+  "early": false,
+  "unlessLover": false
+ }
  ],
  "specials": [
   {
@@ -1472,6 +1581,25 @@ window.ONW_WIKI_SYNERGY = {
    ],
    "label": "占い師の代わりに気まぐれな占い師（30%）",
    "text": "シナジーで占い師を出すとき、30%の確率で代わりに気まぐれな占い師が出る。気まぐれな占い師がいるときは、それで占い師の必須を満たす。ただし偽占い師のシナジーは必ず本物の占い師。"
+  },
+  {
+   "id": "black_fox_hunter",
+   "trigger": "black_fox",
+   "anyOf": [],
+   "label": "キツネ狩り（40%）",
+   "text": "黒狐が出る闇鍋でキツネ狩りが入っていないとき、40%の確率でキツネ狩りも出る。"
+  },
+  {
+   "id": "black_fox_exclusive",
+   "trigger": "black_fox",
+   "anyOf": [
+    "fox",
+    "kogitsune",
+    "fanatic",
+    "kitsune_wolf"
+   ],
+   "label": "黒狐の闇鍋排他",
+   "text": "黒狐が出る闇鍋では、妖狐・子狐・背徳者・狐狼は一緒に出ず、黒狐も1人までしか出ない（コピー・シャッフルによる増加と、手動配役は除く）。"
   }
  ],
  "notes": {
@@ -1496,6 +1624,7 @@ window.ONW_WIKI_SYNERGY = {
   "fanatic": "背徳者が出る闇鍋には、ご主人の妖狐と占い師も最低1枚ずつ出す（妖狐を呪殺できる占い師がいる盤面にする）。",
   "kitsune_wolf": "狐狼が出る闇鍋には、妖狐も最低1枚出す。",
   "kogitsune": "子狐が出る闇鍋には、妖狐も最低1枚出す。",
+  "black_fox": "黒狐が出る闇鍋には、占い師も最低1枚出す（気まぐれな占い師にのみ呪殺されるため。30%で気まぐれな占い師に置き換わることもある）。",
   "princess": "姫君が出る闇鍋には、村人と女王も最低1枚ずつ出す。",
   "mason": "共有者が出る闇鍋には、共有者を合わせて最低2枚出す（共有者が1人だけにならない）。",
   "cursed_one": "自分を村人だと思い込む役職として、本物の村人も最低1枚出す（自動で付くルール）。",
@@ -1531,6 +1660,7 @@ window.ONW_WIKI_SYNERGY = {
   "更生できる狂人系役職": "カウンセラーが出る闇鍋には、更生できる狂人系役職を合わせて最低1枚出す（マイクラ版は闇の化身の変化枠2つを「狂人+人狼」または「狂人+狂人」に確定させるが、Web版は個数ルールで置き換えた）。",
   "モーゼス": "レンが出る闇鍋には、モーゼスも最低1枚出す（役職が変化しうる役職とは別枠で数える）。",
   "役職が変化しうる役職": "レンが出る闇鍋には、役職が変化しうる役職（鍵師の対象から蜃気狼・銀狼・エルフリンデを除き、コピリストを加えたもの）も最低1枚出す（マイクラ版は1枚（50%）または2枚（50%）だが、Web版は最低1枚で置き換えた）。",
-  "罠の対象になる役職": "罠師が出る闇鍋には、罠が効く昼能力を持つ役職（ヴァニティ・心眼の人狼・狂った交換者・羊の狂人・鼠の狂人）を合わせて最低2枚出す。"
+  "罠の対象になる役職": "罠師が出る闇鍋には、罠が効く昼能力を持つ役職（ヴァニティ・心眼の人狼・狂った交換者・羊の狂人・鼠の狂人）を合わせて最低2枚出す。",
+  "狐系の役職": "キツネ狩りが出る闇鍋には、狐系（妖狐・狐憑き・子狐・黒狐・狐狼）のどれかを最低1枚出す。出た役職自身のシナジーも連鎖する（黒狐なら占い師、子狐・狐狼なら妖狐、狐憑きなら妖狐・占い師・村人も一緒に出る）。"
  }
 };

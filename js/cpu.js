@@ -9,6 +9,18 @@ window.ONW = window.ONW || {};
   const pick = (a) => ONW.utils.randomChoice(a);
   const nameOf = (g, id) => (g.players.find((p) => p.id === id) || {}).name || "?";
   const infoOf = (g, id) => (g.cpuInfo[id] = g.cpuInfo[id] || { known: {}, grave: [] });
+  const proxyAgentOf = (g, client) => (ONW.proxyAgent ? ONW.proxyAgent.agentOf(g, client) : null);
+  const proxyClientOf = (g, agent) => (ONW.proxyAgent && ONW.proxyAgent.active(g, agent) ? ONW.proxyAgent.clientOf(g, agent) : null);
+  const isProxyClient = (g, id) => !!(ONW.proxyAgent && ONW.proxyAgent.isClient(g, id));
+  // 代行実行の前後で、クライアントCPUの知識に増えた分（能力の結果）だけをエージェントCPUへ移す
+  const proxyInfoSnap = (g, client) => { const i = infoOf(g, client); return { known: { ...i.known }, grave: [...(i.grave || [])] }; };
+  const proxyInfoMove = (g, client, agent, snap) => {
+    if (!agent || !snap) return;
+    const ci = infoOf(g, client), ai = infoOf(g, agent);
+    Object.entries(ci.known).forEach(([k, v]) => { if (snap.known[k] !== v) { ai.known[k] = v; if (snap.known[k] === undefined) delete ci.known[k]; else ci.known[k] = snap.known[k]; } });
+    (ci.grave || []).forEach((x) => { if (!snap.grave.includes(x) && !ai.grave.includes(x)) ai.grave.push(x); });
+    ci.grave = (ci.grave || []).filter((x) => snap.grave.includes(x));
+  };
 
   const WOLF = () => ONW.WOLF_KIND;
   const isWolf = (r) => WOLF().includes(r);
@@ -49,11 +61,27 @@ window.ONW = window.ONW || {};
     if (all || stage === "init") g.cpuInfo = {};
     g.cpuInfo = g.cpuInfo || {};
     // 酔っ払いが重なっているCPUは、酔いが覚める(late)までは夜の行動も情報もない
-    const cpus = stage === "late" ? g.players.filter((p) => (ids || []).includes(p.id) && !(ONW.amnesia && ONW.amnesia.is(g, p.id))) : g.players.filter((p) => (p.isCpu || (stage !== "morning" && ONW.hack && ONW.hack.autoReal(g, p))) && !(g.drunkOverlay && g.drunkOverlay[p.id]) && !(ONW.amnesia && ONW.amnesia.is(g, p.id)));   // 記憶喪失の人は夜・朝・酔い覚めの能力を使えない（ハッキングの裏の自動実行も止まる）   // 銀狼にハッキングされた人間の本当の夜の能力も、CPUと同じ動きで裏で自動的に使う（怪盗・いたずらっ子を除く。結果は本人に届けない）
+    const baseCpus = stage === "late" ? g.players.filter((p) => (ids || []).includes(p.id) && !(ONW.amnesia && ONW.amnesia.is(g, p.id))) : g.players.filter((p) => (p.isCpu || (stage !== "morning" && ONW.hack && ONW.hack.autoReal(g, p))) && !(g.drunkOverlay && g.drunkOverlay[p.id]) && !(ONW.amnesia && ONW.amnesia.is(g, p.id)));
+    // エージェント代行: クライアント自身は動かず、CPU（またはハッキング自動）のエージェントが代行するときだけクライアント席を実行者にする。
+    // 人間エージェントの代行は net.js の人間計画が扱う。エージェントが酔い・記憶喪失なら誰も使えない。
+    const cpus = (() => {
+      const out = baseCpus.filter((p) => !isProxyClient(g, p.id));
+      if (stage === "late") return out;
+      g.players.forEach((agent) => {
+        const clientId = proxyClientOf(g, agent.id);
+        if (!clientId) return;
+        const auto = agent.isCpu || (ONW.hack && ONW.hack.autoReal(g, agent));
+        if (!auto || (g.drunkOverlay && g.drunkOverlay[agent.id]) || (ONW.amnesia && ONW.amnesia.is(g, agent.id))) return;
+        const client = g.players.find((q) => q.id === clientId);
+        if (client) out.push({ ...client, _proxy: agent.id });
+      });
+      return out;
+    })();
     const role = (p) => g.initialRoles[p.id];
     const act = (p) => ONW.mimic.actRole(g, p.id, role(p));   // 夜に使う能力の役職（模倣の人狼は模倣先。仲間表示など「カードそのもの」は role(p) のまま）
     // 人狼系は互いを知っている（役職ごとの情報は cpuInit: 狂信者・マーリン・共有者・従者・処刑人・大狼・神）
     if (all || stage === "init") g.players.filter((p) => p.isCpu && ONW.amnesia && ONW.amnesia.is(g, p.id) && !(g.drunkOverlay && g.drunkOverlay[p.id])).forEach((p) => { ((g.amnesiaInfo || {})[p.id] || []).forEach((k) => { infoOf(g, p.id).known[k.id] = k.role; }); });   // 記憶喪失CPU: 知っているのはランダムな2人の初期役職だけ（相方は知らない）
+    if (all || stage === "init") g.players.forEach((p) => { const cid = proxyClientOf(g, p.id); if (cid && p.isCpu) infoOf(g, p.id).proxyRole = ONW.proxyAgent.clientRoles(g, cid); });   // エージェントCPUはクライアントの役職だけ知る
     if (all || stage === "init") cpus.forEach((p) => {
       const initOne = () => {
         const vis = (r) => ONW.VISIBLE_WOLF.includes(r), look = (r) => ONW.WOLF_LOOK.includes(r);
@@ -71,12 +99,12 @@ window.ONW = window.ONW || {};
     const gv = (deadSet.size || rabbitHidden) ? new Proxy(g, { get: (t, k) => (k === "players" ? t.players.filter((q) => !deadSet.has(q.id) && q.id !== rabbitHidden) : Reflect.get(t, k, t)) }) : g;
     const noTarget = (p) => deadSet.size > 0 && gv.players.filter((q) => q.id !== p.id).length === 0;   // 選べる生きている人がいなければ、能力は使わない
     const forced = (p) => (ONW.debug ? ONW.debug.cpuTarget(g, p.id) : null) || {};   // デバッグ: 能力先の指定
-    const validPlayer = (p, id) => id && id !== p.id && id !== rabbitHidden && !deadSet.has(id) && g.players.some((q) => q.id === id);
+    const validPlayer = (p, id) => id && id !== (p._proxy || p.id) && id !== rabbitHidden && !deadSet.has(id) && g.players.some((q) => q.id === id);   // 代行: 対象選択はエージェント目線
     const nn = (rid) => { if (stage !== "late") ONW.newsNote(g, rid); };   // 新聞配達員の新聞: 夜に能力を使った役職を記録（昼に酔いが覚めてからの能力は、新聞には載らない）
     // 役職ファイルの cpuNight.run に渡す道具
     const ob = (from, players, graves) => { if (stage !== "late") ONW.observeNote(g, from, players, graves, n.cur); else { if (ONW.watcher) ONW.watcher.touch(g, from, players); if (ONW.hakamori && graves && graves.length) ONW.hakamori.pendingDay(g, graves); } };   // 昼の酔い覚めは詩人・観測には載らないが、静観者の「能力を使われた」には数える。墓守の昼の荒らされ通知には数える（net.js の hostHakamoriDay が届ける）   // n.cur = いま能力を使っている役職（詩人の通知に載る。模倣の人狼は模倣先）
       // 観測の人狼: 夜に誰が誰に能力を使ったかを記録（昼の酔い覚め後は記録しない）
-    const hold = (id, text) => { if (!text || (ONW.hack && ONW.hack.isFakeUi(g, id))) return; g.nightResults = g.nightResults || {}; (g.nightResults[id] = g.nightResults[id] || []).push(text); };   // 人間なら net.js の hold() で預かる夜の結果を、CPUも同じ文で g.nightResults に積む（結果画面の「情報確認（全員）」に出る。CPUには届かないので画面には影響しない）
+    const hold = (id, text) => { if (!text) return; const to = proxyAgentOf(g, id) || id; if (ONW.hack && ONW.hack.isFakeUi(g, to)) return; g.nightResults = g.nightResults || {}; (g.nightResults[to] = g.nightResults[to] || []).push(text); };   // 代行の結果文はエージェントへ   // 人間なら net.js の hold() で預かる夜の結果を、CPUも同じ文で g.nightResults に積む（結果画面の「情報確認（全員）」に出る。CPUには届かないので画面には影響しない）
     const n = { g: gv, stage, forced, validPlayer, nn, ob, hold, rn, pick, infoOf: (id) => infoOf(g, id), nameOf: (id) => nameOf(g, id) };
 
     const on = (s) => all || stage === s;
@@ -84,9 +112,11 @@ window.ONW = window.ONW || {};
       if (!on(s.nd.stage)) return;
       const exec = (actor) => { const p = g.players.find((q) => q.id === actor.id) || actor; const runExec = () => {
         const mpFlip = () => { if (ONW.multiPersona) ONW.multiPersona.onAbility(g, p.id, act(p), "night"); };   // 多重人格: 能力が完了したら反転（封印で失敗してもマイクラ版は actionDone が立つ）
-        if (s.nd.stage !== "seal" && ONW.seal.failIfSealed(g, p.id, act(p), { hold, mimic: ONW.mimic.cardRole(g, p.id, role(p)) || false })) { mpFlip(); return; }   // 封印されているCPUの夜の能力は失敗（行動しない）
+        if (s.nd.stage !== "seal" && ONW.seal.failIfSealed(g, actor._proxy || p.id, act(p), { hold, mimic: ONW.mimic.cardRole(g, p.id, role(p)) || false })) { mpFlip(); return; }   // 封印判定は代行ならエージェント側（クライアント封印では止まらない）
         const kb0 = !!((g.keyBlockedActors || {})[p.id]);
+        const snap = actor._proxy ? proxyInfoSnap(g, p.id) : null;
         const go = () => { n.cur = act(p); s.nd.run(n, p, rn(role(p)), false, act(p)); }; if (ONW.mimic.isMimic(g, p.id, role(p))) ONW.mimic.quiet(g, go, p.id, role(p)); else go();
+        if (snap) proxyInfoMove(g, p.id, actor._proxy, snap);
         if (!kb0 && (g.keyBlockedActors || {})[p.id]) (g.actSel = g.actSel || {})[p.id] = true;   // 見張り番用: カードを選んだけれど鍵師のロックで失敗したCPUも「動いていた」（作者指示 2026-12-06）
         mpFlip(); }; if (actor._slot === "sub") ONW.chemical.withSlot(g, p.id, "sub", runExec); else runExec(); };   // 模倣の人狼が使った能力は、夜行動結果に「模倣の人狼」の名乗りで残り、新聞には「模倣の人狼」
       const actors = cpus.flatMap((p) => (ONW.chemical && ONW.chemical.is(g, p.id) ? ["main", "sub"] : ["main"]).filter((slot) => { const get = () => s.roles.includes(act(p)); return slot === "sub" ? ONW.chemical.withSlot(g, p.id, "sub", get) : get(); }).map((slot) => ({ ...p, _slot: slot }))).filter((p) => !noTarget(p) && !deadSet.has(p.id));
@@ -105,7 +135,7 @@ window.ONW = window.ONW || {};
       const nd = (ONW.roleDef(got) || {}).cpuNight;
       const asMimic = ONW.mimic.isMimic(g, p.id, g.currentRoles[p.id]) && ONW.mimic.roleOf(g, p.id) === got;
       const mpFlip = () => { if (ONW.multiPersona) ONW.multiPersona.onAbility(g, p.id, got, "day"); };   // 多重人格: 朝の連鎖・酔い覚めの能力も反転トリガー（リアルタイム演出。呼び出し側が flush する）
-      if (ONW.seal.failIfSealed(g, p.id, got, { hold, mimic: asMimic ? g.currentRoles[p.id] : false })) { mpFlip(); return; }   // 封印されているCPUの朝の連鎖・昼の酔い覚めの能力は失敗   // 墓荒らし・ドッペルで手にした模倣の人狼が、模倣先の能力を使う（夜ログは出さず、新聞には「模倣の人狼」）
+      if (ONW.seal.failIfSealed(g, p._proxy || p.id, got, { hold, mimic: asMimic ? g.currentRoles[p.id] : false })) { mpFlip(); return; }   // 封印判定は代行ならエージェント側   // 墓荒らし・ドッペルで手にした模倣の人狼が、模倣先の能力を使う（夜ログは出さず、新聞には「模倣の人狼」）
       const kb0 = !!((g.keyBlockedActors || {})[p.id]);
       const exec = () => {
         n.cur = got;
@@ -113,7 +143,8 @@ window.ONW = window.ONW || {};
         if (nd) nd.run(n, p, label, true, got);
         i.relic = keep;
       };
-      const execMark = () => { exec(); if (!kb0 && (g.keyBlockedActors || {})[p.id]) (g.actSel = g.actSel || {})[p.id] = true; };   // 見張り番用: 朝の連鎖で選んだけれどロックで失敗したCPUも「動いていた」
+      const snap = p._proxy ? proxyInfoSnap(g, p.id) : null;
+      const execMark = () => { exec(); if (snap) proxyInfoMove(g, p.id, p._proxy, snap); if (!kb0 && (g.keyBlockedActors || {})[p.id]) (g.actSel = g.actSel || {})[p.id] = true; };   // 見張り番用: 朝の連鎖で選んだけれどロックで失敗したCPUも「動いていた」
       if (asMimic) ONW.mimic.quiet(g, execMark, p.id, g.currentRoles[p.id]); else execMark();
       mpFlip();
       if (i.pendingChain) { (i.pendingChains = i.pendingChains || []).push({ role: i.pendingChain, slot: chainSlot }); i.pendingChain = null; }
@@ -145,7 +176,7 @@ window.ONW = window.ONW || {};
         cpu.learnInfo(g, id, f2);
         const fa = ONW.mimic.actRole(g, id, f2), hs = ONW.roleHook(fa, "cpuSober");
         if (hs) hs(g, id, i, sh2);
-        if (cpu.chainRoles().includes(fa)) (i.pendingChains = i.pendingChains || []).push({ role: fa, slot });
+        if (cpu.chainRoles().includes(fa) && !(ONW.proxyAgent && ONW.proxyAgent.isClient(g, id))) (i.pendingChains = i.pendingChains || []).push({ role: fa, slot });   // クライアントの能力は夜に代行済み
       };
       soberOne("main");
       if (ONW.chemical && ONW.chemical.is(g, id)) ONW.chemical.withSlot(g, id, "sub", () => soberOne("sub"));
@@ -613,6 +644,10 @@ window.ONW = window.ONW || {};
         if (h && h(cpu.kit, g, p, r, i, c) !== false) { /* 役職ファイルで決まった */ }
         else if (ONW.roles.getInfo(r).team === "village") c.co = r;      // その他の村人陣営（わら人形・猫又など）: 必ず自分の役職をCO
         else { const pl = plainLie(g, p, r); c.co = pl.co; c.result = pl.result; }   // 神・天邪鬼・オポチュニストなど（人狼でもてるてる系でもない第三陣営）: 村人を騙る（村人がいなければ別の村役職）
+      }
+      if (isProxyClient(g, p.id) && !isWolfSide(r) && ONW.roles.getInfo(r).team === "village") {   // クライアントCPU: 結果は知らないので、結果開示のかわりに情報開示を言う
+        c.result = { short: "クライアントである", text: "エージェントに能力代行を依頼しました。", claim: { kind: "client" } };
+        c.extra = null;
       }
       if (c.co && !c.result && !isWolfSide(r) && i.visitedBy && i.visitedBy.length && Math.random() < 0.6) {   // 訪問された（本当）: 訪問してきた人を開示する
         const vn = i.visitedBy.map((v) => nameOf(g, v)).join("、");

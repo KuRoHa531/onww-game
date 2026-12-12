@@ -1104,9 +1104,10 @@ window.ONW = window.ONW || {};
     const step = (label, html) => `<div class="rh-step"><span class="rh-l">${label}</span><span class="rh-r">${html}</span></div>`;
     const steps = [];
     const chemIni = isP && o.chem ? `${o.chem.from ? `${rl(o.chem.from)} → ` : ""}${rl(o.chem.ini)}` : "";
+    const cliTag = isP && o.client ? "(+クライアント)" : "";
     const chemCur = isP && o.chem ? rl(o.chem.cur || o.chem.ini) : "";
     if (o.from) steps.push(step("変化前", rl(o.from)));
-    steps.push(step(o.from ? "変化後（配られた役職）" : "配られた役職", chemIni ? `${rl(o.ini)}＆${chemIni}(+ケミカル)` : rl(o.ini)));
+    steps.push(step(o.from ? "変化後（配られた役職）" : "配られた役職", (chemIni ? `${rl(o.ini)}＆${chemIni}(+ケミカル)` : rl(o.ini)) + cliTag));
     if (!o.cur) steps.push(step("夜の後", '<span class="rs-dim">夜はまだ明けていません</span>'));
     else if (o.cur === o.ini && (!o.chem || (o.chem.cur || o.chem.ini) === o.chem.ini)) steps.push(step("夜の後", `${chemCur ? `${rl(o.cur)}＆${chemCur}(+ケミカル)` : rl(o.cur)} <span class="rs-dim">（変化なし）</span>`));
     else steps.push(step("夜の後", chemCur ? `${rl(o.cur)}＆${chemCur}(+ケミカル)` : rl(o.cur)));
@@ -1599,7 +1600,7 @@ window.ONW = window.ONW || {};
     return `
       <section class="panel night-step">
         <p class="lede">${game.myRole === "drunk" ? "夜 — あなたは <strong>酔っ払い</strong>です" : game.myRole === "amnesia" ? (held ? "夜" : "夜 — あなたは <strong>記憶喪失</strong>です（自分の役職は分かりません）") : game.myChem ? `夜 — あなたは <strong>${game.myChem.map((c) => esc(ONW.roles.getInfo(c.role).name)).join("＆")}(+ケミカル)</strong>` : `夜 — あなたは <strong>${info.name}</strong>（配られた役職）`}</p>
-        ${game.chemSlots && game.chemSlots.filter((c) => c.act).length >= 2 ? `<div class="chem-switch">${game.chemSlots.map((c) => `<button class="${game.chemSlot === c.slot ? "on" : ""}" onclick="ONW.net.chemSwitch('${c.slot}')">${esc(ONW.roles.getInfo(c.role).name)}${c.act ? "" : "（夜の行動なし）"}</button>`).join("")}</div>` : ""}
+        ${game.chemSlots && game.chemSlots.filter((c) => c.act).length >= 2 ? `<div class="chem-switch">${game.chemSlots.map((c) => `<button class="${game.chemSlot === c.slot ? "on" : ""}" onclick="ONW.net.chemSwitch('${c.slot}')">${esc(c.label || ONW.roles.getInfo(c.role).name)}${c.act ? "" : "（夜の行動なし）"}</button>`).join("")}</div>` : ""}
         ${logs}${action}
       </section>`;
   };
@@ -1622,7 +1623,7 @@ window.ONW = window.ONW || {};
     return `<p class="night-step__hint">${lead}</p><details class="ab-help"${game.nightHelpOpen ? " open" : ""} ontoggle="ONW.game.nightHelpOpen=this.open"><summary>説明（タップで開閉）</summary>${detail}</details>${keepOut}`;
   };
   /** 能力メニューの見出し: 何の役職の能力を開いているか、メニューの一番上に常時出す（2026-11-28 作者要望） */
-  ui.abHead = (title) => `<div class="ab-head">${title}</div>`;
+  ui.abHead = (title) => `<div class="ab-head">${ONW.game && ONW.game.proxyDayOpen ? (title.includes("の昼能力") ? title.replace("の昼能力", "（代行）の昼能力") : title + "（代行）") : title}</div>`;   // エージェント代行: 「保安官（代行）」の形
   /** 昼能力・夜能力ボタンのハイライト（docs/ability-highlight.md）。昼: ホストの判定（abhl）/ 夜: ホストの判定 + 酔い覚めの能力が手元で使える状態のとき。死亡・観戦中は光らない */
   ui.abilityHl = (game) => {
     if (!game || game.isDead || game.isSpectator || game.phase !== ONW.PHASE.ONLINE_DAY) return { day: false, night: false };
@@ -1639,7 +1640,7 @@ window.ONW = window.ONW || {};
     const g = ONW.game, flash = (t) => { g.abilityMsg = t; ui.render(g); setTimeout(() => { if (g.abilityMsg === t) { g.abilityMsg = ""; ui.render(g); } }, 4000); };
     if (g.phase !== ONW.PHASE.ONLINE_DAY || g.isDead || g.isSpectator) return;
     if (kind === "day") {   // 昼能力: 独裁者だけが使える。押すとホストに確認し、使える人にだけカード選択が開く（使えない人は押しても何も起きない = 誰が独裁者か透けない）。もう一度押すと閉じる
-      if (g.dictOpen || g.rejobOpen || g.mindOpen || g.exchOpen || g.sheriffOpen || g.yomiOpen || g.thiefOpen || g.fairyOpen || g.ratOpen || g.sheepOpen || g.mediumOpen || g.counselOpen || g.psyOpen || g.icarusOpen || g.goranshinOpen || g.libraOpen || g.predOpen || g.hokmaOpen || g.agentOpen || g.wagererOpen) { g.yomiOpen = false; g.dictOpen = false; g.rejobOpen = false; g.mindOpen = false; g.exchOpen = false; g.sheriffOpen = false; g.thiefOpen = false; g.fairyOpen = false; g.ratOpen = false; g.sheepOpen = false; g.mediumOpen = false; g.counselOpen = false; g.renOpen = false; g.psyOpen = false; g.icarusOpen = false; g.goranshinOpen = false; g.libraOpen = false; g.predOpen = false; g.hokmaOpen = false; g.agentOpen = false; g.wagererOpen = false; g.nightSel = { players: [], graves: [] }; ONW.stage.sync(g); ui.render(g); return; }
+      if (g.dictOpen || g.rejobOpen || g.mindOpen || g.exchOpen || g.sheriffOpen || g.blackFoxOpen || g.yomiOpen || g.thiefOpen || g.fairyOpen || g.ratOpen || g.sheepOpen || g.mediumOpen || g.counselOpen || g.psyOpen || g.icarusOpen || g.goranshinOpen || g.libraOpen || g.predOpen || g.hokmaOpen || g.agentOpen || g.wagererOpen) { g.yomiOpen = false; g.dictOpen = false; g.rejobOpen = false; g.mindOpen = false; g.exchOpen = false; g.sheriffOpen = false; g.blackFoxOpen = false; g.thiefOpen = false; g.fairyOpen = false; g.ratOpen = false; g.sheepOpen = false; g.mediumOpen = false; g.counselOpen = false; g.renOpen = false; g.psyOpen = false; g.icarusOpen = false; g.goranshinOpen = false; g.libraOpen = false; g.predOpen = false; g.hokmaOpen = false; g.agentOpen = false; g.wagererOpen = false; g.nightSel = { players: [], graves: [] }; ONW.stage.sync(g); ui.render(g); return; }
       ONW.net.dictOpen();
       return;
     }
@@ -1878,13 +1879,13 @@ window.ONW = window.ONW || {};
   ui.shootConfirm = function () {
     const g = ONW.game, id = g.nightSel && g.nightSel.players && g.nightSel.players[0];
     if (!g.sheriffOpen || !id) return;
-    g.sheriffOpen = false; g.thiefOpen = false; g.fairyOpen = false; g.ratOpen = false; g.sheepOpen = false; g.mediumOpen = false; g.counselOpen = false; g.renOpen = false; g.icarusOpen = false; g.goranshinOpen = false; g.nightSel = { players: [], graves: [] };
+    g.sheriffOpen = false; g.blackFoxOpen = false; g.thiefOpen = false; g.fairyOpen = false; g.ratOpen = false; g.sheepOpen = false; g.mediumOpen = false; g.counselOpen = false; g.renOpen = false; g.icarusOpen = false; g.goranshinOpen = false; g.nightSel = { players: [], graves: [] };
     ONW.net.shoot(id);
     ONW.stage.sync(g); ui.render(g);
   };
   ui.shootCancel = function () {
     const g = ONW.game;
-    g.sheriffOpen = false; g.thiefOpen = false; g.fairyOpen = false; g.ratOpen = false; g.sheepOpen = false; g.mediumOpen = false; g.counselOpen = false; g.renOpen = false; g.icarusOpen = false; g.goranshinOpen = false; g.nightSel = { players: [], graves: [] };
+    g.sheriffOpen = false; g.blackFoxOpen = false; g.thiefOpen = false; g.fairyOpen = false; g.ratOpen = false; g.sheepOpen = false; g.mediumOpen = false; g.counselOpen = false; g.renOpen = false; g.icarusOpen = false; g.goranshinOpen = false; g.nightSel = { players: [], graves: [] };
     ONW.stage.sync(g); ui.render(g);
   };
   /** 保安官の昼能力の操作欄（昼能力ボタンで開いたとき）。上のテーブルから1人選んで「撃つ」。撃ったあとは「使用済み」だけ出す（執行か誤爆かは本人にも出さない） */
@@ -1902,6 +1903,36 @@ window.ONW = window.ONW || {};
       </details>
       <p class="night-step__hint">選択中: <strong>${id ? esc(nm || "?") : "まだ選んでいません"}</strong></p>
       <div class="btn-row" style="justify-content:center;"><button class="btn" ${id ? "" : "disabled"} onclick="ONW.ui.shootConfirm()">撃つ</button><button class="btn" onclick="ONW.ui.shootCancel()">キャンセル</button></div>
+    </div>`;
+  };
+  /** 黒狐: 選んだ相手に黒魔術を使う（確定）。取り消せない。議論は続く */
+  ui.blackFoxConfirm = function () {
+    const g = ONW.game, id = g.nightSel && g.nightSel.players && g.nightSel.players[0];
+    if (!g.blackFoxOpen || !id) return;
+    g.blackFoxOpen = false; g.sheriffOpen = false; g.thiefOpen = false; g.fairyOpen = false; g.ratOpen = false; g.sheepOpen = false; g.mediumOpen = false; g.counselOpen = false; g.renOpen = false; g.icarusOpen = false; g.goranshinOpen = false; g.nightSel = { players: [], graves: [] };
+    ONW.net.blackFox(id);
+    ONW.stage.sync(g); ui.render(g);
+  };
+  ui.blackFoxCancel = function () {
+    const g = ONW.game;
+    g.blackFoxOpen = false; g.sheriffOpen = false; g.thiefOpen = false; g.fairyOpen = false; g.ratOpen = false; g.sheepOpen = false; g.mediumOpen = false; g.counselOpen = false; g.renOpen = false; g.icarusOpen = false; g.goranshinOpen = false; g.nightSel = { players: [], graves: [] };
+    ONW.stage.sync(g); ui.render(g);
+  };
+  /** 黒狐の昼能力「黒魔術」の操作欄（昼能力ボタンで開いたとき）。上のテーブルから1人選んで「黒魔術を使う」。使ったあとは「使用済み」だけ出す（結果は情報確認に載る） */
+  ui.blackFoxBlock = function (game) {
+    if (game.isDead || game.isSpectator) return "";
+    if (game.blackFoxDone && !game.blackFoxOpen) return "";   // 結果は情報確認に載る（議論タイムの画面には出さない）
+    if (!game.blackFoxOpen) return "";
+    const id = game.nightSel && game.nightSel.players && game.nightSel.players[0];
+    const nm = id ? nmv(id, ((game.others || []).find((p) => p.id === id) || {}).name) : "";
+    return `<div class="sober-box dict-box">
+      ${ui.abHead("黒狐の昼能力（黒魔術）")}
+      <p class="ab-lead">上のテーブルから、黒魔術の対象のカードを押してください（生きている自分以外の1人）。</p>
+      ${ui.abHelpStart(game)}
+      <p class="night-step__hint">「黒魔術を使う」を押すと、選んだ相手に黒魔術を使います。使えるのは1回だけで、取り消せません。</p>
+      </details>
+      <p class="night-step__hint">選択中: <strong>${id ? esc(nm || "?") : "まだ選んでいません"}</strong></p>
+      <div class="btn-row" style="justify-content:center;"><button class="btn" ${id ? "" : "disabled"} onclick="ONW.ui.blackFoxConfirm()">黒魔術を使う</button><button class="btn" onclick="ONW.ui.blackFoxCancel()">キャンセル</button></div>
     </div>`;
   };
   /** 盗賊: 選んだ相手の票数を1票盗む（確定）。取り消せない。議論は続く（相手が0票だと失敗して使用済みになる） */
@@ -3096,12 +3127,13 @@ window.ONW = window.ONW || {};
         <h2>議論タイム</h2>
         <p class="lede">${game.isDead ? "あなたは死亡しました。発言は霊界チャットになり、死亡者と観戦者にだけ届きます。" : "誰が人狼か話し合いましょう。"}</p>
         ${sober}
-        ${game.chemDayPick && game.chemDayPick.filter((c) => c.usable).length >= 2 ? `<div class="chem-switch">${game.chemDayPick.filter((c) => c.usable).map((c) => `<button class="on" onclick="ONW.ui.chemDayPick('${c.slot}')">${esc(ONW.roles.getInfo(c.role).name)}の昼能力</button>`).join("")}<button onclick="ONW.ui.chemDayPick(null)">キャンセル</button></div>` : ""}
+        ${game.chemDayPick && game.chemDayPick.filter((c) => c.usable).length >= 2 ? `<div class="chem-switch">${game.chemDayPick.filter((c) => c.usable).map((c) => `<button class="on" onclick="ONW.ui.chemDayPick('${c.slot}')">${esc(c.label || ONW.roles.getInfo(c.role).name + "の昼能力")}</button>`).join("")}<button onclick="ONW.ui.chemDayPick(null)">キャンセル</button></div>` : ""}
         ${ui.dictBlock(game)}
         ${ui.exchBlock(game)}
         ${ui.libraBlock(game)}
         ${ui.predBlock(game)}
         ${ui.sheriffBlock(game)}
+        ${ui.blackFoxBlock(game)}
         ${ui.thiefBlock(game)}
         ${ui.fairyBlock(game)}
         ${ui.ratBlock(game)}
@@ -3150,14 +3182,14 @@ window.ONW = window.ONW || {};
     if (game.strawWait) return `<section class="panel night-step"><p class="lede">結果を待っています…</p>${log}</section>`;   // 誰が選んでいるかは出さない
     if (game.dictDeclared) return `<section class="panel night-step"><p class="lede">独裁者が独裁を宣言しました。議論を打ち切って、結果を待っています…</p>${log}</section>`;
     if (game.dukeIds && !game.dukeIds.includes(ONW.net.myId())) return `<section class="panel night-step"><p class="lede">魔界公爵追放会議です。あなたは参加できません（生存者のみ）。結果を待っています…</p>${log}</section>`;
-    if (game.isDead) return `<section class="panel night-step"><p class="lede">あなたは死亡しているため、投票できません。結果を待っています…</p>${log}</section>`;
-    if (game.voted) return `<section class="panel night-step"><p class="lede">あなたの投票先は固定されています。結果を待っています…</p>${log}</section>`;
+    if (game.isDead) return `<section class="panel night-step"><p class="lede">${game.foxVoteOn ? "妖狐投票です。" : ""}あなたは死亡しているため、投票できません。結果を待っています…</p>${log}</section>`;   // 死亡中・投票固定中も、今が妖狐投票かどうかは分かるようにする（見出しのある通常画面だけだと、この2画面では妖狐投票中だと分からなかった）
+    if (game.voted) return `<section class="panel night-step"><p class="lede">${game.foxVoteOn ? "妖狐投票です。" : ""}あなたの投票先は固定されています。結果を待っています…</p>${log}</section>`;
     const sel = (game.others || []).find((p) => p.id === game.voteSel);
     return `
       <section class="panel">
         <h2>${game.dukeIds ? "魔界公爵追放会議" : game.foxVoteOn ? "妖狐投票" : "投票"}</h2>
         <p class="lede">上のテーブルで、追放したい人の<strong>カードを押して</strong>ください。もう一度押すと未投票に戻ります。タイマーが終わった時に、選んでいる人に投票されます。</p>
-        ${game.dukeIds ? `<p class="night-step__hint">魔界公爵追放会議です。<strong>魔界公爵だと思う人</strong>のカードを押してください（生存者のみ・1人1票。自分にも投票できます。投票しなくてもかまいません）。最多得票の人が魔界公爵なら処刑され、そうでなければ魔界公爵の勝利です。</p>` : ""}${game.foxVoteOn ? `<p class="night-step__hint">妖狐投票です。最多得票の人（同数最多も）が<strong>妖狐か狐憑き</strong>のときだけ追放されます（そうでなければ誰も追放されず、票数だけ発表されます）。このあとに通常の投票があります。</p>` : ""}
+        ${game.dukeIds ? `<p class="night-step__hint">魔界公爵追放会議です。<strong>魔界公爵だと思う人</strong>のカードを押してください（生存者のみ・1人1票。妖狐投票で狐系を当てたキツネ狩りは2票です。自分にも投票できます。投票しなくてもかまいません）。最多得票の人が魔界公爵なら処刑され、そうでなければ魔界公爵の勝利です。</p>` : ""}${game.foxVoteOn ? `<p class="night-step__hint">妖狐投票です。最多得票の人（同数最多も）が<strong>妖狐・狐憑き・黒狐・狐狼</strong>のときだけ追放されます。キツネ狩りが狐系（子狐を含む）に投票していた場合は、最多得票でなくてもその1票で追放されます（そうでなければ誰も追放されず、票数だけ発表されます）。このあとに通常の投票があります。</p>` : ""}
         <p class="night-step__hint vote-now">${sel ? `現在の投票先: <strong>${esc(nmv(sel.id, sel.name))}</strong>` : "現在: 未投票"}</p>
         ${log}
       </section>`;
@@ -3310,6 +3342,9 @@ window.ONW = window.ONW || {};
               ? L(`<span class="rs-info">犬の狂人:</span> ${esc(x.by)} の飼い主は ${esc(x.owner)} です。${x.bite ? `${esc(x.by)} が ${esc(x.owner)} を${x.simul ? "同時に" : ""}噛み殺しました。` : x.hang ? `${esc(x.owner)} は守られました。` : ""}${x.back ? `ネコカボチャに噛み返されました。` : ""}`)
               : L(`<span class="rs-info">番犬:</span> ${esc(x.by)} の飼い主は ${esc(x.owner)} です。${x.bite ? `${esc(x.by)} が ${esc(x.owner)} を${x.simul ? "同時に" : ""}噛み殺しました。` : x.votes ? `${esc(x.owner)} への ${x.votes}票は無効でした。` : ""}${x.back ? `ネコカボチャに噛み返されました。` : ""}`))],
             [...(res.sheriffs || []).filter((x) => x.info).map((x) => L(`<span class="rs-info">保安官:</span> ${esc(x.by)} が ${esc(x.target)} を撃った結果: ${esc(x.info)}`))],
+            [...(res.blackFoxes || []).map((p) => L(`<span class="rs-info">黒狐:</span> ${esc(p)}`))],
+            [...(res.proxyAgents || []).map((p) => L(`<span class="rs-info">エージェント:</span> ${esc(p)}`))],
+            [...(res.kitsuneHunters || []).map((p) => L(`<span class="rs-info">キツネ狩り:</span> ${esc(p)}`))],
             [...(res.vanities || []).filter((x) => x.info).map((x) => L(`<span class="rs-info">ヴァニティ:</span> ${esc(x.by)} が ${esc(x.target)} を撃った結果: ${esc(x.info)}`))],
             [...(res.beggars || []).filter((x) => x.info).map((x) => L(`<span class="rs-info">乞食:</span> ${esc(x.info)}`))],
             [...(res.curseKills || []).map((x) => L(`<span class="rs-info">呪術の人狼:</span> ${esc(x.by)} は ${esc(x.target)} を呪殺しました。`))],

@@ -7,7 +7,7 @@
  *   試合数に上限はない。カウンタは match_results のトリガーで差分更新される（setup.sql「11.」）
  * ・setup.sql「11.」が未実行のDBでは、カウンタが無いので従来方式（最新500戦をブラウザ側で集計）に
  *   フォールバックする。その間は死因別の集計は出ない（death_reason 列自体が無いため）
- * ・死因の分類はマイクラ版 stats.js の deathReasonKey / DEFAULT_DEATH_REASONS と同じ22種（docs/stats.md）
+ * ・死因の分類はマイクラ版 stats.js の deathReasonKey / DEFAULT_DEATH_REASONS と同じ22種＋子狐の弱点・狩猟（docs/stats.md）
  * ・役職別の集計は最終役職ベース（勝利は最終役職で見る）＋「なった回数」（その試合でなった役職すべて。
  *   結果の history.became を match_results.roles_became に保存する）。直近の戦いの役職表示も最終役職
  */
@@ -35,7 +35,7 @@ window.ONW = window.ONW || {};
 
   /** マイクラ版 DEFAULT_DEATH_REASONS と同じ並びの死因ラベル */
   const DEATH_REASONS = [
-    "追放", "執行", "誤爆", "噛殺", "心中", "後追い", "王国滅亡", "道連れ", "メンタル崩壊", "ショック死", "子狐の弱点",
+    "追放", "執行", "誤爆", "噛殺", "心中", "後追い", "王国滅亡", "道連れ", "メンタル崩壊", "ショック死", "子狐の弱点", "狩猟",
     "とばっちり", "身代わり", "犠牲", "呪殺", "毒殺", "爆殺", "無理心中", "独裁処刑", "クーデター", "魔界断罪",
     "拒絶", "恨殺",
   ];
@@ -66,6 +66,7 @@ window.ONW = window.ONW || {};
     }
     if (h.shock) return "ショック死";
     if (h.kogiVote) return "子狐の弱点";
+    if (h.hunt || h.dayLabel === "狩猟") return "狩猟";   // キツネ狩りの1票で吊られた狐系（妖狐投票。dayKind は foxvote のまま、札 dayLabel で区別する）
     if (h.reject) return "拒絶";
     if (h.poisonKill) return "毒殺";
     if (h.curseKill) return "呪殺";
@@ -104,6 +105,7 @@ window.ONW = window.ONW || {};
       // カウンタ側（setup.sql「12.」）は dup_ で始まるIDにも fin・w を付けるので、経験=play / 勝利=w / 敗北=fin-w で読める
       if (me.amnesia) became.push("dup_amnesia");
       if (me.chemical) became.push("dup_chemical");
+      if (me.client) became.push("dup_client");
       if (me.drunk) became.push("dup_drunk");
       if (me.lover) became.push("dup_lover");
       if ((me.rev || 0) > 0) became.push("dup_reverse");

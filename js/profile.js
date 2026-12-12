@@ -11,7 +11,7 @@ window.ONW = window.ONW || {};
   const esc = (s) => ONW.utils.esc(s);
   const TEAM = { village: ["村人陣営", "t-village"], wolf: ["人狼陣営", "t-wolf"], third: ["第三陣営", "t-third"], dup: ["重複役職", "t-dup"] };
   /** 重複役職（状態）の疑似IDと表示名・並び順（作者要望 2026-11-29: 酔っ払い/恋人/反転/シャッフラー/キープの経験・勝利・敗北も出す） */
-  const DUP_NAMES = { dup_amnesia: "記憶喪失", dup_chemical: "ケミカル", dup_drunk: "酔っ払い", dup_lover: "恋人", dup_reverse: "反転", dup_shuffled: "シャッフラー", dup_keep: "キープ" };
+  const DUP_NAMES = { dup_amnesia: "記憶喪失", dup_chemical: "ケミカル", dup_client: "クライアント", dup_drunk: "酔っ払い", dup_lover: "恋人", dup_reverse: "反転", dup_shuffled: "シャッフラー", dup_keep: "キープ" };
   const DUP_ORDER = Object.keys(DUP_NAMES);
   /** 追加勝利の専用カウント（作者指示 2026-12-09）: 経路つきで勝った回数だけを別に数える。勝率は出さない（勝利率外）。
    *  その役職としての戦績は経験のみに入り、勝利はこちらのカウンタが担う（docs/stats.md / setup.sql「13.」） */

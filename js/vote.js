@@ -119,10 +119,12 @@ window.ONW = window.ONW || {};
 
   /**
    * 1人の投票が何票ぶんか。最終盤面でメイヤーを持っている人は、ルーム設定の票数（2〜10票）ぶん。狂ったメイヤーは別の設定（狂ったメイヤーの投票数。2〜10票）ぶん。それ以外は1票。ギャンブラーは試合ごとに0〜3票（g.gamblerWeights）。
+   * キツネ狩りは、狐系への妖狐投票に成功した場合（g.kitsuneHunterHunt.success）、通常投票で2票になる
+   * （妖狐投票そのものの集計では2票にしないため、妖狐投票が完了したあとだけ効かせる。メイヤー等と重なったら大きいほう）。
    * 酔いが覚めていない酔っ払いは、まだ自分の役職の能力を使えないので1票（新聞配達員・チキンの逆転と同じ扱い）。
    * モーゼスは元の票数が0で、能力を使われた回数ぶんの票（封印中・酔い中は1票）。
    */
-  vote.weightOf = function weightOf(game, voterId) {
+  vote.weightOf = function weightOf(game, voterId, foxVote) {   // foxVote: 妖狐投票時点の票数（結果の妖狐投票欄用。キツネ狩りの成功で増える2票は通常投票からなので数えない）
     if (ONW.fanatic && ONW.fanatic.lostBy(game, voterId) && !ONW.hiddenDrunk(game, voterId)) return 0;   // 鍵師のロックで狂人になれなかった背徳者: 投票権を失う
     if (ONW.trapMaster && ONW.trapMaster.noVote(game, voterId)) return 0;   // 罠師の罠を踏んだ人: 投票権を失う（マイクラ版 noVoteIds。妖狐投票も同じ weightOf を使うため無効になる）
     // 盗賊（js/roles/village/thief.js）: 元の票数に、盗んだ分(+)と盗まれた分(−)を反映する（下限0）。マイクラ版 vote.js の盗賊と同じ
@@ -137,6 +139,7 @@ window.ONW = window.ONW || {};
       if (game.currentRoles && hasE(game, voterId, ONW.ROLE.MAYOR) && !ONW.hiddenDrunk(game, voterId) && !ONW.seal.is(game, voterId)) ws.push(ONW.mayorVotes(game));
       if (game.currentRoles && hasE(game, voterId, ONW.ROLE.MAD_MAYOR) && !ONW.hiddenDrunk(game, voterId) && !ONW.seal.is(game, voterId)) ws.push(ONW.madMayorVotes(game));
       if (game.currentRoles && hasE(game, voterId, ONW.ROLE.TOFU_WOLF) && !ONW.hiddenDrunk(game, voterId) && vote.mapoOn(game)) ws.push(2);
+      if (!foxVote && ONW.kitsuneHunter && game.foxVote && game.foxVote.completed && ONW.kitsuneHunter.hasSuccess(game, voterId) && ONW.kitsuneHunter.active(game, voterId)) ws.push(2);   // キツネ狩り: 狐系への妖狐投票に成功したら通常投票で2票（妖狐投票の完了後だけ。封印・酔い中は働かない）
       if (ws.length) return thief(Math.max(...ws));
     }
     return thief(1);
@@ -1341,8 +1344,9 @@ window.ONW = window.ONW || {};
       };
       // キューピッド（マイクラ版の追加勝利）: 選んだ2人がどちらも死んでおらず（吊られておらず）、2人とも勝利していれば、キューピッド本人が吊られていても・後追いで死んでいても追加で勝利する。勝てなかった恋人（本人が恋人）は追加勝利しない
       const cupids = ONW.cupid ? ONW.cupid.pairs(game).filter(([a, b, h]) => a !== h && b !== h) : [];
-      if (freeters.length || servants.length || gremlins.length || cats.length || cupids.length) {
-        let changed = true, added = false, addedServant = false, addedGremlin = false, addedCat = false, addedCupid = false;
+      const proxyPairs = ONW.proxyAgent ? Object.entries(game.proxyClientOf || {}).filter(([a, c]) => ONW.proxyAgent.isAgent(game, a) && ONW.proxyAgent.agentOf(game, c) === a) : [];   // エージェント: クライアントが勝利すれば追加勝利（変化後の役職で勝てばよい。生存は問わない）
+      if (freeters.length || servants.length || gremlins.length || cats.length || cupids.length || proxyPairs.length) {
+        let changed = true, added = false, addedServant = false, addedGremlin = false, addedCat = false, addedCupid = false, addedProxy = false;
         while (changed) {
           changed = false;
           cupids.forEach(([a, b, h]) => { if (!w.has(h) && w.has(a) && w.has(b) && !dead.has(a) && !dead.has(b) && !lostLover(h)) { w.add(h); changed = true; addedCupid = true; } });
@@ -1357,12 +1361,16 @@ window.ONW = window.ONW || {};
           servants.forEach(([s, m]) => {
             if (w.has(m) && !w.has(s) && !lostLover(s)) { w.add(s); changed = true; addedServant = true; }
           });
+          proxyPairs.forEach(([a, c]) => {
+            if (w.has(c) && !w.has(a) && !lostLover(a)) { w.add(a); changed = true; addedProxy = true; }
+          });
         }
         if (added && !teams.includes("フリーター")) teams.push("フリーター");
         if (addedServant && !teams.includes("従者")) teams.push("従者");
         if (addedGremlin && !teams.includes("グレムリン")) teams.push("グレムリン");
         if (addedCat && !teams.includes("シュレディンガーの猫")) teams.push("シュレディンガーの猫");
         if (addedCupid && !teams.includes("キューピッド")) teams.push("キューピッド");
+        if (addedProxy && !teams.includes("エージェント")) teams.push("エージェント");
       }
       // 復讐者（マイクラ版 vote.js の AVENGER。追加勝利）: 他の勝者がすべて決まったあと（上の追加勝利の連鎖まで）に、復讐対象が勝者に入っていなければ追加で勝利する（陣営名は「復讐者」）。
       //   敗北: ①対象が自分自身（役職交換・コピーの結果。補正しない）②復讐者どうしがお互いを対象にしている（最終役職が両方とも復讐者で互いを指す）③勝利できない扱い（勝てなかった恋人・シャッフラーの失敗・撃たれた人・王国滅亡で倒れた人）。

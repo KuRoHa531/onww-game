@@ -42,7 +42,7 @@
   const state = { all: true };   // 9of9: 全部の役職がつながったので、模倣先の制限（SUPPORTED）は外した。disableAll() で段階的な制限に戻せる（テスト用）
 
   const isSupported = (role) => state.all || SUPPORTED.has(role);
-  const teamOk = (role) => { const i = ONW.ROLE_INFO[role]; return !!i && (i.team === ONW.TEAM.VILLAGE || i.team === ONW.TEAM.WOLF); };
+  const teamOk = (role) => { const i = ONW.ROLE_INFO[role]; return !!i && (i.team === ONW.TEAM.VILLAGE || i.team === ONW.TEAM.WOLF); };   // 模倣候補は村人・人狼陣営のみ（第三陣営の黒狐は入らない。作者訂正 2026-12-12）
 
   /** 墓地から引いた模倣の人狼が模倣できない役職（マイクラ版 mimicWolfSwapChainBlock: 怪盗・墓荒らし・パッチ。墓地を引く連鎖が続かないようにする） */
   const CHAIN_BLOCK = new Set(["robber", "relic_robber", "patch"]);

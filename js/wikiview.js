@@ -182,9 +182,9 @@ window.ONW = window.ONW || {};
       rows.push({ key, html: `<div class="gd-syn-row"><div class="gd-syn-lh">${when}</div><span class="gd-syn-ar">→</span><div class="gd-syn-rh"><span class="gd-syn-lab">${esc(c.label)}（${esc(txt)}）</span>${presentHtml}${(c.anyOf || []).length > 8 ? `<details class="gd-syn-more"><summary>対象の役職（${c.anyOf.length}）</summary><div>${chips}</div></details>` : `<div>${chips}</div>`}</div></div>` });
     });
     // 確率・専用ステップのシナジー（ONW.SYNERGY_SPECIAL）。この試合で発動したかどうかは game.synLottery の記録から出す（ロビーでは抽選前と分かる表示にする）
-    const LOTKEY = { medium_pack: "medium", hakamori_pair: "hakamori", silver_gum: "silverGum", seer_whim_sub: "seerSub" };
+    const LOTKEY = { medium_pack: "medium", hakamori_pair: "hakamori", silver_gum: "silverGum", seer_whim_sub: "seerSub", black_fox_hunter: "blackFoxHunter" };
     const badge = (sp) => {
-      if (sp.id === "seer_exclusive") return "";   // 同居不可は抽選ではなく常時のルールなので、発動/未発動の区別は付けない
+      if (sp.id === "seer_exclusive" || sp.id === "black_fox_exclusive") return "";   // 同居不可・排他は抽選ではなく常時のルールなので、発動/未発動の区別は付けない
       if (lobby && !revealed) return `<span class="gd-syn-state is-pend">抽選前（試合開始時に抽選）</span>`;
       const rec = (g.synLottery || {})[LOTKEY[sp.id]];
       if (!rec) return `<span class="gd-syn-state is-na">この試合では対象外</span>`;

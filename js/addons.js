@@ -69,4 +69,7 @@ window.ONW = window.ONW || {};
   A.registerBetaRole("kogitsune");   // 子狐（ベータ役職4つ目。js/roles/beta/neutral/kogitsune.js）
   A.registerBetaRole("amnesia", { group: "dup" });   // 記憶喪失（ベータ役職5つ目・重複役職。js/roles/beta/dup/amnesia.js）
   A.registerBetaRole("chemical", { group: "dup" });   // ケミカル（ベータ役職6つ目・重複役職。js/roles/beta/dup/chemical.js）
+  A.registerBetaRole("kitsune_hunter");   // キツネ狩り（ベータ役職7つ目。js/roles/beta/village/kitsune_hunter.js）
+  A.registerBetaRole("black_fox");   // 黒狐（ベータ役職8つ目。js/roles/beta/neutral/black_fox.js）
+  A.registerBetaRole("proxy_agent");   // エージェント（ベータ役職9つ目。js/roles/beta/neutral/proxy_agent.js）
 })(window.ONW);

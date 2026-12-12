@@ -521,7 +521,8 @@ window.ONW = window.ONW || {};
     { kind: "exchange", role: "exchanger", label: "交換", two: true, can: (g, id) => ONW.exchanger.canUse(g, id), targets: (g, id) => ONW.exchanger.targets(g, id) },
     { kind: "exchange", role: "mad_exchanger", label: "交換", two: true, can: (g, id) => ONW.exchanger.canUse(g, id), targets: (g, id) => ONW.exchanger.targets(g, id) },
     { kind: "sheriff", role: "sheriff", label: "撃つ", can: (g, id) => ONW.sheriff.canUse(g, id), targets: (g, id) => ONW.sheriff.targets(g, id) },
-    { kind: "sheriff", role: "vanity", label: "撃つ", can: (g, id) => ONW.vanity.canUse(g, id), targets: (g, id) => ONW.vanity.targets(g, id) },   // ヴァニティ: 保安官と同じ「撃つ」。debugDayAbility の sheriff 分岐が hostVanity を先に試す
+    { kind: "sheriff", role: "vanity", label: "撃つ", can: (g, id) => ONW.vanity.canUse(g, id), targets: (g, id) => ONW.vanity.targets(g, id) },
+    { kind: "blackfox", role: "black_fox", label: "黒魔術", can: (g, id) => ONW.blackFox && ONW.blackFox.canUse(g, id), targets: (g, id) => ONW.blackFox.targets(g, id) },   // ヴァニティ: 保安官と同じ「撃つ」。debugDayAbility の sheriff 分岐が hostVanity を先に試す
     { kind: "steal", role: "thief", label: "盗む", can: (g, id) => ONW.thief.canUse(g, id), targets: (g, id) => ONW.thief.targets(g, id) },
     { kind: "barrier", role: "fairy", label: "バリア", can: (g, id) => ONW.fairy.canUse(g, id), targets: (g, id) => ONW.fairy.targets(g, id) },
     { kind: "hide", role: "rat_madman", label: "逃げ込む", can: (g, id) => ONW.ratMadman && ONW.ratMadman.canUse(g, id), targets: (g, id) => ONW.ratMadman.targets(g, id) },
@@ -548,6 +549,7 @@ window.ONW = window.ONW || {};
     if (!inGame() || g.phase !== PH().ONLINE_DAY) return hint("昼の議論中に使えます。CPUの昼能力（独裁・交換・天秤・予想・保安官・フリーターの再就職・心眼の人狼・感覚の占い師）を、押した瞬間に発動します。");
     const nm = (id) => (g.players.find((p) => p.id === id) || {}).name || "?";
     const rows = g.players.filter((p) => p.isCpu).map((p) => {
+      if (ONW.proxyAgent && ONW.proxyAgent.isClient(g, p.id)) return row(esc(p.name) + cpuBadge, `<span class="dbg-val">クライアント（エージェントが代行）</span>`);   // クライアントの昼能力はエージェントが代行する
       const k = DAY_KINDS.find((x) => g.currentRoles[p.id] === x.role);
       if (!k) return "";
       const dead = (g.deadIds || []).includes(p.id), ok = !dead && !!k.can(g, p.id);

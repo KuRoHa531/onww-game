@@ -1677,6 +1677,7 @@ body.res-phase #big-timer { visibility: hidden; }   /* 結果発表ではタイ�
 .chem-switch button { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--gold-dim); background: transparent; color: inherit; cursor: pointer; }
 .chem-switch button.on { background: var(--gold-dim); color: #1a1408; font-weight: bold; }
 .rs-tag-chemical { background: #6b4fa1; color: #fff; }
+.rs-tag-client { background: #2e7d6b; color: #fff; }
 
 /* ---- タイトル・ロビー(2of4): 画面にぴったり収める。js/ui.js の ui.fitMenu が body.menu-fit のあいだ、収まらないときだけ menu-tight（小さくする）→ --mk（縮める）を付ける ---- */
 body.menu-fit { height: 100vh; height: var(--app-h, 100dvh); min-height: 0; overflow: hidden; }
@@ -2146,7 +2147,8 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .result-sheet .rs-tag-love { color: #ff77dd; }
 .result-sheet .rs-tag-drunk { color: #ffaa00; }
 .result-sheet .rs-tag-amnesia { color: #b8c4e8; }   /* 記憶喪失: 「(+記憶喪失)」 */
-.result-sheet .rs-tag-chemical { color: #c792ff; background: transparent; }   /* ケミカル: 「役職＆役職(+ケミカル)」 */
+.result-sheet .rs-tag-chemical { color: #c792ff; background: transparent; }
+.result-sheet .rs-tag-client { color: #4fd1a5; background: transparent; }   /* ケミカル: 「役職＆役職(+ケミカル)」 */
 .result-sheet .rs-tag-keep { color: #ff9ec9; }   /* 悪女のキープ: 「(+キープ)」（恋人ではないので恋人より淡いピンク） */
 .result-sheet .rs-tag-shuffler { color: #c4c9e0; }   /* シャッフラー: 山札から置かれたカードの「(+シャッフラー)」 */
 .result-sheet .rs-tag-thread { color: #f5f5ff; }   /* 糸紡ぎ: ペアのメンバーの「(+ペア)」（白い糸の色） */
@@ -3644,3 +3646,40 @@ body.menu-tight .lobby-list .result-role { padding-top: 14px; }
 .gd-desc, .gd-note, .gd-summary, .gd-empty, .news-text, .nr-desc, .nr-ach-desc, .achv-row__desc, .achv-detail__desc, .si-log, .rs-line, .info-news__item { text-wrap: pretty; line-break: strict; }
 /* 見出し類は複数行になったとき行のバランスを取る */
 .gd-h, .si-h, .nr-ach-heading { text-wrap: balance; }
+
+/* ---- 黒狐「黒魔術」の狐火（js/roles/beta/neutral/black_fox.js の play が .tb-card に付ける） ----
+   黒い狐火が対象のカードの周りを回り、結果で色が変わる:
+   村人能力=白〜金 / 人狼能力=赤 / 背徳者化=紫で吸い込まれる / 対象死亡=黒いまま呑み込む /
+   失敗=跳ね返って自身を包む（キツネ狩り相手は弾かれて跳ね返る）/ 暴走=黒い炎が自身を包む */
+.bf-foxfire { position: absolute; inset: -14%; z-index: 7; pointer-events: none; }
+.bf-foxfire__orbit { position: absolute; inset: 0; animation: bf-orbit 1.1s linear infinite; }
+.bf-foxfire__flame { position: absolute; left: 50%; top: -4%; width: 34%; aspect-ratio: 1; margin-left: -17%;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(circle at 50% 68%, #4a4a66 0%, #17171f 46%, rgba(10,10,16,0) 72%);
+  filter: drop-shadow(0 0 10px rgba(20,20,40,.95)) drop-shadow(0 0 22px rgba(90,70,180,.55));
+  animation: bf-flicker .28s ease-in-out infinite alternate; }
+.bf-foxfire__core { position: absolute; inset: 6%; border-radius: 10px; opacity: 0;
+  box-shadow: inset 0 0 26px 10px rgba(12,12,20,.9), 0 0 22px 6px rgba(30,26,60,.75); }
+@keyframes bf-orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes bf-flicker { from { transform: scale(1) rotate(-4deg); } to { transform: scale(1.14) rotate(5deg); } }
+.bf-foxfire.is-village .bf-foxfire__flame { background: radial-gradient(circle at 50% 68%, #fff8e2 0%, #f3cd6b 48%, rgba(243,205,107,0) 74%);
+  filter: drop-shadow(0 0 12px rgba(255,226,150,.95)) drop-shadow(0 0 26px rgba(243,205,107,.6)); }
+.bf-foxfire.is-wolf .bf-foxfire__flame { background: radial-gradient(circle at 50% 68%, #ffd9c9 0%, #e23b2e 50%, rgba(226,59,46,0) 74%);
+  filter: drop-shadow(0 0 12px rgba(255,110,80,.95)) drop-shadow(0 0 26px rgba(226,59,46,.6)); }
+.bf-foxfire.is-fanatic .bf-foxfire__orbit { animation: bf-suck 1.5s ease-in forwards; }
+.bf-foxfire.is-fanatic .bf-foxfire__flame { background: radial-gradient(circle at 50% 68%, #f0dcff 0%, #8b3fd9 50%, rgba(139,63,217,0) 74%);
+  filter: drop-shadow(0 0 12px rgba(190,130,255,.95)) drop-shadow(0 0 26px rgba(139,63,217,.65)); }
+@keyframes bf-suck { from { transform: rotate(0deg) scale(1); opacity: 1; } to { transform: rotate(540deg) scale(.12); opacity: 0; } }
+.bf-foxfire.is-kill .bf-foxfire__orbit, .bf-foxfire.is-engulf .bf-foxfire__orbit,
+.bf-foxfire.is-runaway .bf-foxfire__orbit { animation: bf-engulf 1.6s ease-in forwards; }
+.bf-foxfire.is-kill .bf-foxfire__core, .bf-foxfire.is-engulf .bf-foxfire__core,
+.bf-foxfire.is-runaway .bf-foxfire__core { animation: bf-core 1.6s ease-in forwards; }
+@keyframes bf-engulf { from { transform: rotate(0deg) scale(1); opacity: 1; } to { transform: rotate(360deg) scale(2.6); opacity: 0; } }
+@keyframes bf-core { from { opacity: 0; } 45% { opacity: 1; } to { opacity: .85; } }
+.bf-foxfire.is-fail .bf-foxfire__orbit { animation: bf-orbit .55s linear infinite reverse; }
+.bf-foxfire.is-rebound { animation: bf-rebound 1.8s ease-out forwards; }
+@keyframes bf-rebound { 0% { transform: translate(0,-46%) scale(.7); opacity: 0; } 22% { transform: translate(0,0) scale(1.05); opacity: 1; }
+  55% { transform: translate(0,4%) scale(1.5); } 100% { transform: translate(0,4%) scale(2.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .bf-foxfire__orbit, .bf-foxfire__flame, .bf-foxfire.is-rebound { animation-duration: .01s; animation-iteration-count: 1; }
+}

@@ -236,11 +236,22 @@ window.ONW = window.ONW || {};
     const SEER_ID = "seer", WHIM_ID = "whimsical_seer", FAKE_ID = "fake_seer";
     const SEER_EXCL_RULE = { trigger: SEER_ID, label: "占い師と気まぐれな占い師は同時に出ない" };   // slog 用の印（同居解消の記録）
     const SILVER_GUM_RULE = { trigger: "silver_wolf", label: "スクリューガム（50%）" };   // slog 用の印（銀狼→スクリューガムの記録）
+    // ---- 黒狐まわり（作者指定 2026-12-11）----
+    //   ・黒狐→占い師は通常の必要役職ルール（SYNERGY_RULES。30%気まぐれ置換・偽占い師の例外は既存作法どおり）
+    //   ・キツネ狩り→狐系どれか1枚以上は個数ルール（SYNERGY_COUNT_RULES）。出した役職自身のシナジーも連鎖する
+    //     （黒狐を出したら占い師必須、子狐・狐狼を出したら妖狐必須→占い師必須、狐憑きを出したら妖狐・占い師・村人必須）
+    //   ・黒狐→キツネ狩り40%は確率ルール（銀狼→スクリューガムと同じ専用ステップ。記録は synLottery.blackFoxHunter）
+    //   ・闇鍋排他: 黒狐は（コピー・シャッフルによる増加を除き）2人以上出ず、妖狐・子狐・背徳者・狐狼も一緒に出ない。
+    //     手動配役は対象外（最初から配役に入れた枠は動かさず、変化から出た枠だけを置き換える）
+    const BF_EXCL = ["fox", "kogitsune", "fanatic", "kitsune_wolf"];   // 黒狐と一緒に出ない役職（狐憑きは排他対象ではない。ただし狐憑きの必須の妖狐は排他で出せないため、黒狐と同居した狐憑きは孤児後始末で置き換わる）
+    const BLACK_FOX_RULE = { trigger: "black_fox", label: "黒狐の闇鍋排他" };   // slog 用の印（排他の記録）
+    const BLACK_HUNTER_RULE = { trigger: "black_fox", label: "キツネ狩り（40%）" };   // slog 用の印（黒狐→キツネ狩りの記録）
+    let blackHunterLot = null;   // 黒狐→キツネ狩りの抽選の対象になったら { fired: 追加されたか }
     let seerWhimSub = 0;         // 30%置き換えが起きた回数
     let seerExclusive = null;    // 同居解消が起きたら { kept: 残した役職 }
     let silverGumLot = null;     // 銀狼→スクリューガムの抽選の対象になったら { fired: 追加されたか }
     // 確率シナジーの抽選結果（ガイドの「現在の配役」で発動/未発動を出すための記録。誰が引いたかではなく、発動したかどうかだけを残す）
-    game.synLottery = { hakamori: null, silverGum: null, seerSub: { fired: false, count: 0 }, medium: null };
+    game.synLottery = { hakamori: null, silverGum: null, seerSub: { fired: false, count: 0 }, medium: null, blackFoxHunter: null };
     game.players.forEach((p) => slots.push({ key: `p:${p.id}`, id: p.id, role: game.initialRoles[p.id], from: game.transformFrom[p.id] || null }));
     game.center.forEach((r, i) => slots.push({ key: `c:${i}`, idx: i, role: r, from: game.centerTransformFrom[i] || null }));
     const has = (r) => slots.some((s) => s.role === r);
@@ -250,6 +261,13 @@ window.ONW = window.ONW || {};
     // t を slot に置いても占い師と気まぐれが同居しないか（slot 自身は数えない）
     const coexOk = (t, slot) => !((t === SEER_ID && hasEx(WHIM_ID, slot)) || (t === WHIM_ID && hasEx(SEER_ID, slot)));
     const coexOkB = (t) => !((t === SEER_ID && has(WHIM_ID)) || (t === WHIM_ID && has(SEER_ID)));
+    // t を slot に置いても黒狐の闇鍋排他を壊さないか（slot 自身は数えない。変化が無い盤面＝手動配役だけの盤面では排他自体が働かない）
+    const bfOk = (t, slot) => {
+      if (!slots.some((s) => s.from)) return true;
+      if (BF_EXCL.includes(t)) return !(slot && slot.role === "black_fox") && !slots.some((s) => s !== slot && s.role === "black_fox");   // 黒狐自身を排他役職に置き換えて排他を「満たす」こともしない（狐憑きの妖狐必須で黒狐が消えないように。黒狐を残し、狐憑き側が孤児として置き換わる）
+      if (t === "black_fox") return !(slot && BF_EXCL.includes(slot.role)) && !slots.some((s) => s !== slot && (s.role === "black_fox" || BF_EXCL.includes(s.role)));
+      return true;
+    };
     // シナジーで占い師を置く場面の置き換え先: 30%で気まぐれな占い師にする（偽占い師のシナジー・すでにどちらかいる盤面・気まぐれに変化できない枠は対象外）
     const seerSubRole = (rule, req, slot) => {
       if (req !== SEER_ID || !rule || rule.trigger === FAKE_ID || !slot || !slot.from) return req;
@@ -313,6 +331,44 @@ window.ONW = window.ONW || {};
       const c = pool.filter((s) => !triggers.has(s.role));
       return ONW.utils.randomChoice(c.length ? c : pool);
     };
+    // 黒狐の闇鍋排他を適用する（作者指定 2026-12-11）: 黒狐は2人以上出ず、妖狐・子狐・背徳者・狐狼も一緒に出ない。
+    // 手動配役は対象外: 最初から配役に入れた枠（from が無い枠）は動かさない。手動の黒狐と手動の排他役職が同居していてもそのままにし、
+    // 変化から出た分だけを置き換える。手動の排他役職がいて黒狐が変化から出たときは、黒狐のほうを置き換える（手動配役を優先）。
+    // free = 置き換えた枠を他のシナジーが使える空き枠に戻す（処理の最初に呼ぶとき）。役職固定(locked)は動かさない。
+    const enforceBlackFox = (free) => {
+      if (!slots.some((s) => s.from) || !has("black_fox")) return;
+      const manualBF = slots.some((s) => !s.from && s.role === "black_fox");
+      const manualExcl = slots.some((s) => !s.from && BF_EXCL.includes(s.role));
+      let targets;
+      if (!manualBF && manualExcl) {
+        targets = slots.filter((s) => s.from && s.role === "black_fox");   // 手動の妖狐などと同居した、変化から出た黒狐を消す
+      } else {
+        const bfs = slots.filter((s) => s.role === "black_fox");
+        const keeper = bfs.find((s) => !s.from) || bfs.find((s) => locked.has(s.key)) || bfs[0];   // 残す黒狐は手動 → 役職固定 → 先頭の順
+        targets = [...bfs.filter((s) => s !== keeper && s.from), ...slots.filter((s) => s.from && BF_EXCL.includes(s.role))];
+      }
+      const allTrigBF = new Set([...triggers, ...countTriggers]);
+      targets.forEach((slot) => {
+        if (locked.has(slot.key)) return;   // 役職固定は動かさない
+        let opts = ONW.roles.enabledTargets(game, slot.from).filter((t) => t !== slot.role && t !== "black_fox" && !BF_EXCL.includes(t) && !allTrigBF.has(t) && !HK_PAIR.includes(t) && t !== "hakamori" && t !== "medium" && !ONW.TRANSFORM_GROUPS[t] && coexOk(t, slot) && bfOk(t, slot)
+          && !ONW.SYNERGY_COUNT_RULES.some((r) => r.max && active(r) && r.anyOf.includes(t) && slots.filter((x) => r.anyOf.includes(x.role)).length >= r.max));
+        if (firstLocked.has(slot.key)) opts = opts.filter((t) => (ONW.VISIBLE_WOLF || []).includes(t));   // スパイ・妖狸の頭数として守られた枠（狐狼など）は、人狼として見える役職への置き換えなら頭数が保たれる
+        if (!opts.length) return;
+        const keepCnt = (t) => ONW.SYNERGY_COUNT_RULES.reduce((n, r) => n + (((r.anyOf || []).includes(slot.role) && (r.anyOf || []).includes(t)) ? 1 : 0), 0);   // 消す役職が数えられていた個数ルールの対象を引き継げる役職を優先（墓守シナジーの hkRemove と同じ考え方）
+        const best = Math.max(...opts.map(keepCnt)), pool = opts.filter((t) => keepCnt(t) === best);
+        const cnt = (r) => slots.filter((x) => x.role === r).length, min = Math.min(...pool.map(cnt));
+        const pickR = ONW.utils.randomChoice(pool.filter((r) => cnt(r) === min));
+        cur = { kind: "cap", rule: BLACK_FOX_RULE };
+        if (free) {
+          note(slot, pickR);
+          slot.role = pickR; kept.delete(slot.key); placed.delete(slot.key);   // 変え直した枠は、他のシナジーが使える空き枠にする
+          if (slot.id !== undefined) { game.initialRoles[slot.id] = pickR; game.currentRoles[slot.id] = pickR; } else game.center[slot.idx] = pickR;
+        } else set(slot, pickR);
+      });
+      cur = null;
+      if (free) kept = computeKept();
+    };
+    enforceBlackFox(true);   // 変化の結果の時点で排他を適用してから、他のシナジーを処理する（妖狐必須などで排他役職が再び足されないよう、配置側にも bfOk のガードを入れてある）
     // 上限を先に適用する個数ルール(early: true。マーリン1人まで): 他のシナジーより前に余りを減らして、空いた枠を他のシナジー（独裁者など）に使えるようにする
     //   （アサシンがいるときマーリンは「アサシン↔マーリン」の組として守られ、他のシナジーの置き換えに使えないので、余ったマーリンの枠は先に空けておく）
     ONW.SYNERGY_COUNT_RULES.filter((r) => r.early && r.max && active(r)).forEach((rule) => {
@@ -366,7 +422,7 @@ window.ONW = window.ONW || {};
         if (!has(rule.trigger)) return;   // trigger が置き換えられて消えたシナジーは、もう満たさなくてよい
         seen[req] = (seen[req] || 0) + 1;   // この役職を何枚必要とするか（共有者2枚など）
         if ((req === SEER_ID ? seerLikeHave(rule) : slots.filter((s) => s.role === req).length) >= seen[req]) return;
-        const can = (s) => { if (!s.from) return false; const tg = ONW.roles.enabledTargets(game, s.from); return tg.includes(req) || (req === SEER_ID && rule.trigger !== FAKE_ID && tg.includes(WHIM_ID)); };   // 占い師の必須は、気まぐれに変化できる枠でも満たせる（30%置き換えの対象）
+        const can = (s) => { if (!s.from || !bfOk(req, s)) return false; const tg = ONW.roles.enabledTargets(game, s.from); return tg.includes(req) || (req === SEER_ID && rule.trigger !== FAKE_ID && tg.includes(WHIM_ID)); };   // bfOk: 黒狐がいる盤面では妖狐必須（狐憑き・背徳者・子狐・狐狼）を足さず、最後の手段で trigger 自身を置き換える   // 占い師の必須は、気まぐれに変化できる枠でも満たせる（30%置き換えの対象）
         let cands = slots.filter((s) => !kept.has(s.key) && can(s));
         // 置き換えられる枠がないときだけ、別の変化役の trigger 枠（この rule の trigger は除く）を置き換える
         // 例: 闇の化身が2枚とも忘却の人狼などに変化していて、狼夢人のための人狼を置く枠がない
@@ -451,7 +507,7 @@ window.ONW = window.ONW || {};
         const cntScope = () => slots.filter((s) => inScope(s) && rule.anyOf.includes(s.role)).length;
         let guard = 8;
         while (cntScope() < rule.min && guard-- > 0) {
-          const opts = (s) => s.from ? ONW.roles.enabledTargets(game, s.from).filter((t) => rule.anyOf.includes(t) && coexOk(t, s)) : [];
+          const opts = (s) => s.from ? ONW.roles.enabledTargets(game, s.from).filter((t) => rule.anyOf.includes(t) && coexOk(t, s) && bfOk(t, s)) : [];   // bfOk: 黒狐の排他（勝負師の妖狐・キツネ狩りの狐系など、排他に触れる対象は置かない）
           let cands = slots.filter((s) => !kept.has(s.key) && inScope(s) && opts(s).length);
           if (!cands.length && rule.force) {
             // 必ず出したいルール(麻婆の対抗役): 変化役から変化した枠が、他のシナジー役（後覚者・鍵師など）で埋まっているとき、そのシナジー役を置き換える。
@@ -480,7 +536,7 @@ window.ONW = window.ONW || {};
         //   （人狼系が1人だけだと、狼マークに見えるスパイ・妖狸が確定してしまうため。作者指示 2026-12-07）
         if (rule.replaceTrigger && rule.min && cntScope() < rule.min) {
           slots.filter((s) => inScope(s) && s.role === rule.trigger && s.from && !locked.has(s.key)).forEach((slot) => {
-            const altAll = ONW.roles.enabledTargets(game, slot.from).filter((t) => t !== rule.trigger && !rule.anyOf.includes(t) && coexOk(t, slot));
+            const altAll = ONW.roles.enabledTargets(game, slot.from).filter((t) => t !== rule.trigger && !rule.anyOf.includes(t) && coexOk(t, slot) && bfOk(t, slot));
             const altPref = altAll.filter((t) => !triggers.has(t) && !countTriggers.has(t));
             const alt = altPref.length ? altPref : altAll;
             if (alt.length) set(slot, ONW.utils.randomChoice(alt));
@@ -591,6 +647,38 @@ window.ONW = window.ONW || {};
         }
       }
     }
+    // ---- 黒狐→キツネ狩り（確率ルール。作者指定 2026-12-11）----
+    // 黒狐が出る闇鍋でキツネ狩りが入っていないとき、40%の確率でキツネ狩りも出す（銀狼→スクリューガムと同じ専用ステップ）。
+    // キツネ狩りの狐系シナジーは黒狐自身で満たされるので、追加の連鎖は要らない。働くのは変化が起きた盤面だけ。
+    // キツネ狩りがベータ役職OFFのときは抽選自体をしない（記録も残さない＝ガイドでは対象外）。
+    if (has("black_fox") && !has("kitsune_hunter") && slots.some((s) => s.from) && (!ONW.addons || !ONW.addons.isBetaRole || !ONW.addons.isBetaRole("kitsune_hunter") || ONW.addons.roleEnabled(game, "kitsune_hunter"))) {
+      blackHunterLot = { fired: false };
+      if (Math.random() < 0.4) {
+        const reqActiveB = new Set();   // 発動中の必要役職（置き換え先にすると崩れるので避ける。黒狐の占い師など）
+        RULES.forEach((r) => { if (has(r.trigger)) r.required.forEach((q) => reqActiveB.add(q)); });
+        // 墓守シナジーのペアと墓守自身、霊媒師パックの成立役・固定先は動かさない（銀狼→スクリューガムと同じ保護）
+        const protectedB = (s) => {
+          if (game.hakamoriPair && (HK_PAIR.includes(s.role) || s.role === "hakamori")) return true;
+          if (has("medium")) {
+            if ((s.role === "sheriff" || s.role === "vanity") && !has("trailblazer") && slots.filter((x) => x.role === "sheriff" || x.role === "vanity").length <= 1) return true;
+            const mp = game.mediumPack;
+            if (mp && ((mp.trailFate && s.role === "trailblazer") || (mp.mimicHolder && s.id !== undefined && s.id === mp.mimicHolder))) return true;
+          }
+          return false;
+        };
+        const can = (s) => s.from && s.role !== "black_fox" && !inPair(s) && !protectedB(s) && ONW.roles.enabledTargets(game, s.from).includes("kitsune_hunter");
+        const dmg = (s) => (kept.has(s.key) ? 1 : 0) + (reqActiveB.has(s.role) ? 2 : 0) + ((triggers.has(s.role) || countTriggers.has(s.role)) ? 2 : 0) + (firstLocked.has(s.key) ? 4 : 0);   // 銀狼→スクリューガムと同じ物差し（影響の小さい枠から使う）
+        const cands = slots.filter((s) => can(s) && !locked.has(s.key));
+        if (cands.length) {
+          const min = Math.min(...cands.map(dmg));
+          cur = { kind: "count", rule: BLACK_HUNTER_RULE };
+          set(pickSlot(cands.filter((s) => dmg(s) === min)), "kitsune_hunter");
+          blackHunterLot.fired = true;
+          cur = null;
+        }
+      }
+    }
+    enforceBlackFox(false);   // 確率ステップ（墓守・銀狼・黒狐）で盤面が動いたあとの排他の再適用（通常は最初の適用と bfOk ガードで保たれている安全網）
     // ---- 最終の後始末（作者指示 2026-12-09）----
     // 他のシナジーが優先されて相方（必要役職・個数ルールの対象）を確保できなかった依存役職(trigger)が、
     // シナジーが発動しないまま単体で取り残されることがある。変化が起きた盤面（闇鍋）でのみ後始末する:
@@ -643,7 +731,7 @@ window.ONW = window.ONW || {};
       // 相方を置ける枠を探す（空き枠 → 発動を壊さない保持枠 → 未発動ルールの trigger 枠、の順）
       const placeCands = (role, self, playersOnly) => {
         if ((role === SEER_ID && has(WHIM_ID)) || (role === WHIM_ID && has(SEER_ID))) return [];   // 占い師と気まぐれは同居させない
-        const can = (s) => s.from && s.role !== role && (!playersOnly || s.id !== undefined) && ONW.roles.enabledTargets(game, s.from).includes(role) && removable(s, self, role);
+        const can = (s) => s.from && s.role !== role && (!playersOnly || s.id !== undefined) && bfOk(role, s) && ONW.roles.enabledTargets(game, s.from).includes(role) && removable(s, self, role);   // bfOk: 後始末でも黒狐の排他役職（妖狐など）を足し直さない
         const p1 = slots.filter((s) => can(s) && !kept.has(s.key));
         if (p1.length) return p1;
         const p2 = slots.filter((s) => can(s) && !allTrig.has(s.role));
@@ -687,7 +775,7 @@ window.ONW = window.ONW || {};
             const team = (ONW.ROLE_INFO[self.trigger] || {}).team;
             base = team === ONW.TEAM.VILLAGE ? ONW.ROLE.LIGHT_APOSTLE : team === ONW.TEAM.WOLF ? ONW.ROLE.DARK_AVATAR : ONW.ROLE.SILVER_SHADOW;
           }
-          const all = ONW.roles.enabledTargets(game, base).filter((t) => t !== self.trigger && !HK_PAIR.includes(t) && t !== "hakamori" && t !== "medium" && !ONW.TRANSFORM_GROUPS[t] && maxOk(t) && coexOk(t, slot));
+          const all = ONW.roles.enabledTargets(game, base).filter((t) => t !== self.trigger && !HK_PAIR.includes(t) && t !== "hakamori" && t !== "medium" && !ONW.TRANSFORM_GROUPS[t] && maxOk(t) && coexOk(t, slot) && bfOk(t, slot));
           if (!all.length) continue;
           const trigPool = all.filter((t) => allTrig.has(t) && fireable(t, slot));
           let soloPool = all.filter((t) => standalone(t));
@@ -728,7 +816,7 @@ window.ONW = window.ONW || {};
         let guard2 = 8;
         while (cntHave2(rule) < (rule.min || 0) && guard2-- > 0) {
           const unmetT = (r) => RULES.some((q) => q.trigger === r && reqMissing(q).length > 0);   // その役職を置いたときに相方がいない依存役職になるか
-          const opts = rule.anyOf.filter((t) => coexOkB(t) && slots.some((s) => s.from && (!rule.playersOnly || s.id !== undefined) && ONW.roles.enabledTargets(game, s.from).includes(t)));
+          const opts = rule.anyOf.filter((t) => coexOkB(t) && bfOk(t, null) && slots.some((s) => s.from && (!rule.playersOnly || s.id !== undefined) && ONW.roles.enabledTargets(game, s.from).includes(t)));
           if (!opts.length) break;
           const okOpts = opts.filter((t) => !unmetT(t)), use = okOpts.length ? okOpts : opts;
           const cnt = (r) => cntB(r), min = Math.min(...use.map(cnt));
@@ -787,6 +875,7 @@ window.ONW = window.ONW || {};
       if (!has(dropRole)) seerExclusive = { kept: keepRole };
       cur = null;
     }
+    enforceBlackFox(false);   // 最終盤面でも黒狐の排他を保つ（後始末・同居解消で排他役職が戻っていないかの安全網。手動配役の同居は対象外のまま）
     // ---- 最終の盤面でシナジーを判定して記録する（デバッグモードの結果画面「シナジー情報」用）----
     const present = (r) => slots.filter((s) => s.role === r).length;
     const canMake = (list) => slots.some((s) => s.from && roles.enabledTargets(game, s.from).some((t) => list.includes(t)));
@@ -843,6 +932,26 @@ window.ONW = window.ONW || {};
         count: { label: "スクリューガム（50%で追加）", n: 1, anyOf: ["screw_gum"].map(rname), min: 0, max: null, have: present("screw_gum"), found: has("screw_gum") ? [rname("screw_gum")] : [], state: silverGumLot.fired ? "added" : "already", adds: addsOf(adds), caps: [], reason: null },
       });
     }
+    {   // 黒狐→キツネ狩り（確率ルール）の記録
+      const adds = slog.filter((e) => e.rule === BLACK_HUNTER_RULE);
+      if (has("black_fox") && blackHunterLot) out.push({
+        trigger: rname("black_fox"), holders: slots.filter((s) => s.role === "black_fox").map(lbl),
+        count: { label: "キツネ狩り（40%で追加）", n: 1, anyOf: ["kitsune_hunter"].map(rname), min: 0, max: null, have: present("kitsune_hunter"), found: has("kitsune_hunter") ? [rname("kitsune_hunter")] : [], state: blackHunterLot.fired ? "added" : "already", adds: addsOf(adds), caps: [], reason: null },
+      });
+    }
+    {   // 黒狐の闇鍋排他の記録（手動配役どうしの同居は対象外なので、置き換えが起きたか、変化から出た分が残っているときだけ出す）
+      const caps = slog.filter((e) => e.rule === BLACK_FOX_RULE && e.kind === "cap");
+      const bfSlots = slots.filter((s) => s.role === "black_fox");
+      const exclSlots = slots.filter((s) => BF_EXCL.includes(s.role));
+      const violation = bfSlots.length > 0 && (bfSlots.length > 1 || exclSlots.length > 0) && [...bfSlots, ...exclSlots].some((s) => s.from);   // 黒狐・排他役職の全部が手動配役なら対象外（違反に数えない）
+      if (has("black_fox") && (caps.length || violation)) {
+        const foundSlots = [...bfSlots, ...exclSlots];
+        out.push({
+          trigger: rname("black_fox"), holders: bfSlots.map(lbl),
+          count: { label: "黒狐の闇鍋排他（妖狐・子狐・背徳者・狐狼と一緒に出ず、黒狐も1人まで）", n: 5, anyOf: ["black_fox", ...BF_EXCL].map(rname), min: 0, max: 1, have: foundSlots.length, found: foundSlots.map((s) => rname(s.role)), state: violation ? "over" : "capped", adds: [], caps: addsOf(caps), reason: violation ? "置き換えられる枠がありませんでした（役職固定など）" : null },
+        });
+      }
+    }
     {   // 占い師と気まぐれな占い師の同居不可の記録
       if (seerExclusive) out.push({
         trigger: rname(SEER_ID), holders: slots.filter((s) => s.role === SEER_ID).map(lbl),
@@ -862,6 +971,7 @@ window.ONW = window.ONW || {};
     // 確率シナジーの抽選結果を確定する（ガイドの「現在の配役」で、この試合で発動したかどうかを出すための記録）
     if (game.hakamoriPair) { const kinds = HK_PAIR.filter((r) => has(r)).length; game.synLottery.hakamori = { fired: kinds <= 1, mode: game.hakamoriPair.mode, role: game.hakamoriPair.role }; }
     game.synLottery.silverGum = silverGumLot;
+    game.synLottery.blackFoxHunter = blackHunterLot;
     game.synLottery.seerSub = { fired: seerWhimSub > 0, count: seerWhimSub };
     game.synergyLog = out;
   };
@@ -892,6 +1002,7 @@ window.ONW = window.ONW || {};
     { trigger: ONW.ROLE.FANATIC,        required: [ONW.ROLE.FOX, ONW.ROLE.SEER] },               // 背徳者が出る闇鍋には、ご主人の妖狐と占い師も最低1枚ずつ出す（妖狐を呪殺できる占い師がいる盤面にする）
     { trigger: ONW.ROLE.KITSUNE_WOLF,   required: [ONW.ROLE.FOX] },                              // 狐狼が出る闇鍋には、妖狐も最低1枚出す（狐狼が「妖狐が誰か分かる」能力の相手がいる盤面にする。作者指定 2026-12-10）
     { trigger: ONW.ROLE.KOGITSUNE,      required: [ONW.ROLE.FOX] },                              // 子狐が出る闇鍋には、妖狐も最低1枚出す（現世にいるとは限らない＝通常の必須役職ルールどおり。作者指定 2026-12-10）
+    { trigger: "black_fox",            required: [ONW.ROLE.SEER] },                             // 黒狐が出る闇鍋には、占い師も最低1枚出す（気まぐれな占い師にのみ呪殺されるため。30%気まぐれ置換・気まぐれでの充足は既存作法どおりで、偽占い師の例外には当たらない。作者指定 2026-12-11。役職ファイルが後から読み込まれるので trigger は文字列）
     { trigger: ONW.ROLE.PRINCESS,       required: [ONW.ROLE.VILLAGER, ONW.ROLE.QUEEN], priority: [ONW.ROLE.VILLAGER] },   // 姫君が出る闇鍋には、村人（自認村人の相方）と女王も最低1枚ずつ出す（マイクラ版 YAMINABE の姫君シナジー。昇格する相手・夜に姫君を知る女王がいる盤面）
     { trigger: ONW.ROLE.MAD_PRIEST,     required: [ONW.ROLE.GOD] },                              // 狂った神官が出る闇鍋にも、銀色の影から変化した神を最低1枚出す（マイクラ版 ensureSilverGodForPriest は PRIEST・MAD_PRIEST の両方が対象）
     { trigger: ONW.ROLE.PRIEST,         required: [ONW.ROLE.GOD] },                              // 神官が出る闇鍋には、銀色の影から変化した神も最低1枚出す（神官は神がいてこそ働く。マイクラ版 YAMINABE の ensureSilverGodForPriest）
@@ -977,6 +1088,8 @@ window.ONW = window.ONW || {};
     { trigger: "ren", label: "モーゼス", anyOf: ["moses"], min: 1 },   // レンが出る闇鍋には、モーゼスを必ず最低1枚出す（マイクラ版 ensureResolvedRenSynergy のモーゼス分。役職変更系とは別枠で数える）。レンは役職ファイルが後から読み込まれるので trigger は文字列
     { trigger: "ren", label: "役職が変化しうる役職", get anyOf() { return ONW.existingRoles(ONW.REN_CHANGER_ROLES); }, min: 1 },   // レンが出る闇鍋には、役職変更系（マイクラ版 YAMINABE_REN_CHANGER_ROLES = 鍵師の対象から蜃気狼・銀狼・エルフリンデを除きコピリストを加えたもの）をモーゼスとは別に最低1枚出す。マイクラ版は 1枚（50%）または 2枚（50%）だが、Web版の個数ルールに確率の仕組みが無いため最低1枚で置き換えた（見張り番・ハンターと同じ考え方）
     { trigger: "trap_master", label: "罠の対象になる役職", anyOf: ["vanity", "mind_wolf", "mad_exchanger", "sheep_madman", "rat_madman"], min: 2 },   // 罠師が出る闇鍋には、罠が効く昼能力を持つ役職（マイクラ版 YAMINABE_TRAP_MASTER_TARGET_ROLES）を合わせて最低2枚出す（マイクラ版 ensureResolvedRoleGroupForYaminabe(..., 2)）。狂った交換者は未移植のため文字列のまま入れてあり、移植時に自動で効く。罠師は役職ファイルが後から読み込まれるので trigger は文字列
+    { trigger: "kitsune_hunter", label: "狐系の役職", anyOf: ["fox", "fox_marked", "kogitsune", "black_fox", "kitsune_wolf"], min: 1 },   // キツネ狩りが出る闇鍋には、狐系（妖狐・狐憑き・子狐・黒狐・狐狼）のどれかを最低1枚出す（作者指定 2026-12-11）。出した役職自身のシナジーも連鎖する: 黒狐→占い師必須＋キツネ狩り40%（既にいるので抽選なし）／子狐・狐狼→妖狐必須→占い師必須／狐憑き→妖狐・占い師・村人必須／妖狐→占い師必須。黒狐の排他に触れる対象は bfOk で置かない。キツネ狩りは役職ファイルが後から読み込まれるので trigger は文字列
+    { trigger: "proxy_agent", playersOnly: true, label: "夜能力または昼能力を持つ役職", get anyOf() { return ONW.proxyAgent ? ONW.proxyAgent.abilityRoles() : []; }, min: 1 },   // エージェントが現世にいるときは、クライアントになれる夜能力・昼能力持ちが必ず現世にいる（作者指定 2026-12-12）。対象は proxy_agent.js の abilityRoles から自動
   ];
   /**
    * 確率・専用ステップで処理するシナジーの、一覧表示用のデータ（wiki のシナジー一覧とゲーム内ガイドに出すためのもの。処理そのものは applySynergy の専用ステップ側にある）。
@@ -988,6 +1101,8 @@ window.ONW = window.ONW || {};
     { id: "silver_gum", trigger: "silver_wolf", label: "スクリューガム（50%）", text: "銀狼が出る闇鍋でスクリューガムが入っていないとき、50%の確率でスクリューガムも出る。" },
     { id: "seer_exclusive", trigger: "seer", anyOf: ["whimsical_seer"], label: "占い師と気まぐれな占い師は同時に出ない", text: "占い師と気まぐれな占い師は、同じ盤面に同時には出ない（同居する配役になったときは、シナジー処理で片方を置き換える）。" },
     { id: "seer_whim_sub", trigger: "whimsical_seer", anyOf: ["seer"], label: "占い師の代わりに気まぐれな占い師（30%）", text: "シナジーで占い師を出すとき、30%の確率で代わりに気まぐれな占い師が出る。気まぐれな占い師がいるときは、それで占い師の必須を満たす。ただし偽占い師のシナジーは必ず本物の占い師。" },
+    { id: "black_fox_hunter", trigger: "black_fox", label: "キツネ狩り（40%）", text: "黒狐が出る闇鍋でキツネ狩りが入っていないとき、40%の確率でキツネ狩りも出る。" },
+    { id: "black_fox_exclusive", trigger: "black_fox", anyOf: ["fox", "kogitsune", "fanatic", "kitsune_wolf"], label: "黒狐の闇鍋排他", text: "黒狐が出る闇鍋では、妖狐・子狐・背徳者・狐狼は一緒に出ず、黒狐も1人までしか出ない（コピー・シャッフルによる増加と、手動配役は除く）。" },
   ];
   /**
    * 本人に見せる「変化前」の役職。思い込み系（忘却の人狼・狼憑き・狼夢人）は、本当の変化前ではなく

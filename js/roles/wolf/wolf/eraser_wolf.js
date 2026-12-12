@@ -71,6 +71,7 @@
     if (g.reverserTarget) Object.keys(g.reverserTarget).forEach((h) => { if (g.reverserTarget[h] === t) delete g.reverserTarget[h]; });   // 対象についていた (+反転) も消える（反転者の持ち主の記録のうち、対象に付けたもの。docs/reverser.md）
     if (g.shufflerMarks) delete g.shufflerMarks[card];   // シャッフラーの印も消える
     if (g.drunkOverlay) delete g.drunkOverlay[t];        // 酔っ払い(重複役職)も消える
+    if (ONW.proxyAgent) { ONW.proxyAgent.clearClient(g, t); if (g.proxyClientOf) delete g.proxyClientOf[t]; ONW.proxyAgent.fix(g); }   // クライアントは抹消で関係ごと消える。エージェント抹消ではクライアントは孤児になる（作者仕様）
     const hadAmnesia = !!(ONW.amnesia && ONW.amnesia.clear(g, t));   // 記憶喪失(重複役職)も消える（作者決定 2026-12-11。少佐では消えない）。消えた人は抹消後の役職（村人など）として目覚める（settleMsg）
     if (g.drunkRevealed) delete g.drunkRevealed[t];
     (g.pureLoverGen = g.pureLoverGen || {})[card] = ((g.pureLoverGen || {})[card] || 0) + 1;   // このカードの純愛者などの関係は別の世代 = 切れる
