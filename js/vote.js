@@ -25,6 +25,20 @@ window.ONW = window.ONW || {};
     game.discussionSecondsLeft = game.timers?.day ?? 0;
   };
 
+  /** その人のカード全部（ケミカルは2枚。initial=true なら配布時点） */
+  const cardsOf = (game, id, initial) => ONW.chemical ? ONW.chemical.rolesOf(game, id, initial) : [(initial ? game.initialRoles : game.currentRoles)[id]];
+  /** 闇堕ちした魔法少女か（ケミカルのもう1枚側・模倣先が魔法少女の場合も人狼判定に数える） */
+  const isDarkJudge = (game, id) => (game.mgDarkFallen || []).includes(id) &&
+    (cardsOf(game, id).includes("magical_girl") || ES(game, id).includes("magical_girl"));
+  /** 本物の人狼系のカードを持っているか（ケミカルはどちらかのカード。白狼・忘却の人狼を模倣した模倣の人狼は数えない） */
+  const hasRealWolf = (game, id, kingMode) => {
+    let found = false;
+    const check = () => { if (ONW.vote.isRealWolfKind(game.currentRoles[id], kingMode) && !(ONW.mimic && ONW.mimic.notWolfJudge(game, id))) found = true; };
+    check();
+    if (!found && ONW.chemical && ONW.chemical.is(game, id)) ONW.chemical.withSlot(game, id, "sub", check);
+    return found;
+  };
+
   /**
    * 狂人の人狼判定昇格（狂人代用人狼）。
    * 設定ONで、最終盤面に本物の人狼が1人もおらず、狂人がいるとき、狂人のうち1人を人狼判定に昇格させる。
@@ -33,15 +47,17 @@ window.ONW = window.ONW || {};
    * （カードが墓地にあるなど持ち主がいない場合や、将来の「上書き型」の能力で狂人でなくなった場合は、残った狂人からランダム）
    */
   vote.updatePromotion = function updatePromotion(game) {
+    const prev = game.promotedWolfIds || [];
     game.promotedWolfIds = [];
     const ids = game.players.map((p) => p.id), kingMode = ONW.vote.kingPromotion(game, game.currentRoles);
     if (!game.fakeWolfWhenNoWolf && !kingMode) return;
-    if (ids.some((id) => ONW.vote.isRealWolfKind(game.currentRoles[id], kingMode) && !(ONW.mimic && ONW.mimic.notWolfJudge(game, id)))) return;   // 人狼判定に数えない模倣の人狼しかいなければ、狂人の昇格が起きる（wolfJudgeIds と揃える）
-    if (ONW.magicalGirl && ids.some((id) => ONW.magicalGirl.isDark(game, id))) return;   // 闇堕ちした魔法少女は人狼判定なので、狂人の昇格は起きない（マイクラ版 isRealWolfId）
-    const mads = ids.filter((id) => ONW.MAD_KIND.includes(game.currentRoles[id]));
+    if (ids.some((id) => hasRealWolf(game, id, kingMode))) return;   // 人狼判定に数えない模倣の人狼しかいなければ、狂人の昇格が起きる（wolfJudgeIds と揃える）
+    if (ids.some((id) => isDarkJudge(game, id))) return;   // 闇堕ちした魔法少女は人狼判定なので、狂人の昇格は起きない（マイクラ版 isRealWolfId）
+    const mads = ids.filter((id) => cardsOf(game, id).some((r) => ONW.MAD_KIND.includes(r)));
     if (!mads.length) return;
-    const holder = game.masterCard ? ids.find((id) => ONW.cardAt(game, id) === game.masterCard) : null;
-    game.promotedWolfIds = [holder && mads.includes(holder) ? holder : ONW.utils.randomChoice(mads)];
+    const holder = game.masterCard ? ids.find((id) => ONW.cardAt(game, id) === game.masterCard || ONW.cardAt(game, id + "#chemical") === game.masterCard) : null;
+    // 昼の黒狐など投票判定より前に何度も呼ばれても昇格者がぶれないよう、既存の昇格者がまだ狂人系ならそのままにする
+    game.promotedWolfIds = [holder && mads.includes(holder) ? holder : (prev.find((id) => mads.includes(id)) || ONW.utils.randomChoice(mads))];
   };
 
   /** 人狼系か（人狼王が「他の人狼系」を探すときは、人狼王自身は数えない: kingMode のとき人狼王は除く） */
@@ -55,10 +71,11 @@ window.ONW = window.ONW || {};
    * roles = 役職の表（currentRoles または initialRoles）
    */
   vote.kingPromotion = function kingPromotion(game, roles) {
-    const ids = game.players.map((p) => p.id);
-    if (!ids.some((id) => roles[id] === ONW.ROLE.WOLF_KING)) return false;
-    if (ids.some((id) => roles[id] !== ONW.ROLE.WOLF_KING && ONW.WOLF_KIND.includes(roles[id]))) return false;
-    return ids.some((id) => ONW.MAD_KIND.includes(roles[id]));
+    const ids = game.players.map((p) => p.id), initial = roles === game.initialRoles;
+    const cards = (id) => cardsOf(game, id, initial);
+    if (!ids.some((id) => cards(id).includes(ONW.ROLE.WOLF_KING))) return false;
+    if (ids.some((id) => cards(id).some((r) => r !== ONW.ROLE.WOLF_KING && ONW.WOLF_KIND.includes(r)))) return false;
+    return ids.some((id) => cards(id).some((r) => ONW.MAD_KIND.includes(r)));
   };
 
   /**
@@ -69,11 +86,11 @@ window.ONW = window.ONW || {};
   vote.certainPromotion = function certainPromotion(game) {
     const ids = game.players.map((p) => p.id), ini = game.initialRoles, kingMode = ONW.vote.kingPromotion(game, ini);   // 人狼王だけがいる配役は、設定OFFでも昇格する
     if (!game.fakeWolfWhenNoWolf && !kingMode) return null;
-    if (ids.some((id) => ONW.vote.isRealWolfKind(ini[id], kingMode))) return null;
-    const mads = ids.filter((id) => ONW.MAD_KIND.includes(ini[id]));
+    if (ids.some((id) => cardsOf(game, id, true).some((r) => ONW.vote.isRealWolfKind(r, kingMode)))) return null;
+    const mads = ids.filter((id) => cardsOf(game, id, true).some((r) => ONW.MAD_KIND.includes(r)));
     if (!mads.length) return null;
     if (!mads.includes(game.masterPick)) game.masterPick = mads.length === 1 ? mads[0] : ONW.utils.randomChoice(mads);
-    game.masterCard = "P:" + game.masterPick;   // 昇格の判定はこのカードについていく
+    game.masterCard = (!ONW.MAD_KIND.includes(ini[game.masterPick]) && ONW.chemical && ONW.chemical.is(game, game.masterPick) ? "C:" : "P:") + game.masterPick;   // 昇格の判定はこのカードについていく（ケミカルのもう1枚側の狂人ならそのカード）
     return game.masterPick;
   };
 
@@ -91,12 +108,14 @@ window.ONW = window.ONW || {};
     return true;
   };
 
-  /** 人狼判定のプレイヤーID（本物の人狼 + 昇格した狂人） */
+  /** 人狼判定のプレイヤーID（本物の人狼 + 昇格した狂人 + 闇堕ちした魔法少女。ケミカルはどちらかのカード） */
   vote.wolfJudgeIds = function wolfJudgeIds(game) {
+    if (!game || !game.players || !game.currentRoles) return [];
+    vote.updatePromotion(game);   // 昇格は投票判定まで未計算のことがある（昼の黒狐など）。ここで確定させてから数える
     return game.players.map((p) => p.id).filter((id) =>
-      (ONW.WOLF_KIND.includes(game.currentRoles[id]) && !(ONW.mimic && ONW.mimic.notWolfJudge(game, id))) ||   // 白狼・忘却の人狼を模倣した模倣の人狼は人狼判定に数えない（7of9）
-      ((game.promotedWolfIds || []).includes(id) && ONW.MAD_KIND.includes(game.currentRoles[id])) ||
-      (ONW.magicalGirl && ONW.magicalGirl.isDark(game, id)));   // 闇堕ちした魔法少女は人狼判定（マイクラ版 isRealWolfId / isWolfTeamId）
+      hasRealWolf(game, id, false) ||   // 白狼・忘却の人狼を模倣した模倣の人狼は人狼判定に数えない（7of9）
+      ((game.promotedWolfIds || []).includes(id) && cardsOf(game, id).some((r) => ONW.MAD_KIND.includes(r))) ||
+      isDarkJudge(game, id));   // 闇堕ちした魔法少女は人狼判定（マイクラ版 isRealWolfId / isWolfTeamId）
   };
 
   /** 投票フェーズへ切り替える */

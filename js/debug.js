@@ -252,15 +252,16 @@ window.ONW = window.ONW || {};
     let h = flow.map((r) => seg(r)).join(" → ");
     const tags = [];
     if (g.chemicalOverlay && g.chemicalOverlay[id]) { const o = g.chemicalOverlay[id];
-      const hk = (r) => (r && ONW.ROLE_INFO[r] ? `<span class="${teamCls(r)}">(+${esc(rn(r))})</span>` : "");
+      const hk = (r) => (r && ONW.ROLE_INFO[r] ? `<span class="${teamCls(r)}">(+${esc(ONW.chemical ? ONW.chemical.shortName(r) : rn(r))})</span>` : "");
+      const segS = (r) => `<span class="${teamCls(r)}">${esc(ONW.chemical ? ONW.chemical.shortName(r) : rn(r))}</span>`;
       // 全ての段階にその時点のもう1枚を付ける（最終結果の履歴と同じ「2枚 → 2枚」。作者指摘 2026-12-12）
       const pairs = flow.map((r, k) => {
         const sub = k === flow.length - 1 ? o.current : (k === 0 && from && o.from ? o.from : o.initial);
-        return `${seg(r)}${k === flow.length - 1 ? hk((g.hackRole || {})[id]) : ""}＆<span class="${teamCls(sub)}">${esc(rn(sub))}</span>${k === flow.length - 1 ? hk(o.state && o.state.hackRole) : ""}`;
+        return `${segS(r)}${k === flow.length - 1 ? hk((g.hackRole || {})[id]) : ""}＆<span class="${teamCls(sub)}">${esc(ONW.chemical ? ONW.chemical.shortName(sub) : rn(sub))}</span>${k === flow.length - 1 ? hk(o.state && o.state.hackRole) : ""}`;
       });
-      if (o.from && !from) pairs.unshift(`${seg(ini)}＆<span class="${teamCls(o.from)}">${esc(rn(o.from))}</span>`);
-      else if (!o.from && o.initial !== o.current && flow.length === 1) pairs.unshift(`${seg(ini)}＆<span class="${teamCls(o.initial)}">${esc(rn(o.initial))}</span>`);
-      h = pairs.join(" → ") + "(+ケミカル)"; }
+      if (o.from && !from) pairs.unshift(`${segS(ini)}＆<span class="${teamCls(o.from)}">${esc(ONW.chemical ? ONW.chemical.shortName(o.from) : rn(o.from))}</span>`);
+      else if (!o.from && o.initial !== o.current && flow.length === 1) pairs.unshift(`${segS(ini)}＆<span class="${teamCls(o.initial)}">${esc(ONW.chemical ? ONW.chemical.shortName(o.initial) : rn(o.initial))}</span>`);
+      h = pairs.join(" → ") + "(+ケ)"; }
     if (g.amnesiaOverlay && g.amnesiaOverlay[id]) tags.push("記憶喪失");
     if (g.drunkOverlay && g.drunkOverlay[id]) tags.push("酔っ払い");
     if (ONW.isLover && ONW.isLover(g, id)) tags.push("恋人");
@@ -383,8 +384,8 @@ window.ONW = window.ONW || {};
       const chemOn = !isGrave && (d.rand.chemical || []).includes(s.key) && roleOn("chemical");
       const chemSub = chemOn && d.chemRoles[s.key] && roleOn(d.chemRoles[s.key]) ? d.chemRoles[s.key] : null;
       const chemSubTf = chemSub && d.chemTf[s.key] && roleOn(d.chemTf[s.key]) ? d.chemTf[s.key] : null;
-      const dupLab = (chemOn ? `${chemSub ? `＆${esc(rn(chemSub))}${chemSubTf ? `→${esc(rn(chemSubTf))}` : ""}` : ""}(+ケミカル)` : "") + (!isGrave && (d.rand.amnesia || []).includes(s.key) ? "(+記憶喪失)" : "") + (!isGrave && (d.rand.drunk || []).includes(s.key) ? "(+酔っ払い)" : "") + (myLv >= 0 ? `(+恋人${myLv + 1}:${mateNm ? esc(mateNm) : "相方未選択"})` : "");
-      const lab = (role ? esc(rn(role)) + (d.tf[s.key] && roleOn(d.tf[s.key]) ? `→${esc(rn(d.tf[s.key]))}` : "") : "固定なし") + dupLab;   // 例: 闇の化身→人狼(+恋人1) / 村人(+酔っ払い)(+恋人2)
+      const dupLab = (chemOn ? `${chemSub ? `＆${esc(ONW.chemical ? ONW.chemical.shortName(chemSub) : rn(chemSub))}${chemSubTf ? `→${esc(ONW.chemical ? ONW.chemical.shortName(chemSubTf) : rn(chemSubTf))}` : ""}` : ""}(+ケ)` : "") + (!isGrave && (d.rand.amnesia || []).includes(s.key) ? "(+記憶喪失)" : "") + (!isGrave && (d.rand.drunk || []).includes(s.key) ? "(+酔っ払い)" : "") + (myLv >= 0 ? `(+恋人${myLv + 1}:${mateNm ? esc(mateNm) : "相方未選択"})` : "");
+      const lab = (role ? esc(chemOn && ONW.chemical ? ONW.chemical.shortName(role) : rn(role)) + (d.tf[s.key] && roleOn(d.tf[s.key]) ? `→${esc(chemOn && ONW.chemical ? ONW.chemical.shortName(d.tf[s.key]) : rn(d.tf[s.key]))}` : "") : "固定なし") + dupLab;   // 例: 闇の化身→人狼(+恋人1) / 村人(+酔っ払い)(+恋人2)
       let h = row(esc(s.name) + (s.cpu ? cpuBadge : ""), `<span class="dbg-val">${lab}</span> ${b("変更", "pick", ["l:" + s.key])}`);
       if (ui.pick === "l:" + s.key) {
         const roleBtn = (r) => b(esc(rn(r)), "lockSet", [s.key, r], role === r ? "dbg-on" : "");   // 固定は配役の枚数を超えて指定できる（固定が最優先）

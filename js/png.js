@@ -255,7 +255,8 @@ window.ONW = window.ONW || {};
       add({ t: q.name, c: ONW.utils.isSelf && ONW.utils.isSelf(q.name) ? C.me : C.player, b: true }, ...(q.cpu ? [T("  [CPU]", C.dim)] : []));
       const r = role(q.role), f = role(q.from), sr = role(q.soberRole);
       const chem = Array.isArray(q.chem) && q.chem.length > 1 ? q.chem : null;
-      const chemSegs = (cs) => [...cs.flatMap((c, i) => [...(i ? [T("＆", C.dim)] : []), ...(c.from && role(c.from) ? [role(c.from), T(" → ", C.dim)] : []), c.role === "amnesia" || c.role === "drunk" ? T("？？？", C.dim) : role(c.role) || T(c.role, C.dim)]), T("(+ケミカル)", "#c792ff")];
+      const roleS = (key) => { const r = key ? ONW.roles.getInfo(key) : null; return r ? { t: ONW.chemical ? ONW.chemical.shortName(key) : r.name, c: team(r.team), b: true } : null; };
+      const chemSegs = (cs) => [...cs.flatMap((c, i) => [...(i ? [T("＆", C.dim)] : []), ...(c.from && roleS(c.from) ? [roleS(c.from), T(" → ", C.dim)] : []), c.role === "amnesia" || c.role === "drunk" ? T("？？？", C.dim) : roleS(c.role) || T(c.role, C.dim)]), T("(+ケ)", "#c792ff")];
       if (chem) {
         const segs = [T("配られた役職: ", C.dim), ...chemSegs(chem)];
         if (chem.every((c) => c.role === "drunk")) { if (q.soberChem) segs.push(T("（酔いが覚めたあとの役職: ", C.dim), ...chemSegs(q.soberChem), T("）", C.dim)); else segs.push(T("（酔いが覚める前に試合が終わりました）", C.dim)); }

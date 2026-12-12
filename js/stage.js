@@ -876,7 +876,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (specBusy) return;                       // 演出中は触らない（終わってから最新を反映）
     const want = specWant(g);
     const changed = Object.keys(want).filter((k) => specShown[k] && specShown[k] !== want[k]);
-    const chemBadge = () => (g.specInfo.players || []).forEach((p) => { const r = p.chem && (p.chem.cur || p.chem.ini); if (r && ONW.ROLE_INFO[r] && !badge[`p:${p.id}`]) badge[`p:${p.id}`] = "＆" + ONW.ROLE_INFO[r].name + "(+ケミカル)"; });
+    const chemBadge = () => (g.specInfo.players || []).forEach((p) => { const r = p.chem && (p.chem.cur || p.chem.ini); if (r && ONW.ROLE_INFO[r] && !badge[`p:${p.id}`]) badge[`p:${p.id}`] = "＆" + (ONW.chemical ? ONW.chemical.shortName(r) : ONW.ROLE_INFO[r].name) + "(+ケ)"; });
     if (!changed.length) { Object.keys(want).forEach((k) => { specShown[k] = want[k]; up[k] = want[k]; }); chemBadge(); return; }
     specBusy = true;
     const old = { ...specShown };
@@ -1010,14 +1010,14 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
         (sp.graves || []).forEach((c, i) => list.push([`g:${i}`, c, true]));
         ONW.roleHooksIn("stageSober", "listLate").forEach((h) => h.fn(sp, list, stage.kit, fx));   // 神: 全員と墓地のカード
         const me = `p:${ONW.net.myId()}`;
-        { const seenK = {}; let at = 300; list.forEach(([k, role]) => { if (seenK[k]) { at += 1450; const kk = k; later(() => { delete up[kk]; paint(G()); }, at - 250); } seenK[k] = true; const t = at; later(() => { if (k === me) return; up[k] = role; glow[k] = true; if ((sp.chem || []).includes(k.slice(2))) badge[k] = "(+ケミカル)"; fx.forEach((f) => f.up && f.up(k, role)); paint(G()); }, t); at += 380; }); list._endAt = at; }
+        { const seenK = {}; let at = 300; list.forEach(([k, role]) => { if (seenK[k]) { at += 1450; const kk = k; later(() => { delete up[kk]; paint(G()); }, at - 250); } seenK[k] = true; const t = at; later(() => { if (k === me) return; up[k] = role; glow[k] = true; if ((sp.chem || []).includes(k.slice(2))) badge[k] = "(+ケ)"; fx.forEach((f) => f.up && f.up(k, role)); paint(G()); }, t); at += 380; }); list._endAt = at; }
         if (mateK && mateK !== me) {
           const inList = list.some((x) => x[0] === mateK);
           if (inList) later(() => { delete up[mateK]; paint(G()); }, 1900);   // すでに開いている相方（🐺など）もいったん裏返す
           later(() => { if (mateWolf) up[mateK] = DUO_MARK; else if (inList) { up[mateK] = list.find((x) => x[0] === mateK)[1]; lov[mateK] = true; } else up[mateK] = LOVE_MARK; glow[mateK] = true; paint(G()); }, 2700);
-          later(() => { if (held[mateK]) return; delete up[mateK]; delete glow[mateK]; delete lov[mateK]; if (badge[mateK] === "(+ケミカル)") delete badge[mateK]; paint(G()); }, 5600);
+          later(() => { if (held[mateK]) return; delete up[mateK]; delete glow[mateK]; delete lov[mateK]; if (badge[mateK] === "(+ケ)") delete badge[mateK]; paint(G()); }, 5600);
         }
-        later(() => { list.forEach(([k]) => { if (k === me || k === mateK || held[k]) return; delete up[k]; delete glow[k]; delete lov[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; fx.forEach((f) => f.down && f.down(k)); }); paint(G()); }, (list._endAt || 300 + list.length * 380) + 3500);
+        later(() => { list.forEach(([k]) => { if (k === me || k === mateK || held[k]) return; delete up[k]; delete glow[k]; delete lov[k]; if (badge[k] === "(+ケ)") delete badge[k]; fx.forEach((f) => f.down && f.down(k)); }); paint(G()); }, (list._endAt || 300 + list.length * 380) + 3500);
       }
     }
     if (g.yomiFx) {   // 黄泉: 刀で切りつける演出。使った人（選んだ相手のカード）と、黄泉にやられたと分かる使われた人（自分のカード）にだけ届く。観戦者・ホストの観戦には出さない
@@ -1035,16 +1035,16 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (g.phase !== ONW.PHASE.ONLINE_MORNING) ONW.roleHooksIn("stageSettle", "end").forEach((h) => h.fn(stage.kit));   // 昼になったら、待機時間の札を外す（カードは下の行で伏せる）
     if (g.phase === ONW.PHASE.ONLINE_MORNING && g.settling) stage.morningEnd();   // 保険: 待機時間に入ってしまっていたら（ティックを受け取れなかった席）すぐ戻す
     if (g.phase !== ONW.PHASE.ONLINE_MORNING && g.morningUp && g.morningUp.length) { g.morningUp.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; }); g.morningUp = []; paint(G()); }   // 占い結果などは朝時間の間ずっと表のまま。昼になったら伏せる
-    if (g.phase !== ONW.PHASE.ONLINE_NIGHT && nightKeys.length) { nightKeys.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; delete lov[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; }); nightKeys = []; loveMate = null; paint(G()); }   // 神・大狼のカードは夜時間が終わったら伏せる   // 昼になったら伏せる
+    if (g.phase !== ONW.PHASE.ONLINE_NIGHT && nightKeys.length) { nightKeys.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; delete lov[k]; if (badge[k] === "(+ケ)") delete badge[k]; }); nightKeys = []; loveMate = null; paint(G()); }   // 神・大狼のカードは夜時間が終わったら伏せる   // 昼になったら伏せる
     if (g.loveReveal && g.phase === ONW.PHASE.ONLINE_NIGHT) { const r = g.loveReveal; g.loveReveal = null; loveMate = r; if (r.mode === "solo") later(() => lovePeek(r), 700); }   // 恋人: 夜の始まりに相方のカードが❤️でめくれる（人狼の🐺・共有者・神と重なるときは、それぞれの演出の中で出す）
-    if (g.chemReveal && g.phase === ONW.PHASE.ONLINE_NIGHT) { const ids = g.chemReveal; g.chemReveal = null; if (!g.isSpectator && !hostWatching(g)) ids.forEach((id, i) => later(() => { const k = `p:${id}`; if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return; badge[k] = "(+ケミカル)"; if (!nightKeys.includes(k)) nightKeys.push(k); paint(G()); }, 700 + i * 380)); }   // 相方演出: ケミカル保持者に (+ケミカル) バッジ
+    if (g.chemReveal && g.phase === ONW.PHASE.ONLINE_NIGHT) { const ids = g.chemReveal; g.chemReveal = null; if (!g.isSpectator && !hostWatching(g)) ids.forEach((id, i) => later(() => { const k = `p:${id}`; if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return; badge[k] = "(+ケ)"; if (!nightKeys.includes(k)) nightKeys.push(k); paint(G()); }, 700 + i * 380)); }   // 相方演出: ケミカル保持者に (+ケ) バッジ
     // 夜の始まりの演出(従者・神・狂信者・共有者・大狼): 各役職ファイルの stageNight(order 順)。g.<field> が届いていたら、受け取って 700ms 後に開く
     if (g.phase === ONW.PHASE.ONLINE_NIGHT) { const SK = seqKit(); ONW.roleHooks("stageNight").forEach((h) => { const f = h.def.stageNight.field; if (g[f]) { const r = g[f]; g[f] = null; SK.later(() => h.fn(r, SK), 700); } }); }
     if (g.amnReveal && g.phase === ONW.PHASE.ONLINE_NIGHT) {   // 記憶喪失: 夜の始まりに自分のカードが「？？？」でめくれ（ケミカル重なりは2枚順に）、続いて知っている2人のカードがめくれる。夜の間ずっと開いたまま（文章は net.js の holdLogs でめくれ終わってから）
       const r = g.amnReveal; g.amnReveal = null;
       if (!g.isSpectator && !hostWatching(g)) {
         const SK = seqKit(), me = `p:${ONW.net.myId()}`;
-        const open = (k, role, chem) => { if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return; SK.up[k] = role; SK.glow[k] = true; if (chem) badge[k] = "(+ケミカル)"; if (!nightKeys.includes(k)) nightKeys.push(k); paint(G()); };
+        const open = (k, role, chem) => { if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return; SK.up[k] = role; SK.glow[k] = true; if (chem) badge[k] = "(+ケ)"; if (!nightKeys.includes(k)) nightKeys.push(k); paint(G()); };
         SK.later(() => {
           open(me, r.chem ? AMN_MARK + "@1" : AMN_MARK, false);
           if (r.chem) SK.later(() => open(me, AMN_MARK + "@2", true), 380);   // 同じ席の2枚目: seqKit が1枚目を見せてから裏返して出す
@@ -1125,7 +1125,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   stage.morningEnd = function () {
     const g = G();
     if (g.phase !== ONW.PHASE.ONLINE_MORNING || !Object.keys(peekUp).length) return;
-    Object.keys(peekUp).forEach((k) => { if (!held[k] && up[k] === peekUp[k]) { delete up[k]; delete glow[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; } if (g.morningUp) g.morningUp = g.morningUp.filter((x) => x !== k); });
+    Object.keys(peekUp).forEach((k) => { if (!held[k] && up[k] === peekUp[k]) { delete up[k]; delete glow[k]; if (badge[k] === "(+ケ)") delete badge[k]; } if (g.morningUp) g.morningUp = g.morningUp.filter((x) => x !== k); });
     peekUp = {}; paint(g);
   };
   stage.onAck = function (d) {      // 朝に使った能力は、結果が返った瞬間に演出する
@@ -1137,13 +1137,13 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       playMorning(d.reveal);
       if (G().phase === ONW.PHASE.ONLINE_DAY) {
         const r = d.reveal;
-        later(() => { dayKeys.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; }); dayKeys = []; paint(G()); }, morningDur(r) + (r.items ? 0 : 0) + 3500);
+        later(() => { dayKeys.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; if (badge[k] === "(+ケ)") delete badge[k]; }); dayKeys = []; paint(G()); }, morningDur(r) + (r.items ? 0 : 0) + 3500);
       }
     }
   };
   function show(k, role, lit, chem) {
     const g = G();
-    up[k] = role; if (lit) glow[k] = true; if (chem) badge[k] = "(+ケミカル)";
+    up[k] = role; if (lit) glow[k] = true; if (chem) badge[k] = "(+ケ)";
     if (g.phase === ONW.PHASE.ONLINE_DAY) dayKeys.push(k); else { (g.morningUp = g.morningUp || []).push(k); if (g.phase === ONW.PHASE.ONLINE_MORNING && !g.settling) peekUp[k] = role; }   // 朝のうちにめくれた面は、待機時間になったら裏に戻す（待機時間に出す面は対象外）   // 昼に使った能力: 朝のように出しっぱなしにせず、数秒後に閉じる
     paint(g);
   }
@@ -1621,11 +1621,11 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     { const chemHs = res.history.filter((h) => h.chemRole);
       chemHs.forEach((h, i) => {
         const k = P(h.id), at = R.t + i * 2600;
-        later(() => { const rnC = (r) => { const i = ONW.ROLE_INFO[r] || {}; return `<span class="t-${i.team || "third"}">${esc(i.name || r)}</span>`; }; const hkC = (r) => (r && ONW.ROLE_INFO[r] ? `<span class="t-${ONW.ROLE_INFO[r].team}">(+${esc(ONW.ROLE_INFO[r].name)})</span>` : ""); setCap(`<div class="res-cap__t">ケミカル</div><div>${esc(h.name)}: ${rnC(h.role)}${hkC(h.hackRole)}＆${rnC(h.chemRole)}${hkC(h.chemHackRole)}(+ケミカル)</div>`); delete up[k]; paint(G()); }, at);   // 簡易表示でも役職名は陣営色で（光の使徒は村人色・闇の化身は人狼色）
+        later(() => { const rnC = (r) => { const i = ONW.ROLE_INFO[r] || {}; return `<span class="t-${i.team || "third"}">${esc(ONW.chemical ? ONW.chemical.shortName(r) : i.name || r)}</span>`; }; const hkC = (r) => (r && ONW.ROLE_INFO[r] ? `<span class="t-${ONW.ROLE_INFO[r].team}">(+${esc(ONW.chemical ? ONW.chemical.shortName(r) : ONW.ROLE_INFO[r].name)})</span>` : ""); setCap(`<div class="res-cap__t">ケミカル</div><div>${esc(h.name)}: ${rnC(h.role)}${hkC(h.hackRole)}＆${rnC(h.chemRole)}${hkC(h.chemHackRole)}(+ケ)</div>`); delete up[k]; paint(G()); }, at);   // 簡易表示でも役職名は陣営色で（光の使徒は村人色・闇の化身は人狼色）
         later(() => {
           const savedBadge = badge[k], savedPersona = g.personaView && g.personaView[k];
           if (h.chemRole !== "persona" && g.personaView) delete g.personaView[k];
-          up[k] = h.chemRole; badge[k] = "＆" + ((ONW.ROLE_INFO[h.chemRole] || {}).name || h.chemRole) + "(+ケミカル)"; paint(G());
+          up[k] = h.chemRole; badge[k] = "＆" + (ONW.chemical ? ONW.chemical.shortName(h.chemRole) : ((ONW.ROLE_INFO[h.chemRole] || {}).name || h.chemRole)) + "(+ケ)"; paint(G());
           later(() => { delete up[k]; if (savedBadge) badge[k] = savedBadge; else delete badge[k]; if (savedPersona && g.personaView) g.personaView[k] = savedPersona; paint(G()); }, 1450);
           later(() => { up[k] = h.role; lovOn(h.id); paint(G()); }, 1700);
         }, at + 500);

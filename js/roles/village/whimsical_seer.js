@@ -66,8 +66,8 @@
         const seenRoles = trueRoles(g, t.id), seen = seenRoles[0];
         i.known[t.id] = seen;
         if (ONW.foxInspectTrue) ONW.foxInspectTrue(g, t.id);
-        g.nightLogsAll.push(`${label} ${p.name} は ${t.name} を占い、${(seenRoles.map((r) => n.rn(r)).join("＆") + (seenRoles.length > 1 ? "(+ケミカル)" : ""))} でした。`);
-        n.hold(p.id, `${t.name} の役職は「${(seenRoles.map((r) => n.rn(r)).join("＆") + (seenRoles.length > 1 ? "(+ケミカル)" : ""))}」でした。`);
+        g.nightLogsAll.push(`${label} ${p.name} は ${t.name} を占い、${(seenRoles.map((r) => ONW.chemical ? ONW.chemical.shortName(r) : n.rn(r)).join("＆") + (seenRoles.length > 1 ? "(+ケ)" : ""))} でした。`);
+        n.hold(p.id, `${t.name} の役職は「${(seenRoles.map((r) => ONW.chemical ? ONW.chemical.shortName(r) : n.rn(r)).join("＆") + (seenRoles.length > 1 ? "(+ケ)" : ""))}」でした。`);
       } else {
         i.failed = true; markFailed(g, p.id);
         g.nightLogsAll.push(`${label} ${p.name} は ${t.name} の占いに失敗しました。`);
@@ -132,8 +132,8 @@
           if (ok) {
             const rs = trueRoles(g, t);
             if (ONW.foxInspectTrue) ONW.foxInspectTrue(g, t);
-            g.nightLogsAll.push(`${label} ${p.name} は ${nameOf(t)} を占い、${(rs.map((r) => rn(r)).join("＆") + (rs.length > 1 ? "(+ケミカル)" : ""))} でした。`);
-            hold(p.id, `${nameOf(t)} の役職は「${(rs.map((r) => rn(r)).join("＆") + (rs.length > 1 ? "(+ケミカル)" : ""))}」でした。`);
+            g.nightLogsAll.push(`${label} ${p.name} は ${nameOf(t)} を占い、${(rs.map((r) => ONW.chemical ? ONW.chemical.shortName(r) : rn(r)).join("＆") + (rs.length > 1 ? "(+ケ)" : ""))} でした。`);
+            hold(p.id, `${nameOf(t)} の役職は「${(rs.map((r) => ONW.chemical ? ONW.chemical.shortName(r) : rn(r)).join("＆") + (rs.length > 1 ? "(+ケ)" : ""))}」でした。`);
             rev[p.id] = { kind: "peek", items: rs.map((r) => ({ k: `p:${t}`, role: r })) };
           } else {
             markFailed(g, p.id);
@@ -184,8 +184,8 @@
           if (ok) {
             const rs = trueRoles(g, t);
             if (ONW.foxInspectTrue) ONW.foxInspectTrue(g, t);
-            lines = [`${nameOf(t)} の役職は「${(rs.map((r) => rn(r)).join("＆") + (rs.length > 1 ? "(+ケミカル)" : ""))}」でした。`];
-            g.nightLogsAll.push(`${label} ${me.name} は ${nameOf(t)} を占い、${(rs.map((r) => rn(r)).join("＆") + (rs.length > 1 ? "(+ケミカル)" : ""))} でした。`);
+            lines = [`${nameOf(t)} の役職は「${(rs.map((r) => ONW.chemical ? ONW.chemical.shortName(r) : rn(r)).join("＆") + (rs.length > 1 ? "(+ケ)" : ""))}」でした。`];
+            g.nightLogsAll.push(`${label} ${me.name} は ${nameOf(t)} を占い、${(rs.map((r) => ONW.chemical ? ONW.chemical.shortName(r) : rn(r)).join("＆") + (rs.length > 1 ? "(+ケ)" : ""))} でした。`);
             reveal = { kind: "peek", items: rs.map((r) => ({ k: `p:${t}`, role: r })) };
           } else {
             markFailed(g, me.id);

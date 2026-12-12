@@ -63,7 +63,7 @@
   P.clientRoleNames = function (g, client) {
     const order = new Map((ONW.ROLE_ORDER || []).map((r, i) => [r, i]));
     const roles = P.clientRoles(g, client).slice().sort((a, b) => ((order.get(a) ?? 9999) - (order.get(b) ?? 9999)) || String(a).localeCompare(String(b)));   // 並びでクライアントの優先を漏らさない
-    const names = roles.map((r) => (ONW.ROLE_INFO[r] || {}).name || r);
+    const names = roles.map((r) => roles.length > 1 && ONW.chemical ? ONW.chemical.shortName(r) : (ONW.ROLE_INFO[r] || {}).name || r);
     return names.length ? names.join("＆") : ((ONW.ROLE_INFO[(g.currentRoles || {})[client]] || {}).name || "");
   };
 

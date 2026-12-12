@@ -23,7 +23,7 @@
       // 演出も settleMsg が2回分合流して insomList になり、2枚とも順にめくれる）
       const pair = ONW.chemical && ONW.chemical.is(g, p.id) ? chemFinalPair(g, p.id) : null;
       out[p.id] = pair
-        ? `夜の行動がすべて終わりました。あなたの最終的な役職は「${pair.map((r) => c.rn(r)).join("＆")}」です。`
+        ? `夜の行動がすべて終わりました。あなたの最終的な役職は「${ONW.chemical ? ONW.chemical.pairLabel(pair) : pair.map((r) => c.rn(r)).join("＆")}」です。`
         : `夜の行動がすべて終わりました。あなたの最終的な役職は「${c.rn(ONW.shownRole(g.currentRoles[p.id]))}」です。`;
     });
     return out;

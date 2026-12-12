@@ -131,12 +131,12 @@ window.ONW = window.ONW || {};
     const g = c.g, o = opts || {}, i = o.skipGrave, eff = () => g.initialRoles[p.id];
     const nameOf = (id) => (g.players.find((q) => q.id === id) || {}).name || "?";
     const wolfIds = (self) => ONW.wolfLookIds(g, self);   // スパイも🐺として見える(WOLF_LOOK)
-    const names = (xs) => xs.map((x) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, x, nameOf(x)) : nameOf(x))).join("、");   // 相方の文ではケミカル保持者に (+ケミカル) を付ける
+    const names = (xs) => xs.map((x) => (ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, x, nameOf(x)) : nameOf(x))).join("、");   // 相方の文ではケミカル保持者に (+ケ) を付ける
     const seeGraves = (own) => g.center0.map((cr, j) => [j, cr]).filter(([j]) => j !== own);   // 交換した墓地以外の、配役直後（初期役職）の墓地
     const r = rev[p.id];
     const both = (role) => { if (o.both) r.both = { role }; };
     const peekOf = (arr) => (o.skipKey ? arr.filter((x) => x.k !== o.skipKey) : arr);
-    const setPeek = (arr, gap) => { const a = peekOf(arr).map((x) => (x.k && x.k.startsWith("p:") && ONW.chemical && ONW.chemical.is(g, x.k.slice(2)) ? { ...x, chem: true } : x)); if (a.length) { r.peek = a; r.gap = gap; } };   // 相方演出の (+ケミカル) バッジ用
+    const setPeek = (arr, gap) => { const a = peekOf(arr).map((x) => (x.k && x.k.startsWith("p:") && ONW.chemical && ONW.chemical.is(g, x.k.slice(2)) ? { ...x, chem: true } : x)); if (a.length) { r.peek = a; r.gap = gap; } };   // 相方演出の (+ケ) バッジ用
     return { g, o, i, eff, nameOf, wolfIds, names, seeGraves, r, both, peekOf, setPeek, hold: c.hold, rn: c.rn };
   };
 
