@@ -262,6 +262,17 @@
         return out;
       }
       const role = eff(g, p.id);
+      // エージェント代行: クライアントがホタルのままだった結果（開拓者通知）は本人に届かず、エージェントだけが得る（作者仕様 2026-12-12）
+      const pxAgent = ONW.proxyAgent && ONW.proxyAgent.agentOf(g, p.id);
+      if (role === ID && pxAgent && ONW.proxyAgent.active(g, pxAgent)) return out;
+      if (ONW.proxyAgent && ONW.proxyAgent.active(g, p.id)) {
+        const client = ONW.proxyAgent.clientOf(g, p.id);
+        if (client && eff(g, client) === ID && !ONW.hiddenDrunk(g, client) && !(g.hackRole || {})[client] && !(ONW.seal && ONW.seal.is(g, p.id))) {
+          out.hotaruTb = trailblazers(g);
+          if (!(g.hotaruTbTold || {})[client]) { (g.hotaruTbTold = g.hotaruTbTold || {})[client] = true; out.logs.push(tbText(g)); }
+          return out;
+        }
+      }
       if (role === ID) {
         if (ONW.hiddenDrunk(g, p.id)) return out;   // 酔っ払い中は出さない（酔い覚めの soberReveal で届く）
         if ((g.hackRole || {})[p.id]) return out;   // ハッキングされているホタルには出さない（本物のホタルは対象外なので通常は起きない）
@@ -301,7 +312,8 @@
         if (role === ID) {
           if ((g.hotaruTbTold || {})[id] || (g.hackRole || {})[id] || (ONW.seal && ONW.seal.is(g, id))) return;
           (g.hotaruTbTold = g.hotaruTbTold || {})[id] = true;
-          c.send(id, { t: "hotarunews", text: tbText(g), tb: trailblazers(g) });
+          const pxA = ONW.proxyAgent && ONW.proxyAgent.agentOf(g, id);   // 代行中は開拓者通知もエージェントだけへ
+          c.send(pxA && ONW.proxyAgent.active(g, pxA) ? pxA : id, { t: "hotarunews", text: tbText(g), tb: trailblazers(g) });
         } else if (role === "silver_wolf") {
           if ((g.hotaruSamTold || {})[id] || (g.hackRole || {})[id] || (ONW.seal && ONW.seal.is(g, id)) || !samExists(g)) return;
           (g.hotaruSamTold = g.hotaruSamTold || {})[id] = true;

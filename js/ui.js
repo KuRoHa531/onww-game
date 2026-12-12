@@ -195,8 +195,9 @@ window.ONW = window.ONW || {};
         </div>
       </section>`;
     const ri = ONW.net && ONW.net.rejoinInfo;
-    const rejoinBox = ri ? `<div class="rejoin-box"><p class="lede">参加中のルームがあります（コード ＊＊＊＊）</p><button class="btn btn--primary btn--wide" onclick="ONW.main.rejoin()">ルームに戻る</button></div>` : "";
     const hr = ONW.net && ONW.net.hostResume;
+    // 自分がホストだった部屋は、再入室（参加者として入ってロビーになる）よりホスト復元（試合へ戻る）を優先する
+    const rejoinBox = ri ? `<div class="rejoin-box"><p class="lede">参加中のルームがあります（コード ＊＊＊＊）</p><button class="btn btn--primary btn--wide" onclick="ONW.main.rejoin()">ルームに戻る</button></div>` : "";
     const hostBox = hr && !ri ? `<div class="rejoin-box"><p class="lede">前回のルームを再開できます（コード ＊＊＊＊）。CPU・固定役・進行を引き継ぎます。</p><button class="btn btn--primary btn--wide" onclick="ONW.main.resumeHost()">前回のルームを再開</button></div>` : "";
     return `
       ${ONW.accountUi ? ONW.accountUi.bar() : ""}
@@ -1128,7 +1129,7 @@ window.ONW = window.ONW || {};
    */
   const SKIP_PHASES = ["online_role", "online_night", "online_morning", "online_day", "online_vote"];
   const skipPhase = (game) => game.phase === "online_spectate" && game.specPhase ? game.specPhase : game.phase;   // 観戦中のホストは自分の画面用に phase が online_spectate へ化け、実フェーズは specPhase にある（再接続・再同期のたびに化けるので、実フェーズで判定しないとスキップが押せなくなる）
-  const canSkip = (game) => ONW.net.isHost && game.inGame !== false && SKIP_PHASES.includes(skipPhase(game));
+  const canSkip = (game) => ONW.net.isHost && SKIP_PHASES.includes(skipPhase(game));   // inGame フラグが落ちていても、試合フェーズならタイマーのダブルタップで進められる（1人+CPU復帰時の壊れた部屋対策）
   // ホスト用スキップボタンの表示同期: 正常な進行中は出さない（右下で変化公開などに被るため。作者要望）。
   // フェーズのタイマーが尽きた（remain<=0）のにフェーズが2秒以上進まない＝詰まったときだけ出す。ダブルタップの保険として残す
   let skipOtPhase = null, skipOtSince = 0, skipOtTimer = 0;
@@ -2912,7 +2913,7 @@ window.ONW = window.ONW || {};
   ui.lockPage = function (on) {
     const h = document.documentElement, b = document.body;
     h.style.overflow = on ? "hidden" : ""; b.style.overflow = on ? "hidden" : ""; h.style.overscrollBehavior = on ? "none" : "";
-    window.scrollTo(0, 0);
+    if (window.scrollTo) window.scrollTo(0, 0);
   };
   /** 大きいチャットを「見えている範囲」（キーボードを除いた部分）にぴったり合わせる。ページ本体は動かさない */
   ui.fitChat = function () {

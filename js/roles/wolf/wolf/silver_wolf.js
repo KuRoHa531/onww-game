@@ -156,13 +156,14 @@
         target: others.length ? pick(others) : null,
         graves: (g.center0 || g.center || []).map(() => rnd(g)),
         silver: others.length ? pick(others) : null,
+        twins: shuf(others),   // 双子と思い込んだ人の偽の相方（ランダムな誰か。人数ぶん先頭から使う）
       });
     },
     /** 1つの役職ぶんの偽の夜の表示（仲間の人狼・共有者の相方・大狼の墓地・銀狼のハッキング先・コスプレの3枚）。説明文（note）だけは本物の定義から借りる */
     baseView(c, p, fake) {
       if (fake === "clone" && ONW.clone) return H.baseView(c, p, ONW.clone.ensure(c.g, p.id));   // クローンと思い込んだ人: 思い込み役職の偽の表示をそのまま使う（本物の情報は出さない）
       const g = c.g, d = ONW.roleDef(fake) || {};
-      const m = { t: "night", text: "", text2: "", note: null, lines: null, godPeek: null, bigGraves: null, cultWolves: null, cmdReveal: null, masonMates: null, princessMates: null, lawyerClient: null, master: null, foxMates: null, muzzle: null };
+      const m = { t: "night", text: "", text2: "", note: null, lines: null, godPeek: null, bigGraves: null, cultWolves: null, cmdReveal: null, masonMates: null, twinMates: null, twinRole: null, princessMates: null, lawyerClient: null, master: null, foxMates: null, muzzle: null };
       let real = null; const sv = g.initialRoles[p.id];
       try { g.initialRoles[p.id] = fake; real = d.nightMsg ? H.guarded(g, () => d.nightMsg(c, p, fake)) : null; } catch (e) { real = null; } finally { g.initialRoles[p.id] = sv; }
       if (real && real.note) m.note = real.note;   // 説明文だけ借りる（仲間・墓地などの本当の情報は使わない）
@@ -189,6 +190,14 @@
         if (W.length) m.cultWolves = W.slice();
         if (fake === "big_wolf") { m.bigGraves = V.graves.slice(); m.text2 = `墓地: ${V.graves.map((cr, i) => `${i + 1}枚目「${c.rn(cr)}」`).join(" ")}`; }
         if (fake === ID && V.silver) { m.text2 = nm(V.silver) + " をハッキングしました。"; m.hack = { id: V.silver, mate: V.wolves.includes(V.silver), n: V.wolves.length }; }
+      } else if (ONW.twins && ONW.twins.isFamily(fake)) {   // 双子（三つ子〜）と思い込んだ人: ランダムな誰かが相方に見える（文・カードめくりとも本物と同じ。盤面の双子関係・後追いには影響しない）
+        const n = Math.max(2, [...ONW.twins.FAMILY].indexOf(fake) + 2), mates = H.twinMatesOf(g, p.id, n - 1);
+        m.text = mates.length ? (n <= 2 ? `もう一人の双子: ${mates.map(nm).join("、")}` : `${ONW.twins.nameFor(n)}の相方: ${mates.map(nm).join("、")}`) : `他の${ONW.twins.nameFor(n)}はいません。`;
+        m.twinMates = mates.length ? mates : null; m.twinRole = fake;
+      } else if (fake === "proxy_agent") {   // エージェントと思い込んだ人: ランダムな能力持ちがクライアントだと思い込み、その能力を代行として選べる（結果も演出も偽。盤面には影響しない）
+        const cli = H.proxyClientOf(g, p.id);
+        m.text = cli ? `クライアントは${c.rn(cli.role)}です。その能力はあなたが代行します。` : "";
+        if (cli) { const sm = H.baseView(c, p, cli.role); if (sm.cosplay) m.cosplay = sm.cosplay; if (sm.note) m.note = sm.note; }   // 選択カード（コスプレ・なのか・ホタル・コピリスト）と説明文だけ借りる（クライアントの仲間情報などは出さない。本物のエージェントも知らない）
       } else if (fake === "mason") { m.text = V.masons.length ? `もう一人の共有者: ${V.masons.map(nm).join("、")}` : "他の共有者はいません。"; m.masonMates = V.masons.length ? V.masons.slice() : null; }
       else if (fake === "queen") { m.text = V.princesses.length ? `姫君: ${V.princesses.map(nm).join("、")}` : ""; m.princessMates = V.princesses.length ? V.princesses.slice() : null; }   // 姫君がいないときは何も出さない（本物と同じ）
       else if (fake === "servant") { m.text = V.master ? `あなたのご主人は ${nm(V.master)} です。` : "ご主人が見つかりませんでした。"; m.master = V.master ? { id: V.master } : null; }   // ご主人のカードが「👑ご主人」でめくれる
@@ -242,7 +251,7 @@
       return m;
     },
     /** 偽の夜の結果の文（Web版の各役職の結果文と同じ言い回し）と、朝のカード演出。戻り値 { text, rev } */
-    fakeResult(g, fake, sel, id) {
+    fakeResult(g, fake, sel, id, opts) {
       const P = sel.players || [], G_ = sel.graves || [], a = P[0], b = P[1], A = a ? nameOf(g, a) : "誰か", B = b ? nameOf(g, b) : "誰か";
       const rn = (r) => roleName(r), R = () => rn(rnd(g)), t = (x) => ({ text: x, rev: null });
       const sh = (r) => (ONW.shownRole ? ONW.shownRole(r) : r);   // 朝のカード演出（rev）に渡す役職の見せ方（本物の演出と同じ）。rev の形は各役職の本物と同じにして、思い込んでいる人にも同じ演出を出す
@@ -266,8 +275,8 @@
         if (a) { const w = Math.random() < 0.5; return { text: `${A} は${w ? "人狼でした" : "人狼ではありませんでした"}。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: w ? "__appblack" : "__appwhite" }] } }; }
         return t(null);
       }
-      if (fake === "whimsical_seer" || fake === "kogitsune") {   // 気まぐれな占い師・子狐と思い込んだ人: 1/2で偽の失敗（文＋「失敗」の面でめくれる）、残りは占い師と同じ偽の結果（マイクラ版の偽気まぐれ占いと同じ。本物の盤面・呪殺には影響しない）
-        if (Math.random() < 0.5) {
+      if (fake === "whimsical_seer" || fake === "kogitsune") {   // 気まぐれな占い師・子狐と思い込んだ人: 占いは必ず失敗する（作者指示 2026-12-12。文＋「失敗」の面でめくれる。本物の盤面・呪殺には影響しない）。代行・模倣で借りた能力のときは従来どおり1/2で失敗
+        if ((opts && opts.forceSeerFail) || Math.random() < 0.5) {
           if (a) return { text: `${A} の占いに失敗し、役職を確認できませんでした。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: "__seerfail" }] } };
           if (G_.length) { const items = G_.slice().sort((x, y) => x - y).map((i) => ({ k: "g:" + i, role: "__seerfail" })); return { text: "占いに失敗し、墓地の役職を確認できませんでした。", rev: { kind: "peek", items } }; }
           return t(null);
@@ -446,6 +455,34 @@
       }
     },
     isBorrowRole: (r) => r === "mimic_wolf" || r === "trailblazer",
+    /** 双子と思い込んだ人の偽の相方（ランダムな誰か。1人1回だけ決めて hackView に保存。再入室でも同じ相方） */
+    twinMatesOf(g, id, n) {
+      const V = H.view(g, id), others = (g.players || []).filter((q) => q.id !== id).map((q) => q.id);
+      const list = [...new Set([...(V.twins || []), V.master, V.target, ...others].filter((x) => x && x !== id && others.includes(x)))];
+      return list.slice(0, Math.max(0, n || 1));
+    },
+    /** エージェントと思い込んだ人の偽のクライアント { role, seat }（ランダムな能力持ち。1人1回だけ決めて hackSub に保存。再入室でも同じクライアント） */
+    proxyClientOf(g, id) {
+      if ((g.hackRole || {})[id] !== "proxy_agent") return null;
+      g.hackSub = g.hackSub || {};
+      const cur = g.hackSub[id];
+      if (cur && typeof cur === "object" && cur.role) return cur;
+      const P = ONW.proxyAgent, has = (r) => !!(P && P.hasAbility(r));
+      const cands = [];
+      (g.players || []).forEach((q) => {
+        if (q.id === id) return;
+        const roles = ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [(g.initialRoles || {})[q.id]];
+        roles.forEach((r) => { if (has(r)) cands.push({ role: r, seat: q.id }); });
+      });
+      let cli = cands.length ? pick(cands) : null;
+      if (!cli) {   // 現世に能力持ちがいなければ、配役（墓地含む）の能力役職から。最後は能力役職全体から
+        const deck = [...new Set(pool(g))].filter(has);
+        const all = P && P.abilityRoles ? P.abilityRoles().filter((r) => !NO_FAKE.includes(r)) : [];
+        const r = deck.length ? pick(deck) : all.length ? pick(all) : "seer";
+        cli = { role: r, seat: null };
+      }
+      return (g.hackSub[id] = cli);
+    },
     /** 偽の模倣先 / 偽の運命の役職を新しく引く（role: mimic_wolf | trailblazer）。模倣は本物と同じ候補（配役直後の盤面と墓地。模倣できない役職を除く） */
     drawSub(g, role) {
       if (role === "trailblazer") { const T = ONW.trailblazer; return T.ROLE_OF[pick(T.FATES)]; }
@@ -455,16 +492,17 @@
     /** 模倣の人狼 / 開拓者と思い込んでいる人の、偽の模倣先 / 偽の運命の役職（1人1回だけ決めて保存）。それ以外は null */
     subOf(g, id) {
       const f = (g.hackRole || {})[id];
+      if (f === "proxy_agent") { const cli = H.proxyClientOf(g, id); return cli ? cli.role : null; }   // エージェント思い込み: 偽のクライアントの役職が操作役職になる
       if (!H.isBorrowRole(f)) return null;
       g.hackSub = g.hackSub || {};
       return g.hackSub[id] || (g.hackSub[id] = H.drawSub(g, f));
     },
     /** 夜の操作・朝の結果・昼能力に使う役職（模倣の人狼・開拓者は偽の模倣先 / 運命の役職。それ以外は思い込み役職そのもの） */
-    actOf(g, id) { const f = (g.hackRole || {})[id]; if (f === "clone" && ONW.clone) return ONW.clone.ensure(g, id); return H.isBorrowRole(f) ? H.subOf(g, id) : f || null; },   // クローンと思い込んだ人: 夜の操作・朝の結果・昼能力は、クローンの思い込み役職のものになる
+    actOf(g, id) { const f = (g.hackRole || {})[id]; if (f === "clone" && ONW.clone) return ONW.clone.ensure(g, id); return H.isBorrowRole(f) || f === "proxy_agent" ? H.subOf(g, id) : f || null; },   // クローンと思い込んだ人: 夜の操作・朝の結果・昼能力は、クローンの思い込み役職のものになる
     /** 本人に配るカードの下の枠: 模倣の人狼は偽の模倣先の役職ID / 開拓者は "fate:<運命>"。それ以外は null */
     cardMimic(g, id) {
       if (!H.isFakeUi(g, id)) return null;
-      const f = g.hackRole[id], sub = H.subOf(g, id);
+      const f = g.hackRole[id], sub = H.isBorrowRole(f) ? H.subOf(g, id) : null;   // エージェント思い込みはカードの下の枠を付けない（本物も付かない）
       return !sub ? null : f === "trailblazer" ? ONW.trailblazer.viewOf(sub) : sub;
     },
     /** 偽の山札の3枚（renew=true なら新しくめくり直す。未使用の引きが残っていればそれを返す） */
@@ -495,7 +533,15 @@
     gotParts(g, id, role, rev, asSub) {
       const V = H.view(g, id), nm = (x) => nameOf(g, x), out = { lines: [], peek: [], both: false };
       const WK = ONW.wolfKit && ONW.wolfKit.got, d = ONW.roleDef(role) || {};
-      if (role === "mason") {
+      if (ONW.twins && ONW.twins.isFamily(role)) {   // 双子を手にしたと思い込んだ人: ランダムな誰かが相方に見える（本物の双子関係には影響しない）
+        const n = Math.max(2, [...ONW.twins.FAMILY].indexOf(role) + 2), mates = H.twinMatesOf(g, id, n - 1);
+        out.both = true;
+        if (mates.length) { out.lines.push(n <= 2 ? `もう一人の双子: ${mates.map(nm).join("、")}` : `${ONW.twins.nameFor(n)}の相方: ${mates.map(nm).join("、")}`); mates.forEach((x) => out.peek.push({ k: "p:" + x, role })); }
+        else out.lines.push(`他の${ONW.twins.nameFor(n)}はいません。`);
+      } else if (role === "proxy_agent") {   // エージェントを手にしたと思い込んだ人: 偽のクライアントの役職だけ知らされる（代行の連鎖は付けない）
+        const cli = H.proxyClientOf(g, id) || (() => { const P = ONW.proxyAgent, deck = [...new Set(pool(g))].filter((r) => P && P.hasAbility(r)); return { role: deck.length ? pick(deck) : "seer" }; })();
+        out.lines.push(`クライアントは${roleName(cli.role)}です。その能力はあなたが代行します。`);
+      } else if (role === "mason") {
         out.both = true;
         if (V.masons.length) { out.lines.push(`もう一人の共有者: ${V.masons.map(nm).join("、")}`); V.masons.forEach((x) => out.peek.push({ k: "p:" + x, role: "mason" })); } else out.lines.push("他の共有者はいません。");
       } else if (role === "queen") {
@@ -526,7 +572,9 @@
     },
     /** 偽の結果（fakeResult）に、手にした偽の役職の「模倣先 / 運命」の文・カードの下の枠・手にした直後の情報を足す。戻り値 { text, rev, newRole, chainRole } */
     result(g, id, act, sel) {
-      const r = H.fakeResult(g, act, sel, id), nr = r.newRole;
+      const f = (g.hackRole || {})[id];
+      const selfBelief = f === act || (f === "clone" && ONW.clone && ONW.clone.ensure(g, id) === act) || (g.hackChain || {})[id] === act;   // 自分がその役職だと思い込んでいる場合だけ、気まぐれな占い師・子狐の占いを必ず失敗させる（代行・模倣で借りた能力は従来どおり）
+      const r = H.fakeResult(g, act, sel, id, { forceSeerFail: selfBelief }), nr = r.newRole;
       if (!nr || !r.rev) return r;
       const lines = [], peek = []; let both = false;
       const eat = (o) => { lines.push(...o.lines); peek.push(...o.peek); both = both || o.both; };
@@ -581,6 +629,7 @@
     agent: { kinds: ["agent"], n: 1, ok: () => ({ t: "agentok", on: true, pick: true }), text: (g, A) => `${A}を守る対象にしました。` },   // 代行者を思い込んだ人: 守る対象を1人選ぶ（マイクラ版の偽の昼アクション。通知のタイトルは「代行者通知」）
     wagerer: { kinds: ["wagerer"], n: 0, repeat: true, ok: (f, g, id) => ({ t: "wagererok", on: true, fake: true, options: ONW.wagerer ? ONW.wagerer.options(g) : [], cur: ((g.hackWagerer || {})[id]) || null }) },   // 勝負師を思い込んだ人: 勝利する陣営を選ぶ偽の画面（本物と同じ選択肢。何度でも選び直せる。マイクラ版の偽通知は「{選択肢}勝利を予想しました。」）
     yomi: { kinds: ["yomi"], n: 1, self: true, ok: () => ({ t: "yomiok", on: true }), text: (g, A) => `${A} を断ち切りました。` },
+    mitsuki_nanoka: { kinds: ["mind"], n: 1, ok: () => ({ t: "mindok", on: true, role: "mitsuki_nanoka" }), text: (g, A) => `写真: ${A} は${{ village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" }[pick(["village", "wolf", "third"])]}の気配でした。` },   // 三月なのか（代行クライアント等）: 偽の写真。演出は hostFakeDay が photoday で出す
   };
   Object.assign(H, {
     DAY,
@@ -606,16 +655,20 @@
     /** 昼能力ボタンを押したときに返す「使える」メッセージ（偽の昼能力）。使えない（昼能力のない偽の役職・使用済み・ハッキングされていない）ときは null */
     dayOk(g, id) {
       if (!H.isFakeUi(g, id)) return null;
+      if ((g.hackRole || {})[id] === "black_fox") return null;   // 黒狐と思い込んでいる場合は昼能力は絶対なし（黒魔術ボタンが出ない。作者指示 2026-12-12）
       const f = H.actOf(g, id), e = DAY[f];
       if (!e || ((g.hackDayUsed || {})[id] && !e.repeat)) return null;
-      return e.ok(f, g, id);
+      const ok = e.ok(f, g, id);
+      if ((g.hackRole || {})[id] === "proxy_agent" && ok) ok.proxy = true;   // 代行として開く（見出しが「○○（代行）の昼能力」になる）
+      return ok;
     },
     /** 偽の昼能力の実行。d = 受け取った { kind, target / a / b / ids }。戻り値: { text, close, names } / null（受け付けない） */
     dayAct(g, id, d) {
       const ok = H.dayOk(g, id); if (!ok) return null;
       const f = H.actOf(g, id), e = DAY[f];
       if (!e.kinds.includes(d.kind)) return null;
-      const valid = (x) => typeof x === "string" && (g.players || []).some((q) => q.id === x) && !(g.deadIds || []).includes(x) && (e.self || x !== id);
+      const proxyFake = (g.hackRole || {})[id] === "proxy_agent";
+      const valid = (x) => typeof x === "string" && (g.players || []).some((q) => q.id === x) && !(g.deadIds || []).includes(x) && ((e.self && !proxyFake) || x !== id || f === "yomi");   // 代行は本物と同じくエージェント本人を選べない（黄泉だけ例外。クライアント本人は選べる）
       g.hackDayUsed = g.hackDayUsed || {};
       if (f === "predictor") {
         const ids = Array.isArray(d.ids) ? [...new Set(d.ids.filter((x) => typeof x === "string" && (g.players || []).some((q) => q.id === x)))].slice(0, 100) : null;
@@ -651,6 +704,15 @@
         ((g.hackDayLog = g.hackDayLog || {})[id] = g.hackDayLog[id] || []).push(text);
         return { text };
       }
+      if (f === "mitsuki_nanoka") {   // 偽の写真: 本物と同じく📷→📸の演出を本人だけに出す（hostFakeDay が photoday を送る）
+        const t = d.target;
+        if (!valid(t)) return null;
+        g.hackDayUsed[id] = true;
+        const key = pick(["village", "wolf", "third"]);
+        const text = `写真: ${nameOf(g, t)} は${{ village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" }[key]}の気配でした。`;
+        ((g.hackDayLog = g.hackDayLog || {})[id] = g.hackDayLog[id] || []).push(text);
+        return { text, photo: { target: t, key } };
+      }
       if (f === "mind_wolf" || f === "sense_seer") {   // 心眼の人狼・感覚の占い師を思い込んだ人: 本物と同じく対象のカードがめくれる演出を本人だけに出す（めくれる中身は文と同じ偽の結果にする）
         const t = d.target;
         if (!valid(t)) return null;
@@ -681,7 +743,9 @@
         g.morningAct[p.id] = chain; g.morningDone[p.id] = false; g.hackChain[p.id] = chain;
         lines.push("この能力を、議論中に1回だけ使えます。");
       }
-      return { role: ONW.shownRole(dispFake), lines, chain, v };
+      const peek = {};
+      if (v.twinMates && v.twinMates.length) { peek.twins = v.twinMates.slice(); peek.twinsRole = v.twinRole || "twins"; }   // 双子思い込み: 酔い覚めでも相方のカードがめくれる
+      return { role: ONW.shownRole(dispFake), lines, chain, v, peek };
     },
   });
 

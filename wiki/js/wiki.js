@@ -33,7 +33,7 @@
     return String(str).replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
   }
 
-  // ゲーム内順での大分類: 村人 → 人狼 → 狂人 → 第三陣営。
+  // ゲーム内順での大分類: 村人 → 人狼 → 狂人 → 第三陣営 → 重複役職（一番下）。
   // (「陣営なし」は廃止。ドッペルゲンガーは第三陣営として扱う)
   // team="wolf" の中で「人狼」と「狂人」をさらに分けるための一覧
   // (アドオン utils.js の isRealWolfRole / isMadRole と同じ内訳)。
@@ -51,6 +51,7 @@
   ]);
 
   function implCategoryOf(role) {
+    if (role.team === "dup") return 4; // 重複役職はゲーム内順では一番下（作者指示 2026-12-12）
     if (role.team === "village") return 0;
     if (role.key === "SAM") return 3; // サムは人狼陣営だが特殊: 実装順ではホタルの直後(第三と同じ並びに入れる)
     if (role.team === "wolf") return MAD_KEYS.has(role.key) ? 2 : 1; // 1:人狼 2:狂人

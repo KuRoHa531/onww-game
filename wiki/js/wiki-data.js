@@ -5779,16 +5779,6 @@ window.ONW_WIKI_ROLES = [
   "kana": "えーじぇんと"
 },
 {
-  "key": "CLIENT",
-  "id": "client",
-  "name": "クライアント",
-  "team": "dup",
-  "order": 194,
-  "desc": "エージェントに能力の代行を依頼しています。\n自身の能力は使えず、結果も分かりません。",
-  "achievements": [],
-  "kana": "くらいあんと"
-},
-{
   "key": "TWINS",
   "id": "twins",
   "name": "双子",

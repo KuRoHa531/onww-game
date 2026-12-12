@@ -296,7 +296,7 @@ window.ONW = window.ONW || {};
   // 「昼に / 夕に」で一気に飛ぶとき: 朝の開示・待機時間の演出・口封じの演出は出さない（昼になってから出て開きっぱなしになるため）。中身は quiet で届き、情報確認には載る
   const JUMP_QUIET = new Set(["morning", "settle", "muzzle"]);
   function send(id, msg) {
-    if (net.isHost && net._proxyReply && msg && id === net._proxyReply.client && (/(ok|done)$/.test(msg.t || "") || msg.t === "ack" || msg.t === "sealday" || msg.t === "predsaved")) { id = net._proxyReply.agent; msg = { ...msg, proxy: true }; }   // エージェント代行: クライアント宛の能力の返事はエージェントへ（結果はエージェントだけが知る）
+    if (net.isHost && net._proxyReply && msg && id === net._proxyReply.client && (/(ok|done)$/.test(msg.t || "") || msg.t === "ack" || msg.t === "sealday" || msg.t === "predsaved" || msg.t === "photoday" || msg.t === "hotarunews")) { id = net._proxyReply.agent; msg = { ...msg, proxy: true }; }   // エージェント代行: クライアント宛の能力の返事はエージェントへ（結果はエージェントだけが知る）
     if (net.isHost && net._jump && msg && JUMP_QUIET.has(msg.t) && !msg.quiet) msg = { ...msg, quiet: true };
     if (net.isHost && msg && INFO_DAY.has(msg.t) && G().inGame) { const g = G(); g.infoDay = g.infoDay || {}; (g.infoDay[id] = g.infoDay[id] || []).push(msg); if (msg.t === "predsaved") g.infoDay[id] = g.infoDay[id].filter((x) => x.t !== "predsaved" || x === msg); }
     if (net.isHost && id === net.selfSeat) { try { return onMsg(msg); } catch (e) { if (typeof console !== "undefined" && console.error) console.error("[send] 自席の処理で例外（進行は止めません）:", e); } return; }   // 自分（ホスト）の席は通信せずに直接届ける。例外で進行全体が止まらないよう隔離する（2026-11-29 夜→朝が止まる事故対策）
@@ -351,7 +351,7 @@ window.ONW = window.ONW || {};
       if (ONW.roleBook) ONW.roleBook.init(g);   // 役職確認ボタン(📖): 自認の流れを「変化前 → 配られた役職」から作り直す（js/rolebook.js）
     }
     if (d.t === "role" && ONW.presence) ONW.presence.sync();   // Discord連携: 試合開始を送る（js/presence.js）
-    if (d.t === "night") { g.nightLogs = [d.text, d.text2, d.loveText, ...(d.lines || [])].filter(Boolean); g.nightNotes = [].concat(d.note || []).filter(Boolean);   /* note = 夜の画面にだけ出す説明（情報確認には載せない） */ g.loveReveal = d.love || null; g.masterReveal = d.master || null; g.muzzleReveal = d.muzzle ? { id: d.muzzle } : null; g.hackReveal = d.hack || null; g.godReveal = d.godPeek || null; g.nightAck = []; g.nightDone = !d.act; g.chemSlots = d.chemSlots || null; g.chemSels = {}; if (g.chemSlots) { g.chemSlots.forEach((c) => { if (c.sel) g.chemSels[c.slot] = { players: [...(c.sel.players || [])], graves: [...(c.sel.graves || [])], pick: Number.isInteger(c.sel.pick) ? c.sel.pick : null }; }); const first = g.chemSlots.find((c) => c.act) || g.chemSlots[0]; g.chemSlot = first.slot; g.actRole = first.actRole; g.cosplayCards = first.cosplay ? first.cosplay.cards : null; } else g.actRole = d.act ? (d.actRole || g.myRole) : null; g.cosplayCards = d.cosplay ? d.cosplay.cards : null; g.nightSel = d.sel ? { players: [...(d.sel.players || [])], graves: [...(d.sel.graves || [])], pick: Number.isInteger(d.sel.pick) ? d.sel.pick : null } : { players: [], graves: [] }; if (g.chemSlots) g.nightSel = g.chemSels[g.chemSlot] || { players: [], graves: [] }; g.bigReveal = d.bigGraves || null; g.cultReveal = d.cultWolves || null; g.chemReveal = d.chemMates || null; g.cmdReveal = d.cmdReveal || null;   /* cmdReveal = 統率の人狼の統率情報（役職名でめくれる） */ g.foxReveal = d.foxMates || null; g.masonReveal = d.masonMates || null; g.twinReveal = d.twinMates || null; g.twinRevealRole = d.twinRole || null; g.princessReveal = d.princessMates || null; g.lawyerReveal = d.lawyerClient || null; g.amnReveal = d.amnReveal || null; ONW.ui.releaseLogs(g); if ((g.lawyerReveal) || (g.loveReveal || g.masterReveal || g.muzzleReveal || g.godReveal || g.bigReveal || g.cultReveal || g.cmdReveal || g.foxReveal || g.masonReveal || g.twinReveal || g.princessReveal || g.hackReveal || g.amnReveal) && !g.isSpectator) ONW.ui.holdLogs(g, g.hackReveal && g.hackReveal.mate ? 5600 : g.amnReveal && g.amnReveal.chem ? 4700 : 3900);   // 夜の始まりにカードがめくれる人は、めくれ終わってから文章を出す
+    if (d.t === "night") { g.nightLogs = [d.text, d.text2, d.loveText, ...(d.lines || [])].filter(Boolean); g.nightNotes = [].concat(d.note || []).filter(Boolean);   /* note = 夜の画面にだけ出す説明（情報確認には載せない） */ g.loveReveal = d.love || null; g.masterReveal = d.master || null; g.muzzleReveal = d.muzzle ? { id: d.muzzle } : null; g.hackReveal = d.hack || null; g.godReveal = d.godPeek || null; g.nightAck = []; g.nightDone = !d.act; g.chemSlots = d.chemSlots || null; g.chemSels = {}; if (g.chemSlots) { g.chemSlots.forEach((c) => { if (c.sel) g.chemSels[c.slot] = { players: [...(c.sel.players || [])], graves: [...(c.sel.graves || [])], pick: Number.isInteger(c.sel.pick) ? c.sel.pick : null }; }); const first = g.chemSlots.find((c) => c.act) || g.chemSlots[0]; g.chemSlot = first.slot; g.actRole = first.actRole; g.cosplayCards = first.cosplay ? first.cosplay.cards : null; } else g.actRole = d.act ? (d.actRole || g.myRole) : null; g.cosplayCards = d.cosplay ? d.cosplay.cards : (g.chemSlots ? g.cosplayCards : null); g.nightSel = d.sel ? { players: [...(d.sel.players || [])], graves: [...(d.sel.graves || [])], pick: Number.isInteger(d.sel.pick) ? d.sel.pick : null } : { players: [], graves: [] }; if (g.chemSlots) g.nightSel = g.chemSels[g.chemSlot] || { players: [], graves: [] }; g.bigReveal = d.bigGraves || null; g.cultReveal = d.cultWolves || null; g.chemReveal = d.chemMates || null; g.cmdReveal = d.cmdReveal || null;   /* cmdReveal = 統率の人狼の統率情報（役職名でめくれる） */ g.foxReveal = d.foxMates || null; g.masonReveal = d.masonMates || null; g.twinReveal = d.twinMates || null; g.twinRevealRole = d.twinRole || null; g.princessReveal = d.princessMates || null; g.lawyerReveal = d.lawyerClient || null; g.amnReveal = d.amnReveal || null; ONW.ui.releaseLogs(g); if ((g.lawyerReveal) || (g.loveReveal || g.masterReveal || g.muzzleReveal || g.godReveal || g.bigReveal || g.cultReveal || g.cmdReveal || g.foxReveal || g.masonReveal || g.twinReveal || g.princessReveal || g.hackReveal || g.amnReveal) && !g.isSpectator) ONW.ui.holdLogs(g, g.hackReveal && g.hackReveal.mate ? 5600 : g.amnReveal && g.amnReveal.chem ? 4700 : 3900);   // 夜の始まりにカードがめくれる人は、めくれ終わってから文章を出す
  g.phase = PH().ONLINE_NIGHT; }
     if (ONW.smoke && ONW.smoke.hiding(g) && ONW.smoke.HIDDEN_DAY.has(d.t)) {   // 煙幕: 他者から届く昼の通知はバナー・演出・情報確認のどれにも出さない（従者・弁護士・カルメン・就職/訪問/恋人マーク・反転・女王/姫君・口封じ・鈴・ドーナツ・多重人格・スクリューガム・ケセド受け取り・イカロス公開）。結果の情報確認はホスト側 infoDay から戻る
       const txs = [...(d.logs || []), ...(d.text ? [d.text] : [])];
@@ -1150,7 +1150,7 @@ window.ONW = window.ONW || {};
         // 切れている間に別の人がルームを引き継いだ → 参加者として戻る。
         // ただし、他に人間の参加者がいない（一人でCPUとデバッグしているなど）なら引き継ぐ人はいない。
         // 参加者として戻ると初期状態（ロビー・CPUなし）に戻されてしまうので、状態を保ったまま同じコードを取り直す
-        const others = G().players.some((p) => !p.isCpu && p.id !== net.selfSeat) || (net.order && net.order.length);
+        const others = G().players.some((p) => !p.isCpu && p.id !== net.selfSeat && net.conns[p.id] && net.conns[p.id].open && Date.now() - (net.rx[p.id] || 0) < HB_DEAD_MS);   // 接続が生きている人間だけ数える（離席したままの席・古い order で1人+CPUのホストを参加者に降ろすと、タイマーだけ動いて進行ボタンが使えない壊れた部屋になる。作者報告 2026-12-12）
         if (others) demoteToClient();
         else { net.peer = null; try { peer.destroy(); } catch (x) {} reviveHost(makeSnapshot(), net.gen, 0); }
       }
@@ -1537,7 +1537,7 @@ window.ONW = window.ONW || {};
     HOST_ONLY_KEYS.forEach((k) => { if (k in init) g[k] = init[k]; else delete g[k]; });
     g.inGame = false;
     banner(newHost ? "ホストを交代しています…" : "ホストとの接続が切れました。再接続しています…", { cancel: true });
-    clientStart({ code, name, resume: mySeat, retry: true, maxMs: REC_MAX_MS, onFail: (why) => recoveryFailed(why, onFail) });
+    clientStart({ code, name, resume: mySeat, retry: true, maxMs: REC_MAX_MS, onFail: (why) => { const snap = loadLocalSnap(); if (snap && snap.code === code) { net.leave(); net.hostResume = { code: snap.code, at: snap.at }; net.resumeHost(onFail); return; } recoveryFailed(why, onFail); } });   // この端末がホストだった記録があれば、ロビーに戻さず試合へ復帰する
     rerender();
   }
 
@@ -1811,6 +1811,8 @@ window.ONW = window.ONW || {};
     net.onFail = onError; net.myName = name; net.myKey = row.key; net.selfSeat = row.seat; net.code = row.code;
     banner(`ルーム ${row.code} に再入室しています…`, { cancel: true });
     clientStart({ code: row.code, name, resume: row.seat, retry: true, maxMs: 30000, onFail: () => {
+      const snap = loadLocalSnap();   // 自分がホストだった部屋なら、参加者として入れなくてもホスト復元で試合へ戻る（ロビーに戻さない）
+      if (snap && snap.code === row.code) { net.rejoinInfo = null; net.leave(); net.hostResume = { code: snap.code, at: snap.at }; net.resumeHost(onError); return; }
       if (ONW.account && ONW.account.roomClear) ONW.account.roomClear();
       net.rejoinInfo = null; net.leave();
       onError("ルームが見つかりませんでした。すでに終了している可能性があります。");
@@ -2406,7 +2408,14 @@ window.ONW = window.ONW || {};
       m.proxy = true;
       const line = P.agentLine(g, p.id);
       if (line) m.lines = [...(m.lines || []), line];
-      const slots = proxyNightSlots(g, p.id).map((x) => ({ slot: x.slot, role: x.role, label: `${rn(x.role)}（代行）`, actRole: x.role, act: true, sel: slotSel(g, client, x.cslot) || null, cosplay: x.role === "cosplayer" && ONW.cosplayer ? { cards: ONW.cosplayer.shownOf(ONW.cosplayer.ensureDraw(g, client, "night")) } : null }));
+      const cp = g.players.find((q) => q.id === client);
+      const proxyCards = (x) => {   // テーブルに出たカードから選ぶ役職（コスプレイヤー・なのか・ホタル・コピリスト）: クライアント本人の夜画面と同じカードを代行スロットにも出す（これが無いとエージェントが選べない。作者報告 2026-12-12）
+        const d = ONW.roleDef(x.role);
+        if (!d || !((d.stagePick || {}).cosplay)) return null;
+        const build = () => { const m2 = (d.nightMsgAct || d.nightMsg) ? (d.nightMsgAct || d.nightMsg)(RC(), cp, x.role) : null; return m2 && m2.cosplay ? m2.cosplay : null; };
+        return x.cslot === "sub" && ONW.chemical && ONW.chemical.is(g, client) ? ONW.chemical.withSlot(g, client, "sub", build) : build();
+      };
+      const slots = proxyNightSlots(g, p.id).map((x) => ({ slot: x.slot, role: x.role, label: `${rn(x.role)}（代行）`, actRole: x.role, act: true, sel: slotSel(g, client, x.cslot) || null, cosplay: proxyCards(x) }));
       if (slots.length) {
         const own = Array.isArray(m.chemSlots) ? m.chemSlots : [{ slot: "main", role: g.initialRoles[p.id], actRole: m.act ? (m.actRole || effRole(g, p.id)) : null, act: !!m.act, sel: (g.nightSels || {})[p.id] || null, cosplay: m.cosplay || null }];
         m.chemSlots = [...own, ...slots];
@@ -2434,7 +2443,8 @@ window.ONW = window.ONW || {};
         const build = () => {
           const m = nightMsgBaseSingle(p);
           const seen = ONW.shownRole(ONW.hack && ONW.hack.isFakeUi(g, p.id) ? g.hackRole[p.id] : g.initialRoles[p.id]);
-          return { slot, role: seen, actRole: m.act ? (m.actRole || slotUi(g, p.id, slot)) : null, act: !!m.act, sel: slotSel(g, p.id, slot) || null, cosplay: m.cosplay || null, msg: m };
+          const cli = ONW.hack && ONW.hack.isFakeUi(g, p.id) && g.hackRole[p.id] === "proxy_agent" && ONW.hack.proxyClientOf ? ONW.hack.proxyClientOf(g, p.id) : null;
+          return { slot, role: seen, label: cli ? `${rn(ONW.shownRole(cli.role))}（代行）` : undefined, actRole: m.act ? (m.actRole || slotUi(g, p.id, slot)) : null, act: !!m.act, sel: slotSel(g, p.id, slot) || null, cosplay: m.cosplay || null, msg: m };   // エージェント思い込み: 夜の切り替えボタンも「クライアント役職（代行）」
         };
         return slot === "sub" ? ONW.chemical.withSlot(g, p.id, "sub", build) : build();
       }));
@@ -2694,7 +2704,7 @@ window.ONW = window.ONW || {};
     Object.entries(g.proxyClientOf || {}).forEach(([agent, client]) => {
       if (!P.active(g, agent)) return;
       if ((g.nightResults || {})[client] && g.nightResults[client].length) { g.nightResults[agent] = [...(g.nightResults[agent] || []), ...g.nightResults[client]]; g.nightResults[client] = []; }
-      if (g.morningReveals && g.morningReveals[client]) { const rv = g.morningReveals[client]; delete g.morningReveals[client]; g.morningReveals[agent] = rv; }
+      if (g.morningReveals && g.morningReveals[client]) { const rv = g.morningReveals[client]; delete g.morningReveals[client]; const cur = g.morningReveals[agent]; if (!cur) g.morningReveals[agent] = rv; else if (cur.kind === "chemqueue") cur.items.push(rv); else g.morningReveals[agent] = { kind: "chemqueue", items: [cur, rv] }; }   // 変身結果のめくれもクライアント本人には届かず、エージェントだけが得る（作者仕様 2026-12-12）
       if ((g.morningAck || {})[client]) { g.morningAck[agent] = [...(g.morningAck[agent] || []), ...g.morningAck[client]]; delete g.morningAck[client]; }
     });
   }
@@ -2735,6 +2745,7 @@ window.ONW = window.ONW || {};
   }
 
   net.__tf = { announce: announceTransforms };   // テスト用に公開
+  net.__proxy = { nightAdjust: proxyNightAdjust, transferMorning: proxyTransferMorning };   // テスト用に公開
 
   /** 変化公開の演出が終わってから、昼のタイマーとCPUの発言を始める */
   function beginDay() {
@@ -3039,7 +3050,7 @@ window.ONW = window.ONW || {};
         const mate0 = ONW.loverMate(g, id), mp0 = mate0 && g.players.find((q) => q.id === mate0);
         const parts = ONW.chemical.displayChem(g, id, false, ["main", "sub"].map((slot) => {
           const build = () => {
-            if (ONW.hack && ONW.hack.isFakeUi(g, id)) { const sf = ONW.hack.soberFake(RC(), p); return { slot, role: sf.role, lines: sf.lines, chain: sf.chain, mimic: ONW.hack.cardMimic(g, id), peek: {} }; }
+            if (ONW.hack && ONW.hack.isFakeUi(g, id)) { const sf = ONW.hack.soberFake(RC(), p); return { slot, role: sf.role, lines: sf.lines, chain: sf.chain, mimic: ONW.hack.cardMimic(g, id), peek: sf.peek || {} }; }
             const f2 = g.currentRoles[id], sh2 = f2 === "clone" && ONW.clone ? (ONW.clone.thoughtOf(g, id) || ONW.shownRole(f2)) : ONW.shownRole(f2);
             const fa2 = ONW.mimic.actRole(g, id, f2), ch2 = isActive(fa2) && !(ONW.roleDef(fa2) || {}).noDayChain && !isProxyClient(g, id) ? fa2 : null;
             if (ch2) { g.morningAct[id] = ch2; g.morningDone[id] = false; }
@@ -3059,7 +3070,8 @@ window.ONW = window.ONW || {};
         const sf = ONW.hack.soberFake(RC(), p), m2 = ONW.amnesia && ONW.amnesia.is(g, id) ? null : ONW.loverMate(g, id), q2 = m2 && g.players.find((q) => q.id === m2);   // 記憶喪失: 配布時の恋人は酔いが覚めても認識できない
         const l2 = [...sf.lines, ...(q2 ? [`あなたは ${ONW.chemical && ONW.chemical.tagName ? ONW.chemical.tagName(g, m2, q2.name) : q2.name} と恋人です。`] : [])];
         g.soberLines[id] = [...l2]; l2.forEach((t) => hold(id, t));
-        send(id, { t: "sober", role: sf.role, mimic: ONW.hack.cardMimic(g, id), lines: l2, chain: sf.chain, draw: sf.chain ? chainDraw(id, sf.chain) : null, peek: q2 ? { love: m2 } : null });
+        const pkf = { ...(sf.peek || {}) }; if (q2) pkf.love = m2;
+        send(id, { t: "sober", role: sf.role, mimic: ONW.hack.cardMimic(g, id), lines: l2, chain: sf.chain, draw: sf.chain ? chainDraw(id, sf.chain) : null, peek: Object.keys(pkf).length ? pkf : null });
         return;
       }
       if (ONW.amnesia && ONW.amnesia.is(g, id)) {   // 記憶喪失＋酔っ払い: 覚めても役職は明かされず「？？？」＋知っている2人のまま。能力も使えない
@@ -3680,7 +3692,7 @@ window.ONW = window.ONW || {};
       if (ONW.amnesia && ONW.amnesia.is(g, id) && !(ONW.hack && ONW.hack.isFakeUi(g, id))) return;
       ONW.chemical.normalizeAll(g);   // 同優先度の2枚でも、候補の slot と実際のカードがずれないよう先に優先カードを確定する
       let slots = (ONW.chemical && ONW.chemical.is(g, id) ? ["main", "sub"] : ["main"]).map((slot) => {
-        const build = () => ({ slot, role: ONW.shownRole(ONW.hack && ONW.hack.isFakeUi(g, id) ? g.hackRole[id] : g.currentRoles[id]), usable: !isProxyClient(g, id) && dayUsableOne(id), could: !isProxyClient(g, id) && dayUsableOne(id, true) });
+        const build = () => { const hr = ONW.hack && ONW.hack.isFakeUi(g, id) ? g.hackRole[id] : null; const cli = hr === "proxy_agent" && ONW.hack.proxyClientOf ? ONW.hack.proxyClientOf(g, id) : null; return { slot, role: ONW.shownRole(cli ? cli.role : hr || g.currentRoles[id]), label: cli ? `${rn(ONW.shownRole(cli.role))}（代行）` : undefined, usable: !isProxyClient(g, id) && dayUsableOne(id), could: !isProxyClient(g, id) && dayUsableOne(id, true) }; };   // エージェント思い込みのスロットは「クライアント役職（代行）」と出す
         return slot === "sub" ? ONW.chemical.withSlot(g, id, "sub", build) : build();
       });
       if (ONW.chemical && ONW.chemical.is(g, id)) slots = ONW.chemical.displayChem(g, id, false, slots);   // 本人向け表示では常時、並びで優先を漏らさない
@@ -4579,6 +4591,7 @@ window.ONW = window.ONW || {};
     if (d.kind === "hokma") send(id, { t: "hokmafx" });   // ホクマーを思い込んだ人: 本物は使うと全員の画面に時計演出が出るので、偽でも本人だけには同じ時計演出を出す（タイマーは減らさない・他の人には見せない）
     if (r.mind) { send(id, { t: "mindday", id: r.mind.target, text: r.text, role: r.mind.role, items: [{ id: r.mind.target, role: r.mind.role }] }); send(id, { t: "minddone" }); return; }   // 心眼の人狼を思い込んだ人: 本物と同じく対象のカードがめくれる演出を本人だけに出す（文は mindday 側で情報確認に残る）
     if (r.sense) { send(id, { t: "senseday", id: r.sense.target, text: r.text, key: r.sense.key }); send(id, { t: "minddone" }); return; }   // 感覚の占い師を思い込んだ人: 同じくカードがめくれて気配が出る演出を本人だけに
+    if (r.photo) { send(id, { t: "photoday", id: r.photo.target, by: id, key: r.photo.key, text: r.text }); send(id, { t: "minddone" }); return; }   // 三月なのか（代行クライアント等）: 📷→📸の演出を本人だけに（盤面の写真記録には残らない）
     send(id, { t: "hackday", text: r.text });
   }
   /** 銀狼にハッキングされた人の偽の連鎖（朝のうち・酔い覚め後の議論中に1回）。選択が足りなければ何もしない。使うと偽の結果の文（と偽の占いの演出）だけが出る */
@@ -5428,6 +5441,10 @@ window.ONW = window.ONW || {};
     Object.keys(net.conns).forEach((seat) => { net.rx[seat] = back; });
     const p = net.peer;
     if (p && !p.destroyed && p.disconnected) { try { p.reconnect(); } catch (e) {} }
+    { const g = G(), P = PH();   // 自己修復: 試合フェーズなのに inGame が落ちていると、タイマーは動くのに進行ボタン（タイマーのダブルタップ）が使えなくなる
+      if (!g.inGame && [P.ONLINE_ROLE, P.ONLINE_NIGHT, P.ONLINE_MORNING, P.ONLINE_DAY, P.ONLINE_VOTE, P.ONLINE_RESULT].includes(g.phase) && (g.players || []).some((q) => q.isCpu)) { g.inGame = true; try { saveLocalSnap(); } catch (e) {} rerender(); }
+      if (g.inGame && (!p || p.destroyed) && net.code && net.selfSeat) reviveHost(makeSnapshot(), net.gen, 0);   // 隠れている間に接続が消えていたら、同じコードでホストを立て直す（試合はそのまま）
+    }
     resumeFromHide();   // 接続のつなぎ直しを始めたうえで、止めていた時計を動かす
   }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") onHidden(); else onShown(); });
