@@ -125,6 +125,7 @@ window.ONW = window.ONW || {};
     Object.entries(g.roleCounts || {}).forEach(([role, n]) => {
       if (role === "daughter") return;   // 娘ちゃんは内部専用役職（マティアスに選ばれた人だけがなる）: 候補の札に入れない
       if (role === "wraith") return;   // 死霊は内部専用役職（ネクロマンサーに死霊化された人だけがなる）: 候補の札に入れない
+      if (/^twins\d+$/.test(role)) return;   // 三つ子以上は内部専用役職（双子がコピーされて増えた人だけがなる）: 候補の札に入れない
       if (ONW.addons && !ONW.addons.roleEnabled(g, role)) return;   // OFFのベータ役職（アドオン設定）は候補の札に入れない（js/addons.js）
       if (ONW.addons && ONW.addons.betaGroupOf(role) === "dup") return;   // 重複役職（記憶喪失等）はカードとして配られないので候補の札に入れない
       for (let k = 0; k < (n || 0); k++) out.push({ role, k, team: A.teamOf(role), p: A.chance(g, role, k) });
@@ -133,6 +134,10 @@ window.ONW = window.ONW || {};
   };
   /** 配役数（何人村 + 墓地 + ケミカル枠ぶん） */
   A.need = (g) => (ONW.chemical ? ONW.chemical.need(g) : (g.villageSize || 0) + (g.graveCount || 0));
+  /** 双子の相方ぶん: 双子は1枚設定でも相方1枚が必ず入る（作者仕様 2026-12-12。奇数枚設定なら不足する1枚を双子として追加する） */
+  A.twinExtra = (g) => (A.pool(g).filter((c) => c.role === "twins").length % 2 === 1 ? 1 : 0);
+  /** 実効枚数（設定枚数 + 双子の相方ぶん） */
+  A.have = (g) => A.pool(g).length + A.twinExtra(g);
 
   /**
    * 陣営ごとの人数の組み合わせを全部数える: { n:{village,wolf,third}, over: 範囲からはみ出した人数の合計, short: 出る札が足りない人数の合計 }
@@ -159,9 +164,10 @@ window.ONW = window.ONW || {};
    *   fit = 陣営の人数の範囲で、配役数ぴったりに収まる組み合わせがあるか（収まらなくても試合はできるが、範囲からはみ出す）
    */
   A.check = function (g) {
-    const need = A.need(g), pool = A.pool(g), have = pool.length;
+    const need = A.need(g), pool = A.pool(g), have = pool.length + A.twinExtra(g);
     const cap = { village: 0, wolf: 0, third: 0 };
     pool.forEach((c) => { cap[c.team]++; });
+    cap.village += A.twinExtra(g);   // 双子の相方ぶんも村人陣営の候補として数える
     if (!g.assignOn) return { on: false, need, have, ok: have === need, fit: true, cap };
     const pats = patterns(g, need, cap, cap);
     const fit = pats.some((p) => p.over === 0);
@@ -184,6 +190,7 @@ window.ONW = window.ONW || {};
     pool.forEach((c) => by[c.team].push(c));
     const cap = {}, elig = {};
     TEAMS.forEach((t) => { cap[t] = by[t].length; elig[t] = by[t].filter((c) => c.up).length; });
+    if (pool.filter((c) => c.role === "twins").length % 2 === 1) { cap.village++; elig.village++; }   // 双子の相方ぶん（抽選で双子が出たら相方を保証する）
     // 2) 陣営ごとの人数
     const pats = patterns(g, need, cap, elig);
     let targets = null, relaxed = false;
@@ -208,6 +215,12 @@ window.ONW = window.ONW || {};
     const roles = pool.filter((c) => chosen.has(c)).map((c) => c.role);
     while (roles.length < need) { roles.push("villager"); relaxed = true; }
     const missing = pool.filter((c) => !chosen.has(c)).map((c) => c.role);
+    // 双子が奇数枚抽選されたら、非双子カード1枚（村人陣営優先）を双子に置き換えて相方を保証する（総数は変えない）
+    if (roles.filter((r) => r === "twins").length % 2 === 1) {
+      let ix = roles.findIndex((r) => r !== "twins" && A.teamOf(r) === "village");
+      if (ix < 0) ix = roles.findIndex((r) => r !== "twins");
+      if (ix >= 0) { missing.push(roles[ix]); roles[ix] = "twins"; }
+    }
     return { roles, missing: ONW.sortByRoleOrder ? ONW.sortByRoleOrder(missing) : missing, targets, relaxed };
   };
 

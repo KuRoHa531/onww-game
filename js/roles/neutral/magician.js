@@ -90,6 +90,7 @@
     if (ONW.fixExecutioners) ONW.fixExecutioners(g);
     if (ONW.pureLover && ONW.pureLover.note) ONW.pureLover.note(g, [changedId, ...ms]);
     if (ONW.newsNote) ONW.newsNote(g, ID);   // 新聞: 実際に盗んだときだけ「魔法使いが動いた」と記録（マイクラ版 recordNewspaperRole）
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: 盗んだ役職が双子なら魔法使いが新しいメンバーに（盗まれた人は村人）
     return true;
   }
 

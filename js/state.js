@@ -91,6 +91,7 @@ window.ONW.WW_LOCKED = true;
   ONW.deathFollowers = (g, id, kind) => {
     const out = [];
     ONW.loverMates(g, id).forEach((m) => out.push({ id: m, kind: "lovers" }));
+    if (ONW.twins) ONW.twins.followersOf(g, id).forEach((m) => { if (!out.some((o) => o.id === m)) out.push({ id: m, kind: "follow" }); });   // 双子: 片方が死亡したら相方も後追い（死因は問わない。護衛・身代わりでは防げない）
     // 王国滅亡: 女王が昼中に死んだら（死因は問わない。ほかに生きている女王がいるうちは滅亡しない＝最後の女王が死んだときに滅亡）、その場で他の村人陣営も「王国滅亡」で死ぬ（投票のあとの結果発表まで待たない）。女王本人どうしは巻き込まない。ただし、生きている姫君がいて女王に昇格する（昇格済みの）ときは滅亡しない（ONW.princess.shields。docs/princess.md）
     const hasQueen = (x) => ONW.chemical ? ONW.chemical.hasRole(g, x, ONW.ROLE.QUEEN) : (g.currentRoles || {})[x] === ONW.ROLE.QUEEN;
     if (g.currentRoles && hasQueen(id) && !(g.players || []).some((q) => q.id !== id && hasQueen(q.id) && !(g.deadIds || []).includes(q.id)) && !(ONW.seal && ONW.seal.is(g, id)) && !(ONW.princess && ONW.princess.shields(g, id))) (g.players || []).forEach((q) => { const info = ONW.ROLE_INFO[g.currentRoles[q.id]]; if (q.id !== id && !hasQueen(q.id) && (ONW.chemical ? ONW.chemical.hasTeam(g, q.id, ONW.TEAM.VILLAGE) : info && info.team === ONW.TEAM.VILLAGE) && !out.some((o) => o.id === q.id)) out.push({ id: q.id, kind: "queen" }); });
@@ -259,6 +260,7 @@ window.ONW.WW_LOCKED = true;
     ONW.fixServants(g); if (ONW.avenger) ONW.avenger.fix(g); if (ONW.jesterGhost) ONW.jesterGhost.fix(g); if (ONW.telepathist) ONW.telepathist.fix(g); if (ONW.copylist) ONW.copylist.fix(g); if (ONW.prankster) ONW.prankster.fix(g);
     if (ONW.pureLover) ONW.pureLover.note(g, [dstId]);
     if (ONW.chemical) ONW.chemical.normalize(g, dstId);
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: コピーで増えた/上書きされた分を連動させる
     return role;
   };
   /** 持ち主AとBの「役職に紐づく状態」を入れ替える（キーはプレイヤーID、または墓地の "g:番号"） */
@@ -305,6 +307,7 @@ window.ONW.WW_LOCKED = true;
     if (ONW.pureLover) ONW.pureLover.note(g, [a, b]);   // 結果画面の恋人の印: この移動のあとの状態を記録
     if (ONW.chemical) { ONW.chemical.normalize(g, a); ONW.chemical.normalize(g, b); }
     if (ONW.proxyAgent) ONW.proxyAgent.fix(g);   // エージェント: カードと一緒にクライアント関係が動く／消えたら孤児
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: 入れ替わりはメンバーシップがカードについて移動する
   };
   ONW.swapGrave = (g, pid, i) => {   // プレイヤーと墓地の i 枚目の入れ替え
     const cd = cards(g), gk = holderKeyOfGrave(i);
@@ -326,6 +329,7 @@ window.ONW.WW_LOCKED = true;
     if (ONW.pureLover) ONW.pureLover.note(g, [pid]);
     if (ONW.chemical) ONW.chemical.normalize(g, pid);
     if (ONW.proxyAgent) ONW.proxyAgent.fix(g);
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: 墓地との入れ替え（模倣・クローンを引いた場合も含む）
   };
   /** ドッペルゲンガーのコピー（コピー先の「その時点の役職」になる。選ばれた側は動かない）。
    *  役職はプレイヤー toId のカードの上で書き換わる（カードそのものは動かない）。ドッペルゲンガーをコピーしたら村人になる。
@@ -371,6 +375,7 @@ window.ONW.WW_LOCKED = true;
     if (ONW.pureLover) ONW.pureLover.note(g, [toId]);
     if (ONW.chemical) ONW.chemical.normalize(g, toId);
     if (ONW.proxyAgent) ONW.proxyAgent.fix(g);
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: 上書き・コピーの連動
     return role;
   };
   /** 役職の昇格（姫君→女王）: そのカードの上で役職だけが書き換わる（カードは動かない。copyRole と同じ履歴の積み方）。役職に紐づく記録は役職が変わるだけなので消さない。戻り値: 新しい役職 */
@@ -385,6 +390,7 @@ window.ONW.WW_LOCKED = true;
     if (ONW.pureLover) ONW.pureLover.note(g, [id]);
     if (ONW.chemical) ONW.chemical.normalize(g, id);
     if (ONW.proxyAgent) ONW.proxyAgent.fix(g);
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: 上書き・コピーの連動
     return role;
   };
   /** シャッフラー: 山札から引いたカード(role)を、toId のカードの上に置く（役職はそのカードの上で書き換わる。カードそのものは動かない）。
@@ -414,6 +420,7 @@ window.ONW.WW_LOCKED = true;
     if (ONW.pureLover) ONW.pureLover.note(g, [toId]);
     if (ONW.chemical) ONW.chemical.normalize(g, toId);
     if (ONW.proxyAgent) ONW.proxyAgent.fix(g);
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: 上書き・コピーの連動
     return role;
   };
   /** コスプレイヤー: 山札から選んだカード(role)を、id 自身のカードの上に置く（役職はそのカードの上で書き換わる。カードそのものは動かない）。
@@ -434,6 +441,7 @@ window.ONW.WW_LOCKED = true;
     if (ONW.pureLover) ONW.pureLover.note(g, [id]);
     if (ONW.chemical) ONW.chemical.normalize(g, id);
     if (ONW.proxyAgent) ONW.proxyAgent.fix(g);
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: 上書き・コピーの連動
     return role;
   };
   /** 結果画面の「(+シャッフラー)」: いま印の付いたカードを持っている人の「最新の段階」(roleTrail の末尾)を記録する。g.shufflerStamp[\"人ID|roleTrailの番号\"] = true。

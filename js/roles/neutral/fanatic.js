@@ -41,6 +41,7 @@
       g.fanaticConv[id] = true;
       g.currentRoles[id] = ONW.ROLE.MADMAN;
     }
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: 背徳者が狂人になったら相方も（双子が背徳者化していた場合）
     return true;
   }
   /** ロックされて狂人になれなかった背徳者（投票権と勝利条件を失っている席）。いまも背徳者を持っている席だけ */

@@ -83,6 +83,7 @@
     if (ONW.fixServants) ONW.fixServants(g);
     if (ONW.fixExecutioners) ONW.fixExecutioners(g);
     if (ONW.pureLover && ONW.pureLover.note) ONW.pureLover.note(g, [t]);
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: 抹消で上書きされたら相方も同じ役職に
     return hadAmnesia;
   }
   /**

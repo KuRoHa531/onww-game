@@ -85,6 +85,7 @@
     (g.beggarUsedTargets = g.beggarUsedTargets || []).push(targetId);
     const e = { by: beggarId, target: targetId, role, when, prevByRole };
     (g.beggarResults = g.beggarResults || []).push(e);
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: 死んだ双子から取ったら乞食が新しいメンバーに
     return e;
   }
 

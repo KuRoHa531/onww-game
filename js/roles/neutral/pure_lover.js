@@ -28,7 +28,7 @@
   }
   /** 恋人の組を最終盤面から作り直す（何度呼んでもよい。朝のあとの待機時間と、あとから役職が動いたとき・酔いが覚めたときに呼ぶ） */
   /** 恋人を作る組すべて: 純愛者の[持ち主, 相手] + 悪女の[持ち主, 本命]（キープは恋人ではないので含めない）。g.pureLoverPairs はこの全部が入る（ONW.loverMates / loverPairs / isLover が読む） */
-  function allPairs(g) { return [...pairs(g), ...(ONW.evilWoman ? ONW.evilWoman.pairs(g) : []), ...(ONW.cupid ? ONW.cupid.pairs(g) : [])].filter((pr) => !ONW.isBrokenRel(g, pr)); }   // 破局師に壊された関係は含めない   // キューピッドの組は [A, B, 持ち主]（3つ目で番号を決める）
+  function allPairs(g) { const base = [...pairs(g), ...(ONW.evilWoman ? ONW.evilWoman.pairs(g) : []), ...(ONW.cupid ? ONW.cupid.pairs(g) : [])].filter((pr) => !ONW.isBrokenRel(g, pr)); return ONW.twins ? [...base, ...ONW.twins.loverExtra(g, base)] : base; }   // 双子: 片方が恋人になったら相方も同じ恋人になる（追加組は twins.loverExtra が保持する）   // 破局師に壊された関係は含めない   // キューピッドの組は [A, B, 持ち主]（3つ目で番号を決める）
   function sync(g) { g.pureLoverPairs = allPairs(g); note(g, []); return pairs(g); }   // 戻り値は純愛者の組だけ（純愛者の通知用。悪女の通知は evil_woman.js）
   /** 結果画面の「(+恋人N)」の履歴: 役職が動いたとき・純愛者が選んだとき・組が変わったときに、その時点の恋人の印を人ごとに残す。
    *  g.loveHist[人] = [{ n: その時点の roleTrail の長さ, x: true なら「役職は同じで印だけ変わった段階」, no: [恋人の番号...] }]。

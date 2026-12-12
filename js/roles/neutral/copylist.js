@@ -290,7 +290,7 @@
     // 結果開示(COボタン)の流れ(co.js が kind で引く): コピーした役職を選ぶ / ロックで失敗 / 伏せる
     coResult: {
       kind: "copylist",
-      roleList: () => ONW.sortByRoleOrder(Object.keys(ONW.ROLE_INFO || {}).filter((r) => r !== ID && !["daughter", "sam", "wraith", "mitsuki_nanoka", "long_night_moon", "rasetsu"].includes(r))),
+      roleList: () => ONW.sortByRoleOrder(Object.keys(ONW.ROLE_INFO || {}).filter((r) => r !== ID && r !== "proxy_agent" && !/^twins\d+$/.test(r) && !["daughter", "sam", "wraith", "mitsuki_nanoka", "long_night_moon", "rasetsu"].includes(r))),   // エージェントは1人まで・三つ子以上は内部専用なのでコピー先に選べない
       noneText: "コピーできる役職が見つかりませんでした。",
       cosRole(role, K) {
         if (role === "hide") return ["コピーしました。役職は伏せます。", null, null, "disclose", "コピー → 伏せ"];

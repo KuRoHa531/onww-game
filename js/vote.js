@@ -686,12 +686,13 @@ window.ONW = window.ONW || {};
       }
       // マティアスの身代わり（連鎖）: 死ぬ人が最終盤面のマティアスで、生きている娘ちゃんがいれば、娘ちゃんが代わりに死ぬ（死因 "sacrifice"）。
       //   マイクラ版は連鎖が確定したあとにまとめて身代わりさせる（applyMatthiasSubstitution の後段）が、Web版は kill() の中で従者の身代わりの次に処理する（結果は等価: 身代わりされたマティアスは連鎖の効果を発動しない。娘の恋人・後追いは娘の kill() が処理する）
-      if (ONW.matthias) {
+      if (ONW.matthias && !(kind === "follow" && ONW.twins && ONW.twins.followersOf(game, by).includes(t))) {   // 双子の後追いは身代わりで防げない
         const md = ONW.matthias.daughterSubForChain(game, t, (x) => done.has(x) || gone.has(x) || tomoSimul.has(x));
         if (md) { ONW.matthias.noteSacrifice(game, t, md, "chain"); return kill(md, t, "sacrifice", chain); }
       }
       done.add(t); if (chain) queue.push(t); game.chainIds.push(t); game.chainBy[t] = by; game.chainKind[t] = kind; if (late) game.chainLate[t] = true;
       ONW.loverMates(game, t).forEach((mate) => { if (mate !== t) kill(mate, t, "lovers", chain); });   // 恋人: 相方も同時に心中（純愛者などで恋人が複数いれば全員。相方の相方も続けて心中する）
+      if (ONW.twins) ONW.twins.followersOf(game, t).forEach((mate) => kill(mate, t, "follow", false));   // 双子: 片方が死亡したら相方も後追い（護衛・身代わりでは防げない）
       // 従者の後追い: ご主人が 王国滅亡(queen) / 心中(lovers) / 無理心中(love) で死んだら、身代わりはできないので、従者も同時に「後追い」で死ぬ（kind: "follow"）。
       //   ご主人が従者の従者…と続く場合も後追いが連鎖する（follow も対象）。後追いで死んだ人は、ほかの人を巻き込まない（chain=false）
       if (["queen", "lovers", "love", "follow"].includes(kind)) {
@@ -811,6 +812,8 @@ window.ONW = window.ONW || {};
       ONW.loverMates(game, id).forEach((mate) => { if (ONW.steve && ONW.steve.keepsAfterMate(game, mate, id)) return; kill(mate, id, "lovers"); });   // 昼に復活したスティーブは、自分の死で心中した相方のせいで、もう一度は死なない（ONW.steve.keepsAfterMate）
       if (hasCard(game, id, R.FOX) && ONW.fanatic) ONW.fanatic.followersOf(game).forEach((f) => kill(f, id, "follow", false));   // すでに死んでいる妖狐（追放など）のあとを背徳者が追う
     });
+    // 双子の後追いは呪殺で死んだ場合も起きる（作者仕様「片方が死亡すると後追い」を優先。恋人心中等の貫通扱いの例外）
+    if (ONW.twins) [...(game.eliminated || []), ...gone].forEach((id) => { ONW.twins.followersOf(game, id).forEach((mate) => kill(mate, id, "follow", false)); });
     // 鼠の狂人（マイクラ版 applyRatAndDogMadmanProtection → resolveChainDeaths）: 保護の判定（resolveElimination）で確定した後追いを実行する。
     //   あわせて、保護のあとに追放へ加わった人（葱の人狼のメンタル崩壊など）が逃げ先だった場合も後追いする（その時点で追放が決まっていた鼠は除く＝保護が優先）。
     //   第三陣営の人の裏に逃げ込んだ鼠は、逃げ先の生死にかかわらず、投票の終了時に無条件で後追いする（マイクラ版 applyRatMadmanThirdTargetFollows）

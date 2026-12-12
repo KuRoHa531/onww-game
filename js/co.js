@@ -155,6 +155,7 @@ window.ONW = window.ONW || {};
     if (kind === "tm" || kind === "gremlin" || kind === "evil_woman" || kind === "cupid" || kind === "chesed" || kind === "thread_spinner" || kind === "exchanger" || kind === "mad_exchanger" || kind === "libra") return set({ step: "tm", kind, chain, sel: [] });   // chesed: 占い先 → コーヒーを渡した相手の2人 / thread_spinner: ペアにした2人 / exchanger・mad_exchanger: 票数を交換した2人 / libra: 投票対象を制限した2人
     if (kind === "insom") return set({ step: "ikind", kind, chain });
     if (kind === "mason") return set({ step: "mason", kind, chain, sel: [] });
+    if (kind === "twins") return set({ step: "twins", kind, chain, sel: [] });   // 双子: 相方を選ぶ（共有者と同じ形）
     if (kind === "love") return set({ step: "love", kind, chain });
     if (kind === "poet") return set({ step: "poetrole", kind, chain });
     if (kind === "dragon") return set({ step: "dragonrole", kind, chain });   // 龍の狂人: 使われた役職を選ぶ → 自分以外の参加者を選ぶ
@@ -288,6 +289,13 @@ co.poetPick = function (id) {
   };
   co.masonDone = function () {
     done(...hookOfKind("mason").masonDone(G().co.sel || [], K));
+  };
+  co.pickTwins = function (id) {
+    const s = G().co, sel = s.sel.includes(id) ? s.sel.filter((x) => x !== id) : [...s.sel, id];
+    set({ ...s, sel });
+  };
+  co.twinsDone = function () {
+    done(...hookOfKind("twins").twinsDone(G().co.sel || [], K));
   };
   // 後覚者の結果開示（本家式）: 結果の種類 →（元々の状態 → 元々の役職）/ 変化後の役職
   co.insomKind = (k) => set({ step: k === "self" ? "iorig" : "ichg", kind: "insom" });
@@ -606,6 +614,11 @@ co.poetPick = function (id) {
       body = `<p class="night-step__hint">他に共有者がいたら選んでください。いなければそのまま確定します。${s.sel.length ? `（選択中: ${s.sel.map((id) => pn(nameOf(id))).join("、")}）` : ""}</p>` +
         (G().others || []).map((p) => btn((s.sel.includes(p.id) ? "✓ " : "") + pn(p.name), `ONW.co.pickMason('${p.id}')`)).join("") +
         btn(s.sel.length ? "この人たちで確定" : "自分だけで確定", "ONW.co.masonDone()") + back;
+    } else if (s.step === "twins") {
+      title = "結果開示";
+      body = `<p class="night-step__hint">他に双子・三つ子の相方がいたら選んでください。いなければそのまま確定します。${s.sel.length ? `（選択中: ${s.sel.map((id) => pn(nameOf(id))).join("、")}）` : ""}</p>` +
+        (G().others || []).map((p) => btn((s.sel.includes(p.id) ? "✓ " : "") + pn(p.name), `ONW.co.pickTwins('${p.id}')`)).join("") +
+        btn(s.sel.length ? "この人たちで確定" : "自分だけで確定", "ONW.co.twinsDone()") + back;
     } else if (s.step === "poetrole") {
       title = "結果開示";
       body = `<p class="night-step__hint">能力を使われていた役職を選んでください。</p>` + poetRoleList().map((x) => btn(rc(x.r) + (x.cand ? " (変化候補)" : ""), `ONW.co.poetRole('${x.r}')`)).join("") + candBtns("poetRole") + btn("情報がなかった", "ONW.co.poetNone()") + back;

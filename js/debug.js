@@ -21,7 +21,7 @@ window.ONW = window.ONW || {};
   const tfGroup = (role) => (ONW.TRANSFORM_GROUPS[role] || []).filter(roleOn);   // 変化候補（OFFのベータ役職を除いた変化先リスト）
 
   /** 設定データ（固定役 / 変化後 / CPU能力先 / CPU発言OFF） */
-  const data = () => { const g = G(); { const d = (g.dbg = g.dbg || { roles: {}, tf: {}, cpu: {}, cpuTalkOff: false }); d.master = d.master || {}; d.mimic = d.mimic || {}; d.trail = d.trail || {}; d.rand = d.rand || {}; ["cat", "freeter", "visitor", "straw", "exec", "muzzle", "hack", "rabbit"].forEach((k) => { d.rand[k] = d.rand[k] || {}; }); d.rand.gw = d.rand.gw || {}; d.rand.hackFake = d.rand.hackFake || {}; d.rand.drunk = d.rand.drunk || []; d.rand.lover = d.rand.lover || []; d.rand.amnesia = d.rand.amnesia || []; d.rand.chemical = d.rand.chemical || []; d.chemRoles = d.chemRoles || {}; d.chemTf = d.chemTf || {}; return d; } };
+  const data = () => { const g = G(); { const d = (g.dbg = g.dbg || { roles: {}, tf: {}, cpu: {}, cpuTalkOff: false }); d.master = d.master || {}; d.mimic = d.mimic || {}; d.trail = d.trail || {}; d.rand = d.rand || {}; ["cat", "freeter", "visitor", "straw", "exec", "muzzle", "hack", "rabbit", "client"].forEach((k) => { d.rand[k] = d.rand[k] || {}; }); d.rand.gw = d.rand.gw || {}; d.rand.hackFake = d.rand.hackFake || {}; d.rand.drunk = d.rand.drunk || []; d.rand.lover = d.rand.lover || []; d.rand.amnesia = d.rand.amnesia || []; d.rand.chemical = d.rand.chemical || []; d.chemRoles = d.chemRoles || {}; d.chemTf = d.chemTf || {}; return d; } };
 
   // ---------------------------------------------------------
   // ゲーム側から呼ばれるフック
@@ -543,6 +543,7 @@ window.ONW = window.ONW || {};
     { kind: "muzzle", roles: ["muzzle_madman"], label: "口封じ先", self: true },
     { kind: "hack", roles: ["silver_wolf"], label: "ハッキングする相手", self: false },   // 自分は対象外（ALLOW_SELF）。思い込ませる役職は墓地からランダム   // 自分自身も口封じ先になれる
     { kind: "rabbit", roles: ["rabbit_madman"], label: "隠れる相手", self: true },   // 兎の狂人: 草むらに隠れる人（自分も含む全員が対象）
+    { kind: "client", roles: ["proxy_agent"], label: "クライアント（夜・昼能力持ちのみ）" },   // エージェントのクライアント指定（能力持ちでなければランダムに戻る）
   ];
   function tabCpu() {
     if (!inLobby()) return hint("能力先・ランダム対象はルーム（ロビー）で設定します。次の試合に反映されます。");
@@ -603,6 +604,28 @@ window.ONW = window.ONW || {};
         if (k.opts) {   // 勝負師: 勝利する陣営の選択肢を選ぶと、すぐに発動する（選んだあともう一度開いて選び直せる）
           const cur = ONW.wagerer.predictionOf(g, p.id);
           h += ovl(`${esc(p.name)}${cpuBadge} <small class="dbg-dim">${esc(k.label)}</small>`, "dayCancel", [], `<div class="dbg-sub">勝利すると予想する陣営を選ぶと、すぐに発動します（選択中: ${cur ? esc(ONW.wagerer.labelOf(cur)) : "まだ選んでいません"}）</div>${k.targets(g, p.id).map((t) => b((cur === t ? "✓ " : "") + esc(k.optLabel(t)), "dayUse", [p.id, k.kind, t])).join("")}`);
+          return h;
+        }
+        if (k.kind === "blackfox") {   // 黒魔術: 対象 → 結果 → 能力 → 2人目（2人選択能力のとき）を指定してから発動（指定なしはランダム。キツネ狩り相手は指定しても必ず失敗）
+          const bf = ui.bf && ui.bf.id === p.id ? ui.bf : null;
+          const head = `${esc(p.name)}${cpuBadge} <small class="dbg-dim">黒魔術</small>`;
+          if (!bf || !bf.target) {
+            h += ovl(head, "dayCancel", [], `<div class="dbg-sub">対象を選んでください（次に発動する内容を指定できます）</div>${k.targets(g, p.id).map((t) => b(esc(nm(t)), "bfSet", ["target", t])).join("")}`);
+          } else if (!bf.outcome) {
+            const outs = [["random", "ランダム"], ["village", "村人の昼能力"], ["wolf", "人狼の昼能力"], ["fanatic", "背徳者化"], ["kill", "対象死亡"], ["fail", "失敗（自身死亡）"]];
+            h += ovl(head, "dayCancel", [], `<div class="dbg-sub">対象: ${esc(nm(bf.target))}。発動する内容を選んでください</div>${outs.map(([v, l]) => b(l, "bfSet", ["outcome", v])).join("")}`);
+          } else if ((bf.outcome === "village" || bf.outcome === "wolf") && !bf.role) {
+            const team = bf.outcome === "village" ? ONW.TEAM.VILLAGE : ONW.TEAM.WOLF;
+            const roles = ONW.blackFox.pool(g, team);
+            h += ovl(head, "dayCancel", [], `<div class="dbg-sub">対象: ${esc(nm(bf.target))}。発動する昼能力を選んでください（今の盤面で発動できない能力は不発になります）</div>${b("ランダム", "bfSet", ["role", "random"])}${roles.map((r) => b(esc(rn(r)), "bfSet", ["role", r])).join("")}`);
+          } else if (bf.role && bf.role !== "random" && ONW.blackFox.needsTwo(bf.role) && !bf.second) {
+            const others = k.targets(g, p.id).filter((t) => t !== bf.target);
+            h += ovl(head, "dayCancel", [], `<div class="dbg-sub">対象: ${esc(nm(bf.target))}／能力: ${esc(rn(bf.role))}。2人目（片割れ）を選んでください</div>${b("ランダム", "bfSet", ["second", "random"])}${others.map((t) => b(esc(nm(t)), "bfSet", ["second", t])).join("")}`);
+          } else {
+            const desc = bf.outcome === "random" ? "ランダム" : bf.outcome === "fanatic" ? "背徳者化" : bf.outcome === "kill" ? "対象死亡" : bf.outcome === "fail" ? "失敗（自身死亡）"
+              : `${bf.role && bf.role !== "random" ? rn(bf.role) : "ランダムな昼能力"}${bf.second && bf.second !== "random" ? `（2人目: ${nm(bf.second)}）` : ""}`;
+            h += ovl(head, "dayCancel", [], `<div class="dbg-sub">対象: ${esc(nm(bf.target))}／内容: ${esc(desc)}</div>${b("黒魔術を発動", "bfFire", [])}${b("最初から選び直す", "bfSet", ["reset", ""])}`);
+          }
           return h;
         }
         const lab = k.two ? (first ? `2人目（1人目: ${esc(nm(first))}）` : "1人目") : "対象";
@@ -761,7 +784,24 @@ window.ONW = window.ONW || {};
     ONW.net.debugDayAbility(id, "predict", ids);
     refresh();
   };
-  debug.dayCancel = () => { ui.pick = null; ui.dayFirst = null; ui.dayMulti = null; refresh(); };
+  debug.dayCancel = () => { ui.pick = null; ui.dayFirst = null; ui.dayMulti = null; ui.bf = null; refresh(); };
+  debug.bfSet = (step, v) => {   // 黒魔術のデバッグ指定（対象→結果→能力→2人目）
+    const id = ui.pick && ui.pick.startsWith("d:") ? ui.pick.slice(2) : (ui.bf && ui.bf.id);
+    if (!id) return;
+    if (step === "reset" || !ui.bf || ui.bf.id !== id) ui.bf = { id };
+    if (step !== "reset") ui.bf[step] = v;
+    refresh();
+  };
+  debug.bfFire = () => {
+    const bf = ui.bf; if (!bf || !bf.target) return;
+    const opts = {};
+    if (bf.outcome && bf.outcome !== "random") opts.outcome = bf.outcome;
+    if (bf.role && bf.role !== "random") opts.role = bf.role;
+    if (bf.second && bf.second !== "random") opts.second = bf.second;
+    ui.pick = null; ui.bf = null;
+    ONW.net.debugDayAbility(bf.id, "blackfox", bf.target, opts);
+    refresh();
+  };
   debug.mimicSet = (key, role) => { const d = data(); if (role) d.mimic[key] = role; else delete d.mimic[key]; refresh(); };   // 模倣の人狼の模倣先の指定
   debug.trailSet = (key, fate) => { const d = data(); if (fate) d.trail[key] = fate; else delete d.trail[key]; refresh(); };   // 開拓者の運命の指定（空 = 指定なし）
   debug.masterSet = (key, t) => { const d = data(); if (t) d.master[key] = t; else delete d.master[key]; ui.pick = null; refresh(); };
@@ -800,7 +840,7 @@ window.ONW = window.ONW || {};
       ui.sub = ONW.TRANSFORM_GROUPS[role] ? "chemtf:" + key : null; }
     refresh(); };
   debug.chemTfSet = (key, t) => { const d = data(); if (t) d.chemTf[key] = t; else delete d.chemTf[key]; ui.sub = null; refresh(); };   // 変化後を選んだら、重ねたメニューを全部閉じる
-  debug.lockClear = () => { const d = data(); d.roles = {}; d.tf = {}; d.chemRoles = {}; d.chemTf = {}; d.cpu = {}; d.master = {}; d.mimic = {}; d.trail = {}; d.rand = { cat: {}, freeter: {}, visitor: {}, straw: {}, exec: {}, muzzle: {}, hack: {}, hackFake: {}, gw: {}, drunk: [], lover: [], amnesia: [], chemical: [] }; G().dbgWarn = []; ui.pick = null; refresh(); };
+  debug.lockClear = () => { const d = data(); d.roles = {}; d.tf = {}; d.chemRoles = {}; d.chemTf = {}; d.cpu = {}; d.master = {}; d.mimic = {}; d.trail = {}; d.rand = { cat: {}, freeter: {}, visitor: {}, straw: {}, exec: {}, muzzle: {}, hack: {}, hackFake: {}, gw: {}, client: {}, drunk: [], lover: [], amnesia: [], chemical: [] }; G().dbgWarn = []; ui.pick = null; refresh(); };
 
   // 指定を書き換える（空になったら項目ごと消す）
   const setCpu = (id, f) => { const d = data(), c = { ...(d.cpu[id] || {}), ...f }; Object.keys(c).forEach((k) => { if (c[k] == null || (Array.isArray(c[k]) && !c[k].length)) delete c[k]; }); if (Object.keys(c).length) d.cpu[id] = c; else delete d.cpu[id]; };

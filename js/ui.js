@@ -547,7 +547,7 @@ window.ONW = window.ONW || {};
       document.body.appendChild(w);
     }
     const old = w.querySelector(".rg-card"), top = old ? old.scrollTop : 0;
-    const need = ONW.assign.need(g), have = Object.values(g.roleCounts).reduce((a, b) => a + b, 0);
+    const need = ONW.assign.need(g), have = ONW.assign.have(g);   // 双子1枚設定の相方ぶんを含む実効枚数
     const L0 = roleLists(), list = rgKey === "village" ? L0.village : rgKey === "third" ? L0.third : rgKey === "wolf" ? [...L0.dark, ...L0.wolfLike, ...L0.madLike] : [];
     const sum = list.reduce((n, r) => n + (g.roleCounts[r] ?? 0), 0);
     const hintTxt = rmKind === "detail" || rgKey === "dup" ? "" : `${RG_TITLE[rgKey]} ${sum}枚 / ${g.assignOn ? `候補 ${have}枚（配役${need}枚を抽選）` : `現在 ${have}枚 / 必要 ${need}枚`}`;
@@ -559,7 +559,7 @@ window.ONW = window.ONW || {};
     const card = w.querySelector(".rg-card"); if (card) card.scrollTop = top;
   };
   function deckPage(game, isHost) {
-    const c = game.roleCounts, need = ONW.assign.need(game), have = Object.values(c).reduce((a, b) => a + b, 0);
+    const c = game.roleCounts, need = ONW.assign.need(game), have = ONW.assign.have(game);   // 双子1枚設定の相方ぶんを含む実効枚数
     const row = (label, value, minus, plus) => stepRow(isHost, label, value, minus, plus);
     const roleRow = (r) => deckRoleRow(game, isHost, r);
     // 陣営だけを並べ、押すと中の役職が上に重なるメニューで開く（検索中だけ、ヒットした役職をそのまま並べる）
@@ -584,7 +584,7 @@ window.ONW = window.ONW || {};
       <div class="role-group t-wolf">${head("wolf", "人狼陣営", [...L0.dark, ...L0.wolfLike, ...L0.madLike])}</div>
       <div class="role-group t-third">${head("third", "第三陣営", L0.third)}</div>
       <div class="role-group t-dup"><button class="rg-head" onclick="ONW.ui.openRoleGroup('dup')"><span>重複役職</span><span class="rg-count">${(!ONW.addons || ONW.addons.roleEnabled(game, "chemical")) ? `ケ${game.chemicalCount || 0}人・` : ""}${(!ONW.addons || ONW.addons.roleEnabled(game, "amnesia")) ? `忘${game.amnesiaCount || 0}人・` : ""}酔${game.drunkCount || 0}人・恋${game.loverCount || 0}組 <b class="set-tab__go">›</b></span></button></div>`;
-    return `<p class="night-step__hint">${game.assignOn ? `アサイン設定ON: ここで入れた枚数は候補です。配役${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}）を、ゲーム開始のときに抽選します / 現在の候補 ${have}枚` : `必要枚数: ${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}） / 現在 ${have}枚`}</p>${roles}`;
+    return `<p class="night-step__hint">${game.assignOn ? `アサイン設定ON: ここで入れた枚数は候補です。配役${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}）を、ゲーム開始のときに抽選します / 現在の候補 ${have}枚` : `必要枚数: ${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}） / 現在 ${have}枚${ONW.assign.twinExtra(game) ? "（双子の相方1枚を含む）" : ""}`}</p>${roles}`;
   }
   // ---- 役職設定: 配役設定 / 詳細設定 / アサイン設定は、画面をずらさず上に重なるメニュー（#rm-overlay）で開く ----
   const RM_TITLE = { deck: "配役設定", detail: "詳細設定", assign: "アサイン設定" };
@@ -691,7 +691,7 @@ window.ONW = window.ONW || {};
 
   // ---- ルーム設定パネル（「ルーム設定」を押すと出る）----
   function settingsPanel(game, isHost, total) {
-    const c = game.roleCounts, need = ONW.assign.need(game), have = Object.values(c).reduce((a, b) => a + b, 0);
+    const c = game.roleCounts, need = ONW.assign.need(game), have = ONW.assign.have(game);   // 双子1枚設定の相方ぶんを含む実効枚数
     const row = (label, value, minus, plus) => `
       <div class="field-row"><label>${label}</label>
         ${isHost ? `<div class="stepper"><button onclick="${minus}">−</button><span>${value}</span><button onclick="${plus}">＋</button></div>` : `<span>${value}</span>`}
@@ -864,7 +864,7 @@ window.ONW = window.ONW || {};
     const all = game.lobbyPlayers || [], isHost = ONW.net.isHost;
     const players = all.filter((p) => !p.spec), specs = all.filter((p) => p.spec);   // 観戦ONの人は参加者の下へ
     const total = players.length + (game.cpuCount || 0);
-    const size = game.villageSize || 4, need = ONW.assign.need(game), have = Object.values(game.roleCounts).reduce((a, b) => a + b, 0);
+    const size = game.villageSize || 4, need = ONW.assign.need(game), have = ONW.assign.have(game);   // 双子1枚設定の相方ぶんを含む実効枚数
     const guests = players.filter((p) => p.status !== "host");
     const allReady = guests.every((p) => p.status === "ready");
     const asg = ONW.assign.check(game), ok = game.gameMode === "ww" ? (total === size && size >= 5 && size <= 15 && allReady) : (total === size && asg.ok && allReady);   // 人狼モードは配役が人数で決まる / アサイン設定ON: 配役設定の枚数は候補なので、配役数以上あればよい
@@ -3196,14 +3196,14 @@ window.ONW = window.ONW || {};
     if (game.strawWait) return `<section class="panel night-step"><p class="lede">結果を待っています…</p>${log}</section>`;   // 誰が選んでいるかは出さない
     if (game.dictDeclared) return `<section class="panel night-step"><p class="lede">独裁者が独裁を宣言しました。議論を打ち切って、結果を待っています…</p>${log}</section>`;
     if (game.dukeIds && !game.dukeIds.includes(ONW.net.myId())) return `<section class="panel night-step"><p class="lede">魔界公爵追放会議です。あなたは参加できません（生存者のみ）。結果を待っています…</p>${log}</section>`;
-    if (game.isDead) return `<section class="panel night-step"><p class="lede">${game.foxVoteOn ? "妖狐投票です。" : ""}あなたは死亡しているため、投票できません。結果を待っています…</p>${log}</section>`;   // 死亡中・投票固定中も、今が妖狐投票かどうかは分かるようにする（見出しのある通常画面だけだと、この2画面では妖狐投票中だと分からなかった）
-    if (game.voted) return `<section class="panel night-step"><p class="lede">${game.foxVoteOn ? "妖狐投票です。" : ""}あなたの投票先は固定されています。結果を待っています…</p>${log}</section>`;
+    if (game.isDead) return `<section class="panel night-step"><p class="lede">${game.foxVoteOn ? "妖狐投票です。" : ""}あなたは死亡しているため、投票できません。結果を待っています…</p>${game.foxVoteOn && game.libraFoxNote ? `<p class="night-step__hint">※天秤は通常投票のみ効果を発揮します</p>` : ""}${log}</section>`;   // 死亡中・投票固定中も、今が妖狐投票かどうかは分かるようにする（見出しのある通常画面だけだと、この2画面では妖狐投票中だと分からなかった）
+    if (game.voted) return `<section class="panel night-step"><p class="lede">${game.foxVoteOn ? "妖狐投票です。" : ""}あなたの投票先は固定されています。結果を待っています…</p>${game.foxVoteOn && game.libraFoxNote ? `<p class="night-step__hint">※天秤は通常投票のみ効果を発揮します</p>` : ""}${log}</section>`;
     const sel = (game.others || []).find((p) => p.id === game.voteSel);
     return `
       <section class="panel">
         <h2>${game.dukeIds ? "魔界公爵追放会議" : game.foxVoteOn ? "妖狐投票" : "投票"}</h2>
         <p class="lede">上のテーブルで、追放したい人の<strong>カードを押して</strong>ください。もう一度押すと未投票に戻ります。タイマーが終わった時に、選んでいる人に投票されます。</p>
-        ${game.dukeIds ? `<p class="night-step__hint">魔界公爵追放会議です。<strong>魔界公爵だと思う人</strong>のカードを押してください（生存者のみ・1人1票。妖狐投票で狐系を当てたキツネ狩りは2票です。自分にも投票できます。投票しなくてもかまいません）。最多得票の人が魔界公爵なら処刑され、そうでなければ魔界公爵の勝利です。</p>` : ""}${game.foxVoteOn ? `<p class="night-step__hint">妖狐投票です。最多得票の人（同数最多も）が<strong>妖狐・狐憑き・黒狐・狐狼</strong>のときだけ追放されます。キツネ狩りが狐系（子狐を含む）に投票していた場合は、最多得票でなくてもその1票で追放されます（そうでなければ誰も追放されず、票数だけ発表されます）。このあとに通常の投票があります。</p>` : ""}
+        ${game.dukeIds ? `<p class="night-step__hint">魔界公爵追放会議です。<strong>魔界公爵だと思う人</strong>のカードを押してください（生存者のみ・1人1票。妖狐投票で狐系を当てたキツネ狩りは2票です。自分にも投票できます。投票しなくてもかまいません）。最多得票の人が魔界公爵なら処刑され、そうでなければ魔界公爵の勝利です。</p>` : ""}${game.foxVoteOn ? `<p class="night-step__hint">最多得票の人（同数最多も）が<strong>妖狐・狐憑き・黒狐・狐狼</strong>のときだけ追放されます。キツネ狩りが狐系（子狐を含む）に投票していた場合は、最多得票でなくてもその1票で追放されます（そうでなければ誰も追放されず、票数だけ発表されます）。このあとに通常の投票があります。</p>${game.libraFoxNote ? `<p class="night-step__hint">※天秤は通常投票のみ効果を発揮します</p>` : ""}` : ""}
         <p class="night-step__hint vote-now">${sel ? `現在の投票先: <strong>${esc(nmv(sel.id, sel.name))}</strong>` : "現在: 未投票"}</p>
         ${log}
       </section>`;

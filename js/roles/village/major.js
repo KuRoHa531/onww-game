@@ -71,6 +71,7 @@
     if (ONW.fixServants) ONW.fixServants(g);
     if (ONW.fixExecutioners) ONW.fixExecutioners(g);
     if (ONW.pureLover && ONW.pureLover.note) ONW.pureLover.note(g, [t]);
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: 救済で上書きされたら相方も同じ役職に
   }
   /** 模倣の人狼が少佐を模倣している席か（マイクラ版 isMajorMimicActor）: 救済先は狂人になる */
   const isMimicActor = (g, h) => g.currentRoles[h] === R().MIMIC_WOLF && (g.mimicRole || {})[h] === R().MAJOR;

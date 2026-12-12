@@ -24,9 +24,12 @@
 *
 *
 * ・使うとき（本人の画面だけ。逃げたことは秘密）: 自分のカードが鼠の狂人でめくれる → 鼠のカードが逃げた人のカードの裏へ移動する → 元の場所は空白のカードになる（play）。
-* ・結果発表: 逃げ込んだ鼠の席は、汎用のめくりでは「空白のカード」でめくれる（net.js の buildResultObj が res.history の role を差し替える。乞食のネタバレ修正と同じ考え方）。
-* 後追いが発生する場合は、逃げた人のカードがめくれたあと、そのカードがズレて裏から鼠のカードが出てきて、元の人の場所に戻って後追いでめくれる（stage.js の flipChain の専用場面）。
-* 後追いしなかった鼠は、全員めくれたあと（afterRest）に、鼠のカードが逃げ先の裏から元の席に戻ってきて正体が明かされる。
+* ・結果発表（作者指定の演出）: 逃げ込んだ鼠の席は、汎用のめくりでは「空白のカード」でめくれる（net.js の buildResultObj が res.history の role を差し替える）。
+* 空白のカードがめくれたあと、隠れている人のカードから鼠の耳が全体に見える（隠れ先のほうが先にめくれたら、その時点で耳が出る）。
+* 全員めくれて隠れ切れたら、ねずみが顔を出して空白のところへ戻り、「鼠の狂人」の文字が戻る（afterRest）。
+* 隠れ先が死亡・第三陣営でめくれたら、耳が跳ねて全体に分かり、ねずみがバツの目で空白の方へ戻って文字が復活する（後追い）。
+* 隠れ先が先にめくれて鼠本人がまだの場合は、隠れ先がめくれる → 耳が出る → 空白のカードがめくれる → ねずみが戻る → 後追い、の順。
+* ・エージェント代行で対象をクライアント自身にした場合は、結果的に誰にも隠れていない判定（保護・後追い・演出なし）。
 *
 * 状態: g.ratHideTarget = { 持ち主ID: 逃げ込んだ先のID}（現在の逃げ先。試合ごとに net.startGame が {} に戻す）
 * g.ratHideLog = [{ by, target},...]（使った順。使用回数・結果発表の文用）
@@ -42,6 +45,8 @@ const act = (g, id) => ONW.mimic.actRole(g, id, (g.currentRoles || {})[id]);
 
 /** 現在の逃げ先（持ち主IDで引く。逃げていない・記録が無ければ null） */
 const hideTargetOf = (g, id) => (g && g.ratHideTarget && g.ratHideTarget[id]) || null;
+/** 判定に使う逃げ先（自分自身を対象にした場合は誰にも隠れていない扱い。エージェント代行でクライアント自身を選んだ場合） */
+const hideOf = (g, id) => { const t = hideTargetOf(g, id); return t && t !== id ? t : null; };
 /** この人が（もう）逃げたか（カルメンに囁かれた人は2回まで。2回目は逃げ先の上書き） */
 const used = (g, id) => (g.ratHideLog || []).filter((e) => e.by === id).length >= (ONW.carmen? ONW.carmen.dayUses(g, id): 1);
 /** 鼠の狂人の昼能力を使える人か（最終盤面の役職が鼠の狂人・酔いが覚めている・生きている・まだ使っていない・昼の議論中でタイマーが動いている・選べる人がいる） */
@@ -93,7 +98,7 @@ game.ratWasExecuted = [];
 if (!game.eliminated) game.eliminated = [];
 const deadSet = new Set([...(game.eliminated || []), ...(game.deadIds || []), ...(game.curseKillIds || [])]); // この時点の死者（マイクラ版 applyRatAndDogMadmanProtection の deadSet）
 holders(game).forEach((id) => {
-const t = hideTargetOf(game, id);
+const t = hideOf(game, id);
 if (!t) return;
 if (game.eliminated.includes(id)) game.ratWasExecuted.push(id);
 if (deadSet.has(t) && !deadSet.has(id)) { game.ratFollowPending.push({ rat: id, target: t }); return; } // 逃げ先が既に死んでいて、自分は死なない → 後追い（resolveChain で実行）
@@ -107,12 +112,12 @@ game.ratProtected.push(id);
 }
 /** deadId が死んだことで後追いする鼠（逃げ込んだ先が deadId の鼠）。resolveChain の kill() と開始時の一括処理から呼ぶ */
 function followersOf(game, deadId) {
-return holders(game).filter((id) => id!== deadId && hideTargetOf(game, id) === deadId);
+return holders(game).filter((id) => id!== deadId && hideOf(game, id) === deadId);
 }
 /** 第三陣営の人の裏に逃げ込んだ鼠（投票終了時に、逃げ先の生死にかかわらず無条件で後追いする。マイクラ版 baseTeamOf = 静的な陣営） */
 function thirdFollowers(game) {
 return holders(game).filter((id) => {
-const t = hideTargetOf(game, id);
+const t = hideOf(game, id);
 if (!t) return false;
 const info = ONW.ROLE_INFO[act(game, t)];
 return!!info && info.team === ONW.TEAM.THIRD;
@@ -125,7 +130,7 @@ function doneText(name) { return `${name} に逃げ込みました。`;}
 function lines(g, nm) {
 const last = {};
 (g.ratHideLog || []).forEach((e) => { last[e.by] = e.target;});
-return (g.players || []).map((p) => p.id).filter((id) => last[id]).map((id) => `鼠の狂人${nm(id)}は${nm(last[id])}に逃げ込んでいました。`);
+return (g.players || []).map((p) => p.id).filter((id) => last[id] && last[id] !== id).map((id) => `鼠の狂人${nm(id)}は${nm(last[id])}に逃げ込んでいました。`);
 }
 /**
 * 結果発表用のデータ（net.js が res.ratHides として渡す）: 逃げ込んだ鼠ごとに
@@ -135,9 +140,9 @@ return (g.players || []).map((p) => p.id).filter((id) => last[id]).map((id) => `
 function resultData(g, nm) {
 const last = {};
 (g.ratHideLog || []).forEach((e) => { last[e.by] = e.target;});
-return (g.players || []).map((p) => p.id).filter((id) => last[id] && act(g, id) === ID).map((id) => {
-const target = last[id];
-return { rat: id, target, ratName: nm(id), targetName: nm(target), followed: ((g.chainKind || {})[id] === "follow" && (g.chainBy || {})[id] === target) || (g.deadKind || {})[id] === "follow", direct: (g.currentRoles || {})[id] === ID};
+return (g.players || []).map((p) => p.id).filter((id) => last[id] && last[id] !== id && act(g, id) === ID).map((id) => {
+const target = last[id], tInfo = ONW.ROLE_INFO[act(g, target)];
+return { rat: id, target, ratName: nm(id), targetName: nm(target), followed: ((g.chainKind || {})[id] === "follow" && (g.chainBy || {})[id] === target) || (g.deadKind || {})[id] === "follow", direct: (g.currentRoles || {})[id] === ID, third: !!tInfo && tInfo.team === ONW.TEAM.THIRD, chem: !!(g.chemicalOverlay && g.chemicalOverlay[id]) };
 });
 }
 
@@ -174,7 +179,7 @@ if (cur!== ID) return out; // 最終役職で判定（酔っ払い・墓荒ら�
 if (won) out.push("win_rat_madman");
 const last = {};
 (g.ratHideLog || []).forEach((e) => { last[e.by] = e.target;});
-const t = hideTargetOf(g, id) || last[id];
+const t = hideOf(g, id) || (last[id] !== id ? last[id] : null);
 if (t) {
 if ((g.eliminated || []).includes(t) || isDead(g, t) || (g.chainIds || []).includes(t)) out.push("rat_madman_hide_target_dead");
 if (CAT_ROLES.includes((g.currentRoles || {})[t])) out.push("rat_madman_hide_cat");
@@ -183,7 +188,86 @@ if ((g.players || []).some((p) => p.id!== id && ZODIAC_MADMEN.includes((g.curren
 return out;
 }
 
-ONW.ratMadman = { canUse, targets, used, apply, hideTargetOf, holders, applyVoteProtection, followersOf, thirdFollowers, doneText, lines, resultData, cpuSpeak, coText, achievements, play, followFx};
+
+// ======================================================================
+// 結果発表の演出（作者指定）: 空白のカードがめくれたあと隠れ先のカードから鼠の耳が全体に見え、
+// 隠れ先が死亡・第三陣営でめくれたら耳が跳ねて、ねずみがバツの目で空白へ戻って文字が復活する。
+// 隠れ先が先にめくれた場合は、隠れ先がめくれる → 耳が出る → 空白のカードがめくれる → ねずみが戻る → 後追い。
+// めくれる順番は場面（追放・連鎖・昼の死亡・生存者・公爵会議など）で変わるので、
+// intro フックから盤面（R.up）を監視して、空白／隠れ先のどちらが先にめくれても耳を出す。
+// ======================================================================
+const earsCount = {};   // 席キー → その席に隠れている鼠の数（同じ人に複数隠れたとき、最後の1匹が戻るまで耳を残す）
+function seatElOf(R, k) { const t = R && R.$t && R.$t(); return t && t.querySelector ? t.querySelector(`.tb-seat[data-k="${k}"]`) : null; }
+/** 隠れ先のカードから鼠の耳を出す（全体に見える）。alert = 隠れ先がめくれて失敗が分かった瞬間の跳ね */
+function showEars(R, k, alert, countIt) {
+const el = seatElOf(R, k); if (!el) return;
+if (countIt !== false) earsCount[k] = (earsCount[k] || 0) + 1;
+el.classList.add("ratears");
+if (alert) { el.classList.remove("ratears-alert"); void el.offsetWidth; el.classList.add("ratears-alert"); setTimeout(() => el.classList.remove("ratears-alert"), 650); }
+}
+function hideEars(R, k) {
+earsCount[k] = Math.max(0, (earsCount[k] || 0) - 1);
+if (earsCount[k] > 0) return;
+const el = seatElOf(R, k); if (el) el.classList.remove("ratears", "ratears-alert");
+}
+function clearEars(R) {
+Object.keys(earsCount).forEach((k) => delete earsCount[k]);
+const t = R && R.$t && R.$t();
+const root = t && t.querySelectorAll ? t : (typeof document !== "undefined" ? document : null);
+if (root && root.querySelectorAll) root.querySelectorAll(".tb-seat.ratears, .tb-seat.ratears-alert, .tb-seat.ratrevive").forEach((e) => e.classList.remove("ratears", "ratears-alert", "ratrevive"));
+}
+/** 空白のカードに「鼠の狂人」の文字とアイコンが戻る（戻る瞬間に少し跳ねる） */
+function reviveSeat(R, k) {
+const el = seatElOf(R, k);
+if (el) { el.classList.remove("ratrevive"); void el.offsetWidth; el.classList.add("ratrevive"); setTimeout(() => el.classList.remove("ratrevive"), 950); }
+R.up[k] = ID; R.glow[k] = true; R.paint(R.g);
+R.later(() => { delete R.glow[k]; R.paint(R.g); }, 900);
+}
+/** ねずみが顔を出して空白の席へ跳んで戻る（x = バツの目＋しょんぼり耳） */
+function returnRat(R, s, x) {
+hideEars(R, R.P(s.target));
+if (ONW.sound) ONW.sound.se("rat");
+hopRat(R, R.P(s.target), R.P(s.rat), x);
+}
+/** 結果発表の監視: 空白／隠れ先のめくれを見て耳を出し、後追いの場合は両方めくれたらバツ目で戻す。
+* 隠れ切れた場合の戻りは afterRest（全員めくれたあと）。ケミカル重なりは2枚目の場面があとにあるので afterRest で戻す。 */
+function watchResult(R) {
+const hides = ((R.res && R.res.ratHides) || []).filter((s) => s.direct);
+if (!hides.length) return;
+hides.forEach((s) => { s._ears = false; s._alert = false; s._returning = false; if (s._returned === undefined) s._returned = false; });
+const tick = () => {
+if (!R.g || R.g.resultStage === "sheet") { clearEars(); return; }
+let pending = false;
+hides.forEach((s) => {
+if (s._returned) return;
+pending = true;
+const kr = R.P(s.rat), kt = R.P(s.target);
+const blankUp = R.up[kr] === "__blankcard", targetUp = !!R.up[kt];
+if (R.up[kr] === ID) { s._returned = true; hideEars(R, kt); return; }   // スキップ等で正体が出たら耳を片付ける
+if (!s._ears && (blankUp || targetUp)) {   // 空白が先でも隠れ先が先でも、その時点で耳を出す
+s._ears = true;
+showEars(R, kt, !!(s.followed && targetUp));
+if (s.followed && targetUp) s._alert = true;
+} else if (s._ears && s.followed && targetUp && !s._alert) {   // 耳が出たあとに隠れ先がめくれて失敗が分かった瞬間
+s._alert = true;
+showEars(R, kt, true, false);
+}
+if (s.followed && !s.chem && blankUp && targetUp && !s._returning) {   // 両方めくれたら、バツの目で空白へ戻って文字が復活する
+s._returning = true;
+R.later(() => {
+if (!R.g || R.g.resultStage === "sheet") return;
+s._returned = true;
+returnRat(R, s, true);
+R.later(() => reviveSeat(R, kr), 1250);
+}, 850);
+}
+});
+if (pending) R.later(tick, 140);
+};
+tick();
+}
+
+ONW.ratMadman = { canUse, targets, used, apply, hideTargetOf, hideOf, holders, applyVoteProtection, followersOf, thirdFollowers, doneText, lines, resultData, cpuSpeak, coText, achievements, play, followFx, showEars, hideEars, clearEars, watchResult};
 
 ONW.defineRole(ID, {
 info: { sealTarget: true, deck: 143, name: "鼠の狂人", team: ONW.TEAM.WOLF, wakeOrder: null, sort: 1.6995,
@@ -197,25 +281,25 @@ pickPlayer: (id, K) => [coText(K.nameOf(id)), { kind: ID, target: id}, null, "di
 groups: { mad: 2.996, "transform:dark_avatar": 25}, // 狂人系（人狼判定には数えない）・闇の化身の変化先。並びは ROLE_ORDER（wiki の order 108）で決まる
 
 // 結果発表の演出（stage.js の startResult / skipResult が引く。使うデータは res.ratHides（net.js が ONW.ratMadman.resultData で作る））
-// 後追いの場面は stage.js の flipChain（逃げ先のカードがズレて、裏から鼠が出てくる）。ここは後追いしなかった鼠の「戻る」場面:
-// 全員めくれたあと（afterRest）に、逃げ先のカードがズレて裏から鼠のカードが出てきて、元の席に戻って鼠の狂人の面でめくれる。
-// 汎用のめくりでは空白のカードでめくれている（net.js の buildResultObj が res.history の role を差し替える）ので、ここで初めて正体が見える。
+// intro の watchResult が空白／隠れ先のめくれを監視して耳を出し、後追いの場合はバツの目で戻す。
+// 隠れ切れた場合は afterRest（全員めくれたあと）に通常の目で戻り、空白のカードに「鼠の狂人」の文字が戻る。
 // skip: 空白でめくれた鼠を、最終形（鼠の狂人）で出す
 stageResult: {
+intro(R) { watchResult(R); },   // 空白／隠れ先のめくれを監視して耳を出す・後追いの戻り（watchResult）
 afterRest(R) {
-((R.res && R.res.ratHides) || []).filter((s) => s.direct &&!s.followed).forEach((s) => {
-const kr = R.P(s.rat), kt = R.P(s.target), t0 = R.t;
+((R.res && R.res.ratHides) || []).filter((s) => s.direct && !s._returned && (!s.followed || s.chem)).forEach((s) => {
+const kr = R.P(s.rat), t0 = R.t;
+s._returned = true;
 R.later(() => {
 R.setCap(`<div class="res-cap__t t-wolf">鼠の狂人</div><div>${R.esc(s.targetName)} のカードの裏に隠れていた ${R.esc(s.ratName)} が戻ってきました</div>`);
-followFx(R, kt, kr);
+returnRat(R, s, !!s.followed);   // 隠れ切れたら通常の目、ケミカル重なりの後追いはバツの目
 }, t0);
-R.later(() => { R.up[kr] = ID; R.glow[kr] = true; R.paint(R.G());}, t0 + 1750); // 鼠のカードが元の席に着いたら、鼠の狂人の面でめくれる
-R.later(() => { delete R.glow[kr]; R.paint(R.G());}, t0 + 2550);
+R.later(() => reviveSeat(R, kr), t0 + 1500);   // ねずみが元の席に着いたら、空白のカードに「鼠の狂人」の文字が戻る
 R.t = t0 + 2850;
 });
 },
-skip(R) { ((R.res && R.res.ratHides) || []).forEach((s) => { if (s.direct) R.up[R.P(s.rat)] = ID;}); removeFx();},
-clear(R) { removeFx();},
+skip(R) { ((R.res && R.res.ratHides) || []).forEach((s) => { if (s.direct) R.up[R.P(s.rat)] = ID;}); clearEars(R); removeFx();},
+clear(R) { clearEars(R); removeFx();},
 },
 });
 
@@ -225,7 +309,7 @@ clear(R) { removeFx();},
 const reduceMotion = () => typeof window!== "undefined" &&!!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 function removeFx() { if (typeof document!== "undefined" && document.querySelectorAll) document.querySelectorAll(".rt-fx").forEach((e) => e.remove());}
 function anchorOf(R, k) {
-const t = R && R.$t && R.$t(), c = t && t.querySelector(`.tb-seat[data-k="${k}"].tb-card`);
+const t = R && R.$t && R.$t(), c = t && t.querySelector(`.tb-seat[data-k="${k}"] .tb-card`);
 if (!c) return null;
 const r = c.getBoundingClientRect();
 return r.width > 0? r: null;
@@ -250,14 +334,10 @@ setTimeout(() => el.remove(), 1500);
 * 逃げ先のカードがズレて、裏から鼠のカードが出てくる場面（結果発表用。R = stage.js の結果発表の道具箱）。
 * fromK = 逃げ先の席（カードがズレる） / toK = 鼠の席（鼠のカードが戻る先）。カードが表でも裏でも動く（逃げ先がめくれる順は場面によって違うため）。
 */
-function followFx(R, fromK, toK) {
+function followFx(R, fromK, toK, x) {
 if (!R) return;
-const t = R.$t && R.$t(), card = t && t.querySelector(`.tb-seat[data-k="${fromK}"].tb-card`);
 if (ONW.sound) ONW.sound.se("rat"); // SE: 小走りの足音＋鳴き声
-if (card && card.animate &&!reduceMotion()) {
-card.animate([{ transform: "translateX(0)"}, { transform: "translateX(42%) rotate(2.5deg)", offset: 0.28}, { transform: "translateX(42%) rotate(2.5deg)", offset: 0.7}, { transform: "translateX(0)"}], { duration: 1750, easing: "ease-in-out"});
-}
-hopRat(R, fromK, toK); // ズレたカードの裏でひょっこり顔を出して、自分の席へぴょんと跳んで戻る
+hopRat(R, fromK, toK, x); // 隠れ先のカードの裏でひょっこり顔を出して、自分の席へぴょんと跳んで戻る（x = バツの目）
 }
 /** 鼠の顔の図形（CSS の .rt-face で描く。盤面のひょっこり表示と共通のマークアップ） */
 function figureHtml() { return `<span class="rt-face"><i class="rt-ear l"></i><i class="rt-ear r"></i><i class="rt-eye l"></i><i class="rt-eye r"></i><i class="rt-wh l"></i><i class="rt-wh r"></i><i class="rt-nose"></i></span>`; }
@@ -265,12 +345,12 @@ function figureHtml() { return `<span class="rt-face"><i class="rt-ear l"></i><i
 * 結果発表用: 逃げ先のカードの裏でひょっこり顔を出してから、自分の席へぴょんと跳んで戻る。
 * fromK = 逃げ先の席 / toK = 鼠の席。着地のあと、呼び出し側のタイミングで本物のカードが鼠の狂人の面でめくれる。
 */
-function hopRat(R, fromK, toK) {
+function hopRat(R, fromK, toK, x) {
 const A = anchorOf(R, fromK), B = anchorOf(R, toK);
 if (!A ||!B || typeof document === "undefined") return;
 const W = Math.round(A.width * 0.62), H = Math.round(W * 0.76);
 const el = document.createElement("div");
-el.className = "rt-fx rt-hop";
+el.className = "rt-fx rt-hop" + (x ? " x" : "");
 el.style.cssText = `position:fixed;left:${A.left + (A.width - W) / 2}px;top:${A.top - H * 0.3}px;width:${W}px;height:${H}px;z-index:920;pointer-events:none;opacity:0;`;
 el.innerHTML = figureHtml();
 document.body.appendChild(el);
@@ -305,7 +385,7 @@ if (quiet || reduceMotion()) { setBlank(); return;}
 removeFx();
 if (K.up) { K.up[kb] = ID; if (K.glow) K.glow[kb] = true; K.paint(g);} // 自分のカードが鼠の狂人でめくれる
 if (typeof document!== "undefined") {
-const card = document.querySelector(`.tb-seat[data-k="${kb}"].tb-card`);
+const card = document.querySelector(`.tb-seat[data-k="${kb}"] .tb-card`);
 if (card && card.animate) card.animate([{ transform: "rotateY(0deg)"}, { transform: "rotateY(180deg)"}, { transform: "rotateY(360deg)"}], { duration: 700, easing: "ease-in-out"});
 }
 if (ONW.sound) ONW.sound.se("rat"); // SE: 小走りの足音＋鳴き声

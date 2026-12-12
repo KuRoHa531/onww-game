@@ -100,6 +100,7 @@
     idx = ONW.watcher.shiftGrave(g, idx);   // 静観者の札の墓地に当たったら、静観者でない別の墓地と交換する（墓荒らしと同じ）
     const got = g.center[idx];
     if (got === "proxy_agent") { g.patchFailReason[id] = "proxy_agent"; g.patchGraveIdx[id] = idx; return { type: "proxy", idx }; }   // エージェントはパッチで盗めない（作者仕様）
+    if (ONW.twins && ONW.twins.graveBlocked(g, idx)) { g.patchFailReason[id] = "blocked"; g.patchGraveIdx[id] = idx; return { type: "blocked", idx }; }   // 双子（双子を模倣した模倣の人狼含む）はパッチで盗めない（結果情報でも役職名を出さない）
     if (ONW.hack && ONW.hack.blocks(got)) { g.patchFailReason[id] = "silver_wolf"; g.patchGraveIdx[id] = idx; return { type: "silver", idx }; }   // 銀狼は奪えない
     ONW.swapGrave(g, id, idx);
     const stolen = ONW.magician ? ONW.magician.trySteal(g, id, got, ID, when || "night") : false;   // 魔法使い: 変化後の役職を奪われる（奪われたら連鎖能力は使えない。見た役職は奪った役職のまま）
@@ -121,6 +122,7 @@
       if (f === "locked") out.push(`パッチ${name} は相方がいなかったため能力を発動しようとしましたが、自身の役職がロックされていたため交換できませんでした。`);
       else if (f === "silver_wolf") out.push(`パッチ${name} は相方がいなかったため能力を発動しましたが、墓地の銀狼を盗めませんでした。`);
       else if (f === "proxy_agent") out.push(`パッチ${name} は相方がいなかったため能力を発動しましたが、墓地のエージェントを盗めませんでした。`);
+      else if (f === "blocked") out.push(`パッチ${name} は相方がいなかったため能力を発動しましたが、墓地のカードを盗めませんでした。`);
       else if (f !== "no_center" && ONW.seal && ONW.seal.is(g, p.id)) out.push(`パッチ${name} は相方がいなかったため能力を発動しようとしましたが、封印されていたため失敗しました。`);
     });
     return out;

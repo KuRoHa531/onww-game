@@ -115,9 +115,10 @@
     "kitsune_hunter",   // キツネ狩り（作者指定 2026-12-11: ラッキーブロック候補から除外）
     "black_fox",   // 黒狐（作者指定 2026-12-11: ラッキーブロック候補から除外）
     "proxy_agent",   // エージェント（作者指定 2026-12-12: ラッキーブロック候補から除外）
+    "twins",   // 双子（作者指定 2026-12-12: ラッキーブロック候補から除外）
     "spy", "moses", "ren"];   // スパイ・モーゼス・レン（作者指定 2026-12-11: ラッキーブロック候補から除外）
   /** 直接配役できない内部専用役職と、役職ファイルを持たない共通役職（シャッフラーの山札と同じ扱い） */
-  const INTERNAL = ["daughter", "mitsuki_nanoka", "long_night_moon", "rasetsu", "sam", "wraith", "drunk", "lover"];
+  const INTERNAL = ["daughter", "mitsuki_nanoka", "long_night_moon", "rasetsu", "sam", "wraith", "drunk", "lover", "twins3", "twins4", "twins5", "twins6", "twins7", "twins8", "twins9", "twins10", "twins11", "twins12"];
   /** 占われると呪殺される役職（妖狐・狐憑き・狐狼は fox.js の isFoxLike、妖狸は yokai_tanuki.js の curseTargets と同じ範囲） */
   const CURSED = ["fox", "fox_marked", "yokai_tanuki", "kitsune_wolf"];
   /** 自認カテゴリの明示的な解除（作者指定 2026-12-09）: この5役職だけは自認が実際と異なっても候補に戻す。

@@ -108,6 +108,7 @@
     const ids = (g.necromancerWraithIds = g.necromancerWraithIds || []);
     if (!ids.includes(picked)) ids.push(picked);
     winners.add(picked);   // 死霊化は死因による勝利剥奪より優先する（適用が勝敗判定の最後なので、加えるだけでよい）
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: 死霊化したら相方も死霊に
     return true;
   }
 

@@ -190,7 +190,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   // ---------------------------------------------------------
   const seatHtml = (k, label, cls) => `
     <div class="tb-seat ${cls || ""}" data-k="${k}">
-      <div class="tb-card"><div class="tb-ratpeek"><span class="rt-face"><i class="rt-ear l"></i><i class="rt-ear r"></i><i class="rt-eye l"></i><i class="rt-eye r"></i><i class="rt-wh l"></i><i class="rt-wh r"></i><i class="rt-nose"></i></span></div><div class="tb-inner"><div class="tb-back"><div class="tb-shot"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="tb-crack"><path d="M50 50 L44 41 L46 33 L38 24 L40 14 L33 4 L34 -8"/><path d="M50 50 L58 43 L57 34 L66 28 L65 17 L73 9"/><path d="M50 50 L61 52 L68 47 L79 51 L85 44 L98 46"/><path d="M50 50 L58 60 L56 69 L66 76 L64 88 L72 98 L71 108"/><path d="M50 50 L42 59 L44 68 L35 74 L36 86 L27 94"/><path d="M50 50 L39 52 L33 58 L22 56 L15 63 L3 61"/><path d="M50 50 L41 45 L31 46 L24 38 L12 40"/><path d="M38 24 L28 25 L21 18"/><path d="M66 28 L76 31 L83 26"/><path d="M66 76 L76 73 L82 80"/><path d="M35 74 L26 70 L19 74"/></g><polygon class="tb-burst" points="50,40 55,43 61,41 59,47 64,51 58,54 60,60 53,57 49,62 46,56 39,58 42,52 37,48 44,47 43,41"/><circle class="tb-ring" cx="50" cy="50" r="5.6"/><circle class="tb-hole" cx="50" cy="50" r="4"/></svg></div></div><div class="tb-front"></div></div><div class="tb-bullet"><i></i></div><div class="tb-drunk"><span class="tb-beer">🍺</span><span class="tb-drunk-n"></span></div><div class="tb-coffee"><span class="tb-coffee-ico">☕</span><span class="tb-coffee-n"></span></div><div class="tb-marks"><div class="tb-wf">🐺</div><div class="tb-lov">❤</div><div class="tb-kp">♡</div><div class="tb-shuf">🔀</div><div class="tb-bd">🍺</div></div></div>
+      <div class="tb-card"><div class="tb-ratears"><i class="l"></i><i class="r"></i></div><div class="tb-ratpeek"><span class="rt-face"><i class="rt-ear l"></i><i class="rt-ear r"></i><i class="rt-eye l"></i><i class="rt-eye r"></i><i class="rt-wh l"></i><i class="rt-wh r"></i><i class="rt-nose"></i></span></div><div class="tb-inner"><div class="tb-back"><div class="tb-shot"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="tb-crack"><path d="M50 50 L44 41 L46 33 L38 24 L40 14 L33 4 L34 -8"/><path d="M50 50 L58 43 L57 34 L66 28 L65 17 L73 9"/><path d="M50 50 L61 52 L68 47 L79 51 L85 44 L98 46"/><path d="M50 50 L58 60 L56 69 L66 76 L64 88 L72 98 L71 108"/><path d="M50 50 L42 59 L44 68 L35 74 L36 86 L27 94"/><path d="M50 50 L39 52 L33 58 L22 56 L15 63 L3 61"/><path d="M50 50 L41 45 L31 46 L24 38 L12 40"/><path d="M38 24 L28 25 L21 18"/><path d="M66 28 L76 31 L83 26"/><path d="M66 76 L76 73 L82 80"/><path d="M35 74 L26 70 L19 74"/></g><polygon class="tb-burst" points="50,40 55,43 61,41 59,47 64,51 58,54 60,60 53,57 49,62 46,56 39,58 42,52 37,48 44,47 43,41"/><circle class="tb-ring" cx="50" cy="50" r="5.6"/><circle class="tb-hole" cx="50" cy="50" r="4"/></svg></div></div><div class="tb-front"></div></div><div class="tb-bullet"><i></i></div><div class="tb-drunk"><span class="tb-beer">🍺</span><span class="tb-drunk-n"></span></div><div class="tb-coffee"><span class="tb-coffee-ico">☕</span><span class="tb-coffee-n"></span></div><div class="tb-marks"><div class="tb-wf">🐺</div><div class="tb-lov">❤</div><div class="tb-kp">♡</div><div class="tb-shuf">🔀</div><div class="tb-bd">🍺</div></div></div>
       <div class="tb-name">${label}</div><div class="tb-badge"></div>
     </div>`;
   function build(g, list) {
@@ -1528,10 +1528,10 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     const flipChain = (h) => {
       if (h.kind === "bite") R.t += hk("biteFx").reduce((n, x) => n + (x.fn(R, h) || 0), 0);   // 番犬の噛殺: 票のあと、カードの裏から番犬のカードが出て噛み付く（そのあとで字幕・めくれる）
       if (h.kind === "grudge") R.t += hk("grudgeFx").reduce((n, x) => n + (x.fn(R, h) || 0), 0);   // 道化の怨霊の恨殺: 怨霊の席からゴーストが漂って対象に取り憑く（そのあとで字幕・めくれる）
-      if (h.kind === "follow" && h.ratFollow) {   // 鼠の狂人の後追い（作者指定）: 逃げ込んだ先のカードがズレて、裏から鼠のカードが出てきて、元の人の場所に戻ってから後追いでめくれる（逃げ先のカードが表か裏かは場面による）
+      if (h.kind === "follow" && h.ratFollow) {   // 鼠の狂人の後追い（作者指定）: 隠れ先がめくれる → 鼠の耳が出る（rat_madman.js の watchResult）→ 空白のカードがめくれる（下の汎用めくり）→ ねずみがバツの目で戻って文字が復活する → 後追い
         const rf = h.ratFollow, t0 = R.t;
-        later(() => { setCap(`<div class="res-cap__t t-wolf">鼠の狂人</div><div>${esc(rf.targetName)} のカードの裏に隠れていた ${esc(h.name)} が…</div>`); if (ONW.ratMadman && ONW.ratMadman.followFx) ONW.ratMadman.followFx(R, P(rf.target), P(h.id)); }, t0);
-        R.t += 2400;
+        later(() => { setCap(`<div class="res-cap__t t-wolf">鼠の狂人</div><div>${esc(rf.targetName)} のカードの裏に隠れていた ${esc(h.name)} が…</div>`); if (!rf.direct && ONW.ratMadman && ONW.ratMadman.followFx) ONW.ratMadman.followFx(R, P(rf.target), P(h.id), true); }, t0);   // 模倣の人狼が模倣して逃げた場合は空白のカードにならないので、従来どおり顔が出て戻る（バツの目）
+        R.t += rf.direct ? 900 : 2400;
       }
       if (h.kind === "thread" && h.thread) {   // 糸紡ぎの後追い（作者指定）: 全員の画面で、ペアをつなぐ白い糸が見えて → 糸が切れて → 後追いする
         const th = h.thread, t0 = R.t;
@@ -1561,7 +1561,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       }
       later(() => { hk("flipUp").forEach((x) => x.fn(R, h)); up[P(h.id)] = h.role; lovOn(h.id); paint(G()); }, R.t + 1300);   // 演出のあとでカードが表に（神の祝福なら、めくれたときからキラキラ）
       const fx = flipped([h], R.t + 1300, "chain");   // 道連れ・心中で死んだターゲット(処刑人)・めくれた猫も、追放された人と同じ扱い
-      R.t += 3400 + fx;
+      R.t += 3400 + fx + (h.ratFollow && h.ratFollow.direct ? 900 : 0);   // 鼠の後追い: 空白がめくれたあと、ねずみが戻って文字が復活する分だけ長く取る
     };
     chainRest.filter((h) => !bmbVicIds.has(h.id)).forEach(flipChain);   // 噛殺は上で追放と同時にめくれた / 爆殺される人は爆弾魔の自爆と同時（blastFlip）
     if (kingdom.length && ONW.sound) later(() => ONW.sound.se("follow_death"), R.t);   // SE: 王国滅亡

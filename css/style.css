@@ -3617,6 +3617,27 @@ body.menu-tight .lobby-list .result-role { padding-top: 14px; }
 .rt-nose { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); width: 17%; height: 11%; border-radius: 50%; background: #ef92a9; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
 .rt-wh { position: absolute; top: 56%; width: 34%; height: 13%; background-image: linear-gradient(rgba(70,74,80,.55), rgba(70,74,80,.55)), linear-gradient(rgba(70,74,80,.45), rgba(70,74,80,.45)), linear-gradient(rgba(70,74,80,.45), rgba(70,74,80,.45)); background-size: 100% 1.5px, 92% 1.5px, 84% 1.5px; background-position: 0 0, 0 50%, 0 100%; background-repeat: no-repeat; }
 .rt-wh.l { left: -26%; transform: rotate(6deg); } .rt-wh.r { right: -26%; transform: rotate(-6deg); }
+/* 結果発表: 空白のカードがめくれたあと、隠れ先のカードから鼠の耳だけが全体に見える（rat_madman.js の watchResult が .ratears を付ける） */
+.tb-ratears { position: absolute; left: 50%; top: 0; width: 72%; aspect-ratio: 1.7; z-index: -1; pointer-events: none; transform: translate(-50%, 8%); transition: transform .55s cubic-bezier(.3, 1.5, .5, 1); }
+.tb-seat.ratears .tb-ratears { transform: translate(-50%, -82%); }
+.tb-ratears i { position: absolute; top: 0; width: 44%; aspect-ratio: 1; border-radius: 50%; background: #99a0aa; box-shadow: inset 0 -4px 7px rgba(0, 0, 0, .2); }
+.tb-ratears i::after { content: ""; position: absolute; inset: 26%; border-radius: 50%; background: #eda9bc; }
+.tb-ratears .l { left: 0; transform-origin: 80% 90%; }
+.tb-ratears .r { right: 0; transform-origin: 20% 90%; }
+.tb-seat.ratears .tb-ratears .l { animation: rt-twitch 3.4s ease-in-out infinite; }
+.tb-seat.ratears-alert .tb-ratears { animation: rt-ears-bounce .5s ease-out; }   /* 隠れ先がめくれて失敗が分かった瞬間、耳がぴょこんと跳ねる */
+@keyframes rt-ears-bounce { 0% { transform: translate(-50%, -82%); } 40% { transform: translate(-50%, -112%) scale(1.12); } 100% { transform: translate(-50%, -82%); } }
+/* 戻るねずみのバツの目＋しょんぼり耳（隠れ先が死亡・第三陣営で失敗したとき） */
+.rt-hop.x .rt-ear { transition: transform .35s; }
+.rt-hop.x .rt-ear.l { transform: rotate(-38deg); transform-origin: 85% 90%; }
+.rt-hop.x .rt-ear.r { transform: rotate(38deg); transform-origin: 15% 90%; }
+.rt-hop.x .rt-eye { background: transparent; }
+.rt-hop.x .rt-eye::before, .rt-hop.x .rt-eye::after { content: ""; position: absolute; left: -30%; top: 42%; width: 160%; height: 22%; border-radius: 2px; background: #232529; }
+.rt-hop.x .rt-eye::before { transform: rotate(45deg); }
+.rt-hop.x .rt-eye::after { transform: rotate(-45deg); }
+/* 空白のカードに「鼠の狂人」の文字とアイコンが戻る瞬間、少し跳ねる */
+.tb-seat.ratrevive .tb-front > * { animation: rt-revive .65s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes rt-revive { 0% { opacity: 0; transform: translateY(10px) scale(.8); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
 /* 隠れている間、逃げ先のカードの裏からひょっこり顔を出す（隠れている本人の画面だけ。paint が .ratpeek を付ける） */
 .tb-ratpeek { display: none; position: absolute; left: 50%; top: 0; width: 56%; aspect-ratio: 10 / 7.6; transform: translate(-50%, -30%); pointer-events: none; }
 .tb-seat.ratpeek .tb-ratpeek { display: block; animation: rt-bob 3s ease-in-out infinite; }

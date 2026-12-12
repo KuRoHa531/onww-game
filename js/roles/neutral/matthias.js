@@ -101,6 +101,7 @@
     }
     const card = ONW.cardAt ? ONW.cardAt(g, target) : "P:" + target;
     ONW.setRoleBound(g, "matthiasDaughters", holder, [card]);
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: 娘ちゃんにされたら相方も娘ちゃんに
     return true;
   }
   /** 犠牲の記録（マイクラ版 matthiasSacrificeLog）。when: "shot"（執行）| "vote"（投票・昼中死亡の救済）| "chain"（連鎖） */

@@ -112,7 +112,7 @@
   }
   /**
    * 黒魔術を実行する（ホストのみ。検証は canUse / targets を通してから呼ぶこと）。
-   * c: RC() コンテキスト。opts: { roll?: 0以上1未満の抽選値, outcome?: 結果の固定, role?: 能力の固定 }（デバッグ・検証用）。
+   * c: RC() コンテキスト。opts: { roll?: 0以上1未満の抽選値, outcome?: 結果の固定, role?: 能力の固定, second?: 2人選択能力の片割れの固定 }（デバッグ・検証用）。
    * 戻り値 plan: { by, target, outcome, role?, second?, hunter?, lines, reveal, chain, deaths: [{ id, kind }] }
    * 能力の発動と背徳者化はこの中で即時に行う。死亡（対象死亡・失敗・暴走）は plan.deaths で返し、
    * 演出のあとにホスト側（net.js 接続）が killPlayer する。
@@ -135,7 +135,7 @@
       let role = null, second = null;
       for (const r of cands) {
         const others = targets(g, id).filter((x) => x !== target);
-        const sec = needsTwo(r) && others.length ? ONW.utils.randomChoice(others) : null;
+        const sec = needsTwo(r) && others.length ? (o.second && others.includes(o.second) ? o.second : ONW.utils.randomChoice(others)) : null;   // デバッグ指定の2人目（対象外ならランダムに戻す）
         if (!dayActOk(g, id, r, target, sec)) continue;
         role = r; second = sec;
         break;
@@ -273,7 +273,7 @@
     });
   }
 
-  ONW.blackFox = { holders, isTarget, wolfJudges, wolfAlive, canUse, targets, used, usedCount, pool, apply, actText, doneText, lines, runawayTargets, runawayCheck, cpuPick, cpuSpeak, play };
+  ONW.blackFox = { holders, isTarget, wolfJudges, wolfAlive, canUse, targets, used, usedCount, pool, needsTwo, dayActOk, apply, actText, doneText, lines, runawayTargets, runawayCheck, cpuPick, cpuSpeak, play };
 
   ONW.defineRole(ID, {
     info: { deck: 188, name: "黒狐", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 71,

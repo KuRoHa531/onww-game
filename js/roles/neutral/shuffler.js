@@ -42,6 +42,7 @@
     "kitsune_hunter",   // キツネ狩り（作者指定 2026-12-11: シャッフラー候補から除外）
     "black_fox",   // 黒狐（作者指定 2026-12-11: シャッフラー候補から除外）
     "proxy_agent",   // エージェント（作者指定 2026-12-12: シャッフラー候補から除外）
+    "twins", "twins3", "twins4", "twins5", "twins6", "twins7", "twins8", "twins9", "twins10", "twins11", "twins12",   // 双子・三つ子以上（作者指定 2026-12-12: シャッフラー候補から除外）
     "clone",   // クローン（マイクラ版 shufflerEligibleRoles の除外どおり）
     "bartender",   // バーテンダー（開始時にカクテルを渡す役職で、夜の能力はない。マイクラ版 shufflerEligibleRoles の除外どおり。Web版 BLOCKED への転記漏れだったため 2026-12-09 作者決定で追加）
     "carmen",   // カルメン（夜に囁く相手を選ぶ役職。マイクラ版 shufflerEligibleRoles の除外どおり。同上）

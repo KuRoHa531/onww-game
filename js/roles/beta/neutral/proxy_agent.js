@@ -111,7 +111,8 @@
       if (!client) {
         const pool = seats.filter((id) => id !== agent && eligible(g, id, taken));
         if (!pool.length) { delete g.proxyClientOf[agent]; return; }
-        client = pool[Math.floor(Math.random() * pool.length)];
+        const forced = ONW.debug && ONW.debug.randTarget ? ONW.debug.randTarget(g, "client", agent) : null;   // デバッグ: クライアントの指定（能力持ちでなければランダムに戻す）
+        client = forced && pool.includes(forced) ? forced : pool[Math.floor(Math.random() * pool.length)];
         g.proxyClientOf[agent] = client;
         g.proxyAgentOf[client] = agent;
         taken.add(client);
@@ -119,6 +120,41 @@
         (g.proxyTell = g.proxyTell || []).push({ to: agent, kind: "agent", client });
         (g.proxyTell = g.proxyTell || []).push({ to: client, kind: "client", agent });
       }
+    });
+  };
+
+  /** エージェントは1人まで（作者指示 2026-12-12）: 配布直後の安全網。変化・デバッグ固定等で2枚出たら、余分を村人に置き換える（手動配役の席を優先して残す） */
+  P.capDeck = function (g) {
+    if (!g || !g.players || !g.currentRoles) return;
+    const seats = g.players.filter((p) => g.currentRoles[p.id] === ID);
+    const graves = (g.center || []).map((r, i) => (r === ID ? i : -1)).filter((i) => i >= 0);
+    if (seats.length + graves.length <= 1) return;
+    const keepSeat = seats.find((p) => !(g.transformFrom || {})[p.id]) || seats[0] || null;
+    const keepGrave = keepSeat ? -1 : graves.find((i) => !(g.centerTransformFrom || {})[i]) ?? graves[0];
+    seats.forEach((p) => {
+      if (keepSeat && p.id === keepSeat.id) return;
+      g.currentRoles[p.id] = "villager"; if (g.initialRoles[p.id] === ID) g.initialRoles[p.id] = "villager";
+      if (g.transformFrom) delete g.transformFrom[p.id];
+      if (g.debugOn && g.dbg && g.dbg.roles && g.dbg.roles[p.id] === ID) (g.dbgWarn = g.dbgWarn || []).push("エージェントは1人までのため、2人目のエージェント固定は村人になりました。");
+    });
+    graves.forEach((i) => {
+      if (i === keepGrave) return;
+      g.center[i] = "villager"; if (g.center0 && g.center0[i] === ID) g.center0[i] = "villager";
+      if (g.centerTransformFrom) delete g.centerTransformFrom[i];
+    });
+    if (Array.isArray(g.selectedRoles)) {
+      let seen = false;
+      g.selectedRoles = g.selectedRoles.map((r) => { if (r !== ID) return r; if (!seen) { seen = true; return r; } return "villager"; });
+    }
+  };
+  /** ケミカル2枚目等で実効エージェントが2人になった場合の安全網（2枚目のエージェントを村人にする） */
+  P.capAgents = function (g) {
+    if (!g || !g.players || !g.chemicalOverlay) return;
+    const holders = g.players.filter((p) => P.isAgent(g, p.id));
+    if (holders.length <= 1) return;
+    holders.slice(1).forEach((p) => {
+      const ov = g.chemicalOverlay[p.id];
+      if (ov && ov.current === ID) { ov.current = "villager"; if (ov.initial === ID) ov.initial = "villager"; if (ONW.chemical) ONW.chemical.normalize(g, p.id); }
     });
   };
 

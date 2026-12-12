@@ -90,6 +90,7 @@
     if (ONW.fixServants) ONW.fixServants(g);
     if (ONW.fixExecutioners) ONW.fixExecutioners(g);
     if (ONW.pureLover && ONW.pureLover.note) ONW.pureLover.note(g);
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: 更生で村人になったら相方も村人に
     return before;
   }
   /**

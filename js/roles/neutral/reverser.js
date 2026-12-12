@@ -38,6 +38,12 @@
       if (!t || !isP(g, t)) return;
       out.push([h, t]);
     });
+    // 双子: 片方に付けた反転は相方にも付く（記録は twins.reverserExtra。反転者のカードの現在の持ち主で解決する）
+    (g.twinReverserExtra || []).forEach((e) => {
+      const h = holderOfCard(g, e.card);
+      if (!h || String(h).startsWith("g:") || !isP(g, h) || g.currentRoles[h] !== R_() || !isP(g, e.target)) return;
+      if (!out.some(([x, y]) => x === h && y === e.target)) out.push([h, e.target]);
+    });
     return out;
   }
   /** 反転された人 → 反転をつけた人たち { 対象ID: [持ち主ID, ...] } */
@@ -72,6 +78,7 @@
     ONW.setRoleBound(g, "reverserTarget", holder, target);
     const h = (g.reverserHist = g.reverserHist || {});   // 結果画面の役職の流れ用: 反転がついた時点の roleTrail の長さ（g.reverserHist[相手ID] = [n, n, ...]）
     (h[target] = h[target] || []).push((((g.roleTrail || {})[target]) || []).length);
+    if (ONW.twins) ONW.twins.reverserExtra(g, holder, target);   // 双子: 相方にも同じ反転を付ける
     return count(g, target);
   }
 

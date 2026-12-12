@@ -121,6 +121,7 @@ const perceived = perceivedIds(g);
 g.drunkOverlay = g.drunkOverlay || {};
 perceived.forEach((id) => { if (g.drunkOverlay[id]) delete g.drunkOverlay[id];});
 (g.players || []).forEach((p) => { if ((g.currentRoles || {})[p.id] === ID) ensureTarget(g, p.id);});
+if (ONW.twins) ONW.twins.stateSync(g);   // 双子: カクテルで酔った人の相方も酔う
 }
 /** 結果発表の「役職情報」の行（マイクラ版 vote.js のバーテンダー情報） */
 function lines(g, nameOf) {

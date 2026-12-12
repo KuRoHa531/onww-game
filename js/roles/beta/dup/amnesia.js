@@ -33,7 +33,7 @@ window.ONW = window.ONW || {};
   /** 記憶喪失が付いている人すべて */
   A.holders = (g) => ((g && g.players) || []).filter((p) => A.is(g, p.id)).map((p) => p.id);
   /** 記憶喪失を消す（黄泉・抹消の人狼。作者決定 2026-12-11。少佐では消えない）。知っている2人の記録は残す。消えたら true */
-  A.clear = (g, id) => { if (!A.is(g, id)) return false; delete g.amnesiaOverlay[id]; return true; };
+  A.clear = (g, id) => { if (!A.is(g, id)) return false; delete g.amnesiaOverlay[id]; if (ONW.twins) ONW.twins.mates(g, id).forEach((m) => { delete g.amnesiaOverlay[m]; }); return true; };   // 双子: 片方の記憶喪失が消えたら相方も消える
 
   /** 選択・予想しないと勝てないので記憶喪失が付かない役職（作者指定 2026-12-11。復讐者・純愛者・破局師・悪女・キューピッド・フリーターも同日追加） */
   A.NO_ATTACH = ["nanoka", "jester_ghost", "wagerer", "predictor", "bounty_hunter", "detective", "detective_ghost", "vanity", "avenger", "pure_lover", "heartbreaker", "evil_woman", "cupid", "freeter"];
