@@ -4004,6 +4004,31 @@ window.ONW = window.ONW || {};
    * → 死亡（対象死亡=死因「呪殺」・失敗=死因「暴走」）は演出が終わる頃（約2.6秒後）に killPlayer(..., plan.deaths の kind) → mchain と同じ後処理。
    * 人狼判定を殺したときの暴走は killPlayer 経由の dayDeath フック（黒狐ファイル側）が起こす。
    */
+  /** 黒魔術で発動する昼能力の実行（黒狐の席を一時的にその役職にして既存 host 関数を呼ぶ。昼能力のみ・作者訂正 2026-12-12） */
+  function blackFoxDayAct(id, act) {
+    const g = G();
+    if (!act || !act.role) return;
+    const prev = g.currentRoles[id];
+    g.currentRoles[id] = act.role;
+    try {
+      const t = act.target, b = act.second;
+      if (act.role === "sheriff") hostSheriff(id, t);
+      else if (act.role === "dictator") hostDictate(id, t);
+      else if (act.role === "exchanger" || act.role === "mad_exchanger") hostExchange(id, t, b);
+      else if (act.role === "thief") hostThief(id, t);
+      else if (act.role === "fairy") hostFairy(id, t);
+      else if (act.role === "icarus") hostIcarus(id, t);
+      else if (act.role === "goranshin") hostGoranshin(id, t);
+      else if (act.role === "sense_seer" || act.role === "mind_wolf") hostMind(id, t);
+      else if (act.role === "libra") hostLibra(id, t, b);
+      else if (act.role === "counselor") hostCounselor(id, t);
+      else if (act.role === "ren") hostRen(id, t);
+      else if (act.role === "psychologist") hostPsychologist(id, t, b);
+      else if (act.role === "yomi") hostYomi(id, t);
+      else if (act.role === "rat_madman") hostRat(id, t);
+      else if (act.role === "sheep_madman") hostSheep(id, t);
+    } finally { g.currentRoles[id] = prev; }
+  }
   function hostBlackFox(id, target, slot) {
     const g = G();
     if (!net.isHost || !g.inGame || g.phase !== PH().ONLINE_DAY || !ONW.blackFox) return;
@@ -4042,6 +4067,7 @@ window.ONW = window.ONW || {};
     hostMagicianDay();  // 魔法使い: 昼の連鎖で盗みが起きていたら、即時に知らせる
     hostBellDay();      // 鈴の巫女: 昼の連鎖で能力が届いていたら、鈴を知らせる
     hostHakamoriDay();  // 墓守: 昼に墓地が荒らされたら、その瞬間に知らせる
+    if (plan.dayAct) blackFoxDayAct(id, plan.dayAct);   // 黒魔術の昼能力発動（既存 host 関数経由。独裁者・天秤は投票へ移る）
     const sp = g.players.find((q) => q.id === id);   // 使ったのがCPUで生きていれば、「〇〇に黒魔術を使いました。」と言う（失敗して死ぬときは言わない）
     if (sp && sp.isCpu && !isDead(id) && ONW.blackFox.cpuSpeak) { const items = ONW.blackFox.cpuSpeak(ONW.cpu.kit, g, sp, plan); if (items.length) enqueue(items); }
     pushAbilityHl();   // 昼能力を使い終えたら、ボタンのハイライトをすぐ消す

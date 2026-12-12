@@ -17,16 +17,13 @@
  *     （昼・妖狐投票中の死亡は dayDeath フック、投票の追放は elimination フックで追放集合に加える。
  *     黒魔術で人狼判定を殺した場合も暴走する。酔いが覚めていない黒狐は、覚めたとき／昼に
  *     黒狐になったときに daySober / dayCheck で暴走する）。
- *   ・能力プールの判断: 「ランダムな能力」は、昼に使う既存経路（morning.run＝酔い覚め・
- *     ラッキーブロックの昼連鎖と同じ経路）でそのまま発動できる夜能力だけにした。
- *     昼能力（保安官など）はホスト処理が役職ごとに net.js にあり共通の発動口が無いため入れない。
- *     morning.run を持つ村人陣営13・人狼陣営6役職が対象で、除外は
- *     noDayChain（昼連鎖で使えない指定: 見張り番・少佐・抹消の人狼）／墓地のみ・抽選選択で
- *     対象1人の指定が効かないもの（墓荒らし・コスプレイヤー・パッチ）。
- *     2人選択の能力（怪盗は1人、いたずらっ子・指読みは2人）は「指定した対象＋ランダムな
- *     生存者1人」で発動する。選択不足で morning.run が null を返した役職は引き直す。
- *     発動した能力の結果文・めくれ（reveal）・連鎖（怪盗で手にした役職の能力など）は
- *     本人の ack でそのまま返す（net.js 接続側）。
+ *   ・能力プール（作者訂正 2026-12-12: 昼能力のみ）: 村人陣営の昼能力13役職／
+ *     人狼陣営の昼能力4役職（DAY_POOL）。夜能力は入れない。対象を選ばない昼能力
+ *     （ホクマー）と、死亡者しか選べない昼能力（霊媒師）は、指定した1人に発動できない
+ *     ため入れない。2人選択の能力（交換者・狂った交換者・天秤・心理士）は
+ *     「指定した対象＋ランダムな生存者1人」で発動する。
+ *     発動は net.js の blackFoxDayAct が、黒狐の席を一時的にその役職にして
+ *     既存の host 関数（hostSheriff 等）を呼ぶ。使えない役職は引き直す。
  *   ・背徳者化: 対象の最終役職を背徳者に書き換える（promoteRole）。鍵師にロックされた対象は
  *     変化できず不発になる。変化した背徳者は通常の背徳者として、妖狐が死ねば後追いし、
  *     妖狐陣営の乗っ取りでは一緒に勝つ。黒狐が死んでも背徳者は後追いしない（ご主人は妖狐だけ）。
@@ -85,21 +82,34 @@
     return targets(g, id).length > 0;
   }
 
-  // ---- 能力プール（morning.run で昼に発動できる夜能力だけ。除外理由は冒頭コメント） ----
-  const POOL_EXCLUDED = ["relic_robber", "cosplayer", "patch"];   // 墓地のみ／抽選選択で、対象1人の指定が効かない
-  /** その陣営の能力プール（役職定義から機械的に決める。ベータOFFの役職は含めない） */
+  // ---- 能力プール（昼能力のみ。作者訂正 2026-12-12） ----
+  const DAY_POOL = {
+    village: ["sheriff", "dictator", "exchanger", "thief", "fairy", "icarus", "goranshin", "sense_seer", "libra", "counselor", "ren", "psychologist", "yomi"],
+    wolf: ["mind_wolf", "rat_madman", "sheep_madman", "mad_exchanger"],
+  };
+  const DAY_MOD = { sheriff: "sheriff", dictator: "dictator", exchanger: "exchanger", mad_exchanger: "exchanger", thief: "thief", fairy: "fairy", icarus: "icarus", goranshin: "goranshin", sense_seer: "senseSeer", libra: "libra", counselor: "counselor", ren: "ren", psychologist: "psychologist", yomi: "yomi", mind_wolf: "mindWolf", rat_madman: "ratMadman", sheep_madman: "sheepMadman" };
+  const TWO = ["exchanger", "mad_exchanger", "libra", "psychologist"];   // 2人選択の昼能力（指定対象＋ランダム1人）
+  /** その陣営の昼能力プール（ベータOFFの役職は含めない） */
   function pool(g, team) {
-    return (ONW.roleIds ? ONW.roleIds() : Object.keys(ONW.ROLE_INFO || {})).filter((r) => {
-      const info = ONW.ROLE_INFO[r], def = ONW.roleDef(r) || {};
-      if (!info || info.team !== team || r === ID || POOL_EXCLUDED.includes(r)) return false;
-      if (!def.morning || !def.morning.run || def.noDayChain) return false;
-      if (ONW.addons && g && !ONW.addons.roleEnabled(g, r)) return false;
-      return true;
-    });
+    return (DAY_POOL[team] || []).filter((r) => !(ONW.addons && g && !ONW.addons.roleEnabled(g, r)));
   }
-  /** 2人選択の能力か（stagePick.players === 2。指定対象＋ランダム1人で発動する） */
-  const needsTwo = (r) => ((ONW.roleDef(r) || {}).stagePick || {}).players === 2;
-
+  /** 2人選択の能力か */
+  const needsTwo = (r) => TWO.includes(r);
+  /** その昼能力をいま黒狐の席から対象へ発動できるか（席の役職を一時的に差し替えて canUse / targets を見る） */
+  function dayActOk(g, id, r, target, second) {
+    const mod = ONW[DAY_MOD[r]];
+    if (!mod || !mod.canUse) return false;
+    const prev = g.currentRoles[id];
+    g.currentRoles[id] = r;
+    try {
+      if (!mod.canUse(g, id)) return false;
+      const tg = mod.targets ? mod.targets(g, id) : null;
+      if (Array.isArray(tg) && tg.length && !tg.includes(target)) return false;
+      if (needsTwo(r) && (!second || second === target)) return false;
+      if (Array.isArray(tg) && tg.length && needsTwo(r) && !tg.includes(second)) return false;
+      return true;
+    } catch (e) { return false; } finally { g.currentRoles[id] = prev; }
+  }
   /**
    * 黒魔術を実行する（ホストのみ。検証は canUse / targets を通してから呼ぶこと）。
    * c: RC() コンテキスト。opts: { roll?: 0以上1未満の抽選値, outcome?: 結果の固定, role?: 能力の固定 }（デバッグ・検証用）。
@@ -121,30 +131,22 @@
     const me = (g.players || []).find((q) => q.id === id);
     if (outcome === "village" || outcome === "wolf") {
       const team = outcome === "village" ? ONW.TEAM.VILLAGE : ONW.TEAM.WOLF;
-      let cands = o.role ? [o.role] : ONW.utils.shuffle(pool(g, team).slice());
-      let res = null, role = null, second = null;
+      const cands = o.role ? [o.role] : ONW.utils.shuffle(pool(g, team).slice());
+      let role = null, second = null;
       for (const r of cands) {
         const others = targets(g, id).filter((x) => x !== target);
-        second = needsTwo(r) && others.length ? ONW.utils.randomChoice(others) : null;
-        const players = second ? [target, second] : [target];
-        const c2 = Object.assign({}, c, { id, me, ar: r, label: rn(r), players, graves: [], sel: { players, graves: [] } });
-        res = (ONW.roleDef(r) || {}).morning.run(c2);
-        if (res && res.lines) {
-          role = r;
-          const mc = (ONW.roleDef(r) || {}).morning;
-          if (mc.after && !res.failed) mc.after(c2, res);
-          plan.reveal = res.reveal || null;
-          plan.chain = res.nextChain || null;
-          plan.lines = [`黒魔術で ${nm(g, target)} に ${rn(r)} の能力が発動しました。`, ...res.lines];
-          break;
-        }
-        res = null;
+        const sec = needsTwo(r) && others.length ? ONW.utils.randomChoice(others) : null;
+        if (!dayActOk(g, id, r, target, sec)) continue;
+        role = r; second = sec;
+        break;
       }
-      if (!role) {   // プールが空・全て選択不足: 能力は不発（使用済みにはなる）
+      if (!role) {   // 発動できる昼能力が無い: 能力は不発（使用済みにはなる）
         plan.lines = [`黒魔術で ${nm(g, target)} に能力を発動しようとしましたが、何も起きませんでした。`];
       } else {
         plan.role = role;
         if (second) plan.second = second;
+        plan.dayAct = { role, target, second };   // 実際の発動は net.js の blackFoxDayAct（既存 host 関数を呼ぶ）
+        plan.lines = [`黒魔術で ${nm(g, target)} に ${rn(role)} の昼能力が発動しました。`];
         if (ONW.watcher) ONW.watcher.touch(g, id, [target]);
       }
     } else if (outcome === "fanatic") {
