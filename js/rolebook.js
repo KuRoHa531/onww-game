@@ -195,7 +195,7 @@
       </div>`;
     };
     const pair = e.chem.map((c) => c.id === "amnesia" || c.id === "drunk" ? "？？？" : (ONW.chemical ? ONW.chemical.shortName(c.id) : (ONW.roles.getInfo(c.id) || {}).name || c.id)).join("＆");
-    return `<div class="rb-role rb-chem"><div class="rb-chem__h">${esc(pair)}(+ケ)</div><div class="rb-chem__grid">${e.chem.map(card).join("")}</div></div>`;
+    return `<div class="rb-role rb-chem"><div class="rb-chem__h">${esc(pair)}${ONW.chemical ? ONW.chemical.tagForRoles(e.chem.map((c) => c.id)) : "(+ケミカル)"}</div><div class="rb-chem__grid">${e.chem.map(card).join("")}</div></div>`;
   };
 
   /** 役職の説明メニュー（#rbd-overlay）: 背景は半透明・スクロールなし（長いときは文字を縮めて画面に収める）。背景か「閉じる」で閉じる */

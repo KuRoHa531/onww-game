@@ -1,13 +1,13 @@
 /**
  * ケミカル（重複役職・ベータ役職。docs/dup-roles.md）
- *   ・(+ケ) が付いた人は役職カードを2枚持ち、両方の能力を使える。ケミカル1人ごとに配役へ1枚追加する。
+ *   ・(+ケミカル) が付いた人は役職カードを2枚持ち、両方の能力を使える。ケミカル1人ごとに配役へ1枚追加する。
  *   ・盤面モデルは「優先度の高いカードを通常の席（initialRoles/currentRoles）に置き、もう1枚を
  *     g.chemicalOverlay[id] に置く」形。勝利判定・対象時の上書き/交換・感覚の気配は通常の席だけを見れば
  *     優先カードで決まり、ケミカル無しの試合の挙動は一切変わらない。
  *   ・能力を使うときは withSlot で対象スロットを通常の席へ入れ替えて既存処理をそのまま走らせ、終わったら戻す。
  *     役職に紐づく状態（ROLE_BOUND_KEYS）と、使用済み判定に使う記録（下の MAP_KEYS / LIST_KEYS）は
  *     スロットごとに分けて持ち替えるので、同じ役職2枚でも能力は2回分使える。
- *   ・(+ケ) は人についていく。カードが交換・上書きされても2枚持ちのまま、優先度はその都度決め直す。
+ *   ・(+ケミカル) は人についていく。カードが交換・上書きされても2枚持ちのまま、優先度はその都度決め直す。
  */
 (function (ONW) {
   const ID = "chemical";
@@ -340,12 +340,13 @@
   }
 
   const missing = (g) => (g && g.chemicalMissing) || [];
-  /** ケミカルの2枚表記の省略形（作者指示 2026-12-12: 「光＆銀(+ケ)」の形。括弧は半角） */
+  /** ケミカルの2枚表記（作者指示 2026-12-13: (+ケ) は変化役ペア「光＆闇(+ケ)」のほうだけ。変化後は (+ケミカル)。括弧は半角） */
   const SHORT = { light_apostle: "光", dark_avatar: "闇", silver_shadow: "銀" };
   const shortName = (role) => SHORT[role] || (ONW.ROLE_INFO[role] ? ONW.ROLE_INFO[role].name : role);
   const shortOfName = (name) => ({ "光の使徒": "光", "闇の化身": "闇", "銀色の影": "銀" })[name] || name;
-  const pairLabel = (roles) => roles.map(shortName).join("＆") + "(+ケ)";
+  const tagForRoles = (roles) => (roles || []).some((r) => SHORT[r]) ? "(+ケ)" : "(+ケミカル)";
+  const pairLabel = (roles) => roles.map(shortName).join("＆") + tagForRoles(roles);
   /** 相方・知識の文でケミカル保持者の名前に付ける印（作者指摘 2026-12-11: 相方表示に印が付いていなかった） */
-  const tagName = (g, id, name) => (is(g, id) ? `${name}(+ケ)` : name);
-  ONW.chemical = { ID, rank, ADDITIONAL, LADDER, is, holders, enabled, slots, need, rolesOf, hasRole, roleAt, swapSlots, normalize, normalizeAll, withSlot, eachSlot, withAllSub, effRoles, actRoles, hasEff, holdersEff, hasTeam, priorityRole, priorityTeam, GUESS_ROLES, guessActive, visibleRole, withVisible, inSubSlot, materialize, assign, assignSubDerived, seerPick, seerSeen, ov, missing, tagName, shortName, shortOfName, pairLabel, priKnown, displayChem };
+  const tagName = (g, id, name) => (is(g, id) ? `${name}(+ケミカル)` : name);
+  ONW.chemical = { ID, rank, ADDITIONAL, LADDER, is, holders, enabled, slots, need, rolesOf, hasRole, roleAt, swapSlots, normalize, normalizeAll, withSlot, eachSlot, withAllSub, effRoles, actRoles, hasEff, holdersEff, hasTeam, priorityRole, priorityTeam, GUESS_ROLES, guessActive, visibleRole, withVisible, inSubSlot, materialize, assign, assignSubDerived, seerPick, seerSeen, ov, missing, tagName, shortName, shortOfName, pairLabel, tagForRoles, priKnown, displayChem };
 })(window.ONW);

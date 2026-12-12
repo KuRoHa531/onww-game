@@ -646,7 +646,10 @@ body.is-title .credits-link {
   .onw-header__title { position: static; transform: none; order: -1; flex: 1 0 100%; }
   .onw-header__logo { height: 54px; }
   .onw-header__left { flex: 1 1 100%; flex-wrap: wrap; }   /* 左側の入れ物ごと折り返し、バナーは自分の段で幅いっぱいに広がる */
-  .news-banner { margin-right: -38px; }   /* バナーの段は右端まで使う（右上の列はバナーの段より上で終わる。デバッグボタンは📖の横に移動済み） */
+  .news-banner { margin-left: -18px; margin-right: -38px; }   /* バナーの段は左右とも画面端近くまで使う（右は従来どおり6px、左もヘッダーの左パディング24pxから18px伸ばして6pxにそろえる） */
+  body:not(.is-title) .news-banner { margin-left: -16px; }   /* ロビー等はヘッダーの右パディングが46pxで右の余白が8pxになるため、左も8pxにそろえる */
+  body:has(#news-banner:not([hidden])) .onw-header__phase { margin-left: -18px; }   /* 「ルーム待機」等の表示もバナーの左端にそろえて左へ寄せる（バナーが出ているタイトル/ロビーのときだけ） */
+  body:not(.is-title):has(#news-banner:not([hidden])) .onw-header__phase { margin-left: -16px; }
 }
 
 /* 入力欄（ルーム作成・参加） */

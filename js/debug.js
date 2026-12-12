@@ -281,7 +281,8 @@ window.ONW = window.ONW || {};
       });
       if (o.from && !from) pairs.unshift(`${segS(ini)}＆<span class="${teamCls(o.from)}">${esc(ONW.chemical ? ONW.chemical.shortName(o.from) : rn(o.from))}</span>`);
       else if (!o.from && o.initial !== o.current && flow.length === 1) pairs.unshift(`${segS(ini)}＆<span class="${teamCls(o.initial)}">${esc(ONW.chemical ? ONW.chemical.shortName(o.initial) : rn(o.initial))}</span>`);
-      h = pairs.join(" → ") + "(+ケ)"; }
+      if (pairs.length > 1 && ONW.chemical && ONW.chemical.tagForRoles([flow[0], o.from || o.initial]) === "(+ケ)") pairs[0] += "(+ケ)";
+      h = pairs.join(" → ") + "(+ケミカル)"; }
     if (g.amnesiaOverlay && g.amnesiaOverlay[id]) tags.push("記憶喪失");
     if (g.drunkOverlay && g.drunkOverlay[id]) tags.push("酔っ払い");
     if (ONW.isLover && ONW.isLover(g, id)) tags.push("恋人");
@@ -404,7 +405,7 @@ window.ONW = window.ONW || {};
       const chemOn = !isGrave && (d.rand.chemical || []).includes(s.key) && roleOn("chemical");
       const chemSub = chemOn && d.chemRoles[s.key] && roleOn(d.chemRoles[s.key]) ? d.chemRoles[s.key] : null;
       const chemSubTf = chemSub && d.chemTf[s.key] && roleOn(d.chemTf[s.key]) ? d.chemTf[s.key] : null;
-      const dupLab = (chemOn ? `${chemSub ? `＆${esc(ONW.chemical ? ONW.chemical.shortName(chemSub) : rn(chemSub))}${chemSubTf ? `→${esc(ONW.chemical ? ONW.chemical.shortName(chemSubTf) : rn(chemSubTf))}` : ""}` : ""}(+ケ)` : "") + (!isGrave && (d.rand.amnesia || []).includes(s.key) ? "(+記憶喪失)" : "") + (!isGrave && (d.rand.drunk || []).includes(s.key) ? "(+酔っ払い)" : "") + (myLv >= 0 ? `(+恋人${myLv + 1}:${mateNm ? esc(mateNm) : "相方未選択"})` : "");
+      const dupLab = (chemOn ? `${chemSub ? `＆${esc(ONW.chemical ? ONW.chemical.shortName(chemSub) : rn(chemSub))}${chemSubTf ? `→${esc(ONW.chemical ? ONW.chemical.shortName(chemSubTf) : rn(chemSubTf))}` : ""}` : ""}${ONW.chemical ? ONW.chemical.tagForRoles([chemSubTf || chemSub, d.tf[s.key] && roleOn(d.tf[s.key]) ? d.tf[s.key] : role]) : "(+ケミカル)"}` : "") + (!isGrave && (d.rand.amnesia || []).includes(s.key) ? "(+記憶喪失)" : "") + (!isGrave && (d.rand.drunk || []).includes(s.key) ? "(+酔っ払い)" : "") + (myLv >= 0 ? `(+恋人${myLv + 1}:${mateNm ? esc(mateNm) : "相方未選択"})` : "");
       const lab = (role ? esc(chemOn && ONW.chemical ? ONW.chemical.shortName(role) : rn(role)) + (d.tf[s.key] && roleOn(d.tf[s.key]) ? `→${esc(chemOn && ONW.chemical ? ONW.chemical.shortName(d.tf[s.key]) : rn(d.tf[s.key]))}` : "") : "固定なし") + dupLab;   // 例: 闇の化身→人狼(+恋人1) / 村人(+酔っ払い)(+恋人2)
       let h = row(esc(s.name) + (s.cpu ? cpuBadge : ""), `<span class="dbg-val">${lab}</span> ${b("変更", "pick", ["l:" + s.key])}`);
       if (ui.pick === "l:" + s.key) {

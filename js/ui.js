@@ -99,7 +99,7 @@ window.ONW = window.ONW || {};
     let html = specDeal ? ui.renderSpecDeal(game) : hostWatching ? ui.renderHostSpectate(game) : renderer ? renderer(game) : "<p>未知のフェーズです。</p>";
     if (!specDeal && (hostWatching || [P.ONLINE_DAY, P.ONLINE_VOTE, P.ONLINE_SPECTATE].includes(game.phase))) {
       const coBtn = (!hostWatching && game.phase === P.ONLINE_DAY)
-        ? `<div id="co-panel"></div><div class="co-bar"><button class="btn" onclick="ONW.ui.openInfo()">情報確認</button> <button class="btn" onclick="ONW.co.open()"${game.muzzled ? " disabled" : ""}>${game.muzzled ? "🤐 COボタン" : "COボタン"}</button> ${game.abSwitch === "night" || game.abSwitch === "none" ? "" : `<button id="ab-day-btn" class="btn${ui.abilityHl(game).day ? ' btn--hl' : ''}" onclick="ONW.ui.useAbility('day')">昼能力</button>`} ${game.abSwitch === "day" || game.abSwitch === "none" ? "" : `<button id="ab-night-btn" class="btn${ui.abilityHl(game).night ? ' btn--hl' : ''}" onclick="ONW.ui.useAbility('night')">夜能力</button>`}</div>` : "";
+        ? `<div id="co-panel"></div><div class="co-bar"><button class="btn" onclick="ONW.ui.openInfo()">情報確認</button> <button class="btn" onclick="ONW.co.open()"${game.muzzled ? " disabled" : ""}>${game.muzzled ? "🤐 COボタン" : "COボタン"}</button> <button id="ab-day-btn" class="btn${ui.abilityHl(game).day ? ' btn--hl' : ''}" onclick="ONW.ui.useAbility('day')">昼能力</button> <button id="ab-night-btn" class="btn${ui.abilityHl(game).night ? ' btn--hl' : ''}" onclick="ONW.ui.useAbility('night')">夜能力</button></div>` : "";
       html += `<div class="co-dock">${coBtn}<div id="co-board" class="co-board"></div></div>`;
     }
     // 議論・投票・観戦中は画面を縦に固定し、チャット本文だけをスクロールさせる
@@ -1102,17 +1102,17 @@ window.ONW = window.ONW || {};
     if (!o) return;
     const name = isP ? o.name : `墓地${+id + 1}`;
     const rl = (r) => `<span class="t-${ONW.roles.getInfo(r).team}">${esc(ONW.roles.getInfo(r).name)}</span>`;
-    const rls = (r) => `<span class="t-${ONW.roles.getInfo(r).team}">${esc(ONW.chemical ? ONW.chemical.shortName(r) : ONW.roles.getInfo(r).name)}</span>`;   // ケミカル2枚表記は省略形（光＆銀(+ケ)）
+    const rls = (r) => `<span class="t-${ONW.roles.getInfo(r).team}">${esc(ONW.chemical ? ONW.chemical.shortName(r) : ONW.roles.getInfo(r).name)}</span>`;   // ケミカル2枚表記は変化役だけ省略形（光＆銀(+ケ)、変化後は (+ケミカル)）
     const step = (label, html) => `<div class="rh-step"><span class="rh-l">${label}</span><span class="rh-r">${html}</span></div>`;
     const steps = [];
     const chemIni = isP && o.chem ? `${o.chem.from ? `${rls(o.chem.from)} → ` : ""}${rls(o.chem.ini)}` : "";
     const cliTag = isP && o.client ? "(+クライアント)" : "";
     const chemCur = isP && o.chem ? rls(o.chem.cur || o.chem.ini) : "";
     if (o.from) steps.push(step("変化前", rl(o.from)));
-    steps.push(step(o.from ? "変化後（配られた役職）" : "配られた役職", (chemIni ? `${rls(o.ini)}＆${chemIni}(+ケ)` : rl(o.ini)) + cliTag));
+    steps.push(step(o.from ? "変化後（配られた役職）" : "配られた役職", (chemIni ? `${rls(o.ini)}＆${chemIni}${ONW.chemical ? ONW.chemical.tagForRoles([o.ini, o.chem.ini]) : "(+ケミカル)"}` : rl(o.ini)) + cliTag));
     if (!o.cur) steps.push(step("夜の後", '<span class="rs-dim">夜はまだ明けていません</span>'));
-    else if (o.cur === o.ini && (!o.chem || (o.chem.cur || o.chem.ini) === o.chem.ini)) steps.push(step("夜の後", `${chemCur ? `${rls(o.cur)}＆${chemCur}(+ケ)` : rl(o.cur)} <span class="rs-dim">（変化なし）</span>`));
-    else steps.push(step("夜の後", chemCur ? `${rls(o.cur)}＆${chemCur}(+ケ)` : rl(o.cur)));
+    else if (o.cur === o.ini && (!o.chem || (o.chem.cur || o.chem.ini) === o.chem.ini)) steps.push(step("夜の後", `${chemCur ? `${rls(o.cur)}＆${chemCur}(+ケミカル)` : rl(o.cur)} <span class="rs-dim">（変化なし）</span>`));
+    else steps.push(step("夜の後", chemCur ? `${rls(o.cur)}＆${chemCur}(+ケミカル)` : rl(o.cur)));
     ui.closeRoleHistory();
     const w = document.createElement("div");
     w.id = "rh-overlay";
@@ -1272,7 +1272,7 @@ window.ONW = window.ONW || {};
     const mpInfo = mpP ? ONW.roles.getInfo(mpP) : null;
     const loverInfo = ONW.roles.getInfo("lover");
     const chemName = (c) => c.role === "amnesia" || c.role === "drunk" ? "？？？" : (ONW.chemical ? ONW.chemical.shortName(c.role) : ONW.roles.getInfo(c.role).name);
-    const chemTitle = game.myChem ? `${game.myChem.map((c) => `<span class="t-${ONW.roles.getInfo(c.role).team}">${esc(chemName(c))}</span>`).join("＆")}(+ケ)` : "";
+    const chemTitle = game.myChem ? `${game.myChem.map((c) => `<span class="t-${ONW.roles.getInfo(c.role).team}">${esc(chemName(c))}</span>`).join("＆")}${ONW.chemical ? ONW.chemical.tagForRoles(game.myChem.map((c) => c.from || c.role)) : "(+ケミカル)"}` : "";
     const chemDesc = game.myChem ? (game.myChem.every((c) => c.role === "amnesia")
       ? `<p class="night-step__hint" style="white-space:pre-line;"><strong>？？？ ＆ ？？？</strong>（記憶喪失。2枚とも自分の役職は分かりません）\n${esc(ONW.roleDesc("amnesia", game))}</p>`
       : game.myChem.every((c) => c.role === "drunk")
@@ -1359,7 +1359,7 @@ window.ONW = window.ONW || {};
       <div class="dl-player">
         <div class="dl-icon">${ONW.account.avatarHtml(p.name, null, "av--fill")}</div>
         <div class="dl-slot">${p.chem ? `<div class="dl-chem">${card(p, pStart + pStep * i)}${card({ id: p.id, ini: p.chem.ini, from: p.chem.from }, pStart + pStep * i + 0.15)}</div>` : card(p, pStart + pStep * i)}</div>
-        <span class="dl-name">${esc(p.name)}${p.chem ? "(+ケ)" : ""}</span>
+        <span class="dl-name">${esc(p.name)}${p.chem ? "(+ケミカル)" : ""}</span>
       </div>`).join("");
     // SE: 観戦の配布でも、全員のカードがめくれる瞬間（flip1 / 変化は flip2 / 恋人は flipL）に合わせる。同時にめくれるので時刻ごとに1回だけ
     const specFlipTimes = new Set([flip1]);
@@ -1601,7 +1601,7 @@ window.ONW = window.ONW || {};
     action = ui.nightLead(game, action);   // やることだけを出し、詳しい説明は「説明」の中にしまう（慣れた人が読まずに済むように。2026-11-28 作者提案）
     return `
       <section class="panel night-step">
-        <p class="lede">${game.myRole === "drunk" ? "夜 — あなたは <strong>酔っ払い</strong>です" : game.myRole === "amnesia" ? (held ? "夜" : "夜 — あなたは <strong>記憶喪失</strong>です（自分の役職は分かりません）") : game.myChem ? `夜 — あなたは <strong>${game.myChem.map((c) => `<span class="t-${ONW.roles.getInfo(c.role).team}">${esc(ONW.chemical ? ONW.chemical.shortName(c.role) : ONW.roles.getInfo(c.role).name)}</span>`).join("＆")}(+ケ)</strong>` : `夜 — あなたは <strong>${info.name}</strong>（配られた役職）`}</p>
+        <p class="lede">${game.myRole === "drunk" ? "夜 — あなたは <strong>酔っ払い</strong>です" : game.myRole === "amnesia" ? (held ? "夜" : "夜 — あなたは <strong>記憶喪失</strong>です（自分の役職は分かりません）") : game.myChem ? `夜 — あなたは <strong>${game.myChem.map((c) => `<span class="t-${ONW.roles.getInfo(c.role).team}">${esc(ONW.chemical ? ONW.chemical.shortName(c.role) : ONW.roles.getInfo(c.role).name)}</span>`).join("＆")}${ONW.chemical ? ONW.chemical.tagForRoles(game.myChem.map((c) => c.from || c.role)) : "(+ケミカル)"}</strong>` : `夜 — あなたは <strong>${info.name}</strong>（配られた役職）`}</p>
         ${game.chemSlots && game.chemSlots.filter((c) => c.act).length >= 2 ? `<div class="chem-switch">${game.chemSlots.map((c) => `<button class="${game.chemSlot === c.slot ? "on" : ""}" onclick="ONW.net.chemSwitch('${c.slot}')">${esc(c.label || ONW.roles.getInfo(c.role).name)}${c.act ? "" : "（夜の行動なし）"}</button>`).join("")}</div>` : ""}
         ${logs}${action}
       </section>`;
@@ -1629,17 +1629,14 @@ window.ONW = window.ONW || {};
   /** 昼能力・夜能力ボタンのハイライト（docs/ability-highlight.md）。昼: ホストの判定（abhl）/ 夜: ホストの判定 + 酔い覚めの能力が手元で使える状態のとき。死亡・観戦中は光らない */
   ui.abilityHl = (game) => {
     if (!game || game.isDead || game.isSpectator || game.phase !== ONW.PHASE.ONLINE_DAY) return { day: false, night: false };
-    const chain = !!(game.morningChain && game.morningChainReady && !game.morningChainDone && game.soberRole);
+    const chain = !!(game.morningChain && game.morningChainReady && !game.morningChainDone);   // ケミカルの朝連鎖など酔い覚めでない連鎖も昼に使える（soberRole を条件にすると使えなかった）
     return { day: !!game.hlDay, night: !!game.hlNight || chain };
   };
   /** 画面を作り直さずに、ボタンの光だけ付け外しする（チャット入力中でも邪魔しない） */
   ui.applyAbilityHl = (game) => {
     const h = ui.abilityHl(game);
-    [["ab-day-btn", h.day, game.abSwitch !== "night" && game.abSwitch !== "none"], ["ab-night-btn", h.night, game.abSwitch !== "day" && game.abSwitch !== "none"]].forEach(([id, on, show]) => { const e = document.getElementById(id); if (e) { e.classList.toggle("btn--hl", !!on); e.style.display = show ? "" : "none"; } });
-    // 片方だけ使える状態から両方使える状態に戻ったとき、描画に無いボタンを戻すため再描画する（毎秒の abhl で来るので、変わったときだけ）
-    const want = game.abSwitch || "";
-    if (ui._abSwitchShown !== undefined && ui._abSwitchShown !== want && game.phase === ONW.PHASE.ONLINE_DAY && !game.isDead && !game.isSpectator) { ui._abSwitchShown = want; ui.render(game); return; }
-    ui._abSwitchShown = want;
+    // 昼能力・夜能力ボタン自体は消さない（作者訂正 2026-12-13）。光だけ付け外しする
+    [["ab-day-btn", h.day], ["ab-night-btn", h.night]].forEach(([id, on]) => { const e = document.getElementById(id); if (e) { e.classList.toggle("btn--hl", !!on); e.style.display = ""; } });
   };
   /** 昼能力・夜能力ボタンの受け口（今は押しても何も起きない。能力の実装時にここへ処理を足す） */
   const DAY_OPEN_KEYS = ["dictOpen", "rejobOpen", "mindOpen", "exchOpen", "sheriffOpen", "blackFoxOpen", "yomiOpen", "thiefOpen", "fairyOpen", "ratOpen", "sheepOpen", "mediumOpen", "counselOpen", "renOpen", "psyOpen", "icarusOpen", "goranshinOpen", "libraOpen", "predOpen", "hokmaOpen", "agentOpen", "wagererOpen"];
@@ -1657,7 +1654,7 @@ window.ONW = window.ONW || {};
     }
     if (kind !== "night") return;   // 使えない人は押しても何も出ない
     if (g.morningChainDone) return;
-    if (!g.morningChain || !g.morningChainReady || !g.soberRole) return;
+    if (!g.morningChain || !g.morningChainReady) return;   // ケミカルの連鎖は soberRole が無くても使える
     if (g.abilityOpen) { g.abilityOpen = false; g.nightSel = { players: [], graves: [] }; }
     else {
       closeDayPanels(g);   // 昼能力の操作欄・ケミカルの昼能力選択を閉じてから夜能力へ切り替える
@@ -3066,7 +3063,7 @@ window.ONW = window.ONW || {};
       ? `<div class="info-news"><div class="info-news__title">混沌新聞</div>${g.newsLines.length ? `<p class="info-news__head">昨夜、動きのあった役職</p>${g.newsLines.map((t) => `<p class="info-news__item">${esc(t)}</p>`).join("")}` : `<p class="info-news__head">昨夜、目立った能力行使はなかったようです。</p>`}</div>`
       : "";
     const amnHeld = g.myRole === "amnesia" && ui.logsHeld(g);   // 記憶喪失: 夜のめくれが終わるまでは、情報確認でも正体を出さない
-    const chemBox = !amnHeld && Array.isArray(g.myChem) && g.myChem.length > 1 ? `<div class="info-rolebox"><p class="night-step__hint">配られた役職: ${g.myChem.map((c, i) => { const ci = ONW.roles.getInfo(c.role) || {}; const nm = c.role === "amnesia" || c.role === "drunk" ? "？？？" : (ONW.chemical ? ONW.chemical.shortName(c.role) : ci.name || c.role); return `${i + 1}枚目 <span class="rs-chip rs-chip--${ci.team || "third"}">${esc(nm)}</span> <span class="t-${ci.team || "third"}">${esc(teamLabel(ci.team || "third"))}</span>`; }).join(" ＆ ")}(+ケ)${g.myChem.every((c) => c.role === "amnesia") ? "（記憶喪失。2枚とも自分の役職は分かりません）" : g.myChem.every((c) => c.role === "drunk") ? "（酔っ払い。酔いが覚めるまで2枚とも分かりません）" : ""}</p></div>` : null;
+    const chemBox = !amnHeld && Array.isArray(g.myChem) && g.myChem.length > 1 ? `<div class="info-rolebox"><p class="night-step__hint">配られた役職: ${g.myChem.map((c, i) => { const ci = ONW.roles.getInfo(c.role) || {}; const nm = c.role === "amnesia" || c.role === "drunk" ? "？？？" : (ONW.chemical ? ONW.chemical.shortName(c.role) : ci.name || c.role); return `${i + 1}枚目 <span class="rs-chip rs-chip--${ci.team || "third"}">${esc(nm)}</span> <span class="t-${ci.team || "third"}">${esc(teamLabel(ci.team || "third"))}</span>`; }).join(" ＆ ")}${ONW.chemical ? ONW.chemical.tagForRoles(g.myChem.map((c) => c.from || c.role)) : "(+ケミカル)"}${g.myChem.every((c) => c.role === "amnesia") ? "（記憶喪失。2枚とも自分の役職は分かりません）" : g.myChem.every((c) => c.role === "drunk") ? "（酔っ払い。酔いが覚めるまで2枚とも分かりません）" : ""}</p></div>` : null;
     return `${chemBox || (!amnHeld && role ? `<div class="info-rolebox"><p class="night-step__hint">配られた役職: <span class="rs-chip rs-chip--${role.team || "third"}">${esc(g.myRole === "amnesia" ? "？？？" : role.name)}</span>${g.myRole === "amnesia" ? "（記憶喪失。自分の役職は分かりません）" : ""}${g.myRole === "drunk" ? (g.soberRole ? `（酔いが覚めたあとの役職: <strong>${esc(ONW.roles.getInfo(g.soberRole).name)}</strong>）` : "（酔いが覚めるまで自分の役職は分かりません）") : ""}</p></div>` : "")}
         <div class="info-h">得た情報</div>
         ${logs.length ? logs.map((t) => `<p class="night-step__hint info-log">${esc(t)}</p>`).join("") : `<p class="night-step__hint">まだ得た情報はありません。</p>`}
@@ -3134,7 +3131,7 @@ window.ONW = window.ONW || {};
   };
   ui.renderOnlineDay = function renderOnlineDay(game) {
     // 酔いが覚めた人: 最終的な役職と、受け取った情報（能力があれば、ここから1回使える）
-    const sober = game.soberRole && !game.isDead && !game.isSpectator ? `
+    const sober = (game.soberRole || game.morningChain) && !game.isDead && !game.isSpectator ? `   // ケミカルの朝連鎖など酔い覚めでない連鎖も操作欄を出す
         <div class="sober-box">
         ${ui.chainBlock(game, true)}</div>` : "";   // 結果・使用済み・最終的な役職の案内は出さない（情報確認に載る）。能力を選んでいる間の操作欄だけ出す
     return `
@@ -3222,9 +3219,9 @@ window.ONW = window.ONW || {};
     const cards = (res.info || []).map((q) => {
       const chem = Array.isArray(q.chem) && q.chem.length > 1 ? q.chem : null;
       const chemSpan = (c) => c.role === "amnesia" || c.role === "drunk" ? "<strong>？？？</strong>" : roleSpan(c.role, true);
-      const chemLine = (cs) => `${cs.map((c) => `${c.from ? `${roleSpan(c.from, true)} → ` : ""}${chemSpan(c)}`).join("＆")}(+ケ)`;
+      const chemLine = (cs) => `${cs.map((c) => `${c.from ? `${roleSpan(c.from, true)} → ` : ""}${chemSpan(c)}`).join("＆")}(+ケミカル)`;
       const rInfo = q.role ? ONW.roles.getInfo(q.role) : null;   // 見出しの横に最終役職のチップ（陣営色）: 誰の・何の情報か一目で分かるように
-      const headChips = chem ? chem.map((c) => { const ci = ONW.roles.getInfo(c.role) || {}; return `<span class="rs-chip rs-chip--${ci.team || "third"}">${esc(c.role === "amnesia" || c.role === "drunk" ? "？？？" : (ONW.chemical ? ONW.chemical.shortName(c.role) : ci.name || c.role))}</span>`; }).join("＆") + "(+ケ)" : rInfo ? `<span class="rs-chip rs-chip--${rInfo.team || "third"}">${esc(rInfo.name)}</span>` : "";
+      const headChips = chem ? chem.map((c) => { const ci = ONW.roles.getInfo(c.role) || {}; return `<span class="rs-chip rs-chip--${ci.team || "third"}">${esc(c.role === "amnesia" || c.role === "drunk" ? "？？？" : (ONW.chemical ? ONW.chemical.shortName(c.role) : ci.name || c.role))}</span>`; }).join("＆") + "(+ケミカル)" : rInfo ? `<span class="rs-chip rs-chip--${rInfo.team || "third"}">${esc(rInfo.name)}</span>` : "";
       const head = `<div class="rinfo-name">${ONW.utils.nameHtml(q.name, "rs-pl")}${q.cpu ? `<span class="rinfo-cpu">CPU</span>` : ""}${headChips}</div>`;
       const roleLine = chem
         ? L(`配られた役職: ${chemLine(chem)}${chem.every((c) => c.role === "drunk") ? (q.soberChem ? `（酔いが覚めたあとの役職: ${chemLine(q.soberChem)}）` : "（酔いが覚める前に試合が終わりました）") : chem.every((c) => c.role === "amnesia") ? "（記憶喪失）" : ""}`)

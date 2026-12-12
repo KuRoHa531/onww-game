@@ -2431,7 +2431,7 @@ window.ONW = window.ONW || {};
   }
   function nightMsg(p) {
     const g = G(), m0 = proxyNightAdjust(nightMsgBase(p), p), mate = ONW.loverMate(g, p.id);
-    // 相方演出でケミカル保持者に (+ケ) バッジを出すための対象（ハッキングの偽表示では本物のケミカル保持者が漏れるので付けない）
+    // 相方演出でケミカル保持者に (+ケミカル) バッジを出すための対象（ハッキングの偽表示では本物のケミカル保持者が漏れるので付けない）
     const chemIds = (ONW.hack && ONW.hack.isFakeUi(g, p.id)) ? [] : [...new Set([...(m0.cultWolves || []), ...(m0.masonMates || []), ...(m0.twinMates || []), ...(m0.foxMates || []), ...(m0.princessMates || []), ...((m0.cmdReveal || []).map((r) => r.id)), ...(m0.master ? [m0.master.id] : []), ...(m0.lawyerClient ? [m0.lawyerClient.id] : [])])].filter((x) => x && x !== p.id && ONW.chemical && ONW.chemical.is(g, x));
     const m = chemIds.length ? { ...m0, chemMates: chemIds } : m0;
     if (!mate || ONW.hiddenDrunk(g, p.id)) return m;   // 酔っ払い（未覚醒）は恋人も分からない（覚めたときに分かる）。記憶喪失も配布時の恋人は認識できない
@@ -2972,17 +2972,9 @@ window.ONW = window.ONW || {};
     try {
       d = (!isProxyClient(g, id) && chemSlots(g, id).some((slot) => slot === "sub" ? ONW.chemical.withSlot(g, id, "sub", () => dayUsableOne(id)) : dayUsableOne(id))) || proxyDayUsable(id);   // ケミカルはどちらか使えれば光る。クライアント自身は光らず、エージェントが代行で光る
     } catch (e) { if (typeof console !== "undefined" && console.error) console.error("[abilityHl] " + id + " の判定で例外:", e); }
-    // ケミカル: 昼能力と夜能力（昼に使う連鎖）の片方しか使えない場合は、切り替えボタン（昼能力／夜能力）を片方だけ出す（作者指示。?v=271 の「使える能力が2つあるときだけ選択ボタン」と同じ）。
-    // 封印で使えない昼能力は「封印通知を開く」ために残す（could 判定）。使用済み・対象なしは could も false になるので消える。
-    // 酔い・記憶喪失・ハッキング思い込み中は、ボタンの有無で本当の能力が透けるので常時両方出す。
-    let sw = null;
-    try {
-      if (ONW.chemical && ONW.chemical.is(g, id) && !ONW.hiddenDrunk(g, id) && !(ONW.hack && ONW.hack.isFakeUi(g, id))) {
-        const dc = (!isProxyClient(g, id) && chemSlots(g, id).some((slot) => slot === "sub" ? ONW.chemical.withSlot(g, id, "sub", () => dayUsableOne(id, true)) : dayUsableOne(id, true))) || proxyDayUsable(id, true);
-        sw = dc && n ? null : dc ? "day" : n ? "night" : "none";
-      }
-    } catch (e) { sw = null; }
-    return { d, n, sw };
+    // 昼能力・夜能力ボタン自体は消さない（作者訂正 2026-12-13: 消すのは切り替えボタンのほうで、
+    // 片方だけ能力がある場合に切り替えボタンを出さないのは従来どおり。ボタンは常時両方出し、光り方だけ判定する）
+    return { d, n, sw: null };
   }
   /** 昼の毎秒: ボタンの光り方が変わった人にだけ abhl を送る（force: 全員に送り直す） */
   function pushAbilityHl(force) {
@@ -3042,7 +3034,7 @@ window.ONW = window.ONW || {};
     if (!ids.length) return;
     if (ids.some((id) => g.drunkOverlay && g.drunkOverlay[id] && !(g.drunkRevealed && g.drunkRevealed[id]))) pushChat(null, "誰かの酔いが覚めたようです。", "sys");
     const wakeHead = (id) => memory && g.drunkOverlay && g.drunkOverlay[id] && !(g.drunkRevealed && g.drunkRevealed[id]) ? "酔いが覚め、記憶も戻りました。" : memory ? "記憶が戻りました。" : "酔いが覚めました。";
-    const chemPeek = (pk, id) => { const xs = [...(pk.wolves || []), ...(pk.masons || []), ...(pk.twins || []), ...(pk.foxes || []), ...(pk.princesses || []), ...((pk.cmd || []).map((r) => r.id)), ...(pk.lawyerClient ? [pk.lawyerClient.id] : []), ...(pk.love ? [pk.love] : [])]; const c = [...new Set(xs)].filter((x) => x && x !== id && ONW.chemical && ONW.chemical.is(g, x)); if (c.length) pk.chem = c; return pk; };   // 相方演出の (+ケ) バッジ対象
+    const chemPeek = (pk, id) => { const xs = [...(pk.wolves || []), ...(pk.masons || []), ...(pk.twins || []), ...(pk.foxes || []), ...(pk.princesses || []), ...((pk.cmd || []).map((r) => r.id)), ...(pk.lawyerClient ? [pk.lawyerClient.id] : []), ...(pk.love ? [pk.love] : [])]; const c = [...new Set(xs)].filter((x) => x && x !== id && ONW.chemical && ONW.chemical.is(g, x)); if (c.length) pk.chem = c; return pk; };   // 相方演出の (+ケミカル) バッジ対象
     chemHooks("soberJudge", (h) => h.fn(RC(), ids));   // 破局師: 覚める人の中に破局師のカードがあれば、その時点の盤面で破局を判定（覚めた本人への💔は下の soberExtra）
     const cpuIds = [];
     g.drunkRevealed = g.drunkRevealed || {}; g.morningAct = g.morningAct || {}; g.morningDone = g.morningDone || {}; g.soberLines = g.soberLines || {};   // ホスト復帰・引き継ぎのあとでも、酔い覚めの記録の入れ物が無くて例外になり、酔い覚めの能力が出ない・ほかの人の酔いが覚めない、を防ぐ
@@ -5006,14 +4998,14 @@ window.ONW = window.ONW || {};
       // ケミカル: 最終段階を「優先役職＆もう1枚」の形にする（作者指示 2026-12-11。(+ケミカル:役職) 形式は使わない）
       if (g.chemicalOverlay && g.chemicalOverlay[p.id]) { const ov = g.chemicalOverlay[p.id], subRole = ov.current, lastChem = segs[segs.length - 1];
         lastChem.chem = { name: rn(subRole), team: teamOf(subRole) };
-        // ハッキング中は各カードに (+思い込み役職) を付け、最後に (+ケ)（作者指定の形:
-        // 人狼(+鍵師)＆妖狐(+狂人)(+ケ)。思い込みはスロットごとに hackRole / ov.state.hackRole）
+        // ハッキング中は各カードに (+思い込み役職) を付け、最後に (+ケミカル)（作者指定の形:
+        // 人狼(+鍵師)＆妖狐(+狂人)(+ケミカル)。思い込みはスロットごとに hackRole / ov.state.hackRole）
         const hackTag = (r) => (r && ONW.ROLE_INFO[r] ? { t: `(+${rn(r)})`, k: "hack" + teamOf(r) } : null);
         const mainHack = hackTag((g.hackRole || {})[p.id]), subHack = hackTag(ov.state && ov.state.hackRole);
         if (mainHack) { lastChem.hack = mainHack; lastChem.tags = (lastChem.tags || []).filter((t) => !String(t.k).startsWith("hack")); }
         if (subHack) lastChem.chem.hack = subHack;
         if (mainHack || subHack) segs.forEach((sg) => { sg.tags = (sg.tags || []).filter((t) => !String(t.k).startsWith("hack")); });   // 変化前の段階に付く (+闇の化身) 等の汎用ハッキング札も、各カード表示に寄せて消す
-        lastChem.tags = [...(lastChem.tags || []).filter((t) => t.k !== "chemical"), { t: "(+ケ)", k: "chemical" }];
+        lastChem.tags = [...(lastChem.tags || []).filter((t) => t.k !== "chemical"), { t: "(+ケミカル)", k: "chemical" }];
         // 全ての段階に、その時点のもう1枚を付けて「2枚 → 2枚」の形にする（作者指摘 2026-12-12:
         // 黒狐＆後覚者 → チキン＆後覚者 / チキン＆狂った神官 → 黒狐＆狂った神官。
         // 片側だけ最終段階にしかもう1枚が付いていないと、交換した相手側の履歴が途切れて見える）。
@@ -5028,11 +5020,12 @@ window.ONW = window.ONW || {};
           if (k === 0 && from && ov.from) { sg.chem = chemSeg(ov.from); return; }   // 変化前の2枚
           sg.chem = chemSeg(ov.initial);   // それ以外の段階は配られた時点のもう1枚（変わっていなければ最終と同じ）
         });
-        // 2枚表記は省略形（光＆銀(+ケ)。作者指示 2026-12-12）
+        // 2枚表記は変化役だけ省略形（光＆銀(+ケ)。変化後は (+ケミカル)。作者指示 2026-12-13）
         const shortN = ONW.chemical.shortOfName;
         segs.forEach((sg) => { sg.name = shortN(sg.name); if (sg.chem) sg.chem.name = shortN(sg.chem.name);
           const fixTag = (t) => { if (t && /^\(\+.+\)$/.test(t.t)) t.t = "(+" + shortN(t.t.slice(2, -1)) + ")"; };
           (sg.tags || []).forEach(fixTag); if (sg.hack) fixTag(sg.hack); if (sg.chem && sg.chem.hack) fixTag(sg.chem.hack); });
+        if (segs.length > 1) { const f0 = segs[0]; if (["光", "闇", "銀"].includes(f0.name) || (f0.chem && ["光", "闇", "銀"].includes(f0.chem.name))) f0.tags = [...(f0.tags || []).filter((t) => t.k !== "chemical"), { t: "(+ケ)", k: "chemical" }]; }
       }
       // ネクロマンサー: 死霊の最終段階は、由来の陣営色で出す（通常のネクロマンサー = 村人色 / 模倣ネクロマンサー = 人狼色。マイクラ版 teamColorOfPlayerRole）
       if (fin === "wraith" && (g.necromancerWraithIds || []).includes(p.id)) { const lastWr = segs[segs.length - 1]; if (lastWr) lastWr.team = (g.necromancerWraithIsMimic || {})[p.id] ? "wolf" : "village"; }
