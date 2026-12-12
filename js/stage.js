@@ -1621,7 +1621,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     { const chemHs = res.history.filter((h) => h.chemRole);
       chemHs.forEach((h, i) => {
         const k = P(h.id), at = R.t + i * 2600;
-        later(() => { setCap(`<div class="res-cap__t">ケミカル</div><div>${esc(h.name)}: ${esc((ONW.ROLE_INFO[h.role] || {}).name || h.role)}＆${esc((ONW.ROLE_INFO[h.chemRole] || {}).name || h.chemRole)}(+ケミカル)</div>`); delete up[k]; paint(G()); }, at);
+        later(() => { const rnC = (r) => { const i = ONW.ROLE_INFO[r] || {}; return `<span class="t-${i.team || "third"}">${esc(i.name || r)}</span>`; }; const hkC = (r) => (r && ONW.ROLE_INFO[r] ? `<span class="t-${ONW.ROLE_INFO[r].team}">(+${esc(ONW.ROLE_INFO[r].name)})</span>` : ""); setCap(`<div class="res-cap__t">ケミカル</div><div>${esc(h.name)}: ${rnC(h.role)}${hkC(h.hackRole)}＆${rnC(h.chemRole)}${hkC(h.chemHackRole)}(+ケミカル)</div>`); delete up[k]; paint(G()); }, at);   // 簡易表示でも役職名は陣営色で（光の使徒は村人色・闇の化身は人狼色）
         later(() => {
           const savedBadge = badge[k], savedPersona = g.personaView && g.personaView[k];
           if (h.chemRole !== "persona" && g.personaView) delete g.personaView[k];

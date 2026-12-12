@@ -702,11 +702,6 @@ const label = achv.labelOf(id);
 if (!label) return `<span class="pl-name">${nameHtml}</span>`;
 return `<span class="pl-stack"><span class="pl-achv" style="color:${achv.colorOf(id)}">${esc(label)}</span><span class="pl-name">${nameHtml}</span></span>`;
 };
-/** ロビーのCPU行用: 呼ばれるたび（＝ロビーが表示されるたび）にランダムに1個選ぶ（表示専用。名前には依存しない）。
- * 試合中のCPUの装備実績は、試合開始時に net.js が g.cpuAchv へ別途ランダムで割り当てるので、そちらとは混ざらない */
-achv.cpuDisplayAchv = function (name) {
-return achv.randomId();
-};
 achv.randomId = () => (DATA.length? DATA[Math.floor(Math.random() * DATA.length)].i: null);
 
 // アカウントのログイン/ログアウトに追従して読み直す

@@ -1127,6 +1127,10 @@ window.ONW = window.ONW || {};
    */
   vote.cursedWolfIds = function cursedWolfIds(game) {
     if (!game.currentRoles || !ONW.ROLE.CURSED_ONE) return [];
+    // ケミカル: 吊られた呪われし者は人狼陣営の優先度で比べ直す（もう1枚側にいても、
+    // 相手より高ければ優先カードへ入れ替わってここで拾われる。相手のほうが高いときは
+    // 入れ替わらず、優先カード側の勝敗のまま＝人狼陣営化もしない。作者指示 2026-12-12）
+    if (ONW.chemical) ONW.chemical.normalizeAll(game);
     const ex = new Set(game.executed || []), ck = game.chainKind || {};
     return game.players.map((p) => p.id).filter((id) => game.currentRoles[id] === ONW.ROLE.CURSED_ONE && ex.has(id) && (ck[id] === undefined || ck[id] === "tomo") && !(game.curseKillIds || []).includes(id) && !(ONW.seal && ONW.seal.is(game, id)));   // 呪術の人狼に呪殺された呪われし者は人狼陣営にならない（マイクラ版 isCursedOneWolfTeamAtEnd の curse_kill 除外）
   };

@@ -21,7 +21,7 @@ window.ONW = window.ONW || {};
   const tfGroup = (role) => (ONW.TRANSFORM_GROUPS[role] || []).filter(roleOn);   // 変化候補（OFFのベータ役職を除いた変化先リスト）
 
   /** 設定データ（固定役 / 変化後 / CPU能力先 / CPU発言OFF） */
-  const data = () => { const g = G(); { const d = (g.dbg = g.dbg || { roles: {}, tf: {}, cpu: {}, cpuTalkOff: false }); d.master = d.master || {}; d.mimic = d.mimic || {}; d.trail = d.trail || {}; d.rand = d.rand || {}; ["cat", "freeter", "visitor", "straw", "exec", "muzzle", "hack", "rabbit"].forEach((k) => { d.rand[k] = d.rand[k] || {}; }); d.rand.gw = d.rand.gw || {}; d.rand.hackFake = d.rand.hackFake || {}; d.rand.drunk = d.rand.drunk || []; d.rand.lover = d.rand.lover || []; d.rand.amnesia = d.rand.amnesia || []; d.rand.chemical = d.rand.chemical || []; return d; } };
+  const data = () => { const g = G(); { const d = (g.dbg = g.dbg || { roles: {}, tf: {}, cpu: {}, cpuTalkOff: false }); d.master = d.master || {}; d.mimic = d.mimic || {}; d.trail = d.trail || {}; d.rand = d.rand || {}; ["cat", "freeter", "visitor", "straw", "exec", "muzzle", "hack", "rabbit"].forEach((k) => { d.rand[k] = d.rand[k] || {}; }); d.rand.gw = d.rand.gw || {}; d.rand.hackFake = d.rand.hackFake || {}; d.rand.drunk = d.rand.drunk || []; d.rand.lover = d.rand.lover || []; d.rand.amnesia = d.rand.amnesia || []; d.rand.chemical = d.rand.chemical || []; d.chemRoles = d.chemRoles || {}; d.chemTf = d.chemTf || {}; return d; } };
 
   // ---------------------------------------------------------
   // ゲーム側から呼ばれるフック
@@ -101,6 +101,20 @@ window.ONW = window.ONW || {};
     if (!game.debugOn || !game.dbg || !game.dbg.rand) return [];
     if (ONW.addons && !ONW.addons.roleEnabled(game, "chemical")) return [];
     return (game.dbg.rand.chemical || []).filter((id) => game.players.some((p) => p.id === id) || /^cpu_\d+$/.test(id) && +id.slice(4) <= (game.cpuCount || 0));
+  };
+  /** ケミカルのもう1枚の固定（持ち主キー → 役職ID。ケミカル指定の人だけ有効。指定なしなら null） */
+  debug.chemicalSubRole = function (game, id) {
+    if (!game.debugOn || !game.dbg || !game.dbg.chemRoles) return null;
+    if (!debug.chemicalIds(game).includes(id)) return null;
+    const r = game.dbg.chemRoles[id];
+    return r && ONW.ROLE_INFO[r] && roleOnIn(game, r) ? r : null;
+  };
+  /** ケミカルのもう1枚が変化役のときの「変化後」固定（指定なしなら null） */
+  debug.chemicalSubTf = function (game, id) {
+    const base = debug.chemicalSubRole(game, id);
+    if (!base || !game.dbg.chemTf) return null;
+    const t = game.dbg.chemTf[id];
+    return t && (ONW.TRANSFORM_GROUPS[base] || []).includes(t) && roleOnIn(game, t) ? t : null;
   };
   /** 恋人にする組 [[a,b],...]（2人とも参加している組だけ）。呼び出し側で、指定した組を先に作り、残りの組はこれまで通りランダム */
   debug.loverPairs = function (game) {
@@ -237,7 +251,16 @@ window.ONW = window.ONW || {};
     if (flow[flow.length - 1] !== fin) flow.push(fin);
     let h = flow.map((r) => seg(r)).join(" → ");
     const tags = [];
-    if (g.chemicalOverlay && g.chemicalOverlay[id]) h += `＆${esc(rn(g.chemicalOverlay[id].current))}(+ケミカル)`;
+    if (g.chemicalOverlay && g.chemicalOverlay[id]) { const o = g.chemicalOverlay[id];
+      const hk = (r) => (r && ONW.ROLE_INFO[r] ? `<span class="${teamCls(r)}">(+${esc(rn(r))})</span>` : "");
+      // 全ての段階にその時点のもう1枚を付ける（最終結果の履歴と同じ「2枚 → 2枚」。作者指摘 2026-12-12）
+      const pairs = flow.map((r, k) => {
+        const sub = k === flow.length - 1 ? o.current : (k === 0 && from && o.from ? o.from : o.initial);
+        return `${seg(r)}${k === flow.length - 1 ? hk((g.hackRole || {})[id]) : ""}＆<span class="${teamCls(sub)}">${esc(rn(sub))}</span>${k === flow.length - 1 ? hk(o.state && o.state.hackRole) : ""}`;
+      });
+      if (o.from && !from) pairs.unshift(`${seg(ini)}＆<span class="${teamCls(o.from)}">${esc(rn(o.from))}</span>`);
+      else if (!o.from && o.initial !== o.current && flow.length === 1) pairs.unshift(`${seg(ini)}＆<span class="${teamCls(o.initial)}">${esc(rn(o.initial))}</span>`);
+      h = pairs.join(" → ") + "(+ケミカル)"; }
     if (g.amnesiaOverlay && g.amnesiaOverlay[id]) tags.push("記憶喪失");
     if (g.drunkOverlay && g.drunkOverlay[id]) tags.push("酔っ払い");
     if (ONW.isLover && ONW.isLover(g, id)) tags.push("恋人");
@@ -357,7 +380,10 @@ window.ONW = window.ONW || {};
       const isGrave = s.key.startsWith("center:");
       const myLv = isGrave ? -1 : (d.rand.lover || []).findIndex((pr) => (pr || []).includes(s.key));
       const mateNm = myLv >= 0 ? ((d.rand.lover[myLv] || []).filter((x) => x !== s.key && valid.has(x)).map(nmOf)[0]) : "";   // 相方がまだ選ばれていない（1人だけの組）なら、恋人にはならない
-      const dupLab = (!isGrave && (d.rand.chemical || []).includes(s.key) && roleOn("chemical") ? "(+ケミカル)" : "") + (!isGrave && (d.rand.amnesia || []).includes(s.key) ? "(+記憶喪失)" : "") + (!isGrave && (d.rand.drunk || []).includes(s.key) ? "(+酔っ払い)" : "") + (myLv >= 0 ? `(+恋人${myLv + 1}:${mateNm ? esc(mateNm) : "相方未選択"})` : "");
+      const chemOn = !isGrave && (d.rand.chemical || []).includes(s.key) && roleOn("chemical");
+      const chemSub = chemOn && d.chemRoles[s.key] && roleOn(d.chemRoles[s.key]) ? d.chemRoles[s.key] : null;
+      const chemSubTf = chemSub && d.chemTf[s.key] && roleOn(d.chemTf[s.key]) ? d.chemTf[s.key] : null;
+      const dupLab = (chemOn ? `${chemSub ? `＆${esc(rn(chemSub))}${chemSubTf ? `→${esc(rn(chemSubTf))}` : ""}` : ""}(+ケミカル)` : "") + (!isGrave && (d.rand.amnesia || []).includes(s.key) ? "(+記憶喪失)" : "") + (!isGrave && (d.rand.drunk || []).includes(s.key) ? "(+酔っ払い)" : "") + (myLv >= 0 ? `(+恋人${myLv + 1}:${mateNm ? esc(mateNm) : "相方未選択"})` : "");
       const lab = (role ? esc(rn(role)) + (d.tf[s.key] && roleOn(d.tf[s.key]) ? `→${esc(rn(d.tf[s.key]))}` : "") : "固定なし") + dupLab;   // 例: 闇の化身→人狼(+恋人1) / 村人(+酔っ払い)(+恋人2)
       let h = row(esc(s.name) + (s.cpu ? cpuBadge : ""), `<span class="dbg-val">${lab}</span> ${b("変更", "pick", ["l:" + s.key])}`);
       if (ui.pick === "l:" + s.key) {
@@ -369,8 +395,11 @@ window.ONW = window.ONW || {};
         const tg = tfOn ? `<div class="dbg-sub">変化後</div>${b(tfCur ? `${esc(rn(tfCur))}（変更）` : "ランダム（変更）", "tfOpen", [s.key], tfCur ? "dbg-on" : "")}` : "";   // 変化後は、さらに上に重ねるメニューで選ぶ
         const tfSub = tfOn && ui.sub === "t:" + s.key ? ovl(`${esc(s.name)}${s.cpu ? cpuBadge : ""} <small class="dbg-dim">${esc(rn(role))} の変化後</small>`, "subClose", [], `${b("ランダム", "tfSet", [s.key, ""], !tfCur ? "dbg-on" : "")}${groupBtns(tfGroup(role), (t) => b(esc(rn(t)), "tfSet", [s.key, t], tfCur === t ? "dbg-on" : ""))}`, "dbg-ovl--2") : "";
         const maxPairs = Math.min(5, Math.floor(players.length / 2));
+        const chemPick = chemOn ? `<div class="dbg-sub">ケミカルのもう1枚</div>${b(chemSub ? `${esc(rn(chemSub))}${chemSubTf ? `→${esc(rn(chemSubTf))}` : ""}（変更）` : "ランダム（変更）", "chemOpen", [s.key], chemSub ? "dbg-on" : "")}` : "";
+        const chemSubOvl = chemOn && ui.sub === "chem:" + s.key ? ovl(`${esc(s.name)}${s.cpu ? cpuBadge : ""} <small class="dbg-dim">ケミカルのもう1枚</small>`, "subClose", [], `${b("ランダム", "chemSet", [s.key, ""], !chemSub ? "dbg-on" : "")}${groupBtns(deckRoles, (r) => b(esc(rn(r)), "chemSet", [s.key, r], chemSub === r ? "dbg-on" : ""))}`, "dbg-ovl--2") : "";
+        const chemTfOvl = chemOn && chemSub && ONW.TRANSFORM_GROUPS[chemSub] && ui.sub === "chemtf:" + s.key ? ovl(`${esc(s.name)}${s.cpu ? cpuBadge : ""} <small class="dbg-dim">${esc(rn(chemSub))} の変化後</small>`, "subClose", [], `${b("ランダム", "chemTfSet", [s.key, ""], !chemSubTf ? "dbg-on" : "")}${groupBtns(tfGroup(chemSub), (t) => b(esc(rn(t)), "chemTfSet", [s.key, t], chemSubTf === t ? "dbg-on" : ""))}`, "dbg-ovl--2") : "";
         const dup = isGrave ? "" : `<div class="dbg-sub">重複役職（役職とは別に重ねて指定）</div>${roleOn("chemical") ? b("ケミカル", "randToggle", ["chemical", s.key], (d.rand.chemical || []).includes(s.key) ? "dbg-on" : "") : ""}${b("記憶喪失", "randToggle", ["amnesia", s.key], (d.rand.amnesia || []).includes(s.key) ? "dbg-on" : "")}${b("酔っ払い", "randToggle", ["drunk", s.key], (d.rand.drunk || []).includes(s.key) ? "dbg-on" : "")}${Array.from({ length: maxPairs }, (_, i) => b(`恋人${i + 1}`, "randLover", [String(i), s.key], ((d.rand.lover || [])[i] || []).includes(s.key) ? "dbg-on" : "")).join("")}`;
-        h += ovl(`${esc(s.name)}${s.cpu ? cpuBadge : ""} <small class="dbg-dim">${isGrave ? "墓地の役職" : "固定役"}</small>`, "pick", ["l:" + s.key], `${rb}${b("固定なし", "lockSet", [s.key, ""], "dbg-clear")}${tg}${dup}`) + tfSub;
+        h += ovl(`${esc(s.name)}${s.cpu ? cpuBadge : ""} <small class="dbg-dim">${isGrave ? "墓地の役職" : "固定役"}</small>`, "pick", ["l:" + s.key], `${rb}${b("固定なし", "lockSet", [s.key, ""], "dbg-clear")}${tg}${dup}${chemPick}`) + tfSub + chemSubOvl + chemTfOvl;
       }
       return h;
     };
@@ -384,13 +413,18 @@ window.ONW = window.ONW || {};
   // ---- CPUの能力先指定 ----
   /** そのCPUに固定した役職から、夜の能力で使える指定の種類を判断する（光の使徒などは「変化後」の指定まで見る） */
   const ABILITY = { cosplayer: "cos", seer: "seer", mad_seer: "seer", fake_seer: "seer", whimsical_seer: "seer", apprentice_seer: "seer", lookout: "rob", agitator: "rob", mad_agitator: "rob", robber: "rob", love_tanner: "rob", pure_lover: "rob", evil_woman: "tm", cupid: "tm", heartbreaker: "rob", keymaster: "rob", seal_madman: "rob", watchdog: "rob", dog_madman: "rob", boar_madman: "rob", shuffler: "rob", freeter: "rob", visitor: "rob", troublemaker: "tm", relic_robber: "rel", doppelganger: "rob", avenger: "rob", jester_ghost: "rob", telepathist: "rob", copylist: "cos", prankster: "rob", gremlin: "gr", eraser_wolf: "era", reverser: "one", exposed_madman: "one", major: "one", finger_reader: "tm", carmen: "one", matthias: "rob", chesed: "tm", elfrinde: "rob", mercenary: "rob", thread_spinner: "tm" };   // mercenary: 護衛対象を1人   // era: 抹消の人狼（抹消する相手を1人）/ matthias: 娘ちゃんにする相手を1人 / chesed: 占い先→コーヒーを渡す相手の2人（tm と同じ2人指定の形）/ thread_spinner: ペアにする2人（tm と同じ2人指定の形）
-  function cpuRoles(key) {   // 固定役 → 変化後の指定があればその役職 / 変化後がランダムなら候補すべて / 固定なしなら null
+  function cpuRoles(key) {   // 固定役 → 変化後の指定があればその役職 / 変化後がランダムなら候補すべて / 固定なしなら null（ケミカルのもう1枚だけ固定でも、その分は返す）
     const d = data(), r = d.roles[key];
-    if (!r) return null;
+    if (!r) { const sub = (d.rand.chemical || []).includes(key) && roleOn("chemical") && d.chemRoles[key] && roleOn(d.chemRoles[key]) ? d.chemRoles[key] : null;
+      if (!sub) return null;
+      const grp2 = ONW.TRANSFORM_GROUPS[sub];
+      return grp2 ? (d.chemTf[key] && roleOn(d.chemTf[key]) ? [d.chemTf[key]] : grp2.filter(roleOn)) : [sub]; }
     const grp = ONW.TRANSFORM_GROUPS[r];
     let out = grp ? (d.tf[key] && roleOn(d.tf[key]) ? [d.tf[key]] : grp.filter(roleOn)) : [r];
     if (out.includes("trailblazer") && ONW.trailblazer) { const T = ONW.trailblazer, f = (d.trail || {})[key]; out = [...out, ...(f ? [T.ROLE_OF[f]] : T.FATES.map((x) => T.ROLE_OF[x]))]; }   // 開拓者: 運命を固定したら、その運命の役職（調和=カルメン / 愉悦=いたずらっ子など）の能力先も指定できる。運命がランダムなら5つの役職すべて
-    if (out.includes("mimic_wolf") && (d.mimic || {})[key] && roleOn(d.mimic[key])) out = [...out, d.mimic[key]];   // 模倣の人狼: 指定した模倣先の能力先（占う相手・墓地・口封じ先など）も同じパネルで指定できる
+    if (out.includes("mimic_wolf") && (d.mimic || {})[key] && roleOn(d.mimic[key])) out = [...out, d.mimic[key]];
+    { const sub = (d.rand.chemical || []).includes(key) && roleOn("chemical") && d.chemRoles[key] && roleOn(d.chemRoles[key]) ? d.chemRoles[key] : null;
+      if (sub) { const grp2 = ONW.TRANSFORM_GROUPS[sub]; out = [...out, ...(grp2 ? (d.chemTf[key] && roleOn(d.chemTf[key]) ? [d.chemTf[key]] : grp2.filter(roleOn)) : [sub])]; } }   // ケミカルのもう1枚（変化役なら変化後）の能力先も指定できる   // 模倣の人狼: 指定した模倣先の能力先（占う相手・墓地・口封じ先など）も同じパネルで指定できる
     return out;
   }
   /** 模倣の人狼を固定した人か（模倣先が未指定でも、能力先の行は出して案内する） */
@@ -659,7 +693,8 @@ window.ONW = window.ONW || {};
   debug.toggleOpen = () => { ui.open = !ui.open; ui.pick = null; ui.sub = null; refresh(); liveTick(); };
   debug.tab = (t) => { ui.tab = t; ui.pick = null; ui.sub = null; refresh(); liveTick(); };
   debug.pick = (k) => { ui.pick = ui.pick === k ? null : k; ui.sub = null; refresh(); };
-  debug.tfOpen = (key) => { ui.sub = "t:" + key; refresh(); };      // 変化後の選択（さらに上に重ねる）
+  debug.tfOpen = (key) => { ui.sub = "t:" + key; refresh(); };
+  debug.chemOpen = (key) => { ui.sub = "chem:" + key; refresh(); };   // ケミカルのもう1枚の選択（さらに上に重ねる）      // 変化後の選択（さらに上に重ねる）
   /** 役職グリッドの検索: 入力欄と同じ選択パネル内の .dbg-rolegrid だけを対象に、検索キー（data-rq）に一致するボタンだけを出す。
    *  陣営見出し（.dbg-grp）は、その陣営に表示中のボタンが1つも無ければ隠す。空欄に戻せば全件表示に戻る。再描画はしない（入力のフォーカス維持） */
   debug.roleSearch = (input) => {
@@ -698,7 +733,7 @@ window.ONW = window.ONW || {};
       d.roles[key] = role;
       if (role !== "trailblazer" && !(ONW.TRANSFORM_GROUPS[role] || []).includes("trailblazer")) delete d.trail[key];   // 開拓者にならない役職に変えたら、運命の指定も消す（光の使徒などの変化先に開拓者がいるときは残す）
       if (d.tf[key] && !(ONW.TRANSFORM_GROUPS[role] || []).includes(d.tf[key])) delete d.tf[key];
-      if (!ONW.TRANSFORM_GROUPS[role]) { ui.pick = null; ui.sub = null; }
+      if (!ONW.TRANSFORM_GROUPS[role] && !(d.rand.chemical || []).includes(key)) { ui.pick = null; ui.sub = null; }   // ケミカル指定中は、もう1枚も続けて固定できるよう閉じない
       else ui.sub = "t:" + key;       // 変化役なら続けて「変化後」を、さらに上に重ねたメニューで選ぶ
     }
     refresh();
@@ -757,8 +792,14 @@ window.ONW = window.ONW || {};
     while (d.rand.lover.length && !d.rand.lover[d.rand.lover.length - 1].length) d.rand.lover.pop();   // 末尾の空の組は捨てる
     refresh();
   };
-  debug.tfSet = (key, t) => { const d = data(); if (t) d.tf[key] = t; else delete d.tf[key]; ui.sub = null; ui.pick = null; refresh(); };   // 変化後を選んだら、重ねたメニューを全部閉じる
-  debug.lockClear = () => { const d = data(); d.roles = {}; d.tf = {}; d.cpu = {}; d.master = {}; d.mimic = {}; d.trail = {}; d.rand = { cat: {}, freeter: {}, visitor: {}, straw: {}, exec: {}, muzzle: {}, hack: {}, hackFake: {}, gw: {}, drunk: [], lover: [], amnesia: [], chemical: [] }; G().dbgWarn = []; ui.pick = null; refresh(); };
+  debug.tfSet = (key, t) => { const d = data(); if (t) d.tf[key] = t; else delete d.tf[key]; ui.sub = null; ui.pick = null; refresh(); };
+  debug.chemSet = (key, role) => { const d = data();   // ケミカルのもう1枚の固定（変化役なら続けて「変化後」を選ぶ）
+    if (!role) { delete d.chemRoles[key]; delete d.chemTf[key]; ui.sub = null; }
+    else { d.chemRoles[key] = role; if (d.chemTf[key] && !(ONW.TRANSFORM_GROUPS[role] || []).includes(d.chemTf[key])) delete d.chemTf[key];
+      ui.sub = ONW.TRANSFORM_GROUPS[role] ? "chemtf:" + key : null; }
+    refresh(); };
+  debug.chemTfSet = (key, t) => { const d = data(); if (t) d.chemTf[key] = t; else delete d.chemTf[key]; ui.sub = null; refresh(); };   // 変化後を選んだら、重ねたメニューを全部閉じる
+  debug.lockClear = () => { const d = data(); d.roles = {}; d.tf = {}; d.chemRoles = {}; d.chemTf = {}; d.cpu = {}; d.master = {}; d.mimic = {}; d.trail = {}; d.rand = { cat: {}, freeter: {}, visitor: {}, straw: {}, exec: {}, muzzle: {}, hack: {}, hackFake: {}, gw: {}, drunk: [], lover: [], amnesia: [], chemical: [] }; G().dbgWarn = []; ui.pick = null; refresh(); };
 
   // 指定を書き換える（空になったら項目ごと消す）
   const setCpu = (id, f) => { const d = data(), c = { ...(d.cpu[id] || {}), ...f }; Object.keys(c).forEach((k) => { if (c[k] == null || (Array.isArray(c[k]) && !c[k].length)) delete c[k]; }); if (Object.keys(c).length) d.cpu[id] = c; else delete d.cpu[id]; };

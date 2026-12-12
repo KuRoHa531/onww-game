@@ -1673,6 +1673,11 @@ body.res-phase #big-timer { visibility: hidden; }   /* 結果発表ではタイ�
 .deal-stage .dl-me .dl-chem-card { width: calc(var(--dlmw) * .72); height: calc(var(--dlmh) * .72); font-size: calc(var(--dlmfs) * .72); }
 .dl-spec .dl-chem { gap: 4px; }
 .dl-spec .dl-chem-card { width: calc(var(--dlw) * .72); height: calc(var(--dlh) * .72); }
+/* ケミカル配布: PC（広い画面）では2枚の説明を左右に分ける。スマホは従来どおり縦並び */
+@media (min-width: 1000px) {
+  .deal-stage .dl-chem-desc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; width: min(920px, 100%); margin: 0 auto; align-items: start; }
+  .deal-stage .dl-chem-desc__item { text-align: left; margin-bottom: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,.025); }
+}
 .chem-switch { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
 .chem-switch button { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--gold-dim); background: transparent; color: inherit; cursor: pointer; }
 .chem-switch button.on { background: var(--gold-dim); color: #1a1408; font-weight: bold; }

@@ -250,7 +250,9 @@ window.ONW = window.ONW || {};
       const h = ONW.roleHook(ONW.mimic.actRole(g, p.id, g.initialRoles[p.id]), "cpuAfter");   // 後覚者を模倣したCPUも最終役職を知る（9of9）
       if (h) { h(g, p.id, cpu.kit); return; }
       // 後から後覚者になったCPU（ドッペルゲンガーのコピー・怪盗・いたずらっ子などで、最終役職が後覚者。手にしたあとシャッフルなどで別の役職に変わっていても、夜のうちに一度手にしていれば発動）も最終役職を知る。人間側 insomniac.js の results() と同じ条件（封印中は除く）
-      if ((ONW.mimic.eff(g, p.id) === "insomniac" || (((g.roleTrail || {})[p.id]) || []).includes("insomniac")) && !(ONW.seal && ONW.seal.is(g, p.id))) { const ha = ONW.roleHook("insomniac", "cpuAfter"); if (ha) ha(g, p.id, cpu.kit); }
+      const chemInsom = ONW.chemical && ONW.chemical.is(g, p.id)
+        && [...ONW.chemical.actRoles(g, p.id), ...ONW.chemical.effRoles(g, p.id), ...(((g.roleTrail || {})[p.id]) || []), ...((ONW.chemical.ov(g, p.id) || {}).trail || [])].includes("insomniac");   // ケミカルでもう1枚が後覚者のCPUも、最終役職（優先カード）を知る
+      if ((ONW.mimic.eff(g, p.id) === "insomniac" || (((g.roleTrail || {})[p.id]) || []).includes("insomniac") || chemInsom) && !(ONW.seal && ONW.seal.is(g, p.id))) { const ha = ONW.roleHook("insomniac", "cpuAfter"); if (ha) ha(g, p.id, cpu.kit); }
     });
   };
 

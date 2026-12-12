@@ -18,8 +18,14 @@
   // 同じ優先度どうしはランダムにどちらか（組み合わせが変わるまで固定）。
   const ADDITIONAL = new Set(["proxy_agent", "winner", "lucky_block", "opportunist", "martyr", "odd_one", "even_one", "jester_ghost", "jester_bomber", "vanity", "beggar", "matthias", "daughter", "chesed", "nanoka", "mitsuki_nanoka", "long_night_moon", "rasetsu", "agent", "wagerer", "elfrinde", "mercenary", "magician", "heartbreaker", "amanojaku", "schrodinger_cat", "cupid", "pure_lover", "evil_woman", "freeter", "gremlin", "servant", "avenger", "telepathist", "detective_ghost", "lawyer", "persona", "copylist", "reverser"]);
   const LADDER = { chicken: 890, prankster: 880, god: 870, shuffler: 860, watcher: 850, detective: 840, predictor: 830, demon_duke: 820, bounty_hunter: 810, balancer: 800, tanner: 790, love_tanner: 790, executioner: 790, thread_spinner: 780, yokai_tanuki: 760, fox: 760, kogitsune: 760, black_fox: 760, fanatic: 760, assassin: 750, jester_madman: 750 };
-  function rank(role) {
+  function rank(role, g, id) {
     if (!role) return -9999;
+    // 呪われし者は吊られた時点で人狼陣営になるので、その分だけ優先度も人狼陣営（500）として比べる
+    // （作者指示 2026-12-12: 呪われし者＆村人は吊られると呪われし者が優先カードへ入れ替わる。
+    //   もう片方がそれより高ければ入れ替わらない。判定条件は vote.cursedWolfIds と同じ）
+    if (role === "cursed_one" && g && id && (g.executed || []).includes(id)
+      && ((g.chainKind || {})[id] === undefined || (g.chainKind || {})[id] === "tomo")
+      && !(g.curseKillIds || []).includes(id) && !(ONW.seal && ONW.seal.is(g, id))) return 500;
     if (role === "loser") return -1000;
     if (ADDITIONAL.has(role)) return 1000;
     if (LADDER[role] != null) return LADDER[role];
@@ -106,7 +112,7 @@
     const o = ov(g, id);
     if (!o || depth(g)[id]) return;
     const main = (g.currentRoles || {})[id], sub = o.current;
-    const rm = rank(main), rs = rank(sub);
+    const rm = rank(main, g, id), rs = rank(sub, g, id);
     if (rs > rm) { swapSlots(g, id); o.tieKey = null; return; }
     if (rm > rs) { o.tieKey = null; return; }
     const key = [main, sub].sort().join("|") + "@" + [ONW.cardAt ? ONW.cardAt(g, id) : id, ONW.cardAt ? ONW.cardAt(g, id + "#chemical") : id + "#chemical"].sort().join("|");
@@ -216,6 +222,29 @@
       return { role, from };
     };
     const takeSub = (id) => {
+      // デバッグで「もう1枚」を固定している人: その役職をそのまま2枚目にする（固定役と同じく絶対）。
+      // 変化役（光の使徒・闇の化身・銀色の影）を固定したら、その場で変化させて「変化後」の2枚目にする
+      // （変化後の固定があればそれ、無ければ候補からランダム）。光＆闇・闇＆銀でも両方変化する。
+      const fixedSub = ONW.debug && ONW.debug.chemicalSubRole ? ONW.debug.chemicalSubRole(g, id) : null;
+      if (fixedSub) {
+        const idxs = g.center.map((r, i) => i).sort((a, b) => b - a);
+        if (!(ONW.TRANSFORM_GROUPS || {})[fixedSub]) {
+          const hit = idxs.find((k) => g.center[k] === fixedSub);
+          if (hit != null) { const { role, from } = removeCenter(hit); return { initial: role, current: role, from, trail: [], bound: {}, state: {}, tieKey: null }; }
+        }
+        // 山札に無い（変化役を含む）: 余分な札を1枚外して、固定した役職を2枚目として置く（枚数は変えない）
+        const dbgRoles = (g.debugOn && g.dbg && g.dbg.roles) || {};
+        const drop = idxs.find((k) => !dbgRoles["center:" + k]);
+        if (drop == null) return null;
+        removeCenter(drop);
+        if ((ONW.TRANSFORM_GROUPS || {})[fixedSub]) {
+          const forcedTf = ONW.debug.chemicalSubTf ? ONW.debug.chemicalSubTf(g, id) : null;
+          const pool = ONW.roles && ONW.roles.enabledTargets ? ONW.roles.enabledTargets(g, fixedSub) : ((ONW.TRANSFORM_GROUPS || {})[fixedSub] || []);
+          const after = forcedTf || (pool.length ? pool[Math.floor(Math.random() * pool.length)] : fixedSub);
+          return { initial: after, current: after, from: fixedSub, trail: [], bound: {}, state: {}, tieKey: null };
+        }
+        return { initial: fixedSub, current: fixedSub, from: undefined, trail: [], bound: {}, state: {}, tieKey: null };
+      }
       // 墓地の末尾（余分に配った札）から先に取る。記憶喪失と重なる人は、記憶喪失にならない役職を含まない札だけ取る
       const idxs = g.center.map((r, i) => i).sort((a, b) => b - a);
       let i = idxs.find((k) => !amn(id) || eligibleSub(g.center[k]));
@@ -283,8 +312,26 @@
     return withVisible(g, id, () => ONW.mimic.seerSeen(g, visibleRole(g, id, initial), id, true));
   }
 
+  /**
+   * 本人に優先カードが分かってよいか（作者指示 2026-12-12）。
+   * 自認できる組み合わせでも、本人向け表示では常に出さない。
+   * 内部の優先入れ替え（normalize）は従来どおり常に即座に行う。
+   */
+  function priKnown() { return false; }
+  /**
+   * 本人へ見せる2枚の表示用整形。各要素に priKnown:false を付け、常に
+   * 優先順ではなく役職の並び順（ROLE_ORDER）に並べ替えて、並びからも優先が漏れないようにする。
+   * slot は能力選択のためにそのまま残す（画面には出さない）。
+   */
+  function displayChem(g, id, initial, entries) {
+    const out = (entries || []).map((c) => ({ ...c, priKnown: false }));
+    if (out.length < 2) return out;
+    const order = new Map((ONW.ROLE_ORDER || []).map((r, i) => [r, i]));
+    return out.sort((a, b) => ((order.get(a.role) ?? 9999) - (order.get(b.role) ?? 9999)) || String(a.role).localeCompare(String(b.role)));
+  }
+
   const missing = (g) => (g && g.chemicalMissing) || [];
   /** 相方・知識の文でケミカル保持者の名前に付ける印（作者指摘 2026-12-11: 相方表示に (+ケミカル) が付いていなかった） */
   const tagName = (g, id, name) => (is(g, id) ? `${name}(+ケミカル)` : name);
-  ONW.chemical = { ID, rank, ADDITIONAL, LADDER, is, holders, enabled, slots, need, rolesOf, hasRole, roleAt, swapSlots, normalize, normalizeAll, withSlot, eachSlot, withAllSub, effRoles, actRoles, hasEff, holdersEff, hasTeam, priorityRole, priorityTeam, visibleRole, withVisible, inSubSlot, materialize, assign, assignSubDerived, seerPick, seerSeen, ov, missing, tagName };
+  ONW.chemical = { ID, rank, ADDITIONAL, LADDER, is, holders, enabled, slots, need, rolesOf, hasRole, roleAt, swapSlots, normalize, normalizeAll, withSlot, eachSlot, withAllSub, effRoles, actRoles, hasEff, holdersEff, hasTeam, priorityRole, priorityTeam, visibleRole, withVisible, inSubSlot, materialize, assign, assignSubDerived, seerPick, seerSeen, ov, missing, tagName, priKnown, displayChem };
 })(window.ONW);

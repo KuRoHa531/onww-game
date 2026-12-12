@@ -2,12 +2,29 @@
 (function (ONW) {
   /** 夜のうちに一度でも後覚者を手にしたか（役職の履歴 roleTrail に後覚者がある）。ドッペルゲンガーで後覚者をコピーしたあとシャッフルされた、のように最終役職が後覚者でなくなっていても能力は発動する */
   const heldInsom = (g, id) => (((g.roleTrail || {})[id]) || []).includes("insomniac");
+  /** ケミカルでどちらかのカードが後覚者（配られた時点・最終・途中で手にした）か。
+   *  settleMsg は優先カードの盤面と、もう1枚を席へ出した盤面の2回走るので、どちらの盤面でも同じ判定になるよう両スロットを見る */
+  const chemInsom = (g, id) => {
+    if (!ONW.chemical || !ONW.chemical.is(g, id)) return false;
+    const ov = ONW.chemical.ov(g, id);
+    const roles = [...ONW.chemical.actRoles(g, id), ...ONW.chemical.effRoles(g, id)];
+    const trails = [...(((g.roleTrail || {})[id]) || []), ...((ov && ov.trail) || [])];
+    return roles.includes("insomniac") || trails.includes("insomniac");
+  };
+  /** ケミカル保持者の最終役職2枚（本人向けなので優先順ではなく役職の並び順。どちらの盤面で読んでも同じ並びにする） */
+  const chemFinalPair = (g, id) => ONW.chemical.displayChem(g, id, false,
+    ONW.chemical.rolesOf(g, id).map((role) => ({ role: ONW.shownRole(role) }))).map((c) => c.role);
   /** 朝が終わった直後に、後覚者へ最終的な役職を伝える（id → 通知文） */
   function results(c) {
     const g = c.g, out = {};
-    g.players.filter((p) => !p.isCpu && !(g.drunkOverlay && g.drunkOverlay[p.id]) && !ONW.seal.is(g, p.id) && !(ONW.hack && ONW.hack.isFakeUi(g, p.id)) && (ONW.mimic.actRole(g, p.id, g.initialRoles[p.id]) === "insomniac" || ONW.mimic.eff(g, p.id) === "insomniac" || heldInsom(g, p.id))).forEach((p) => {
-      // 元々の後覚者 / 後から後覚者になった人（怪盗・いたずらっ子などで最終役職が後覚者）の両方に、そのときの最終的な役職を伝える
-      out[p.id] = `夜の行動がすべて終わりました。あなたの最終的な役職は「${c.rn(ONW.shownRole(g.currentRoles[p.id]))}」です。`;
+    g.players.filter((p) => !p.isCpu && !(g.drunkOverlay && g.drunkOverlay[p.id]) && !ONW.seal.is(g, p.id) && !(ONW.hack && ONW.hack.isFakeUi(g, p.id)) && (ONW.mimic.actRole(g, p.id, g.initialRoles[p.id]) === "insomniac" || ONW.mimic.eff(g, p.id) === "insomniac" || heldInsom(g, p.id) || chemInsom(g, p.id))).forEach((p) => {
+      // 元々の後覚者 / 後から後覚者になった人（怪盗・いたずらっ子などで最終役職が後覚者）の両方に、そのときの最終的な役職を伝える。
+      // ケミカルで後覚者を含む場合は、どちらのカードの最終役職も分かるよう2枚とも伝える（作者指示 2026-12-12。
+      // 演出も settleMsg が2回分合流して insomList になり、2枚とも順にめくれる）
+      const pair = ONW.chemical && ONW.chemical.is(g, p.id) ? chemFinalPair(g, p.id) : null;
+      out[p.id] = pair
+        ? `夜の行動がすべて終わりました。あなたの最終的な役職は「${pair.map((r) => c.rn(r)).join("＆")}」です。`
+        : `夜の行動がすべて終わりました。あなたの最終的な役職は「${c.rn(ONW.shownRole(g.currentRoles[p.id]))}」です。`;
     });
     return out;
   }

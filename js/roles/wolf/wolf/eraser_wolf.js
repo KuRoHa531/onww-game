@@ -138,7 +138,7 @@
     if (ONW.chemical && ONW.chemical.inSubSlot(g, id)) return null;
     const rn = c.rn || ((x) => (ONW.ROLE_INFO[x] || {}).name || x);
     const sub = ONW.chemical && ONW.chemical.is(g, id) ? (ONW.chemical.ov(g, id) || {}).current : null;
-    const chem = sub ? [{ slot: "main", role: ONW.shownRole(r.afterRole) }, { slot: "sub", role: ONW.shownRole(sub) }] : null;
+    const chem = sub ? ONW.chemical.displayChem(g, id, false, [{ slot: "main", role: ONW.shownRole(r.afterRole) }, { slot: "sub", role: ONW.shownRole(sub) }]) : null;   // 本人向け表示では常時、優先タグ・並びで優先を漏らさない
     const roleName = chem ? `${chem.map((x) => rn(x.role)).join("＆")}(+ケミカル)` : rn(r.afterRole);
     const lines = [`目覚めました。あなたの役職は「${roleName}」です。`];
     if (r.afterRole === ONW.ROLE.WEREWOLF && K.soberLines) lines.push(...K.soberLines(c, id, r.afterRole));   // 人狼として目覚めたら相方も分かる

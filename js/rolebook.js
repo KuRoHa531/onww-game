@@ -21,19 +21,20 @@
     g.rbSeen = [];
     g.rbSkip = [];
     g.rbOpen = {};
-    if (Array.isArray(g.myChem) && g.myChem.length > 1) { rb.addChemSelf(g, g.myChem); return; }   // ケミカル: 優先カードともう1枚を、変化の流れではなく2枚の組で出す
+    if (Array.isArray(g.myChem) && g.myChem.length > 1) { rb.addChemSelf(g, g.myChem); return; }   // ケミカル: 2枚を、変化の流れではなく組で出す（本人には優先を出さない）
     if (g.myFrom) rb.addSelf(g, g.myFrom);   // 光の使徒などの変化役 → 変化先
     if (g.myRole) rb.addSelf(g, g.myRole);
   };
 
   /** ケミカルの2枚を自認の流れへ1組として足す。chem は配布/酔い覚めで本人へ届いた
-   *  [{ slot, role, from, mimic, persona }, ...]（先頭が優先カード）。記憶喪失なら両方 amnesia、
+   *  [{ slot, role, from, mimic, persona }, ...]（役職の並び順。優先は出さない）。記憶喪失なら両方 amnesia、
    *  ハッキングなら両方とも思い込んでいる墓地役職が入っているので、そのまま出す。 */
   rb.addChemSelf = function (g, chem) {
     if (!g || !Array.isArray(chem) || chem.length < 2) return;
     const cards = chem.slice(0, 2).map((c, i) => ({
       id: c && c.role, from: c && c.from || null, mimic: c && c.mimic || null,
-      persona: c && c.persona || null, slot: c && c.slot || (i ? "sub" : "main"), priority: i === 0,
+      persona: c && c.persona || null, slot: c && c.slot || (i ? "sub" : "main"),
+      priKnown: false, priority: false,   // 本人向け表示では常時、優先を出さない（作者指示 2026-12-12）
     })).filter((c) => c.id && (ONW.ROLE_INFO[c.id] || (ONW.COMMON_ROLE_INFO || {})[c.id]));
     if (cards.length < 2) return;
     g.rbSelf = g.rbSelf || [];
@@ -178,16 +179,16 @@
     const i = ONW.roles.getInfo(id);
     return `<div class="rb-role"><button type="button" class="rb-role__btn" onclick="ONW.roleBook.showRole('${id}','${esc(fate || "")}')"><span class="gd-name t-${i.team}">${esc(i.name)}</span></button></div>`;
   };
-  /** ケミカルの2枚: スマホでも崩れないよう2列に並べ、優先カード・陣営・変化前を各カードに付ける。
+  /** ケミカルの2枚: スマホでも崩れないよう2列に並べ、1枚目／2枚目・陣営・変化前を各カードに付ける。
    *  役職名を押すと、そのカードの説明（候補リストボタン付き）が開く。 */
   const chemRow = (g, e) => {
-    const card = (c) => {
+    const card = (c, idx) => {
       const i = ONW.roles.getInfo(c.id) || {}, from = c.from && ONW.roles.getInfo(c.from);
-      const fate = c.id === "trailblazer" && ONW.trailblazer && ONW.trailblazer.fateOfView ? ONW.trailblazer.fateOfView(c.mimic) || (c.priority ? rb.myFate(g) : null) : null;
+      const fate = c.id === "trailblazer" && ONW.trailblazer && ONW.trailblazer.fateOfView ? ONW.trailblazer.fateOfView(c.mimic) || (e.chem.filter((x) => x.id === "trailblazer").length === 1 ? rb.myFate(g) : null) : null;
       const name = c.id === "amnesia" ? "？？？" : i.name || c.id;
       const persona = c.id === "persona" && c.persona && ONW.ROLE_INFO[c.persona] ? `<span class="rb-chem__sub">仮面: ${esc(ONW.ROLE_INFO[c.persona].name)}</span>` : "";
-      return `<div class="rb-chem__card${c.priority ? " is-priority" : ""}">
-        <span class="rb-chem__tag">${c.priority ? "優先カード" : "もう1枚"}</span>
+      return `<div class="rb-chem__card">
+        <span class="rb-chem__tag">${idx + 1}枚目</span>
         ${from ? `<span class="rb-chem__from">${esc(from.name)} →</span>` : ""}
         <button type="button" class="rb-role__btn rb-chem__btn" onclick="ONW.roleBook.showRole('${c.id}','${esc(fate || "")}')"><span class="gd-name t-${i.team || "third"}">${esc(name)}</span></button>
         <span class="rb-chem__team t-${i.team || "third"}">${esc(TEAM_LABEL[i.team] || i.team || "")}</span>${persona}

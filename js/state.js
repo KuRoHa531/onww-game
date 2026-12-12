@@ -594,7 +594,7 @@ window.ONW.WW_LOCKED = true;
       bubbleChat: true,                 // 吹き出しチャット（アモアス風。ホストがルーム設定のシステム設定で切り替える。初期はON。保存済みの設定があればそちらを優先）
       cpuAi: false,                     // CPU AI議論(β版)（ホストの端末の小型AIで、CPUの発言・返事の言い方を自然にする。作者指示（2026-11-26）で設定は廃止され、常にOFF。内部実装だけ残る。js/cpu-ai.js）
   revealManualRoles: false,       // 配役した役職(変化していないカード)も変化公開に出す（マイクラ版 revealManualRolesAsTransforms）。変化公開がONのときだけ有効
-      transformOff: [], cpuNames: [], specRoster: [], hostSpec: false,                // 変化先の有無設定: OFFにした「変化役:変化先」の一覧
+      transformOff: [], cpuNames: [], cpuLobbyAchv: [], specRoster: [], hostSpec: false,                // 変化先の有無設定: OFFにした「変化役:変化先」の一覧
       transformCandidates: true,      // 変化先の候補をCOの役職一覧に出す（変化公開OFFのとき）
       addonsOn: [],                   // アドオン設定でONにしたアドオンIDの一覧（js/addons.js。ベータ役職など。モード共通で、ルーム設定と同じ経路で保存・同期される）
       transformFrom: {}, centerTransformFrom: {}, winnerIds: null, // ルーム設定の配役枚数

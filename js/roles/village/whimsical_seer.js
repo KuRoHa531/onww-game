@@ -31,7 +31,9 @@
   const FAIL_MARK = "__seerfail";   // stage.js の FAIL_MARK と同じ文字列。失敗した占いで対象のカードがこの面でめくれる
   const succeed = () => Math.random() < 0.5;   // マイクラ版 shouldWhimsicalSeerSucceed（行動ごとに1回だけ引く）
   const markFailed = (g, id) => { (g.whimsicalSeerFailed = g.whimsicalSeerFailed || {})[id] = true; };
-  const trueRoles = (g, id) => ONW.chemical && ONW.chemical.is(g, id) ? ONW.chemical.rolesOf(g, id, true) : [g.initialRoles[id]];   // ケミカルは2枚とも見える
+  const trueRoles = (g, id) => ONW.chemical && ONW.chemical.is(g, id)
+    ? ONW.chemical.displayChem(g, id, true, ONW.chemical.rolesOf(g, id, true).map((role) => ({ role }))).map((c) => c.role)
+    : [g.initialRoles[id]];   // ケミカルは2枚とも見える（並びは役職順で、優先は漏らさない）
 
   // ---- CPUの夜の行動（占い師の run が土台。結果は本当の役職・失敗抽選つき） ----
   function run(n, p, label, cur, rid) {
