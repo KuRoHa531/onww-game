@@ -519,6 +519,43 @@
     return kanaIndexByKey[a.key] - kanaIndexByKey[b.key];
   }
 
+  /**
+   * 役職名にふりがなを振る(2026-12-12 作者指示)。
+   * 漢字・アルファベットの部分だけに、その部分の読みを上に振る。
+   * カタカナ・ひらがなだけの名前には振らない。
+   * 読み(kana)全体から、名前中のかな部分を手がかりに対応を割る。
+   */
+  function rubyNameHtml(role) {
+    const name = String(role.name || "");
+    const isKana = (c) => /[ぁ-んァ-ヶー]/.test(c);
+    const segs = [];
+    for (const c of name) {
+      const t = isKana(c) ? "kana" : "ruby";
+      if (segs.length && segs[segs.length - 1].t === t) segs[segs.length - 1].s += c;
+      else segs.push({ t, s: c });
+    }
+    if (!segs.some((s) => s.t === "ruby") || !role.kana) return escapeHtml(name);
+    const read = toHira(String(role.kana));
+    const align = (i, pos, acc) => {
+      if (i === segs.length) return pos === read.length ? acc : null;
+      const seg = segs[i];
+      if (seg.t === "kana") {
+        const lit = toHira(seg.s);
+        return read.startsWith(lit, pos) ? align(i + 1, pos + lit.length, acc.concat([{ s: seg.s }])) : null;
+      }
+      for (let end = read.length; end > pos; end--) {
+        const r = align(i + 1, end, acc.concat([{ s: seg.s, r: read.slice(pos, end) }]));
+        if (r) return r;
+      }
+      return null;
+    };
+    const parts = align(0, 0, []);
+    if (!parts) return escapeHtml(name);
+    return parts.map((p) => p.r
+      ? `<ruby>${escapeHtml(p.s)}<rt>${escapeHtml(p.r)}</rt></ruby>`
+      : escapeHtml(p.s)).join("");
+  }
+
   function render() {
     const filtered = sortRoles(roles.filter(matches));
     $count.textContent = `${filtered.length}件`;
@@ -532,8 +569,7 @@
         <article class="wiki-card" id="role-${role.key}" data-card="${role.key}" data-team="${role.team}">
           <button class="wiki-card__head" type="button" data-toggle="${role.key}" aria-expanded="${open}">
             <span class="wiki-card__name-wrap">
-              <span class="wiki-card__name">${escapeHtml(role.name)}</span>
-              ${role.kana ? `<span class="wiki-card__kana">${escapeHtml(role.kana)}</span>` : ""}
+              <span class="wiki-card__name">${rubyNameHtml(role)}</span>
             </span>
             <span class="wiki-card__head-right">
               ${isBetaRole(role) ? `<span class="tag-beta" title="ベータ役職">β</span>` : ""}

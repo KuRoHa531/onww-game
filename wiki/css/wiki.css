@@ -141,22 +141,30 @@
 .wiki-card__name {
   font-family: var(--font-display);
   font-size: 17px;
+  line-height: 1.9;
   color: var(--gold);
 }
 
 .wiki-card__name-wrap {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: 2px 8px;
   min-width: 0;
 }
 
-/* 役職名の読み(ひらがな)。読む量の多い部分なので通常フォントで控えめに */
-.wiki-card__kana {
-  font-size: 12px;
+/* 役職名のふりがな。漢字・英字の部分の上にだけ振る。
+   読む量の多い部分なので通常フォントで控えめに */
+.wiki-card__name ruby {
+  ruby-align: center;
+}
+
+.wiki-card__name rt {
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: normal;
+  letter-spacing: .02em;
   color: var(--ink-dim);
-  letter-spacing: .04em;
 }
 
 .wiki-card__body {
