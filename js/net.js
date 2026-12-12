@@ -2367,6 +2367,7 @@ window.ONW = window.ONW || {};
     let seen = dr ? "drunk" : am ? "amnesia" : ONW.shownRole(ONW.hack ? ONW.hack.seenRole(g, p.id, g.initialRoles[p.id]) : g.initialRoles[p.id]);
     if (!dr && !am && ONW.vanity && ONW.vanity.aware(g, p.id) && (g.initialRoles[p.id] === "vanity" || (g.currentRoles || {})[p.id] === "vanity")) seen = "vanity";   // ヴァニティ: 正体に気づいたあとは、自分のカードもヴァニティとして見える（気づく前は shownRole で保安官）
     if (!dr && !am && seen === "clone" && ONW.clone) seen = ONW.clone.ensure(g, p.id);   // クローン（銀狼にクローンと思い込まされた人も）: 本人には思い込んでいる役職のカードが見える（docs/clone.md）
+    if (ONW.chemical && ONW.chemical.is(g, p.id)) ONW.chemical.normalize(g, p.id);   // スロット一覧を作る前に優先カードを確定する
     let chem = (ONW.chemical && ONW.chemical.is(g, p.id)) ? ["main", "sub"].map((slot) => {
       const build = () => {
         let role = dr ? "drunk" : am ? "amnesia" : ONW.shownRole(ONW.hack ? ONW.hack.seenRole(g, p.id, g.initialRoles[p.id]) : g.initialRoles[p.id]);
@@ -2443,6 +2444,7 @@ window.ONW = window.ONW || {};
   function nightMsgBase(p) {
     const g = G();
     if (ONW.chemical && ONW.chemical.is(g, p.id) && !(g.drunkOverlay && g.drunkOverlay[p.id]) && !(ONW.amnesia && ONW.amnesia.is(g, p.id) && !(ONW.hack && ONW.hack.isFakeUi(g, p.id)))) {
+      ONW.chemical.normalize(g, p.id);   // スロット一覧を作る前に優先カードを確定する（作ったあとに入れ替わると slot と役職がずれる）
       const parts = ONW.chemical.displayChem(g, p.id, true, ["main", "sub"].map((slot) => {
         const build = () => {
           const m = nightMsgBaseSingle(p);
@@ -3387,7 +3389,9 @@ window.ONW = window.ONW || {};
   };
   /** 夜の選択を送る（朝まで何度でも変更できる）。sel: { players: [id...], graves: [index...] } */
   net.setSel = function (sel) {
-    const msg = { t: "act", kind: "sel", sel: { players: [...(sel.players || [])], graves: [...(sel.graves || [])], pick: Number.isInteger(sel.pick) ? sel.pick : null } };
+    const g = G();
+    // role: いま選んでいる能力の役職。ホスト側でスロット位置がずれていても、役職からスロットを決め直せるようにする
+    const msg = { t: "act", kind: "sel", role: g.actRole || null, sel: { players: [...(sel.players || [])], graves: [...(sel.graves || [])], pick: Number.isInteger(sel.pick) ? sel.pick : null } };
     hostSend(msg);
   };
 
@@ -3629,7 +3633,12 @@ window.ONW = window.ONW || {};
     const g = G(), client = proxyClientSeat(g, agent);
     if (!client || proxyAgentBlocked(g, agent) || isDead(agent)) return;
     const slot = String(d.slot || "proxy");
-    const cslot = slot.startsWith("proxy:") ? slot.slice(6) : "main";
+    let cslot = slot.startsWith("proxy:") ? slot.slice(6) : "main";
+    // 夜の選択は、クライアント側のスロット位置がずれていても能力の役職から決め直す（ケミカル優先カードの入れ替え対策）
+    if (d.kind === "sel" && d.role && ONW.chemical && ONW.chemical.is(g, client) && slotUi(g, client, cslot) !== d.role) {
+      const other = cslot === "sub" ? "main" : "sub";
+      if (slotUi(g, client, other) === d.role) cslot = other;
+    }
     // 対象選択はエージェント目線: エージェント自身は選べない（黄泉・予想屋など自分を選べる能力は除く）。クライアントは選べる
     if (d.kind !== "yomi" && d.kind !== "predict" && (d.target === agent || d.a === agent || d.b === agent)) return;
     if (d.kind === "mchain" && d.sel && (d.sel.players || []).includes(agent) && !(((ONW.roleDef((g.morningAct || {})[client]) || {}).stagePick || {}).self)) return;
@@ -3673,6 +3682,16 @@ window.ONW = window.ONW || {};
         // 実際のカードの位置がずれていると、確定が空のスロットへ行って使えない）
         const pend = (slot) => { const get = () => !!(g.morningAct || {})[id] && !(g.morningDone || {})[id]; return slot === "sub" ? ONW.chemical.withSlot(g, id, "sub", get) : get(); };
         const slot = pend("main") ? "main" : pend("sub") ? "sub" : (d.slot === "sub" ? "sub" : "main");
+        if (slot === "sub") ONW.chemical.withSlot(g, id, "sub", () => hostRecvMain(id, { ...d, slot })); else hostRecvMain(id, { ...d, slot });
+      }
+      else if (d && d.t === "act" && d.kind === "sel" && ONW.chemical && ONW.chemical.is(g, id)) {
+        // 夜の選択のスロットは、能力の役職から決め直す（優先カードの入れ替えでクライアントの chemSlot と
+        // 実際のカードの位置がずれていると、選んだ対象が反対側の能力へ入って「選んだ判定にならない」）
+        let slot = d.slot === "sub" ? "sub" : "main";
+        if (d.role && slotUi(g, id, slot) !== d.role) {
+          const other = slot === "sub" ? "main" : "sub";
+          if (slotUi(g, id, other) === d.role) slot = other;
+        }
         if (slot === "sub") ONW.chemical.withSlot(g, id, "sub", () => hostRecvMain(id, { ...d, slot })); else hostRecvMain(id, { ...d, slot });
       }
       else if (d && d.t === "act" && d.slot === "sub" && ONW.chemical && ONW.chemical.is(g, id)) ONW.chemical.withSlot(g, id, "sub", () => hostRecvMain(id, d));

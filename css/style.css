@@ -930,7 +930,8 @@ body.is-title .credits-link {
 .dl-result { opacity: 0; margin-top: 10px; }
 .go .dl-result { animation: dl-show .5s ease-out both; }
 @keyframes dl-show { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.deal-stage .dl-card.dl-big { transform-style: preserve-3d; }
+.deal-stage .dl-card.dl-big, .deal-stage .dl-card.dl-hasflip { transform-style: preserve-3d; }   /* ケミカルの2枚(dl-chem-card)は dl-big でないため、preserve-3d が無いと端末によって表の要素(役職アイコンの白い地など)が裏向きのカードの後ろに透けて見える */
+.dl-face > * { backface-visibility: hidden; -webkit-backface-visibility: hidden; }   /* 面の子要素(役職アイコン・仮面)にも裏面非表示を効かせる */
 /* （prefers-reduced-motion による演出の無効化は廃止: OSのアニメ設定がオフだとPCで演出が出なくなるため） */
 .dl-deck .dl-card { position: absolute; inset: 0; }
 .dl-me .dl-name { max-width: 200px; }
@@ -1214,6 +1215,7 @@ body.chat-mode .tb-players { gap: 6px 8px; }
 .tb-seat.up .tb-back  { visibility: hidden; }
 .tb-seat.up .tb-front { visibility: visible; }
 .tb-back, .tb-front { position: absolute; inset: 0; border-radius: 6px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.tb-back > *, .tb-front > * { backface-visibility: hidden; -webkit-backface-visibility: hidden; }   /* 面の子要素(役職アイコン・仮面・印)にも裏面非表示を効かせる(配布カードと同じ。端末によって表の要素が裏向きのカードの後ろに透けるのを防ぐ) */
 .tb-back { border: 1px solid var(--gold-dim); background: var(--card-back); display: flex; align-items: center; justify-content: center; color: var(--gold-dim); }
 .tb-back::after { content: "☾"; font-size: calc(var(--cw) * .42); }
 .tb-front { transform: rotateY(180deg); border: 1px solid var(--gold); background: #1b1d2b; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 3px; text-align: center; overflow: hidden; }
@@ -2112,7 +2114,8 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 /* 結果発表: カードの左上から下へ縦に増えていく丸いマーク（上から 🐺昇格した狂人 / ❤恋人(組ごと) / ♡キープ / 🔀シャッフラー）。
    札(.tb-badge)は右上なのでぶつからない。2つ以上同時に付くときは .mk2 で全部を小さくする */
 .tb-marks { display: none; position: absolute; top: -5px; left: -5px; z-index: 4; flex-direction: column; align-items: flex-start; gap: 2px; pointer-events: none; }
-.tb-seat.lov.up .tb-marks, .tb-seat.shuf.up .tb-marks, .tb-seat.kp.up .tb-marks, .tb-seat.wf.up .tb-marks, .tb-seat.bd.up .tb-marks { display: flex; }
+.tb-seat.lov.up .tb-marks, .tb-seat.shuf.up .tb-marks, .tb-seat.kp.up .tb-marks, .tb-seat.wf.up .tb-marks, .tb-seat.bd.up .tb-marks { display: flex; animation: tb-marks-in .3s ease .45s both; }   /* めくり(.75s)開始と同時に出ると裏向きのカードの後ろに白い丸だけ浮いて見えるので、表が見えてから出す */
+@keyframes tb-marks-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
 .tb-lov { display: none; flex-direction: column; align-items: flex-start; gap: 2px; }   /* 恋人の丸(.tb-lv)を組の数だけ縦に並べる入れ物 */
 .tb-seat.lov.up .tb-lov { display: flex; }
 .tb-lv, .tb-wf, .tb-kp, .tb-shuf, .tb-bd { box-sizing: border-box; width: calc(var(--cw) * .36); height: calc(var(--cw) * .36); min-width: 22px; min-height: 22px; border-radius: 50%; background: #fff; border: 2px solid; align-items: center; justify-content: center; line-height: 1; }
@@ -2893,6 +2896,7 @@ body.chat-mode .chat-log:not(.result-chat) { min-height: 40px; }
 .dtr-in { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .65s ease; }
 .dtr-flipped .dtr-in { transform: rotateY(180deg); }
 .dtr-back, .dtr-front { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 6px; }
+.dtr-back > *, .dtr-front > * { backface-visibility: hidden; -webkit-backface-visibility: hidden; }   /* 名探偵盤面も面の子要素まで裏面非表示 */
 .dtr-back { display: flex; align-items: center; justify-content: center; box-sizing: border-box; background: var(--card-back); border: 1px solid var(--gold-dim); color: var(--gold-dim); line-height: 1; }
 .dtr-front { transform: rotateY(180deg); }
 .dtr-mark { position: absolute; left: 50%; top: 26%; transform: translate(-50%, -50%) scale(0); font-style: normal; font-size: 1.5em; pointer-events: none; text-shadow: 0 0 6px rgba(0,0,0,.8); }

@@ -288,7 +288,10 @@ window.ONW.WW_LOCKED = true;
     const at = {}; g.players.forEach((p) => { at[p.id] = "P:" + p.id; if (g.chemicalOverlay && g.chemicalOverlay[p.id]) at[p.id + "#chemical"] = "C:" + p.id; }); (g.center || []).forEach((_, i) => { at[holderKeyOfGrave(i)] = "G:" + i; });
     return (g.cards = { at, trail: {} });   // trail[持ち主キー] = roleTrail / centerTrail と同じ並びのカードID
   }
-  ONW.cardAt = (g, holderKey) => (g.cards ? g.cards.at[holderKey] : null) || (String(holderKey).startsWith("g:") ? "G:" + holderKey.slice(2) : "P:" + holderKey);
+  // カード追跡の初期化前でも、初期化後と同じカードIDを返す（ケミカルのもう1枚は "C:<席ID>"）。
+  // ここが初期化前後で変わると、同優先度ケミカルの tieKey が変わって優先カードの抽選がやり直され、
+  // 夜画面で送ったスロットと実際のカードの位置がずれて、選んだ対象が反対側の能力へ入ってしまう
+  ONW.cardAt = (g, holderKey) => (g.cards ? g.cards.at[holderKey] : null) || (String(holderKey).startsWith("g:") ? "G:" + holderKey.slice(2) : String(holderKey).endsWith("#chemical") ? "C:" + String(holderKey).slice(0, -"#chemical".length) : "P:" + holderKey);
   /** 役職の入れ替え（履歴付き）。結果画面で「怪盗 → 狂った占い師 → 怪盗」のように、入れ替わるたびの役職を全部表示するため、変化のたびに記録する。
    *  役職に紐づく状態(ROLE_BOUND_KEYS)も一緒に移す。 */
   ONW.swapPlayers = (g, a, b) => {

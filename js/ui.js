@@ -1207,10 +1207,12 @@ window.ONW = window.ONW || {};
    * （裏面 → 変化前の役職 → 変化後の役職）。全部CSSアニメ。再描画されても
    * 経過時間ぶん負のdelayで続きから再生するので、途中で再描画が入っても最初からにならない。
    */
-  /** 役職アイコン: img/roles/<役職ID>.png（背景透過）を陣営色の地に載せる。画像が無ければ何も出さない */
+  /** 役職アイコン: img/roles/<役職ID>.png（背景透過）を陣営色の地に載せる。画像が無ければ何も出さない。
+   *  読み込みが終わるまでは隠しておく（画像が無い役職で、404が返るまでの間だけ陣営色の地＝第三陣営なら白い塊が
+   *  カードのめくり中に見えてしまうため。読み込めたときだけ出す） */
   ui.roleIcon = function (role, cls = "") {
     const team = ONW.roles.getInfo(role).team;
-    return `<span class="role-icon role-icon--${team} ${cls}"><img src="img/roles/${role}.png" alt="" onerror="this.parentNode.classList.add('role-icon--none');this.remove()"></span>`;
+    return `<span class="role-icon role-icon--${team} role-icon--none ${cls}"><img src="img/roles/${role}.png" alt="" onload="this.parentNode.classList.remove('role-icon--none')" onerror="this.parentNode.classList.add('role-icon--none');this.remove()"></span>`;
   };
   /** 配役演出の長さ(秒)。ホストの自動進行（演出が終わって5秒後に夜へ）にも使う */
   ui.dealDuration = function (graveCount, playerCount, hasLover) {
