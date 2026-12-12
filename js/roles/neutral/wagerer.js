@@ -85,7 +85,7 @@ return OPTIONS.filter((o) =>!o.roles || o.roles.some((r) => have.has(r))).map((o
 
 /** 最終盤面で勝負師を持っている人のID（席順）。生死は問わない（マイクラ版 applyWagererOutcome は finalRoles だけを見る） */
 W.holders = function holders(g) {
-return (g.players || []).map((p) => p.id).filter((id) => g.currentRoles && g.currentRoles[id] === R().WAGERER);
+return (g.players || []).map((p) => p.id).filter((id) => g.currentRoles && g.currentRoles[id] === R().WAGERER && (!ONW.chemical || ONW.chemical.guessActive(g, id, R().WAGERER)));
 };
 /** 記録されている予想キー。決めていなければ null */
 W.predictionOf = function predictionOf(g, id) {
@@ -101,6 +101,7 @@ W.canUse = function canUse(g, id) {
 if (!g || g.allDeadSkip || g.dictator || g.libraFlashing) return false;
 if (g.phase!== ONW.PHASE.ONLINE_DAY || g.dayStartId) return false;
 if (!g.currentRoles || g.currentRoles[id]!== R().WAGERER) return false;
+if (ONW.chemical && !ONW.chemical.guessActive(g, id, R().WAGERER)) return false; // ケミカルで優先度が低い側の勝負師は予想タイムなし（作者仕様 2026-12-13）
 if (ONW.seal && ONW.seal.dayBlocked(g, id)) return false; // 封印されている: 昼能力は使えない
 if (ONW.hiddenDrunk(g, id) || deadNow(g, id)) return false;
 return true;

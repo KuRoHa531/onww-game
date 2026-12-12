@@ -31,7 +31,7 @@
 
   /** 最終盤面で名探偵を持っている人のID（席順）。生死・恋人・撃たれたかは問わない（推理は全員が行う） */
   D.holders = function holders(g) {
-    return (g.players || []).map((p) => p.id).filter((id) => g.currentRoles && g.currentRoles[id] === R().DETECTIVE);
+    return (g.players || []).map((p) => p.id).filter((id) => g.currentRoles && g.currentRoles[id] === R().DETECTIVE && (!ONW.chemical || ONW.chemical.guessActive(g, id, R().DETECTIVE)));   // ケミカルで優先度が低い側の名探偵は推理タイムなし（作者仕様 2026-12-13）
   };
 
   /** 推理する相手（自分を除く全員。席順） */
@@ -43,6 +43,14 @@
   D.answerOf = function answerOf(g, targetId) {
     return (g.initialRoles && g.initialRoles[targetId]) || (g.currentRoles && g.currentRoles[targetId]) || null;
   };
+  /** 正解の候補（ケミカルの人は2枚の初期役職。片方合っていればOK。作者仕様 2026-12-13） */
+  D.answersOf = function answersOf(g, targetId) {
+    const roles = ONW.chemical ? ONW.chemical.rolesOf(g, targetId, true) : [D.answerOf(g, targetId)];
+    return [...new Set(roles.filter(Boolean))];
+  };
+  D.isCorrect = function isCorrect(g, targetId, guess) {
+    return !!guess && D.answersOf(g, targetId).includes(guess);
+  };
 
   /**
    * 推理に使うカードの山（役職IDの配列。同じ役職が複数あれば複数回出る。ONW.ROLE_ORDER の順）。
@@ -51,6 +59,8 @@
   D.pool = function pool(g) {
     const list = [];
     (g.players || []).forEach((p) => { const r = g.initialRoles && g.initialRoles[p.id]; if (r) list.push(r); });
+    // ケミカルのもう1枚の初期役職も山に入れる（片方当てればOKなので、低い側の役職も選べるようにする）
+    if (ONW.chemical) (g.players || []).forEach((p) => { const o = ONW.chemical.ov(g, p.id); if (o && o.initial) list.push(o.initial); });
     (g.center0 || g.center || []).forEach((r) => { if (r) list.push(r); });
     // 役職変化系で後から名探偵になった人のぶん（最終盤面の名探偵の人数に、初期役職の名探偵が足りないとき）
     const need = D.holders(g).length;
@@ -87,7 +97,7 @@
   /** 全員の初期役職を当てたか */
   D.isSuccess = function isSuccess(g, id, picks) {
     const t = D.targets(g, id);
-    return !!picks && t.length > 0 && t.every((x) => picks[x] && picks[x] === D.answerOf(g, x));
+    return !!picks && t.length > 0 && t.every((x) => D.isCorrect(g, x, picks[x]));
   };
 
   /** 推理を記録する（成功・失敗もここで決める）。norm 済みの picks を渡す */
@@ -105,7 +115,7 @@
   /** 当てた人数（実績 detective_partial_loss / detective_no_hit 用） */
   D.correctCount = function correctCount(g, id) {
     const p = (g.detectiveGuesses || {})[id] || {};
-    return D.targets(g, id).filter((x) => p[x] && p[x] === D.answerOf(g, x)).length;
+    return D.targets(g, id).filter((x) => D.isCorrect(g, x, p[x])).length;
   };
 
   /** 勝てる名探偵のID（推理に成功した人。恋人・撃たれて勝利条件を失った人は除く）。空なら勝利なし */
@@ -278,7 +288,7 @@
       seats: (g.players || []).map((p) => ({ id: p.id, name: p.name })),
       boards: boards.map((id) => ({
         id, name: nm(id), success: !!(g.detectiveSuccess || {})[id],
-        cells: (g.players || []).map((p) => (p.id === id ? null : { id: p.id, guess: guesses[id][p.id], answer: D.answerOf(g, p.id), ok: guesses[id][p.id] === D.answerOf(g, p.id) })),
+        cells: (g.players || []).map((p) => (p.id === id ? null : { id: p.id, guess: guesses[id][p.id], answer: D.answerOf(g, p.id), answers: D.answersOf(g, p.id), ok: D.isCorrect(g, p.id, guesses[id][p.id]) })),
       })),
     };
   };
@@ -333,7 +343,7 @@
     },
 
     info: { deck: 84, name: "名探偵", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 35.9,
-      desc: "夜の能力はありません。投票が終わったあと、自分を除く全員の初期役職（最初に配られた役職）を推理します。全員の役職を当てることができれば単独勝利します。名探偵が2人以上いるときは同時に推理し、推理に成功した全員が同時に勝利します（追放・死亡していても勝てます。恋人になっている名探偵は勝てません）。" },
+      desc: "夜の能力はありません。投票が終わったあと、自分を除く全員の初期役職（最初に配られた役職）を推理します。全員の役職を当てることができれば単独勝利します。名探偵が2人以上いるときは同時に推理し、推理に成功した全員が同時に勝利します（追放・死亡していても勝てます。恋人になっている名探偵は勝てません）。ケミカルの人は、2枚のうち片方が合っていれば正解です。" },
     groups: { "transform:silver_shadow": 24 },   // 銀色の影の変化先（第三陣営の役職は必ず入れる）
   });
 })(window.ONW);

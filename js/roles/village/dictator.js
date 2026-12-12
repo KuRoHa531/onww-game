@@ -30,7 +30,7 @@
   }
   /** 独裁で処刑できる人（生きている自分以外） */
   function targets(g, id) {
-    return (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x));
+    return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x))) : (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x));
   }
   /**
    * 独裁を宣言する（g.dictator を決め、独裁者→対象の1票を入れる）。通信・画面の処理は net.js 側。

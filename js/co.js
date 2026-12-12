@@ -616,9 +616,9 @@ co.poetPick = function (id) {
         btn(s.sel.length ? "この人たちで確定" : "自分だけで確定", "ONW.co.masonDone()") + back;
     } else if (s.step === "twins") {
       title = "結果開示";
-      body = `<p class="night-step__hint">他に双子・三つ子の相方がいたら選んでください。いなければそのまま確定します。${s.sel.length ? `（選択中: ${s.sel.map((id) => pn(nameOf(id))).join("、")}）` : ""}</p>` +
+      body = `<p class="night-step__hint">双子・三つ子の相方を選んでください。相方を伏せる場合はそのまま確定します。${s.sel.length ? `（選択中: ${s.sel.map((id) => pn(nameOf(id))).join("、")}）` : ""}</p>` +
         (G().others || []).map((p) => btn((s.sel.includes(p.id) ? "✓ " : "") + pn(p.name), `ONW.co.pickTwins('${p.id}')`)).join("") +
-        btn(s.sel.length ? "この人たちで確定" : "自分だけで確定", "ONW.co.twinsDone()") + back;
+        btn(s.sel.length ? "この人たちで確定" : "相方は伏せて確定", "ONW.co.twinsDone()") + back;
     } else if (s.step === "poetrole") {
       title = "結果開示";
       body = `<p class="night-step__hint">能力を使われていた役職を選んでください。</p>` + poetRoleList().map((x) => btn(rc(x.r) + (x.cand ? " (変化候補)" : ""), `ONW.co.poetRole('${x.r}')`)).join("") + candBtns("poetRole") + btn("情報がなかった", "ONW.co.poetNone()") + back;

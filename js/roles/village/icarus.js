@@ -43,7 +43,7 @@
   function targets(g, id) {
     const max = maxPer(g, id), cnt = {};
     usesOf(g, id).forEach((e) => { cnt[e.target] = (cnt[e.target] || 0) + 1; });
-    return (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x) && (cnt[x] || 0) < max);
+    return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x) && (cnt[x] || 0) < max)) : (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x) && (cnt[x] || 0) < max);
   }
   /** イカロスの昼能力を使える人か（最終盤面の役職がイカロス・酔いが覚めている・生きている・選べる相手が残っている・昼の議論中でタイマーが動いている） */
   function canUse(g, id) {

@@ -177,6 +177,14 @@
   const priorityRole = (g, id) => { const o = ov(g, id); if (!o) return (g.currentRoles || {})[id]; return depth(g)[id] ? o.current : (g.currentRoles || {})[id]; };
   /** 優先カードの陣営（女王・狂った女王の見え方など、優先カードで決まる判定用。作者決定 2026-12-11） */
   const priorityTeam = (g, id) => { const r = priorityRole(g, id); return r && ONW.ROLE_INFO[r] ? ONW.ROLE_INFO[r].team : null; };
+  // 予想・推理の選択をしないと勝てない役職（作者仕様 2026-12-13）: ケミカルで優先度が低い側にある場合は
+  // 予想タイム自体が無い（昼の予想画面・投票後の推理・めくれたときの指名を出さない。同じ役職2枚でも1回分だけ）。
+  const GUESS_ROLES = new Set(["detective", "detective_ghost", "assassin", "bounty_hunter", "predictor", "wagerer"]);
+  const guessActive = (g, id, role) => {
+    if (!GUESS_ROLES.has(role) || !is(g, id)) return true;
+    if (depth(g)[id]) return false;   // もう1枚（優先度が低い側）を通常の席へ出している間
+    return effRoles(g, id)[0] === role || (g.currentRoles || {})[id] === role;
+  };
   /** 他者から「見える役職」: ケミカル持ちは優先カードだけ（作者決定 2026-12-11。気まぐれな占い師の2枚表示だけ例外）。initial=true なら優先カードの初期役職 */
   const visibleRole = (g, id, initial) => { const o = ov(g, id); if (!o) return initial ? (g.initialRoles || {})[id] : (g.currentRoles || {})[id]; return depth(g)[id] ? (initial ? o.initial : o.current) : (initial ? (g.initialRoles || {})[id] : (g.currentRoles || {})[id]); };
   /** もう1枚側を通常の席へ出している最中か（withSlot / withAllSub の中） */
@@ -287,8 +295,9 @@
     }
     // 付かなかった枠（抽選外れ・付けられなかった分）の数だけ、ランダムな役職が欠ける
     for (let k = holders(g).length; k < want; k++) dropRandom();
-    // 記憶喪失が知る2人の役職も、ケミカル付与後の優先カードにそろえる（記憶喪失の割当が先のため）
-    Object.values(g.amnesiaInfo || {}).forEach((list) => (list || []).forEach((k) => { if (k && k.id) k.role = visibleRole(g, k.id, true); }));
+    // 記憶喪失が知る2人の役職も、ケミカル付与後にそろえる（記憶喪失の割当が先のため）。
+    // ケミカル保持者は2役とも見える（もう1人は見えない。作者訂正 2026-12-13）ので roles に2枚分を持つ
+    Object.values(g.amnesiaInfo || {}).forEach((list) => (list || []).forEach((k) => { if (k && k.id) { k.role = visibleRole(g, k.id, true); k.roles = is(g, k.id) ? displayChem(g, k.id, true, rolesOf(g, k.id, true).map((role) => ({ role }))).map((c) => c.role) : [k.role]; } }));
   }
 
   /** 配布後に決まる割り当て（模倣先・仮面・思い込み・ラッキーブロック抽選）を2枚目にも行う */
@@ -338,5 +347,5 @@
   const pairLabel = (roles) => roles.map(shortName).join("＆") + "(+ケ)";
   /** 相方・知識の文でケミカル保持者の名前に付ける印（作者指摘 2026-12-11: 相方表示に印が付いていなかった） */
   const tagName = (g, id, name) => (is(g, id) ? `${name}(+ケ)` : name);
-  ONW.chemical = { ID, rank, ADDITIONAL, LADDER, is, holders, enabled, slots, need, rolesOf, hasRole, roleAt, swapSlots, normalize, normalizeAll, withSlot, eachSlot, withAllSub, effRoles, actRoles, hasEff, holdersEff, hasTeam, priorityRole, priorityTeam, visibleRole, withVisible, inSubSlot, materialize, assign, assignSubDerived, seerPick, seerSeen, ov, missing, tagName, shortName, shortOfName, pairLabel, priKnown, displayChem };
+  ONW.chemical = { ID, rank, ADDITIONAL, LADDER, is, holders, enabled, slots, need, rolesOf, hasRole, roleAt, swapSlots, normalize, normalizeAll, withSlot, eachSlot, withAllSub, effRoles, actRoles, hasEff, holdersEff, hasTeam, priorityRole, priorityTeam, GUESS_ROLES, guessActive, visibleRole, withVisible, inSubSlot, materialize, assign, assignSubDerived, seerPick, seerSeen, ov, missing, tagName, shortName, shortOfName, pairLabel, priKnown, displayChem };
 })(window.ONW);

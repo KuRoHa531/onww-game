@@ -82,7 +82,7 @@
   /** 選べる相手: 生きている自分以外の参加者（マイクラ版 participantOptionsForDay(myId, false)。同じ対象を何度でも選べる） */
   function targets(g, id) {
     if (!canUse(g, id)) return [];
-    return ((g && g.players) || []).filter((p) => p.id !== id && !isDead(g, p.id)).map((p) => p.id);
+    return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, ((g && g.players) || []).filter((p) => p.id !== id && !isDead(g, p.id)).map((p) => p.id)) : ((g && g.players) || []).filter((p) => p.id !== id && !isDead(g, p.id)).map((p) => p.id);
   }
   /**
    * 変化を調べる。戻り値: { target, changed, isMoses }（使えなければ null）。

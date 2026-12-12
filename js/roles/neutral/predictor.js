@@ -42,7 +42,7 @@
 
   /** 最終盤面で予想屋を持っている人のID（席順）。生死・恋人・撃たれたかは問わない */
   P.holders = function holders(g) {
-    return (g.players || []).map((p) => p.id).filter((id) => g.currentRoles && g.currentRoles[id] === R().PREDICTOR);
+    return (g.players || []).map((p) => p.id).filter((id) => g.currentRoles && g.currentRoles[id] === R().PREDICTOR && (!ONW.chemical || ONW.chemical.guessActive(g, id, R().PREDICTOR)));
   };
   /** その人が今使える予想屋の役職（予想屋のカードを持っていれば "predictor"）。模倣の人狼は予想屋を模倣できないので、カードを持っているかだけを見る */
   P.roleOf = function roleOf(g, id) {
@@ -63,6 +63,7 @@
     if (!g || g.allDeadSkip || g.dictator || g.libraFlashing) return false;
     if (g.phase !== ONW.PHASE.ONLINE_DAY || g.dayStartId) return false;   // 昼のタイマーが動き出す前（変化公開・新聞・麻婆豆腐・暴露の紙を出している間）は使えない
     if (!P.roleOf(g, id)) return false;
+    if (ONW.chemical && !ONW.chemical.guessActive(g, id, R().PREDICTOR)) return false;   // ケミカルで優先度が低い側の予想屋は予想タイムなし（作者仕様 2026-12-13）
     if (ONW.seal && ONW.seal.dayBlocked(g, id)) return false;            // 封印の狂人に封印されている: 昼能力は使えない
     if (ONW.hiddenDrunk(g, id) || deadNow(g, id)) return false;
     return true;

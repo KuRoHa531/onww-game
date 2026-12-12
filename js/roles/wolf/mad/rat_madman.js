@@ -60,7 +60,7 @@ return targets(g, id).length > 0;
 }
 /** 逃げ込む相手として選べる人（生きている自分以外。マイクラ版 participantOptionsForDay(myId, false)） */
 function targets(g, id) {
-return (g.players || []).map((p) => p.id).filter((x) => x!== id &&!isDead(g, x));
+return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, (g.players || []).map((p) => p.id).filter((x) => x!== id &&!isDead(g, x)), { addSelf: false }) : (g.players || []).map((p) => p.id).filter((x) => x!== id &&!isDead(g, x));   // 代行: エージェントは選べない。クライアント本人は「誰にも隠れていない」判定のため足さない（作者仕様）
 }
 /**
 * 逃げ込みを記録する（通信・画面の処理は net.js 側）。
@@ -232,11 +232,12 @@ hopRat(R, R.P(s.target), R.P(s.rat), x);
 /** 結果発表の監視: 空白／隠れ先のめくれを見て耳を出し、後追いの場合は両方めくれたらバツ目で戻す。
 * 隠れ切れた場合の戻りは afterRest（全員めくれたあと）。ケミカル重なりは2枚目の場面があとにあるので afterRest で戻す。 */
 function watchResult(R) {
+clearEars(R);   // 前の試合の耳・カウントが残っていたら消す（耳は結果発表のときだけ全体に見える）
 const hides = ((R.res && R.res.ratHides) || []).filter((s) => s.direct);
 if (!hides.length) return;
 hides.forEach((s) => { s._ears = false; s._alert = false; s._returning = false; if (s._returned === undefined) s._returned = false; });
 const tick = () => {
-if (!R.g || R.g.resultStage === "sheet") { clearEars(); return; }
+if (!R.g || R.g.resultStage === "sheet" || (R.g.phase && R.g.phase !== ONW.PHASE.ONLINE_RESULT && R.g.phase !== ONW.PHASE.ONLINE_SPECTATE)) { clearEars(R); return; }   // 結果発表以外（次の試合など）では耳を出さない・残さない
 let pending = false;
 hides.forEach((s) => {
 if (s._returned) return;
@@ -255,7 +256,7 @@ showEars(R, kt, true, false);
 if (s.followed && !s.chem && blankUp && targetUp && !s._returning) {   // 両方めくれたら、バツの目で空白へ戻って文字が復活する
 s._returning = true;
 R.later(() => {
-if (!R.g || R.g.resultStage === "sheet") return;
+if (!R.g || R.g.resultStage === "sheet" || (R.g.phase && R.g.phase !== ONW.PHASE.ONLINE_RESULT && R.g.phase !== ONW.PHASE.ONLINE_SPECTATE)) { clearEars(R); return; }
 s._returned = true;
 returnRat(R, s, true);
 R.later(() => reviveSeat(R, kr), 1250);
@@ -267,7 +268,7 @@ if (pending) R.later(tick, 140);
 tick();
 }
 
-ONW.ratMadman = { canUse, targets, used, apply, hideTargetOf, hideOf, holders, applyVoteProtection, followersOf, thirdFollowers, doneText, lines, resultData, cpuSpeak, coText, achievements, play, followFx, showEars, hideEars, clearEars, watchResult};
+ONW.ratMadman = { canUse, targets, used, apply, hideTargetOf, hideOf, holders, applyVoteProtection, followersOf, thirdFollowers, doneText, lines, resultData, cpuSpeak, coText, achievements, play, followFx, showEars, hideEars, clearEars, watchResult, clearFx: () => removeFx()};
 
 ONW.defineRole(ID, {
 info: { sealTarget: true, deck: 143, name: "鼠の狂人", team: ONW.TEAM.WOLF, wakeOrder: null, sort: 1.6995,

@@ -99,7 +99,7 @@
   /** もう使ったか（1人1回） */
   const used = (g, id) => !!targetOf(g, id);
   /** 感じ取れる相手（生きている自分以外） */
-  function targets(g, id) { return (g.players || []).map((p) => p.id).filter((x) => x !== id && !dead(g, x)); }
+  function targets(g, id) { const list = (g.players || []).map((p) => p.id).filter((x) => x !== id && !dead(g, x)); return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, list) : list; }
   /** 昼能力を使えるか（感覚の占い師のカードを持つ・酔いが覚めている・生きている・未使用・昼の議論中でタイマーが動いている・独裁処刑や全員死亡スキップ中でない・相手がいる） */
   function canUse(g, id) {
     if (!g || g.dictator || g.allDeadSkip) return false;
@@ -125,8 +125,10 @@
     const me = c.byId(id), tp = c.byId(target), text = resultText(tp.name, j.key);
     (g.dayLogsAll = g.dayLogsAll || []).push(`${c.rn("sense_seer")} ${me.name} は ${tp.name} を占い、${FEEL[j.key] || FEEL.village}を感じ取っていました。`);   // 結果発表の昼行動結果: 誰を占い、どんな気配だったか（夜行動結果の占いと同じく、結果発表なので結果も出す）
     c.hold(id, text);   // CPUも人間と同じ文を情報確認に残す
-    if (!me.isCpu) c.send(id, { t: "senseday", id: target, text, key: j.key });
-    else if (ONW.cpu && ONW.cpu.noticeSense) ONW.cpu.noticeSense(g, id, target, j.key);   // CPUが結果を覚える（3of4）
+    const seat = ONW.proxyAgent ? ONW.proxyAgent.resultSeat(g, id) : id;   // 代行: 結果はエージェントだけが得る
+    const sp = c.byId(seat);
+    if (sp && !sp.isCpu) c.send(id, { t: "senseday", id: target, text, key: j.key });
+    else if (ONW.cpu && ONW.cpu.noticeSense) ONW.cpu.noticeSense(g, seat, target, j.key);   // CPUが結果を覚える（代行ならエージェントCPU）
     return { target, key: j.key };
   }
   /** 再入室(resync)で本人に戻す結果の文（使っていなければ null）。apply が本人に出した文と完全に同じ */

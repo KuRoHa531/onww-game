@@ -73,7 +73,7 @@
   }
   /** 再就職できる相手（生きている自分以外） */
   function targets(g, id) {
-    return (g.players || []).map((p) => p.id).filter((x) => x !== id && !dead(g, x));
+    return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, (g.players || []).map((p) => p.id).filter((x) => x !== id && !dead(g, x))) : (g.players || []).map((p) => p.id).filter((x) => x !== id && !dead(g, x));
   }
   /**
    * 再就職を記録する（通信・画面は呼び出し側）。就職先を新しい人に付け替え、履歴に積む。
@@ -131,7 +131,9 @@
     {
       const text = `${tp.name} の最終役職は「${c.rn(r.role)}」でした。${tp.name} に再就職しました（${r.n}回目の再就職）。`;
       c.hold(id, text);   // CPUも人間と同じ文を情報確認に残す（演出の送信は人間だけ）
-      if (!me.isCpu) c.send(id, { t: "jobday", id: target, text, role: r.role, items: [{ id: target, role: r.role }] });
+      const seat = ONW.proxyAgent ? ONW.proxyAgent.resultSeat(g, id) : id;   // 代行: 結果・演出はエージェントだけが得る
+      const sp = c.byId(seat);
+      if (sp && !sp.isCpu) c.send(id, { t: "jobday", id: target, text, role: r.role, items: [{ id: target, role: r.role }] });
     }
     if (!ONW.hiddenDrunk(g, target)) {
       if (!tp.isCpu) { const text = logs(g, [id])[0]; c.hold(target, text); c.send(target, { t: "jobday", id, text, role: ONW.shownRole(g.currentRoles[id]) }); }

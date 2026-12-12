@@ -59,7 +59,7 @@
   }
   /** 撃てる人（生きている自分以外） */
   function targets(g, id) {
-    return (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x));
+    return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x))) : (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x));
   }
 
   /** シャッフラーのカードが乗っている人か（マイクラ版 hasShufflerBadge。シャッフラーつきの村人陣営は執行される） */

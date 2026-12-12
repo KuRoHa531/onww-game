@@ -113,7 +113,7 @@ if (role === RASETSU &&!(g.nanokaLoveTarget || {})[id]) { const t = randomOther(
 // 三月なのかの昼能力「写真撮影」（感覚の占い師・心眼の人狼と入口を共用する。net.js の dictopen / hostMind / cpuMind から呼ばれる）
 // ---------------------------------------------------------
 const photoUsed = (g, id) => (g.nanokaPhotoTarget || {})[id]!== undefined;
-function photoTargets(g, id) { return (g.players || []).map((p) => p.id).filter((x) => x!== id &&!(g.deadIds || []).includes(x));}
+function photoTargets(g, id) { const list = (g.players || []).map((p) => p.id).filter((x) => x!== id &&!(g.deadIds || []).includes(x)); return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, list) : list;}   // 代行: エージェントは撮れず、クライアント本人は撮れる
 function photoCanUse(g, id) {
 if (!g || g.dictator || g.allDeadSkip) return false;
 if (g.phase!== ONW.PHASE.ONLINE_DAY || g.dayStartId) return false; // 昼のタイマーが動き出す前は使えない（感覚の占い師と同じ）
@@ -137,8 +137,10 @@ ONW.setRoleBound(g, "nanokaPhotoTarget", id, target);
 const me = c.byId(id), tp = c.byId(target), text = photoText(g, id);
 (g.dayLogsAll = g.dayLogsAll || []).push(`${rn(MITSUKI)} ${me.name} は ${tp.name} を写真撮影し、${TEAM_LABEL[key]}の気配を写していました。`); // 結果発表の昼行動結果
 c.hold(id, text); // CPUも人間と同じ文を情報確認に残す（感覚の占い師と同じ）
-if (!me.isCpu) c.send(id, { t: "photoday", id: target, by: id, key, text}); // 本人だけ: 📷→📸→現像の演出（stageFlash）と情報確認の写真
-else if (ONW.cpu && ONW.cpu.kit) { const ci = ONW.cpu.kit.infoOf(g, id); ci.senseSeen = ci.senseSeen || {}; ci.senseSeen[target] = key;} // CPUが結果を覚える（感覚の占い師の cpuNotice と同じ置き場）
+const seat = ONW.proxyAgent ? ONW.proxyAgent.resultSeat(g, id) : id;   // 代行: 結果・演出はエージェントだけが得る（CPUクライアントでも人間エージェントへ送る）
+const sp = c.byId(seat);
+if (sp && !sp.isCpu) c.send(id, { t: "photoday", id: target, by: id, key, text}); // 本人だけ: 📷→📸→現像の演出（stageFlash）と情報確認の写真
+else if (ONW.cpu && ONW.cpu.kit) { const ci = ONW.cpu.kit.infoOf(g, seat); ci.senseSeen = ci.senseSeen || {}; ci.senseSeen[target] = key;} // CPUが結果を覚える（代行ならエージェントCPU）
 return { target, key};
 }
 /** 再入室(resync)で本人に戻す写真の文（使っていなければ null）。photoApply が本人に出した文と完全に同じ */

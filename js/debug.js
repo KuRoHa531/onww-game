@@ -34,19 +34,39 @@ window.ONW = window.ONW || {};
     const keys = [...game.players.map((p) => p.id), ...Array.from({ length: Math.max(0, deck.length - n) }, (_, i) => `center:${i}`)];
     const nameOfKey = (k) => (k.startsWith("center:") ? `墓地${Number(k.slice(7)) + 1}` : (game.players.find((p) => p.id === k) || {}).name || k);
     // 役職固定は絶対: 配役の枚数(設定の役職数)に関係なく、指定した役職をその席に必ず置く（マイクラ版の nextRoleLocks と同じ。山札に無ければ固定した役職をそのまま配る）。
-    // 1) 固定した席を全部先に確定する  2) 山札に同じ役職が余っていれば、固定していない席から入れ替えて持ってくる  3) 余りが無ければ、その席のカードを固定役に差し替える(枚数の超過を許す)
+    // 山札の内訳は、固定した役職が山札にある分については必ず保つ。固定席同士が互いの必要なカードを持っている場合
+    // （例: 銀色の影固定の席に闇の化身、闇の化身固定の席に銀色の影）も、固定席のカードを交換材料に含めて回す。
+    // 以前は固定席のカードを交換材料から外していたため、相手の固定席が持っているカードを取りに行けず、
+    // 差し替えになって内訳が崩れていた（闇2・銀2・光4 が 銀3・闇1・光4 になる等。作者報告 2026-12-13）。
+    // 山札に無い分だけ、その席のカードを固定役に差し替える（枚数の超過を許す）。
     const lockedIdx = new Set();
     const entries = Object.entries(game.dbg.roles || {}).map(([key, role]) => [keys.indexOf(key), role]).filter(([idx, role]) => idx >= 0 && role && idx < deck.length && roleOnIn(game, role));   // 参加していない人の固定は無視。アドオンOFFのベータ役職の固定も効かない
     entries.forEach(([idx]) => lockedIdx.add(idx));
-    const done = new Set();
-    entries.forEach(([idx, role]) => { if (deck[idx] === role) done.add(idx); });   // すでに固定どおりの席は動かさない
+    if (!entries.length) return;
+    const pool = [...deck];   // 固定席に配る分を除いた、残りのカード
+    const excess = [];
     entries.forEach(([idx, role]) => {
-      if (done.has(idx)) return;
-      const j = deck.findIndex((r, k) => r === role && !lockedIdx.has(k));
-      if (j >= 0) { [deck[idx], deck[j]] = [deck[j], deck[idx]]; }   // 枚数は変えず、入れ替えて固定する
-      else { deck[idx] = role; }                                      // 枚数が足りなくても固定を優先して差し替える（超過配役）
-      done.add(idx);
+      const j = pool.indexOf(role);
+      if (j >= 0) pool.splice(j, 1);
+      else excess.push(idx);   // 山札に無い固定（超過分）
     });
+    // 超過分だけ残りのカードを減らす（差し替えで消えるのは、超過した固定席に元々あったカードを優先）
+    excess.forEach((idx) => {
+      const j = pool.indexOf(deck[idx]);
+      pool.splice(j >= 0 ? j : pool.length - 1, 1);
+    });
+    const out = [...deck];
+    entries.forEach(([idx, role]) => { out[idx] = role; });
+    // 固定していない席は、残りのカードの中に自分のカードがあればそのまま、無ければ残りから配る
+    const rest = [];
+    deck.forEach((role, idx) => {
+      if (lockedIdx.has(idx)) return;
+      const j = pool.indexOf(role);
+      if (j >= 0) { pool.splice(j, 1); out[idx] = role; }
+      else rest.push(idx);
+    });
+    rest.forEach((idx) => { out[idx] = pool.shift(); });
+    out.forEach((role, idx) => { deck[idx] = role; });
   };
   /** 変化役の「変化後」固定。固定役が変化役のときだけ有効 */
   debug.forcedTransform = function (game, key, before) {

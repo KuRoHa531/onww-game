@@ -55,7 +55,7 @@
   /** 選べる相手: 使えるときだけ対象の候補を返す */
   function targets(g, id) {
     if (!canUse(g, id)) return [];
-    return targetList(g, id);
+    return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, targetList(g, id), { addSelf: false }) : targetList(g, id);   // 代行: 死亡したエージェントは対象に選べない
   }
   /** 霊媒する: 対象の最終役職を記録する（2回目は対象・結果とも上書き＝マイクラ版のマップ方式） */
   function apply(g, id, target) {

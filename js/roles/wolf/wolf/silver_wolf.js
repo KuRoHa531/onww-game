@@ -118,7 +118,7 @@
   Object.assign(H, {
     UNSUP_UI, AUTO_SKIP,
     /** 人間で、酔っ払い（未覚醒）でなく、ハッキングされている → 偽の役職の画面・結果になる */
-    isFakeUi: (g, id) => !!(g.hackRole || {})[id] && !((g.players || []).find((q) => q.id === id) || {}).isCpu && !(ONW.drunkHidden && ONW.drunkHidden(g, id)),   // 記憶喪失と重なったらハッキング優先（酔っ払いだけが思い込みを隠す）
+    isFakeUi: (g, id) => !!(g.hackRole || {})[id] && !((g.players || []).find((q) => q.id === id) || {}).isCpu && !(ONW.drunkHidden && ONW.drunkHidden(g, id)) && !(ONW.amnesia && ONW.amnesia.is(g, id)),   // 記憶喪失と重なったら記憶喪失として自認する（思い込みの表示・操作は出ず、知っている2人の結果だけランダムになる。作者仕様 2026-12-13）。酔っ払いも思い込みを隠す
     /** 夜の操作画面に使う役職。ハッキングされていなければ real（本当の夜の役職）のまま */
     uiRole: (g, id, real) => (H.isFakeUi(g, id) ? H.actOf(g, id) : real),   // 模倣の人狼・開拓者は、偽の模倣先 / 偽の運命の役職が操作画面の役職になる
     /** 本当の役職の夜の能力を、裏で自動的に使うか（cpu.js の runNight が見る） */

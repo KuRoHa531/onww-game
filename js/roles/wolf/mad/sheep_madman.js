@@ -45,7 +45,7 @@
   /** 選べる相手: 生きている自分以外の参加者 */
   function targets(g, id) {
     if (!canUse(g, id)) return [];
-    return (g.players || []).filter((p) => p.id !== id && !isDead(g, p.id)).map((p) => p.id);
+    return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, (g.players || []).filter((p) => p.id !== id && !isDead(g, p.id)).map((p) => p.id)) : (g.players || []).filter((p) => p.id !== id && !isDead(g, p.id)).map((p) => p.id);
   }
   /** 迷える子羊状態にする（対象は上書き。御乱心のメモはマイクラ版どおり消す） */
   function apply(g, id, target) {

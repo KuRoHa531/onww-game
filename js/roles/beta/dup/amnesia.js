@@ -4,6 +4,7 @@
  *   （酔っ払い・恋人と同じ作法。docs/dup-roles.md）。名前・説明は state.js の COMMON_ROLE_INFO。
  * ・配布時は自分のカードも伏せたまま。夜の始まりに自分のカードが「？？？」でめくれ
  *   （ケミカル重なりは2枚順に）、続いてランダムな2人のカードがめくれて初期役職を知る
+ *   （その中にケミカル保持者がいたら、その1人の2役だけが分かり、もう1人は見えない。作者訂正 2026-12-13）
  *   （作者要望 2026-12-11。演出は stage.js の amnReveal、文章はめくれ終わってから）。
  * ・勝利条件は元の役職どおり。ただし能力は使えず、自動発動系も働かない。人狼でも相方は分からない。
  *   無効化の中心ゲートは2つ: ONW.hiddenDrunk（自分の役職を知らない人）と
@@ -16,7 +17,8 @@
  * ・配布時点で素の恋人だった場合は認識できない（心中自体はする）。
  *   純愛者などに後から恋人にされた場合は気付ける。
  * ・記憶喪失COは禁止（COの選択肢にも出さない。g.coDeck に入れず co.js deckList でも除く）。
- * ・ハッキングと重なったらハッキング優先（思い込みの表示・操作が勝ち、本当の能力は止まる）。
+ * ・ハッキングと重なっても記憶喪失として自認する（思い込みの表示・操作は出ない）。
+ *   ただし知っている2人の役職結果はランダムな嘘になる（作者仕様 2026-12-13。A.known）。
  *   酔っ払いと重なったら酔いが優先で、覚めたあとは「？？？」＋2人の知識に戻る。
  * ・付け方の設定は酔っ払い型: 人数 g.amnesiaCount ＋枠ごとの確率（assign.js の DUP "amnesia"）。
  *   アドオン（beta:amnesia）がOFFのあいだは一切付かない。付かない役職が混ざると
@@ -49,6 +51,7 @@ window.ONW = window.ONW || {};
   A.assign = function (g, forced) {
     g.amnesiaOverlay = {};
     g.amnesiaInfo = {};
+    g.amnesiaFakeInfo = {};
     if (!A.enabled(g) && !(forced && forced.length)) return;
     const ids = (g.players || []).map((p) => p.id);
     const forcedIds = (forced || []).filter((id) => ids.includes(id));
@@ -67,19 +70,59 @@ window.ONW = window.ONW || {};
     });
   };
 
+  /** ハッキングされているか（銀狼の思い込みが付いているか） */
+  A.hacked = (g, id) => !!((g && g.hackRole) || {})[id];
+  /** その人の初期2役（ケミカル保持者だけ。役職の並び順で、優先カードは漏らさない） */
+  const chemRoles = (g, pid) => {
+    if (!(ONW.chemical && ONW.chemical.is(g, pid))) return null;
+    const roles = ONW.chemical.rolesOf(g, pid, true);
+    return ONW.chemical.displayChem(g, pid, true, roles.map((role) => ({ role }))).map((c) => c.role);
+  };
+  const entry = (pid, roles) => ({ id: pid, role: roles[0], roles, chem: roles.length > 1,
+    cpuRole: roles.find((r) => ONW.ROLE_INFO[r] && ONW.ROLE_INFO[r].team === "wolf") || roles[0] });   // CPUの知識は1役分しか持てないので、人狼陣営の役があればそちらを覚える
+  /**
+   * 本人に見せる「知っている2人」[{ id, role, roles, chem }]。
+   * その中にケミカル保持者がいたら、その1人の2役だけが分かり、もう1人は見えない
+   * （作者訂正 2026-12-13。両方ケミカルなら先の1人だけ）。
+   * ハッキングされている場合は、同じ形でランダムな役職（嘘）を1回だけ決めて固定する
+   * （作者仕様 2026-12-13: 記憶喪失として自認するが、見える結果はランダム。ケミカルなら嘘も2役）。
+   * 嘘の候補は盤面＋墓地の初期役職から（思い込み先にならない役職と、本当の役職そのものは除く）。
+   */
+  A.known = function (g, id) {
+    const raw = ((g && g.amnesiaInfo) || {})[id] || [];
+    const withRoles = raw.map((k) => ({ k, roles: chemRoles(g, k.id) }));
+    const chemAt = withRoles.findIndex((x) => x.roles);
+    const real = chemAt >= 0 ? [entry(withRoles[chemAt].k.id, withRoles[chemAt].roles)]
+      : raw.map((k) => entry(k.id, [k.role]));
+    if (!A.hacked(g, id)) return real;
+    g.amnesiaFakeInfo = g.amnesiaFakeInfo || {};
+    if (!g.amnesiaFakeInfo[id]) {
+      const noFake = (ONW.hack && ONW.hack.NO_FAKE) || [];
+      const subs = Object.values(g.chemicalOverlay || {}).map((o) => o && o.initial);
+      const pool = [...Object.values(g.initialRoles || {}), ...subs, ...(g.center0 || g.center || [])].filter((r) => r && !noFake.includes(r));
+      g.amnesiaFakeInfo[id] = real.map((k) => {
+        const cands = pool.filter((r) => !k.roles.includes(r));
+        const pick = () => cands.length ? cands[Math.floor(Math.random() * cands.length)] : "villager";
+        const roles = k.roles.map(pick);
+        const sorted = ONW.chemical ? ONW.chemical.displayChem(g, k.id, true, roles.map((role) => ({ role }))).map((c) => c.role) : roles;
+        return entry(k.id, sorted);
+      });
+    }
+    return g.amnesiaFakeInfo[id];
+  };
   /** 夜の始まりのめくれ演出の指示（stage.js が受け取る）。chem: 自分がケミカル重なりか。
-   *  known: 知っている2人 [{ id, role, chem }]（chem はその人がケミカル保持者か＝バッジ用） */
+   *  known: 知っている人 [{ id, role, roles, chem }]（ケミカル保持者がいたらその1人だけで roles が2役） */
   A.reveal = function (g, id) {
     return {
       chem: !!(ONW.chemical && ONW.chemical.is(g, id)),
-      known: ((g.amnesiaInfo || {})[id] || []).map((k) => ({ id: k.id, role: k.role, chem: !!(ONW.chemical && ONW.chemical.is(g, k.id)) })),
+      known: A.known(g, id).map((k) => ({ id: k.id, role: k.role, roles: k.roles, chem: k.chem })),
     };
   };
   /** 本人に見せる「知っている2人」の文（夜・酔い覚め・情報確認で共用。配布時には出さない） */
   A.knowLines = function (g, id) {
     const nm = (pid) => ((g.players || []).find((q) => q.id === pid) || {}).name || "?";
     const rn = (r) => (ONW.ROLE_INFO[r] || {}).name || r || "?";
-    return ((g.amnesiaInfo || {})[id] || []).map((k) => `${nm(k.id)} の役職は「${rn(k.role)}」です。`);
+    return A.known(g, id).map((k) => `${nm(k.id)} の役職は「${k.roles.length > 1 && ONW.chemical ? ONW.chemical.pairLabel(k.roles) : rn(k.role)}」です。`);
   };
   /** 本人に見せる記憶喪失の説明文 */
   A.selfLines = function (g, id) {

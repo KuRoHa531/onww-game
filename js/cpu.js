@@ -80,7 +80,7 @@ window.ONW = window.ONW || {};
     const role = (p) => g.initialRoles[p.id];
     const act = (p) => ONW.mimic.actRole(g, p.id, role(p));   // 夜に使う能力の役職（模倣の人狼は模倣先。仲間表示など「カードそのもの」は role(p) のまま）
     // 人狼系は互いを知っている（役職ごとの情報は cpuInit: 狂信者・マーリン・共有者・従者・処刑人・大狼・神）
-    if (all || stage === "init") g.players.filter((p) => p.isCpu && ONW.amnesia && ONW.amnesia.is(g, p.id) && !(g.drunkOverlay && g.drunkOverlay[p.id])).forEach((p) => { ((g.amnesiaInfo || {})[p.id] || []).forEach((k) => { infoOf(g, p.id).known[k.id] = k.role; }); });   // 記憶喪失CPU: 知っているのはランダムな2人の初期役職だけ（相方は知らない）
+    if (all || stage === "init") g.players.filter((p) => p.isCpu && ONW.amnesia && ONW.amnesia.is(g, p.id) && !(g.drunkOverlay && g.drunkOverlay[p.id])).forEach((p) => { ONW.amnesia.known(g, p.id).forEach((k) => { infoOf(g, p.id).known[k.id] = k.cpuRole || k.role; }); });   // 記憶喪失CPU: 知っているのはランダムな2人の初期役職だけ（相方は知らない）
     if (all || stage === "init") g.players.forEach((p) => { const cid = proxyClientOf(g, p.id); if (cid && p.isCpu) infoOf(g, p.id).proxyRole = ONW.proxyAgent.clientRoles(g, cid); });   // エージェントCPUはクライアントの役職だけ知る
     if (all || stage === "init") cpus.forEach((p) => {
       const initOne = () => {
@@ -169,7 +169,7 @@ window.ONW = window.ONW || {};
     g.cpuInfo = g.cpuInfo || {};
     ids.forEach((id) => {
       const i = infoOf(g, id), fin = g.currentRoles[id], shown = ONW.shownRole(fin);
-      if (ONW.amnesia && ONW.amnesia.is(g, id)) { ((g.amnesiaInfo || {})[id] || []).forEach((k) => { i.known[k.id] = k.role; }); i.pendingChain = null; return; }   // 記憶喪失＋酔っ払いCPU: 覚めても役職・仲間は分からず、能力も使えない（知っている2人だけ）
+      if (ONW.amnesia && ONW.amnesia.is(g, id)) { ONW.amnesia.known(g, id).forEach((k) => { i.known[k.id] = k.cpuRole || k.role; }); i.pendingChain = null; return; }   // 記憶喪失＋酔っ払いCPU: 覚めても役職・仲間は分からず、能力も使えない（知っている2人だけ）
       const soberOne = (slot) => {
         const f2 = g.currentRoles[id], sh2 = ONW.shownRole(f2);
         i.known[id] = sh2;
@@ -620,7 +620,7 @@ window.ONW = window.ONW || {};
     const plan = [], spoke = [];   // spoke: COを言うCPUの { p, r, i, c }（あとで情報開示の発言を足すのに使う）
     g.players.filter((p) => p.isCpu && (!only || only.includes(p.id))).forEach((p) => {
       const od = !!(g.drunkOverlay && g.drunkOverlay[p.id]), hid = od && !(g.drunkRevealed && g.drunkRevealed[p.id]);   // 酔いが覚める前のCPUだけ「酔っ払いCO」（記憶喪失は下で別扱い）
-      const am = !hid && ONW.amnesia && ONW.amnesia.is(g, p.id) && !(ONW.hack && ONW.hack.isFakeUi(g, p.id));   // 記憶喪失CPU（ハッキングと重なったら思い込みとして振る舞う）
+      const am = !hid && ONW.amnesia && ONW.amnesia.is(g, p.id) && !(ONW.hack && ONW.hack.isFakeUi(g, p.id));   // 記憶喪失CPU（ハッキングと重なっても記憶喪失として振る舞い、知っている2人はランダムな結果）
       // 酔っ払い: 覚めるまでは「酔っ払いCO」だけ。覚めたあとは最終的な役職として振る舞う
       const i = infoOf(g, p.id);
       let r = hid ? "drunk" : ONW.shownRole(g.currentRoles[p.id] !== undefined && (od || (g.drunkRevealed && g.drunkRevealed[p.id])) ? g.currentRoles[p.id] : g.initialRoles[p.id]);   // 酔い覚め・黄泉で記憶が戻ったCPUは最終役職で振る舞う   // 忘却の人狼のCPUは自分を村人だと思っている
@@ -630,7 +630,7 @@ window.ONW = window.ONW || {};
       const others = g.players.filter((q) => q.id !== p.id);
       const c = { co: null, result: null, extra: null };   // extra: 結果開示のあとに続けて言う2つ目の結果
       if (hid) { plan.push({ p, text: `${rn("drunk")}CO`, co: "drunk", claim: { kind: "villager" }, gap: 3500 }); return; }
-      if (am) { ((g.amnesiaInfo || {})[p.id] || []).forEach((k) => { i.known[k.id] = k.role; }); const co = bareCo(g); plan.push({ p, text: coText(co), co, claim: { kind: "villager" }, gap: 3500 }); return; }   // 記憶喪失CPU: 自分の役職を知らないので村人系の無難なCOだけ（記憶喪失COは禁止。結果開示もしない）
+      if (am) { ONW.amnesia.known(g, p.id).forEach((k) => { i.known[k.id] = k.cpuRole || k.role; }); const co = bareCo(g); plan.push({ p, text: coText(co), co, claim: { kind: "villager" }, gap: 3500 }); return; }   // 記憶喪失CPU: 自分の役職を知らないので村人系の無難なCOだけ（記憶喪失COは禁止。結果開示もしない）
       // スター・女王: 待機時間に知らされるので、本当のCOの扱いが特別（各役職ファイルの cpuFirst。配列を返したらその発言だけで終わり）
       const first = hk ? null : ONW.roleHook(g.currentRoles[p.id], "cpuFirst");
       let fr = first ? first(cpu.kit, g, p, r) : null;

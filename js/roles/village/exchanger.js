@@ -37,7 +37,7 @@
   }
   /** 入れ替えの対象に選べる人（生きている人。自分も含む） */
   function targets(g, id) {
-    return (g.players || []).map((p) => p.id).filter((x) => !isDead(g, x));
+    return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, (g.players || []).map((p) => p.id).filter((x) => !isDead(g, x)), { addSelf: false }) : (g.players || []).map((p) => p.id).filter((x) => !isDead(g, x));   // 代行: エージェントは2人のどちらにも選べない
   }
   /**
    * 交換を記録する（通信・画面の処理は net.js 側）。a・b は別々の生きている人であること。

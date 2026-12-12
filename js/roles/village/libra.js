@@ -43,8 +43,9 @@
   const used = (g) => !!(g && g.libra);
 
   /** 選べる人（生きている人。自分も含む） */
-  function targets(g) {
-    return (g.players || []).map((p) => p.id).filter((x) => !dead(g, x));
+  function targets(g, id) {
+    const list = (g.players || []).map((p) => p.id).filter((x) => !dead(g, x));
+    return id && ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, list, { addSelf: false }) : list;   // 代行: エージェントは2人のどちらにも選べない
   }
   /**
    * 天秤の昼能力を使えるか（最終盤面の役職が天秤（模倣も可）・酔いが覚めている・生きている・まだ使われていない・昼の議論中でタイマーが動いている・
@@ -56,7 +57,7 @@
     if (!roleOf(g, id)) return false;
     if (ONW.seal && ONW.seal.dayBlocked(g, id)) return false;   // 封印の狂人に封印されている: 昼能力は使えない
     if (ONW.hiddenDrunk(g, id) || dead(g, id) || used(g)) return false;
-    return targets(g).length >= 2;
+    return targets(g, id).length >= 2;
   }
   /**
    * 天秤を使う（ホストが検証したあとに呼ぶ。通信・画面・投票への移行は net.js 側）。a・b は別々の生きている人であること。
@@ -64,7 +65,7 @@
    */
   function apply(g, id, a, b) {
     if (!canUse(g, id) || !a || !b || a === b) return null;
-    const ok = targets(g);
+    const ok = targets(g, id);
     if (!ok.includes(a) || !ok.includes(b)) return null;
     g.libra = { by: id, a, b, role: roleOf(g, id) };
     return g.libra;

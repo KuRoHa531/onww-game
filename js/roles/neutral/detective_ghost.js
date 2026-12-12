@@ -94,6 +94,7 @@
    */
   DG.qualifies = function qualifies(g, id) {
     if (!g.currentRoles || g.currentRoles[id] !== T) return false;
+    if (ONW.chemical && !ONW.chemical.guessActive(g, id, T)) return false;   // ケミカルで優先度が低い側の探偵の亡霊は推理タイムなし（作者仕様 2026-12-13）
     if (!DG.isDead(g, id)) return false;
     const ck = (g.chainKind || {})[id], dk = (g.deadKind || {})[id];
     if (["follow", "lovers", "thread"].includes(ck)) return false;          // 連鎖の後追い・心中・糸紡ぎ後追い

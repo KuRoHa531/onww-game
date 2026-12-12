@@ -532,6 +532,30 @@ window.ONW = window.ONW || {};
           const cnt = (r) => slots.filter((s) => s.role === r).length, min = Math.min(...o.map(cnt));
           set(slot, ONW.utils.randomChoice(o.filter((r) => cnt(r) === min)));
         }
+        // swapFromGrave（冒涜者→妖狐）: 対象役職が墓地にいて現世にいないとき、変化先プールの都合で現世の枠を書き換えられない盤面でも保証が効くよう、
+        // 墓地の対象カードと現世のカードをそのまま入れ替える（配役の構成は変わらず、変化元もカードと一緒に移る。作者報告 2026-12-13:
+        // 銀色の影→冒涜者が現世・銀色の影→妖狐が墓地で、書き換えられる銀色の影の現世枠が無く発狂した）
+        if (rule.swapFromGrave && rule.min) {
+          let guardS = 8;
+          while (cntScope() < rule.min && guardS-- > 0) {
+            const grave = slots.find((x) => x.id === undefined && rule.anyOf.includes(x.role) && !locked.has(x.key));
+            if (!grave) break;
+            const dmgS = (x) => (x.from ? 0 : 8) + (kept.has(x.key) ? 2 : 0) + ((triggers.has(x.role) || countTriggers.has(x.role)) ? 4 : 0) + (supports(x) ? 1 : 0);
+            const candsS = slots.filter((x) => x.id !== undefined && x.role !== rule.trigger && !rule.anyOf.includes(x.role) && !locked.has(x.key) && bfOk(grave.role, x) && bfOk(x.role, grave));
+            if (!candsS.length) break;
+            const minS = Math.min(...candsS.map(dmgS));
+            const slot = pickSlot(candsS.filter((x) => dmgS(x) === minS));
+            note(slot, grave.role);
+            const roleA = slot.role, fromA = slot.from;
+            slot.role = grave.role; slot.from = grave.from;
+            grave.role = roleA; grave.from = fromA;
+            game.initialRoles[slot.id] = slot.role; game.currentRoles[slot.id] = slot.role;
+            if (slot.from) game.transformFrom[slot.id] = slot.from; else delete game.transformFrom[slot.id];
+            game.center[grave.idx] = grave.role;
+            if (grave.from) game.centerTransformFrom[grave.idx] = grave.from; else delete game.centerTransformFrom[grave.idx];
+            kept.add(slot.key); placed.add(slot.key); kept.delete(grave.key); placed.delete(grave.key);
+          }
+        }
         // replaceTrigger（スパイ・妖狸）: 対象役職を足しても min に届かないときは、trigger 本人を別の役職に変えて、その役職自体を出さない
         //   （人狼系が1人だけだと、狼マークに見えるスパイ・妖狸が確定してしまうため。作者指示 2026-12-07）
         if (rule.replaceTrigger && rule.min && cntScope() < rule.min) {
@@ -1091,7 +1115,7 @@ window.ONW = window.ONW || {};
     { trigger: "ren", label: "役職が変化しうる役職", get anyOf() { return ONW.existingRoles(ONW.REN_CHANGER_ROLES); }, min: 1 },   // レンが出る闇鍋には、役職変更系（マイクラ版 YAMINABE_REN_CHANGER_ROLES = 鍵師の対象から蜃気狼・銀狼・エルフリンデを除きコピリストを加えたもの）をモーゼスとは別に最低1枚出す。マイクラ版は 1枚（50%）または 2枚（50%）だが、Web版の個数ルールに確率の仕組みが無いため最低1枚で置き換えた（見張り番・ハンターと同じ考え方）
     { trigger: "trap_master", label: "罠の対象になる役職", anyOf: ["vanity", "mind_wolf", "mad_exchanger", "sheep_madman", "rat_madman"], min: 2 },   // 罠師が出る闇鍋には、罠が効く昼能力を持つ役職（マイクラ版 YAMINABE_TRAP_MASTER_TARGET_ROLES）を合わせて最低2枚出す（マイクラ版 ensureResolvedRoleGroupForYaminabe(..., 2)）。狂った交換者は未移植のため文字列のまま入れてあり、移植時に自動で効く。罠師は役職ファイルが後から読み込まれるので trigger は文字列
     { trigger: "kitsune_hunter", label: "狐系の役職", anyOf: ["fox", "fox_marked", "kogitsune", "black_fox", "kitsune_wolf"], min: 1 },   // キツネ狩りが出る闇鍋には、狐系（妖狐・狐憑き・子狐・黒狐・狐狼）のどれかを最低1枚出す（作者指定 2026-12-11）。出した役職自身のシナジーも連鎖する: 黒狐→占い師・人狼必須＋キツネ狩り40%（既にいるので抽選なし）／子狐・狐狼→妖狐必須→占い師必須／狐憑き→妖狐・占い師・村人必須／妖狐→占い師必須。黒狐の排他に触れる対象は bfOk で置かない。キツネ狩りは役職ファイルが後から読み込まれるので trigger は文字列
-    { trigger: "blasphemer", playersOnly: true, label: "妖狐（現世）", anyOf: ["fox"], min: 1 },   // 冒涜者が出る闇鍋には、妖狐が必ず現世にいる（作者指定 2026-12-12。占い師は妖狐のシナジーで付いてくる。役職ファイルが後から読み込まれるので trigger は文字列）
+    { trigger: "blasphemer", playersOnly: true, swapFromGrave: true, replaceTrigger: true, label: "妖狐（現世）", anyOf: ["fox"], min: 1 },   // 冒涜者が出る闇鍋には、妖狐が必ず現世にいる（作者指定 2026-12-12。占い師は妖狐のシナジーで付いてくる。役職ファイルが後から読み込まれるので trigger は文字列）
     { trigger: "proxy_agent", playersOnly: true, label: "夜能力または昼能力を持つ役職", get anyOf() { return ONW.proxyAgent ? ONW.proxyAgent.abilityRoles() : []; }, min: 1 },   // エージェントが現世にいるときは、クライアントになれる夜能力・昼能力持ちが必ず現世にいる（作者指定 2026-12-12）。対象は proxy_agent.js の abilityRoles から自動
   ];
   /**

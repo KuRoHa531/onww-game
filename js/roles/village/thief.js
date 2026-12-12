@@ -44,7 +44,7 @@
   }
   /** 盗める相手として選べる人（生きている自分以外。0票の人も選べる＝選ぶと失敗して使用済みになる） */
   function targets(g, id) {
-    return (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x));
+    return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x))) : (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x));
   }
   /** 成功した盗みで、この人が盗んだ票数 */
   const gained = (g, id) => (g.thiefSteals || []).filter((e) => e.ok && e.by === id).length;

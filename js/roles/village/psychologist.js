@@ -120,7 +120,7 @@
   }
   /** 対象: 自分以外の生存している参加者（マイクラ版 participantOptionsForDay(myId, false)） */
   function targets(g, id) {
-    return (g.players || []).filter((p) => p.id !== id && !(g.deadIds || []).includes(p.id)).map((p) => p.id);
+    return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, (g.players || []).filter((p) => p.id !== id && !(g.deadIds || []).includes(p.id)).map((p) => p.id)) : (g.players || []).filter((p) => p.id !== id && !(g.deadIds || []).includes(p.id)).map((p) => p.id);
   }
   /** 検査を実行して記録する（検証済みの2人が前提。呼び出し側でゲートを通すこと） */
   function apply(g, id, a, b) {

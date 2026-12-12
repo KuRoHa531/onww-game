@@ -790,6 +790,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
         s.classList.toggle("rev-odd", rc % 2 === 1);   // 奇数回の反転: カードは上下逆なので、マーク（恋人・酔っ払いなど）も右下に上下逆で出す。偶数回は正位置
         if (rc > 0) s.style.setProperty("--rot", (rc * 180) + "deg"); else s.style.removeProperty("--rot");
       }
+      if (!(ph(g) === ONW.PHASE.ONLINE_RESULT && g.resultStage !== "sheet")) s.classList.remove("ratears", "ratears-alert", "ratrevive");   // 鼠の耳は結果発表のときだけ全体に見える（それ以外は鼠本人の ratpeek だけ。次の試合に残さない）
       s.classList.toggle("ratpeek", !!(g.myRatHide && isP && k === "p:" + g.myRatHide && !hideAny && (ph(g) === ONW.PHASE.ONLINE_DAY || ph(g) === ONW.PHASE.ONLINE_VOTE)));   // 鼠の狂人: 逃げ込んでいる間、逃げ先のカードの裏から鼠がひょっこり顔を出す（昼の間は隠れている本人の画面だけ。アサシン・賞金稼ぎの選択中でカードが「？」になっている間は出さない。全員に見えるのは結果発表の場面だけ）
       s.classList.toggle("pick", pickable(k, m, g));
       s.classList.toggle("sel", !!sel);
@@ -901,12 +902,12 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     const list = roster(g);
     if (!VISIBLE().includes(ph(g)) || !list.length) {
       smkN.group = null; smkN.perm = null; smkN.sig = "";
-      if (key !== null) { clearAll(); key = null; specShown = {}; specBusy = false; g.asnHold = null; up = {}; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); el.innerHTML = ""; if (ONW.sound) ONW.sound.resetFlips(); }
+      if (key !== null) { clearAll(); key = null; specShown = {}; specBusy = false; g.asnHold = null; up = {}; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } el.innerHTML = ""; if (ONW.sound) ONW.sound.resetFlips(); }
       el.classList.remove("on");
       return;
     }
     const k = `${g.dealStart || 0}|${list.map((p) => p.id).join(",")}|${graveN(g)}`;
-    if (k !== key) { clearAll(); key = k; specShown = {}; specBusy = false; g.asnHold = null; up = {}; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); build(g, list); if (ONW.sound) ONW.sound.resetFlips(); }
+    if (k !== key) { clearAll(); key = k; specShown = {}; specBusy = false; g.asnHold = null; up = {}; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } build(g, list); if (ONW.sound) ONW.sound.resetFlips(); }
     el.classList.add("on");
     smkNamesSync(g);   // 煙幕の名前隠し: 名前が ？？？ になる・席の並びがシャッフルされる（詳細設定がONのときだけ）
     // 観戦者（観戦ONのホスト含む）: 全員のカードを表にして見せる（結果の演出中は除く）
@@ -1040,6 +1041,19 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (g.chemReveal && g.phase === ONW.PHASE.ONLINE_NIGHT) { const ids = g.chemReveal; g.chemReveal = null; if (!g.isSpectator && !hostWatching(g)) ids.forEach((id, i) => later(() => { const k = `p:${id}`; if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return; badge[k] = "(+ケ)"; if (!nightKeys.includes(k)) nightKeys.push(k); paint(G()); }, 700 + i * 380)); }   // 相方演出: ケミカル保持者に (+ケ) バッジ
     // 夜の始まりの演出(従者・神・狂信者・共有者・大狼): 各役職ファイルの stageNight(order 順)。g.<field> が届いていたら、受け取って 700ms 後に開く
     if (g.phase === ONW.PHASE.ONLINE_NIGHT) { const SK = seqKit(); ONW.roleHooks("stageNight").forEach((h) => { const f = h.def.stageNight.field; if (g[f]) { const r = g[f]; g[f] = null; SK.later(() => h.fn(r, SK), 700); } }); }
+    if (g.amnSoberReveal) {   // 酔っぱらい＋記憶喪失: 酔いが覚めると自分のカードが「？？？」でめくれ（ケミカル重なりは2枚順に）、そのとき知っている2人のカードがめくれる。しばらくして裏に戻る（作者仕様 2026-12-13）
+      const r = g.amnSoberReveal; g.amnSoberReveal = null;
+      if (!g.isSpectator && !hostWatching(g)) {
+        const SK = seqKit(), me = `p:${ONW.net.myId()}`, keys = [me];
+        const open = (k, role, chem) => { SK.up[k] = role; SK.glow[k] = true; if (chem) badge[k] = "(+ケ)"; if (!keys.includes(k)) keys.push(k); paint(G()); };
+        SK.later(() => {
+          open(me, r.chem ? AMN_MARK + "@1" : AMN_MARK, false);
+          if (r.chem) SK.later(() => open(me, AMN_MARK + "@2", true), 380);
+          (r.known || []).forEach((x, i) => (x.roles || [x.role]).forEach((role, j) => SK.later(() => open(`p:${x.id}`, role, x.chem), (r.chem ? 2080 : 380) + i * 380 + j * 380)));   // ケミカル保持者は2役が順にめくれる（その1人だけ。もう1人は見えない）
+        }, 300);
+        later(() => { keys.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; if (badge[k] === "(+ケ)") delete badge[k]; }); paint(G()); }, (r.chem ? 2080 : 380) + (r.known || []).reduce((n, x) => n + (x.roles || [x.role]).length, 0) * 380 + ((r.known || []).some((x) => x.chem) ? 1700 : 0) + 3500);
+      }
+    }
     if (g.amnReveal && g.phase === ONW.PHASE.ONLINE_NIGHT) {   // 記憶喪失: 夜の始まりに自分のカードが「？？？」でめくれ（ケミカル重なりは2枚順に）、続いて知っている2人のカードがめくれる。夜の間ずっと開いたまま（文章は net.js の holdLogs でめくれ終わってから）
       const r = g.amnReveal; g.amnReveal = null;
       if (!g.isSpectator && !hostWatching(g)) {
@@ -1048,7 +1062,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
         SK.later(() => {
           open(me, r.chem ? AMN_MARK + "@1" : AMN_MARK, false);
           if (r.chem) SK.later(() => open(me, AMN_MARK + "@2", true), 380);   // 同じ席の2枚目: seqKit が1枚目を見せてから裏返して出す
-          (r.known || []).forEach((x, i) => SK.later(() => open(`p:${x.id}`, x.role, x.chem), (r.chem ? 2080 : 380) + i * 380));
+          (r.known || []).forEach((x, i) => (x.roles || [x.role]).forEach((role, j) => SK.later(() => open(`p:${x.id}`, role, x.chem), (r.chem ? 2080 : 380) + i * 380 + j * 380)));   // ケミカル保持者は2役が順にめくれる（その1人だけ。もう1人は見えない）
         }, 700);
       }
     }
@@ -1668,6 +1682,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   }
   function toSheet() {
     const g = G(); clearAll(); disarmResultWatchdog(); g.asnHold = null;
+    if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); }   // 鼠の耳は結果シート・次の試合に残さない
     if (ONW.sound) ONW.sound.release();   // BGM: 演出中の固定を解除（このあとの描画でリザルト画面の曲になる）
     g.resultStage = "sheet";
     libraSync(g);   // 天秤: 皿に載せたカードを元の席に戻す

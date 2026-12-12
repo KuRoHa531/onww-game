@@ -69,7 +69,7 @@
   const usedCount = (g, id) => (g.blackFoxLog || []).filter((e) => e.by === id).length;
   const used = (g, id) => usedCount(g, id) >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);
   /** 黒魔術の対象にできる人（生きている自分以外） */
-  const targets = (g, id) => (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x));
+  const targets = (g, id) => { const list = (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x)); return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, list) : list; };
   /** 黒魔術を使えるか（最終役職が黒狐・酔いが覚めている・生きている・未使用・現世に生きている人狼判定がいる） */
   function canUse(g, id) {
     if (!g || g.allDeadSkip || g.dictator) return false;

@@ -256,12 +256,115 @@
     return extra.map((m) => ({ mate: m, text: `あなたは ${nm(g, m)} と恋人になりました。` }));
   }
 
-  /** 配役直後の安全網: 双子がちょうど1枚だけなら、他カード1枚を双子に置き換えて必ずペアにする（変化で1枚だけ出た場合など） */
+  /** 双子カードを全部現世か全部墓地へ寄せる。decide=true は配布直後（模倣・クローン・ケミカル等の割り当て前）に
+   *  寄せる側を確率比で決めて必ず寄せる。decide=false は開始時初期化用で、分かれている場合と、
+   *  実効保持者（模倣・クローン・ケミカル2枚目）が現世にいてカードが墓地にある場合だけ寄せる。
+   *  入れ替え相手の候補は、付随記録の少ない席・墓地を優先し、尽きたら条件を緩めてでも寄せる
+   *  （以前は厳しい候補条件で尽きると分かれたままになっていた。作者報告 2026-12-13）。
+   *  固定席・固定墓地の双子がある側へ寄せる。両側とも固定されている場合は固定を優先して寄せない。 */
+  function gatherCards(g, opts) {
+    const decide = !!(opts && opts.decide), early = !!(opts && opts.early);
+    const famSeats = () => g.players.filter((p) => FAMILY.has(g.currentRoles[p.id]));
+    const famGraves = () => (g.center || []).map((r, i) => (FAMILY.has(r) ? i : -1)).filter((i) => i >= 0);
+    const total = famSeats().length + famGraves().length;
+    if (total < 2) return;
+    const H = holders(g);
+    const cardHolders = famSeats().map((p) => p.id);
+    const derived = H.filter((id) => !cardHolders.includes(id));
+    const split = famSeats().length > 0 && famGraves().length > 0;
+    if (!decide && !split && !(derived.length && famGraves().length)) return;
+    const locked = (key) => !!(g.debugOn && g.dbg && g.dbg.roles && g.dbg.roles[key]);
+    const lockedSeat = famSeats().some((p) => locked(p.id)), lockedGrave = famGraves().some((i) => locked("center:" + i));
+    if (lockedSeat && lockedGrave) return;
+    let toPlayers, forced = false;
+    if (derived.length || lockedSeat) { toPlayers = true; forced = true; }
+    else if (lockedGrave) { toPlayers = false; forced = true; }
+    else {
+      const L = g.players.length, Gc = (g.center || []).length, k = total;
+      const comb = (n, r) => { if (r < 0 || r > n) return 0; let v = 1; for (let i = 0; i < r; i++) v = v * (n - i) / (i + 1); return v; };
+      const pp = comb(L, k), pg = comb(Gc, k);
+      toPlayers = pp + pg === 0 ? true : Math.random() < pp / (pp + pg);
+    }
+    const swapSeatGrave = (pid, gi) => {
+      const cur = g.currentRoles[pid], ini = g.initialRoles[pid], graveRole = g.center[gi];
+      g.currentRoles[pid] = graveRole; g.center[gi] = cur;
+      g.initialRoles[pid] = !early && (g.center0 || [])[gi] != null ? g.center0[gi] : graveRole;
+      if (!early && g.center0) g.center0[gi] = ini;
+      g.transformFrom = g.transformFrom || {}; g.centerTransformFrom = g.centerTransformFrom || {};
+      const tf = g.transformFrom[pid]; if (g.centerTransformFrom[gi] != null) g.transformFrom[pid] = g.centerTransformFrom[gi]; else delete g.transformFrom[pid];
+      if (tf != null) g.centerTransformFrom[gi] = tf; else delete g.centerTransformFrom[gi];
+      if (g.cards && g.cards.at) { const a = g.cards.at[pid]; g.cards.at[pid] = g.cards.at["G:" + gi]; g.cards.at["G:" + gi] = a; }
+      // カードに付随する記録をカード側へ寄せる（従者・処刑人は墓地では未割り当て、現世ではその場で割り当てる）
+      const others = g.players.map((p) => p.id).filter((x) => x !== pid);
+      if (cur === "servant") { if (g.servantMasters) delete g.servantMasters[pid]; if (g.servantNotified) delete g.servantNotified[pid]; }
+      if (graveRole === "servant" && others.length) {
+        const forcedMaster = ONW.debug && ONW.debug.servantMaster ? ONW.debug.servantMaster(g, pid) : null;
+        (g.servantMasters = g.servantMasters || {})[pid] = forcedMaster && others.includes(forcedMaster) ? forcedMaster : others[Math.floor(Math.random() * others.length)];
+      }
+      if (cur === "executioner" && g.execTargets) delete g.execTargets[pid];
+      if (graveRole === "executioner" && others.length) {
+        const forcedTarget = ONW.debug && ONW.debug.randTarget ? ONW.debug.randTarget(g, "exec", pid) : null;
+        (g.execTargets = g.execTargets || {})[pid] = forcedTarget && others.includes(forcedTarget) ? forcedTarget : others[Math.floor(Math.random() * others.length)];
+      }
+      if (cur === "mimic_wolf" && (g.mimicRole || {})[pid]) { (g.mimicRole = g.mimicRole || {})["g:" + gi] = g.mimicRole[pid]; delete g.mimicRole[pid]; }
+      if (graveRole === "mimic_wolf" && (g.mimicRole || {})["g:" + gi]) { (g.mimicRole = g.mimicRole || {})[pid] = g.mimicRole["g:" + gi]; delete g.mimicRole["g:" + gi]; }
+      if (cur === "clone") { if (g.cloneThoughtRole) delete g.cloneThoughtRole[pid]; if (g.initialCloneThoughtRole) delete g.initialCloneThoughtRole[pid]; }
+      if (graveRole === "clone" && !early && ONW.clone) ONW.clone.ensure(g, pid);
+      if (cur === "persona" && g.personaMaskRole) delete g.personaMaskRole[pid];
+      if (graveRole === "persona" && !early && ONW.persona) ONW.persona.ensure(g, pid);
+      if (g.chemicalOverlay && g.chemicalOverlay[pid] && ONW.chemical) ONW.chemical.normalize(g, pid);
+    };
+    const villageFirstSeat = (x, y) => ((ONW.ROLE_INFO[g.currentRoles[y.id]] || {}).team === "village") - ((ONW.ROLE_INFO[g.currentRoles[x.id]] || {}).team === "village");
+    const villageFirstGrave = (x, y) => ((ONW.ROLE_INFO[g.center[y]] || {}).team === "village") - ((ONW.ROLE_INFO[g.center[x]] || {}).team === "village");
+    // 入れ替え相手の候補（厳しい順）。エージェントの席・墓地だけは最後まで使わない（クライアント関係が壊れるため。エージェントは1人まで）
+    const seatTiers = [
+      (p) => !FAMILY.has(g.currentRoles[p.id]) && !locked(p.id) && !H.includes(p.id)
+        && !(g.chemicalOverlay && g.chemicalOverlay[p.id]) && g.currentRoles[p.id] !== "proxy_agent"
+        && g.currentRoles[p.id] !== "servant" && g.currentRoles[p.id] !== "executioner"
+        && !((g.mimicRole || {})[p.id]) && !((g.cloneThoughtRole || {})[p.id]) && !((g.personaMaskRole || {})[p.id]),
+      (p) => !FAMILY.has(g.currentRoles[p.id]) && !locked(p.id) && !H.includes(p.id) && g.currentRoles[p.id] !== "proxy_agent",
+      (p) => !FAMILY.has(g.currentRoles[p.id]) && !locked(p.id) && g.currentRoles[p.id] !== "proxy_agent",
+    ];
+    const graveTiers = [
+      (i) => !FAMILY.has(g.center[i]) && !locked("center:" + i) && g.center[i] !== "proxy_agent"
+        && g.center[i] !== "servant" && g.center[i] !== "executioner" && !((g.mimicRole || {})["g:" + i]),
+      (i) => !FAMILY.has(g.center[i]) && !locked("center:" + i) && g.center[i] !== "proxy_agent",
+    ];
+    const attempt = (toP) => {
+      if (toP) {
+        famGraves().forEach((gi) => {
+          for (const ok of seatTiers) {
+            const cand = g.players.filter(ok).sort(villageFirstSeat)[0];
+            if (cand) { swapSeatGrave(cand.id, gi); break; }
+          }
+        });
+        return famGraves().length === 0;
+      }
+      famSeats().forEach((p) => {
+        for (const ok of graveTiers) {
+          const gi = (g.center || []).map((r, i) => i).filter(ok).sort(villageFirstGrave)[0];
+          if (gi != null) { swapSeatGrave(p.id, gi); break; }
+        }
+      });
+      return famSeats().length === 0;
+    };
+    if (!attempt(toPlayers) && !forced) attempt(!toPlayers);   // 選んだ側へ寄せ切れなければ反対側へ寄せる
+    // 墓地の模倣の人狼: 双子が墓地にあるときは模倣先を双子に決めておく（墓荒らし・パッチで取れないように）
+    if (famGraves().length) {
+      (g.center || []).forEach((r, i) => {
+        if (r === "mimic_wolf" && !((g.mimicRole || {})["g:" + i])) (g.mimicRole = g.mimicRole || {})["g:" + i] = "twins";
+      });
+    }
+  }
+  T.gatherCards = gatherCards;
+
+  /** 配役直後の安全網: 双子がちょうど1枚だけなら、他カード1枚を双子に置き換えて必ずペアにする（変化で1枚だけ出た場合など）。
+   *  ペアがそろったら、その場で現世/墓地へ寄せる（模倣・クローン・ケミカル等の割り当て前なので入れ替え相手が最も多い） */
   T.fixDeck = function (g) {
     if (!g || !g.players || !g.currentRoles) return;
     const seatFam = g.players.filter((p) => FAMILY.has(g.currentRoles[p.id]));
     const graveFam = (g.center || []).filter((r) => FAMILY.has(r));
-    if (seatFam.length + graveFam.length !== 1) return;
+    if (seatFam.length + graveFam.length !== 1) { gatherCards(g, { decide: true, early: true }); return; }
     const locked = (key) => !!(g.debugOn && g.dbg && g.dbg.roles && g.dbg.roles[key]);
     const okRole = (r) => r && !FAMILY.has(r) && r !== "servant" && r !== "executioner" && r !== "proxy_agent";
     const villageFirst = (a, b) => ((ONW.ROLE_INFO[b] || {}).team === "village") - ((ONW.ROLE_INFO[a] || {}).team === "village");
@@ -285,71 +388,18 @@
       const ix = g.selectedRoles.indexOf(replaced);
       if (ix >= 0) g.selectedRoles[ix] = "twins"; else g.selectedRoles.push("twins");
     }
+    gatherCards(g, { decide: true, early: true });
   };
 
   /** 試合開始時の寄せと初期化（模倣・クローン・ケミカル・バーテンダー・エージェント確定後）:
-   *  双子カードは全部現世か全部墓地へ寄せる。模倣・クローン・ケミカルの実効保持者が現世にいれば現世へ。
-   *  どちらへ寄せるかは、ランダム配布で「全員現世」「全員墓地」になる確率の比で決める（寄せで現世率が跳ね上がらないように） */
+   *  配布直後の fixDeck で寄せ済みなので、ここでは分かれている場合と、実効保持者（模倣・クローン・
+   *  ケミカル2枚目）が現世にいてカードが墓地にある場合だけ寄せ直す */
   T.setup = function (g) {
     if (!g || !g.players || !g.currentRoles) return;
     g.twinGroup = []; g.twinMax = 0; g.twinTold = {}; g.twinPending = {}; g.twinLoverExtra = []; g.twinReverserExtra = []; g.twinLoverTold = {};
-    const famSeats = () => g.players.filter((p) => FAMILY.has(g.currentRoles[p.id]));
-    const famGraves = () => (g.center || []).map((r, i) => (FAMILY.has(r) ? i : -1)).filter((i) => i >= 0);
-    const total = famSeats().length + famGraves().length;
-    const H = holders(g);
-    if (!total && !H.length) return;
-    const locked = (key) => !!(g.debugOn && g.dbg && g.dbg.roles && g.dbg.roles[key]);
-    // 墓地の模倣の人狼: 双子が墓地にあるときは模倣先を双子に決めておく（墓荒らし・パッチで取れないように）
-    const fixGraveMimic = () => {
-      if (!famGraves().length) return;
-      (g.center || []).forEach((r, i) => {
-        if (r === "mimic_wolf" && !((g.mimicRole || {})["g:" + i])) (g.mimicRole = g.mimicRole || {})["g:" + i] = "twins";
-      });
-    };
-    if (total) {
-      const cardHolders = famSeats().map((p) => p.id);
-      const derived = H.filter((id) => !cardHolders.includes(id));
-      let toPlayers;
-      if (derived.length) toPlayers = true;
-      else if (famSeats().some((p) => locked(p.id))) toPlayers = true;
-      else if (famGraves().some((i) => locked("center:" + i))) toPlayers = false;
-      else {
-        const L = g.players.length, Gc = (g.center || []).length, k = total;
-        const comb = (n, r) => { if (r < 0 || r > n) return 0; let v = 1; for (let i = 0; i < r; i++) v = v * (n - i) / (i + 1); return v; };
-        const pp = comb(L, k), pg = comb(Gc, k);
-        toPlayers = pp + pg === 0 ? true : Math.random() < pp / (pp + pg);
-      }
-      const swapSeatGrave = (pid, gi) => {
-        const cur = g.currentRoles[pid], ini = g.initialRoles[pid];
-        g.currentRoles[pid] = g.center[gi]; g.center[gi] = cur;
-        g.initialRoles[pid] = (g.center0 || [])[gi] != null ? g.center0[gi] : g.center[gi];
-        if (g.center0) g.center0[gi] = ini;
-        g.transformFrom = g.transformFrom || {}; g.centerTransformFrom = g.centerTransformFrom || {};
-        const tf = g.transformFrom[pid]; if (g.centerTransformFrom[gi] != null) g.transformFrom[pid] = g.centerTransformFrom[gi]; else delete g.transformFrom[pid];
-        if (tf != null) g.centerTransformFrom[gi] = tf; else delete g.centerTransformFrom[gi];
-        if (g.cards && g.cards.at) { const a = g.cards.at[pid]; g.cards.at[pid] = g.cards.at["G:" + gi]; g.cards.at["G:" + gi] = a; }
-      };
-      const seatOk = (p) => !FAMILY.has(g.currentRoles[p.id]) && !locked(p.id) && !H.includes(p.id)
-        && !(g.chemicalOverlay && g.chemicalOverlay[p.id]) && g.currentRoles[p.id] !== "proxy_agent"
-        && g.currentRoles[p.id] !== "servant" && g.currentRoles[p.id] !== "executioner"
-        && !((g.mimicRole || {})[p.id]) && !((g.cloneThoughtRole || {})[p.id]) && !((g.personaMaskRole || {})[p.id]);
-      const graveOk = (i) => !FAMILY.has(g.center[i]) && !locked("center:" + i) && g.center[i] !== "proxy_agent"
-        && g.center[i] !== "servant" && g.center[i] !== "executioner" && !((g.mimicRole || {})["g:" + i]);
-      const villageFirstSeat = (x, y) => ((ONW.ROLE_INFO[g.currentRoles[y.id]] || {}).team === "village") - ((ONW.ROLE_INFO[g.currentRoles[x.id]] || {}).team === "village");
-      if (toPlayers) {
-        famGraves().forEach((gi) => {
-          const cand = g.players.filter(seatOk).sort(villageFirstSeat)[0];
-          if (cand) swapSeatGrave(cand.id, gi);
-        });
-      } else {
-        famSeats().forEach((p) => {
-          const gi = (g.center || []).map((r, i) => i).filter(graveOk)
-            .sort((x, y) => ((ONW.ROLE_INFO[g.center[y]] || {}).team === "village") - ((ONW.ROLE_INFO[g.center[x]] || {}).team === "village"))[0];
-          if (gi != null) swapSeatGrave(p.id, gi);
-        });
-        fixGraveMimic();
-      }
-    }
+    const total = g.players.filter((p) => FAMILY.has(g.currentRoles[p.id])).length + (g.center || []).filter((r) => FAMILY.has(r)).length;
+    if (!total && !holders(g).length) return;
+    gatherCards(g, {});
     g.twinGroup = holders(g); g.twinMax = Math.max(g.twinMax || 0, g.twinGroup.length);
     renameCards(g, true);
     stateSync(g);
@@ -367,7 +417,8 @@
   const cpuMates = (g, id, k) => T.mates(g, id).forEach((m) => { k.infoOf(g, id).known[m] = T.idForCount(T.group(g).length); });
   const matesResult = (g, mates) => {
     const n = mates.length + 1, name = T.nameFor(n);
-    return { short: mates.length ? `相方: ${mates.map((q) => q.name).join("、")}` : "自分だけ", text: mates.length ? `${name}は 私と ${mates.map((q) => q.name).join("、")} でした。` : `${name}は 私だけでした。`, claim: { kind: "twins" } };
+    // 相方を伏せる開示はあってよいが、「私だけでした」という一人だけの開示は出さない（作者指示 2026-12-13）
+    return { short: mates.length ? `相方: ${mates.map((q) => q.name).join("、")}` : "相方: 伏せる", text: mates.length ? `${name}は 私と ${mates.map((q) => q.name).join("、")} でした。` : `${name}は 私と相方がいました。`, claim: { kind: "twins" } };
   };
 
   const def = {
@@ -381,9 +432,9 @@
     stageSober: { list: { order: 11, run(sp, list) { (sp.twins || []).forEach((id) => list.push([`p:${id}`, sp.twinsRole || "twins", true])); } } },
     coResult: {
       kind: "twins",
-      twinsDone: (sel, K) => [sel.length ? `${T.nameFor(sel.length + 1)}は 自分と ${sel.map((id) => K.nameOf(id)).join("、")} でした。` : "双子は 自分だけでした。", { kind: "twins" }, null, "disclose", sel.length ? `相方: ${sel.map((id) => K.nameOf(id)).join("、")}` : "自分だけ"],
+      twinsDone: (sel, K) => [sel.length ? `${T.nameFor(sel.length + 1)}は 自分と ${sel.map((id) => K.nameOf(id)).join("、")} でした。` : "双子は 自分と相方がいました。", { kind: "twins" }, null, "disclose", sel.length ? `相方: ${sel.map((id) => K.nameOf(id)).join("、")}` : "相方: 伏せる"],
     },
-    cpuLie: { role: "twins", weight: 9, order: 6, claim: (k, g, p) => ({ co: "twins", result: { short: "自分だけ", text: "双子は 私だけでした。", claim: { kind: "twins" } } }) },
+    cpuLie: { role: "twins", weight: 9, order: 6, claim: (k, g, p) => ({ co: "twins", result: { short: "相方: 伏せる", text: "双子は 私と相方がいました。", claim: { kind: "twins" } } }) },
     cpuClaim(k, g, p, r, i, c) {
       c.co = "twins";
       c.result = matesResult(g, g.players.filter((q) => q.id !== p.id && FAMILY.has(i.known[q.id])));

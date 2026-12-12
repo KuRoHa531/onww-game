@@ -872,9 +872,13 @@ window.ONW = window.ONW || {};
       // 選択記録は通常は単一ID、2回分あるときだけ配列で持つ。同じ相手は2回選べない（2人目・2回目の候補から1回目を除く）。
       const picksOf = (map, id) => { const v = map[id]; return v == null ? [] : Array.isArray(v) ? v.slice() : [v]; };
       const setPicks = (map, id, arr) => { if (!arr.length) delete map[id]; else map[id] = arr.length === 1 ? arr[0] : arr.slice(); };
-      const roleCount = (id, role) => ES(game, id).filter((r) => r === role).length;
+      const roleCount = (id, role) => {
+        // アサシン・賞金稼ぎは予想の選択役職: ケミカルで優先度が低い側なら指名タイムなし、同じ役職2枚でも1回分だけ（作者仕様 2026-12-13）
+        if ((role === R.ASSASSIN || role === R.BOUNTY_HUNTER) && ONW.chemical && ONW.chemical.is(game, id)) return ONW.chemical.guessActive(game, id, role) ? 1 : 0;
+        return ES(game, id).filter((r) => r === role).length;
+      };
       const askMissing = (id, map, cands, kind, need, skipAll) => {
-        const valid = picksOf(map, id).filter((t, i, a) => cands.includes(t) && a.indexOf(t) === i);
+        const valid = picksOf(map, id).filter((t, i, a) => cands.includes(t) && a.indexOf(t) === i).slice(0, need);   // 必要回数を超えた記録は使わない（ケミカル低優先側の指名など）
         setPicks(map, id, valid);
         for (let n = valid.length; n < need; n++) {
           const rest = cands.filter((x) => !valid.includes(x));

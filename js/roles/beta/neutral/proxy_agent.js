@@ -58,6 +58,18 @@
     const client = P.clientOf(g, agent);
     return !!(client && P.agentOf(g, client) === agent && P.isAgent(g, agent));
   };
+  /** 代行の対象選択はエージェント目線: エージェント自身は選べず、クライアント本人は選べる（作者仕様）。
+   *  昼能力の targets() がこれを通すことで、apply 側の再検証でもクライアント本人対象が通る。
+   *  opts.addSelf=false の役職（鼠の狂人=自分に隠れる判定にしない / 霊媒師=対象は死亡者）はクライアントを足さない */
+  P.adjustTargets = function (g, id, list, opts) {
+    const agent = P.agentOf(g, id);
+    if (!agent || !P.active(g, agent) || !Array.isArray(list)) return list;
+    const out = list.filter((x) => x !== agent);
+    if ((!opts || opts.addSelf !== false) && !(g.deadIds || []).includes(id) && !out.includes(id)) out.push(id);
+    return out;
+  };
+  /** 能力の結果を受け取る席（クライアントの能力ならエージェント。孤児・非クライアントは本人） */
+  P.resultSeat = (g, id) => P.agentOf(g, id) || id;
   /** クライアントの能力役職（ケミカルなら能力を持つ側。両方あれば両方） */
   P.clientRoles = (g, client) => P.rolesOf(g, client).filter((r) => P.hasAbility(r));
   P.clientRoleNames = function (g, client) {

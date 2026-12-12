@@ -72,7 +72,7 @@
   /** 選べる相手: 生きている自分以外の参加者（マイクラ版 participantOptionsForDay(myId, false)） */
   function targets(g, id) {
     if (!canUse(g, id)) return [];
-    return ((g && g.players) || []).filter((p) => p.id !== id && !isDead(g, p.id)).map((p) => p.id);
+    return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, ((g && g.players) || []).filter((p) => p.id !== id && !isDead(g, p.id)).map((p) => p.id)) : ((g && g.players) || []).filter((p) => p.id !== id && !isDead(g, p.id)).map((p) => p.id);
   }
   /**
    * 更生の書き換え: 対象の最終役職を村人にする（少佐の救済 major.overwrite と同じ後始末）。
