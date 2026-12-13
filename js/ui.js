@@ -1146,7 +1146,8 @@ window.ONW = window.ONW || {};
   ui.closeSkip = function () { const el = document.getElementById("skip-confirm"); if (el) el.remove(); ui._skipPhase = null; };
   ui.openSkip = function () {
     const g = ONW.game;
-    if (!canSkip(g) || document.getElementById("skip-confirm")) return;
+    if (!canSkip(g)) { syncSkipBtn(); return; }   // 出ているのに押せない状態（ホストでなくなった・フェーズが変わった等）では、ボタンをすぐ消す
+    if (document.getElementById("skip-confirm")) return;
     const wrap = document.createElement("div");
     wrap.id = "skip-confirm";
     wrap.innerHTML = `<div class="sc-box" role="dialog" aria-modal="true"><p class="sc-q">このターンスキップしますか？</p>
@@ -1185,6 +1186,7 @@ window.ONW = window.ONW || {};
   };
   /** 画面が切り替わった / ホストでなくなったら確認を閉じる（render のたびに呼ぶ） */
   ui.updateSkip = function (game) {
+    syncSkipBtn();   // 描画のたびにボタンの表示も合わせる（tick が止まっていると updateTimer が来ず、押せないボタンが残るため）
     if (document.getElementById("skip-confirm") && (!canSkip(game) || ui._skipPhase !== skipPhase(game))) ui.closeSkip();
   };
   // タイマー（ヘッダーの残り時間 / PC版の大きなタイマー）のダブルタップを拾う。dblclick はスマホで不安定なので自前で判定
@@ -2418,7 +2420,7 @@ window.ONW = window.ONW || {};
     const src = [...(ui.canGhost() ? mergedChat(game) : (game.chatLog || [])), ...(game.tpLogView || []).map((c) => ({ ...c, tp: true }))].sort((a, b) => (a.at || 0) - (b.at || 0));   // テレパシー: 届いた人（成分のメンバー・観戦者）にだけ、時刻順に混ざって流れる
     const names = ONW.utils.playerNames();   // COの文章の中のプレイヤー名をオレンジにする
     const bub = game.bubbleChat === true;   // 吹き出しチャット（ルーム設定）。ON のとき、発言をアイコン+名前つきの吹き出しにする
-    const meP = (game.lobbyPlayers || [])[game.meIndex], myName = meP ? meP.name : null;
+    const meP = (game.lobbyPlayers || [])[game.meIndex], myName = (meP && meP.name) || game.myName || (ONW.net && ONW.net.myName) || null;   // 試合中に入り直すと lobbyPlayers/meIndex は作り直されない（ロビー配布が来ない）ので、配役メッセージで届く myName を正にする（自分の発言が他人の吹き出しになる対策）
     const achvByName = {};   // 実績: 発言者の装備中実績（吹き出しチャットONのとき、自分の発言は名前の左・他者は名前の右に実績名を出す。作者決定 2026-11-26）
     if (ONW.achievements) { (game.lobbyPlayers || []).forEach((p) => { if (p.achv) achvByName[p.name] = p.achv; }); src.forEach((c) => { if (c.name && c.achv) achvByName[c.name] = c.achv; }); }
     const nameRow = (nameHtml, achvId, mine, tagHtml) => (ONW.achievements && ONW.achievements.bubbleNameHtml ? ONW.achievements.bubbleNameHtml(nameHtml, achvId, mine, tagHtml) : `<div class="bub__name">${tagHtml || ""}${nameHtml}</div>`);
@@ -2580,10 +2582,18 @@ window.ONW = window.ONW || {};
     const info = ONW.roles.getInfo(co);
     return [`${info.name}CO`, "t-" + info.team];
   }
+  /** プレイヤー一覧の行。ホストで boardView が欠けている/古いときは、正規の players（CPU含む）から組み直す（入り直し・引き継ぎで一覧に自分しか出ない対策） */
+  function boardRows(g) {
+    const bv = g.boardView || [];
+    if (ONW.net.isHost && g.inGame && (g.players || []).length && bv.length !== g.players.length) {
+      return g.players.map((p) => { const e = (g.coBoard || {})[p.id] || {}; return { id: p.id, name: p.name, cpu: !!p.isCpu, dead: (g.deadIds || []).includes(p.id), co: e.co || null, cos: e.cos || (e.co ? [e.co] : []), results: e.results || [] }; });
+    }
+    return bv;
+  }
   /** COボタンの「CO履歴」用の表: 左 = アイコン（名前つき）/ 右 = 上段 CO、下段 結果（「対象 → 結果」） */
   ui.coTable = function () {
     const g = ONW.game, me = ONW.net.myId();
-    return `<div class="cb-table">` + (g.boardView || []).map((p) => {
+    return `<div class="cb-table">` + boardRows(g).map((p) => {
       const [label0, cls] = p.dead ? [p.fox ? "呪殺" : p.fx || p.mark || "死亡", "co-dead"] : coLabel(p.co);
       const label = !p.dead && p.cos && p.cos.length > 1 ? p.cos.map((co) => coLabel(co)[0]).join("＋") : label0;
       const names = ONW.utils.playerNames();
@@ -2610,7 +2620,7 @@ window.ONW = window.ONW || {};
     const el = document.getElementById("co-board");
     if (!el) return;
     const g = ONW.game, me = ONW.net.myId();
-    const chips = (g.boardView || []).map((p) => {
+    const chips = boardRows(g).map((p) => {
       const [label0, cls] = p.dead ? [p.fox ? "呪殺" : p.fx || p.mark || "死亡", "co-dead"] : coLabel(p.co);
       const label = !p.dead && p.cos && p.cos.length > 1 ? p.cos.map((co) => coLabel(co)[0]).join("＋") : label0;
       return `<div class="cb-chip ${p.id === me ? "cb-me" : ""} ${p.dead ? "cb-dead" : ""}">
@@ -2645,10 +2655,11 @@ window.ONW = window.ONW || {};
   function lobbyChatHtml(game) {
     const log = game.lobbyChat || [];
     const me = (game.lobbyPlayers || [])[game.meIndex] || {};
+    const myLobbyName = me.name || game.myName || (ONW.net && ONW.net.myName) || null;
     if (!log.length) return `<div class="chat-line chat-empty">まだメッセージはありません。</div>`;
     const nameRow = (nameHtml, achvId, mine) => (ONW.achievements && ONW.achievements.bubbleNameHtml ? ONW.achievements.bubbleNameHtml(nameHtml, achvId, mine) : `<div class="bub__name">${nameHtml}</div>`);
     return log.map((c) => {
-      const mine = c.name === me.name;
+      const mine = c.name === myLobbyName;
       return `<div class="bub${mine ? " bub--me" : ""}">${ONW.account && ONW.account.avatarHtml ? ONW.account.avatarHtml(c.name, null, "av--bub") : ""}<div class="bub__body">${nameRow(esc(c.name), c.achv || null, mine)}<div class="bub__text">${esc(c.text)}</div></div></div>`;
     }).join("");
   }
@@ -2853,7 +2864,7 @@ window.ONW = window.ONW || {};
     let el = document.getElementById("chat-pop");
     if (!el) { el = document.createElement("div"); el.id = "chat-pop"; document.body.appendChild(el); }
     const me = (ONW.game.lobbyPlayers || [])[ONW.game.meIndex] || {};
-    const mine = entry.name === me.name;
+    const mine = entry.name === (me.name || ONW.game.myName || (ONW.net && ONW.net.myName) || null);
     if (!mine && ONW.sound && ONW.sound.se) ONW.sound.se("chatpop");   // ロビーチャット着信音（LINE風のポッ。自分の発言では鳴らさない）
     const nm = ONW.achievements && ONW.achievements.bubbleNameHtml ? ONW.achievements.bubbleNameHtml(esc(entry.name), entry.achv || null, mine) : `<div class="bub__name">${esc(entry.name)}</div>`;
     el.innerHTML = `<div class="bub chat-pop__bub${mine ? " bub--me" : ""}">${ONW.account && ONW.account.avatarHtml ? ONW.account.avatarHtml(entry.name, null, "av--bub") : ""}<div class="bub__body">${nm}<div class="bub__text">${esc(entry.text)}</div></div></div>`;
@@ -3143,7 +3154,8 @@ window.ONW = window.ONW || {};
   };
   ui.renderOnlineDay = function renderOnlineDay(game) {
     // 酔いが覚めた人: 最終的な役職と、受け取った情報（能力があれば、ここから1回使える）
-    const sober = (game.soberRole || game.morningChain) && !game.isDead && !game.isSpectator ? `   // ケミカルの朝連鎖など酔い覚めでない連鎖も操作欄を出す
+    // ケミカルの朝連鎖など酔い覚めでない連鎖も操作欄を出す
+    const sober = (game.soberRole || game.morningChain) && !game.isDead && !game.isSpectator ? `
         <div class="sober-box">
         ${ui.chainBlock(game, true)}</div>` : "";   // 結果・使用済み・最終的な役職の案内は出さない（情報確認に載る）。能力を選んでいる間の操作欄だけ出す
     return `
@@ -3197,6 +3209,7 @@ window.ONW = window.ONW || {};
     const fvb = foxVoteBlock(game);
     if (game.foxVoteWait && !game.strawPick) return `<section class="panel night-step"><p class="lede">妖狐投票の結果を発表しています…</p>${fvb}</section>`;
     const log = `${fvb}${ui.chatTabs(game)}<div id="chat-log" class="chat-log" onclick="ONW.ui.openChat()"></div>${game.isDead ? ui.ghostInput(game) : ""}`;
+    const libraNote = game.foxVoteOn && game.libraFoxNote ? `<p class="libra-fox-note" role="note"><span class="libra-fox-note__mark" aria-hidden="true">⚖️</span><strong>※天秤は通常投票のみ効果を発揮します</strong></p>` : "";   // 天秤の制限が妖狐投票には効かないことは見落とされやすいので、金色の注意バナーで出す
     if (game.detWait) return `<section class="panel night-step"><p class="lede">結果を待っています…</p>${log}</section>`;   // 名探偵の推理中（全員同じ表示。誰が名探偵かは出さない）
     if (game.ghostWait) return `<section class="panel night-step"><p class="lede">結果を待っています…</p>${log}</section>`;   // 探偵の亡霊の推理中（全員同じ表示。誰が探偵の亡霊かは出さない）
     if (game.strawPick && game.strawKind === "bounty") return `<section class="panel"><h2>賞金稼ぎ</h2><p class="lede">あなたがめくれました。上のテーブルで、<strong>人狼だと思う相手のカード</strong>を押してください。自分以外の全員から選べます。</p><p class="night-step__hint">選んだ相手が人狼判定（人狼系・昇格した狂人）なら、賞金稼ぎの勝利です。選び終わるまでタイマーは止まっています。</p></section>`;
@@ -3206,14 +3219,14 @@ window.ONW = window.ONW || {};
     if (game.strawWait) return `<section class="panel night-step"><p class="lede">結果を待っています…</p>${log}</section>`;   // 誰が選んでいるかは出さない
     if (game.dictDeclared) return `<section class="panel night-step"><p class="lede">独裁者が独裁を宣言しました。議論を打ち切って、結果を待っています…</p>${log}</section>`;
     if (game.dukeIds && !game.dukeIds.includes(ONW.net.myId())) return `<section class="panel night-step"><p class="lede">魔界公爵追放会議です。あなたは参加できません（生存者のみ）。結果を待っています…</p>${log}</section>`;
-    if (game.isDead) return `<section class="panel night-step"><p class="lede">${game.foxVoteOn ? "妖狐投票です。" : ""}あなたは死亡しているため、投票できません。結果を待っています…</p>${game.foxVoteOn && game.libraFoxNote ? `<p class="night-step__hint">※天秤は通常投票のみ効果を発揮します</p>` : ""}${log}</section>`;   // 死亡中・投票固定中も、今が妖狐投票かどうかは分かるようにする（見出しのある通常画面だけだと、この2画面では妖狐投票中だと分からなかった）
-    if (game.voted) return `<section class="panel night-step"><p class="lede">${game.foxVoteOn ? "妖狐投票です。" : ""}あなたの投票先は固定されています。結果を待っています…</p>${game.foxVoteOn && game.libraFoxNote ? `<p class="night-step__hint">※天秤は通常投票のみ効果を発揮します</p>` : ""}${log}</section>`;
+    if (game.isDead) return `<section class="panel night-step"><p class="lede">${game.foxVoteOn ? "妖狐投票です。" : ""}あなたは死亡しているため、投票できません。結果を待っています…</p>${libraNote}${log}</section>`;   // 死亡中・投票固定中も、今が妖狐投票かどうかは分かるようにする（見出しのある通常画面だけだと、この2画面では妖狐投票中だと分からなかった）
+    if (game.voted) return `<section class="panel night-step"><p class="lede">${game.foxVoteOn ? "妖狐投票です。" : ""}あなたの投票先は固定されています。結果を待っています…</p>${libraNote}${log}</section>`;
     const sel = (game.others || []).find((p) => p.id === game.voteSel);
     return `
       <section class="panel">
         <h2>${game.dukeIds ? "魔界公爵追放会議" : game.foxVoteOn ? "妖狐投票" : "投票"}</h2>
         <p class="lede">上のテーブルで、追放したい人の<strong>カードを押して</strong>ください。もう一度押すと未投票に戻ります。タイマーが終わった時に、選んでいる人に投票されます。</p>
-        ${game.dukeIds ? `<p class="night-step__hint">魔界公爵追放会議です。<strong>魔界公爵だと思う人</strong>のカードを押してください（生存者のみ・1人1票。妖狐投票で狐系を当てたキツネ狩りは2票です。自分にも投票できます。投票しなくてもかまいません）。最多得票の人が魔界公爵なら処刑され、そうでなければ魔界公爵の勝利です。</p>` : ""}${game.foxVoteOn && game.libraFoxNote ? `<p class="night-step__hint">※天秤は通常投票のみ効果を発揮します</p>` : ""}
+        ${game.dukeIds ? `<p class="night-step__hint">魔界公爵追放会議です。<strong>魔界公爵だと思う人</strong>のカードを押してください（生存者のみ・1人1票。妖狐投票で狐系を当てたキツネ狩りは2票です。自分にも投票できます。投票しなくてもかまいません）。最多得票の人が魔界公爵なら処刑され、そうでなければ魔界公爵の勝利です。</p>` : ""}${libraNote}
         <p class="night-step__hint vote-now">${sel ? `現在の投票先: <strong>${esc(nmv(sel.id, sel.name))}</strong>` : "現在: 未投票"}</p>
         ${log}
       </section>`;
@@ -3329,21 +3342,25 @@ window.ONW = window.ONW || {};
       const thirdSeg = (s.tags || []).some((t) => THIRD_TAGS[t.k]);
       const mainTeam = thirdSeg ? "third" : s.team;
       const chemTeam = thirdSeg ? "third" : (s.chem && s.chem.team);
+      // 札は付いている役のすぐ後ろに置く（作者指摘 2026-12-13: 魔法少女(+村人)＆双子。双子の後ろに (+村人) を置くと双子に付いて見える）。
+      // 役につく札（仮面・思い込み・魔法少女の (+村人)・シャッフラー等）は優先カードの直後、もう1枚の札はもう1枚の直後、
+      // プレイヤーにつく札（酔っ払い・恋人・記憶喪失・ケミカル・クライアント・キープ・ペア・反転）は2枚の後ろに並べる
+      const isPlayerTag = (t) => DUP_TAGS[t.k] || t.k === "reverse";   // 反転は「人」につく（背景は第三陣営の色のまま）
+      const cardTags = (s.tags || []).filter((t) => !isPlayerTag(t));
+      const playerTags = [...(s.tags || [])].filter(isPlayerTag).sort((a, b) => (DUP_TAGS[a.k] ? 1 : 0) - (DUP_TAGS[b.k] ? 1 : 0));
       rolePart(mainTeam, `<span class="t-${s.team}">${esc(s.name)}</span>`);
       if (s.hack) rolePart(mainTeam, `<span class="rs-tag-${s.hack.k}">${esc(s.hack.t)}</span>`);
+      if (s.sfx) rolePart(mainTeam, `<span class="t-wolf">${esc(s.sfx)}</span>`);   // 昇格した狂人の (+人狼) も、そのカードの直後
+      cardTags.forEach((t) => rolePart(THIRD_TAGS[t.k] ? "third" : mainTeam, `<span class="rs-tag-${t.k}">${esc(t.t)}</span>`));   // (+三つ子) 等も重複役ではないので、役職名の背景がそのまま続く（作者指摘 2026-12-13）
       if (s.chem) {
         parts.push({ bg: "", html: `<span class="rs-dim">＆</span>` });
         rolePart(chemTeam, `<span class="t-${s.chem.team}">${esc(s.chem.name)}</span>`);
         if (s.chem.hack) rolePart(chemTeam, `<span class="rs-tag-${s.chem.hack.k}">${esc(s.chem.hack.t)}</span>`);
+        (s.chem.tags || []).forEach((t) => rolePart(THIRD_TAGS[t.k] ? "third" : chemTeam, `<span class="rs-tag-${t.k}">${esc(t.t)}</span>`));
       }
-      if (s.sfx) rolePart(mainTeam, `<span class="t-wolf">${esc(s.sfx)}</span>`);
-      // 役につく札（仮面の (+保安官) 等）は役職名のすぐ後ろに寄せる。プレイヤーにつく重複札が先に付いていると、
-      // 仮面札が重複札の後ろに来て背景が途切れて見えるため（作者指摘 2026-12-13）
-      const tags = [...(s.tags || [])].sort((a, b) => (DUP_TAGS[a.k] ? 1 : 0) - (DUP_TAGS[b.k] ? 1 : 0));
-      tags.forEach((t) => {
+      playerTags.forEach((t) => {
         if (DUP_TAGS[t.k]) parts.push({ bg: `rs-dupbg rs-dupbg--${t.k}`, html: `<span class="rs-tag-${t.k}">${esc(t.t)}</span>` });
-        else if (THIRD_TAGS[t.k]) rolePart("third", `<span class="rs-tag-${t.k}">${esc(t.t)}</span>`);   // シャッフラー・反転の札は第三陣営の色の背景（役につく札なので隙間は空けない）
-        else rolePart(mainTeam, `<span class="rs-tag-${t.k}">${esc(t.t)}</span>`);   // (+三つ子) 等も重複役ではないので、役職名の背景がそのまま続く（作者指摘 2026-12-13）
+        else rolePart("third", `<span class="rs-tag-${t.k}">${esc(t.t)}</span>`);   // 反転の札は第三陣営の色の背景
       });
       const out = [];
       parts.forEach((p) => {

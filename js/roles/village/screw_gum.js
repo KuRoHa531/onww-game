@@ -127,9 +127,10 @@
     settleMsg(c, p, mode) {
       const g = c.g, out = { logs: [] };
       if (mode !== "settle" || !p || p.isCpu) return out;
-      if ((g.currentRoles || {})[p.id] !== ID) return out;
       if (ONW.hack && ONW.hack.isFakeUi(g, p.id)) return out;
-      if (ONW.hiddenDrunk && ONW.hiddenDrunk(g, p.id)) return out;
+      const client = ONW.proxyAgent && ONW.proxyAgent.active(g, p.id) ? ONW.proxyAgent.clientOf(g, p.id) : null;
+      const holder = [p.id, client].filter(Boolean).find((id) => (g.currentRoles || {})[id] === ID && !(ONW.hiddenDrunk && ONW.hiddenDrunk(g, id)) && ONW.roleNoticeSeat(g, id, ID) === p.id);   // 知らないうちにスクリューガムになった人には出さない（クライアント分はエージェントへ）
+      if (!holder) return out;
       const has = silverPresent(g);
       out.logs.push(silverText(g));
       out.screwSilver = has ? 1 : 0;
@@ -143,12 +144,17 @@
     /** 酔いが覚めた瞬間: 待機時間に出せなかった気配通知をバナーで届ける（文は soberLines が情報確認に残す） */
     soberReveal: { order: 31, run(c, ids) {
       const g = c.g;
-      ids.forEach((id) => {
-        if ((g.currentRoles || {})[id] !== ID) return;
-        if (ONW.hack && ONW.hack.isFakeUi(g, id)) return;
-        const p = (g.players || []).find((q) => q.id === id);
-        if (!p || p.isCpu) return;
-        c.send(id, { t: "screwnews", has: silverPresent(g) ? 1 : 0, text: silverText(g) });
+      ids.forEach((id) => {   // 酔いが覚めた本人分＋、エージェントが覚めたときのクライアント分
+        const client = ONW.proxyAgent && ONW.proxyAgent.active(g, id) ? ONW.proxyAgent.clientOf(g, id) : null;
+        [id, client].filter(Boolean).forEach((holder) => {
+          if ((g.currentRoles || {})[holder] !== ID) return;
+          if (ONW.hack && ONW.hack.isFakeUi(g, holder)) return;
+          const seat = ONW.roleNoticeSeat(g, holder, ID);   // クライアント分はエージェントへ（酔い覚めで知った本人は registry で通る）
+          if (!seat) return;
+          const p = (g.players || []).find((q) => q.id === seat);
+          if (!p || p.isCpu) return;
+          c.send(seat, { t: "screwnews", has: silverPresent(g) ? 1 : 0, text: silverText(g) });
+        });
       });
     } },
     // 結果開示(COボタン)の流れ: 銀狼がいます / 銀狼がいません の2択（マイクラ版のスクリューガムCOフォーム。co.js の kind "screw"）

@@ -99,19 +99,22 @@
       g.players.forEach((p) => {
         if (ONW.mimic.beforeEff(before, p.id) === ONW.mimic.eff(g, p.id) || ONW.mimic.eff(g, p.id) !== ONW.ROLE.OBSERVER_WOLF) return;   // 模倣先に読み替えた役職で見る（9of9）
         if (c.isDead(p.id) || ONW.hiddenDrunk(g, p.id) || sealed(g, p.id) || (ONW.hack && ONW.hack.isFakeUi(g, p.id))) return;   // 封印されている席には観測結果を渡さない（2of4a） / ハッキングされた人には本当の結果は出さない
+        const seat = ONW.roleNoticeSeat(g, p.id, ONW.ROLE.OBSERVER_WOLF);   // 知らないうちに観測の人狼になった人には出さない（クライアント分はエージェントへ）
+        if (!seat) return;
         if (g.observerSeen) delete g.observerSeen[p.id];
         const lines = deliver(g, p.id);
         const tx = textOf(lines);
-        if (p.isCpu) { cpuLearn(g, p.id); tx.forEach((t) => c.hold(p.id, t)); return; }   // CPUも人間と同じ観測通知を情報確認に残す
-        tx.forEach((t) => c.hold(p.id, t));
-        if (g.soberLines && g.soberLines[p.id]) g.soberLines[p.id].push(...tx);
-        c.send(p.id, { t: "observeday", lines, role: ONW.shownRole(g.currentRoles[p.id]) });
+        if (p.isCpu && seat === p.id) { cpuLearn(g, p.id); tx.forEach((t) => c.hold(p.id, t)); return; }   // CPUも人間と同じ観測通知を情報確認に残す
+        tx.forEach((t) => c.hold(seat, t));
+        if (g.soberLines && g.soberLines[seat]) g.soberLines[seat].push(...tx);
+        const sp = g.players.find((q) => q.id === seat);
+        if (sp && !sp.isCpu) c.send(seat, { t: "observeday", lines, role: ONW.shownRole(g.currentRoles[p.id]) });
       });
     },
     /** 昼に酔いが覚めたCPUの観測の人狼も観測結果を覚える */
     soberReveal: { order: 90, run(c, ids) { const g = c.g; ids.forEach((id) => { const p = g.players.find((q) => q.id === id); if (p && p.isCpu && ONW.mimic.eff(g, id) === ONW.ROLE.OBSERVER_WOLF && !sealed(g, id)) { deliver(g, id); cpuLearn(g, id); } }); } },
     /** 待機時間: CPUの観測の人狼も観測結果を覚える */
-    settlePost: { order: 25, run(c) { const g = c.g; ONW.observerHolders(g).forEach((p) => { if (p.isCpu) { deliver(g, p.id); cpuLearn(g, p.id); } }); } },
+    settlePost: { order: 25, run(c) { const g = c.g; ONW.observerHolders(g).forEach((p) => { if (p.isCpu && ONW.roleNoticeSeat(g, p.id, ONW.ROLE.OBSERVER_WOLF) === p.id) { deliver(g, p.id); cpuLearn(g, p.id); } }); } },   // 知らないうちに観測の人狼になったCPU・クライアントCPUには覚えさせない
     /** 待機時間: 最終盤面で酔いが覚めている観測の人狼に、観測結果を伝える（再入室では、すでに伝えた分だけ同じ内容を返す） */
     settleMsg: { order: 25, run(c, p, mode) {
       const g = c.g;
@@ -119,10 +122,16 @@
         const fl = g.hackRole[p.id] === "observer_wolf" && !sealed(g, p.id) ? ONW.hack.pub(g, p.id, "observe", mode === "settle") : null;
         return fl ? { logs: textOf(fl), observe: { lines: fl } } : {};
       }
-      if (p.isCpu || ONW.mimic.eff(g, p.id) !== ONW.ROLE.OBSERVER_WOLF || ONW.hiddenDrunk(g, p.id) || sealed(g, p.id)) return {};   // 封印されている観測の人狼には、観測結果が出ない（2of4a）
-      if (mode === "resync" && !(g.observerSeen || {})[p.id]) return {};
-      const lines = deliver(g, p.id);
-      return { logs: textOf(lines), observe: { lines } };
+      if (p.isCpu) return {};
+      const client = ONW.proxyAgent && ONW.proxyAgent.active(g, p.id) ? ONW.proxyAgent.clientOf(g, p.id) : null;
+      for (const holder of [p.id, client].filter(Boolean)) {   // 本人分＋クライアント分（クライアントの観測結果はエージェントだけが得る）
+        if (ONW.mimic.eff(g, holder) !== ONW.ROLE.OBSERVER_WOLF || ONW.hiddenDrunk(g, holder) || sealed(g, holder)) continue;   // 封印されている観測の人狼には、観測結果が出ない（2of4a）
+        if (ONW.roleNoticeSeat(g, holder, ONW.ROLE.OBSERVER_WOLF) !== p.id) continue;   // 知らないうちに観測の人狼になった本人には、通知もカードのめくれも出さない
+        if (mode === "resync" && !(g.observerSeen || {})[holder]) continue;
+        const lines = deliver(g, holder);
+        return { logs: textOf(lines), observe: { lines } };
+      }
+      return {};
     } },
   });
 })(window.ONW);

@@ -51,7 +51,24 @@ window.ONW = window.ONW || {};
     sep(); head("役職履歴");
     res.history.forEach((h) => {
       const segs = [T(h.name + " ", C.ink)];
-      h.segs.forEach((s, i) => { if (i) segs.push(T(" → ", C.dim)); segs.push(T(s.name, team(s.team))); if (s.hack) segs.push(T(s.hack.t, s.hack.k === "hackvillage" ? C.village : s.hack.k === "hackwolf" ? C.wolf : C.third)); if (s.chem) { segs.push(T("＆", C.dim), T(s.chem.name, team(s.chem.team))); if (s.chem.hack) segs.push(T(s.chem.hack.t, s.chem.hack.k === "hackvillage" ? C.village : s.chem.hack.k === "hackwolf" ? C.wolf : C.third)); } if (s.sfx) segs.push(T(s.sfx, C.wolf)); [...(s.tags || [])].sort((a, b) => (["drunk","love","amnesia","chemical","client","keep","thread"].includes(a.k) ? 1 : 0) - (["drunk","love","amnesia","chemical","client","keep","thread"].includes(b.k) ? 1 : 0)).forEach((t) => segs.push(T(t.t, t.k === "love" ? "#ff77dd" : t.k === "keep" ? "#ff9ec9" : t.k === "thread" ? "#f5f5ff" : t.k === "cat" ? C.third : t.k === "mgdark" ? C.wolf : t.k === "mgvillage" ? C.village : t.k === "hackvillage" ? C.village : t.k === "hackwolf" ? C.wolf : t.k === "hackthird" ? C.third : t.k === "personavillage" ? C.village : t.k === "personawolf" ? C.wolf : t.k === "personathird" ? C.third : t.k === "reverse" ? "#6fc3ff" : t.k === "shuffler" ? "#c4c9e0" : t.k === "twins" ? C.village : t.k === "chemical" ? "#c792ff" : t.k === "amnesia" ? "#b8c4e8" : "#ffaa00"))); });
+      const tagColor = (t) => t.k === "love" ? "#ff77dd" : t.k === "keep" ? "#ff9ec9" : t.k === "thread" ? "#f5f5ff" : t.k === "cat" ? C.third : t.k === "mgdark" ? C.wolf : t.k === "mgvillage" ? C.village : t.k === "hackvillage" ? C.village : t.k === "hackwolf" ? C.wolf : t.k === "hackthird" ? C.third : t.k === "personavillage" ? C.village : t.k === "personawolf" ? C.wolf : t.k === "personathird" ? C.third : t.k === "reverse" ? "#6fc3ff" : t.k === "shuffler" ? "#c4c9e0" : t.k === "twins" ? C.village : t.k === "chemical" ? "#c792ff" : t.k === "amnesia" ? "#b8c4e8" : "#ffaa00";
+      h.segs.forEach((s, i) => {
+        if (i) segs.push(T(" → ", C.dim));
+        // 札は付いている役のすぐ後ろ（画面の役職履歴と同じ並び。作者指摘 2026-12-13: 魔法少女(+村人)＆双子）。
+        // プレイヤーにつく札（酔っ払い・恋人・記憶喪失・ケミカル・クライアント・キープ・ペア・反転）は2枚の後ろ
+        const DUP = ["drunk", "love", "amnesia", "chemical", "client", "keep", "thread"];
+        const isPlayerTag = (t) => DUP.includes(t.k) || t.k === "reverse";
+        segs.push(T(s.name, team(s.team)));
+        if (s.hack) segs.push(T(s.hack.t, s.hack.k === "hackvillage" ? C.village : s.hack.k === "hackwolf" ? C.wolf : C.third));
+        if (s.sfx) segs.push(T(s.sfx, C.wolf));
+        (s.tags || []).filter((t) => !isPlayerTag(t)).forEach((t) => segs.push(T(t.t, tagColor(t))));
+        if (s.chem) {
+          segs.push(T("＆", C.dim), T(s.chem.name, team(s.chem.team)));
+          if (s.chem.hack) segs.push(T(s.chem.hack.t, s.chem.hack.k === "hackvillage" ? C.village : s.chem.hack.k === "hackwolf" ? C.wolf : C.third));
+          (s.chem.tags || []).forEach((t) => segs.push(T(t.t, tagColor(t))));
+        }
+        [...(s.tags || [])].filter(isPlayerTag).sort((a, b) => (DUP.includes(a.k) ? 1 : 0) - (DUP.includes(b.k) ? 1 : 0)).forEach((t) => segs.push(T(t.t, tagColor(t))));
+      });
       if (h.statusParts) { segs.push(T(" " + h.statusParts.death, C.dead), T(" → ", C.dim), T(h.statusParts.revive, C.alive)); if (h.statusParts.tail) segs.push(T(h.statusParts.tail, C.dead)); }   // スティーブ: ［死因］（赤）→ ［復活］（生存の水色）
       else segs.push(T(" " + h.status, h.dead || h.day ? C.dead : C.alive));
       L.push({ segs, fit: true });   // 1人ぶんの役職履歴は、長くても1行に収める（画像の横幅を広げる）

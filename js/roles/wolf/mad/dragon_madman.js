@@ -63,14 +63,16 @@
   }
   /** 記録の本体: ログに積み、夜のあいだは待機時間の演出（龍本人の画面だけ）と即時通知文を用意する */
   function record(g, actor, target, role) {
-    (g.dragonTouchedLog = g.dragonTouchedLog || []).push({ actor, target, role });
+    (g.dragonTouchedLog = g.dragonTouchedLog || []).push({ actor, target, role });   // 記録自体は残す（結果情報・実績・CO用）
     if (!g.nightResolved) {
-      const rev = (g.morningReveals = g.morningReveals || {}), cur = rev[target], ent = { actor, role };
+      const seat = ONW.roleNoticeSeat(g, target, ID);   // 知らないうちに龍になった人には、逆鱗通知も待機時間のめくれも出さない（クライアントの龍はエージェントへ）
+      if (!seat) return;
+      const rev = (g.morningReveals = g.morningReveals || {}), cur = rev[seat], ent = { actor, role };
       if (cur && cur.kind === "dragon") cur.entries.push(ent);
       else if (cur) (cur.dragon = cur.dragon || []).push(ent);   // 本人の別の朝演出がある席: その演出のあとに付け足して出す（stage.js playMorning）
-      else rev[target] = { kind: "dragon", entries: [ent] };
-      (g.nightResults = g.nightResults || {})[target] = (g.nightResults[target] || []);
-      g.nightResults[target].push(`${rn(role)}の${nm(g, actor)}があなたの逆鱗に触れました。`);   // マイクラ版の即時通知「逆鱗通知」と同じ文
+      else rev[seat] = { kind: "dragon", entries: [ent] };
+      (g.nightResults = g.nightResults || {})[seat] = (g.nightResults[seat] || []);
+      g.nightResults[seat].push(`${rn(role)}の${nm(g, actor)}があなたの逆鱗に触れました。`);   // マイクラ版の即時通知「逆鱗通知」と同じ文
     }
   }
   /**

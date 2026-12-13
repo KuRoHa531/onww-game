@@ -99,8 +99,11 @@
       if (!job || !dead(g, job)) return;
       const key = `${p.id}:${job}`;
       if (g.freeterCutSeen[key]) return;
+      const seat = ONW.roleNoticeSeat(g, p.id, R_().FREETER);   // 知らないうちにフリーターになった人には出さない（クライアントのフリーターはエージェントへ。未通知のまま残し、知ったあとの dayNotice で届ける）
+      if (!seat) return;
       g.freeterCutSeen[key] = true;
-      if (p.isCpu) cpuRejob(c, p.id); else c.send(p.id, { t: "jobcut", text: cutText(c.nameOf(job)) });
+      const sp = g.players.find((q) => q.id === seat);
+      if (sp && sp.isCpu) cpuRejob(c, p.id); else c.send(seat, { t: "jobcut", text: cutText(c.nameOf(job)) });
     });
   }
   /** CPUのフリーター: 就職先の死亡を知ったら、少し間をおいて（人間が選ぶ時間のつもり）生きている人から1人を選んで再就職する。人間と同じ検証（canRejob・targets）を通す */
@@ -169,6 +172,8 @@
     dayDeath: { order: 30, run(c) { noticeCut(c); } },
     // 酔いが覚めたとき: 酔っている間に就職先が死亡していたら、いま知らされる（人間は昼能力で再就職できる / CPUは自動で再就職）
     daySober: { order: 30, run(c) { noticeCut(c); } },
+    // 昼の役職変化・酔い覚めのあと: 知らなかったフリーターが知った／代行できるようになったら、保留していた就職先死亡の通知を届ける
+    dayNotice(c) { noticeCut(c); },
     // 朝の待機時間(stage.js が g.settleFreeters を受け取って呼ぶ): 就職先になった人の画面で、就職してきたフリーターのカードが表になる（就職先本人だけ。昼になったら札を外して伏せる）
     stageSettle: { field: "settleFreeters", shown: "settleFreeterShown", run: { order: 30, run(ids, SK) { SK.later(() => { ids.forEach((id) => { SK.show(`p:${id}`, "freeter"); }); SK.paint(SK.G()); }, 900); } } },
     // 昼にフリーターが就職してきた就職先: そのときのフリーターのカードが表になり、数秒後に閉じる(酔い覚めの演出より先に始める)

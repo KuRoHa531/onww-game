@@ -120,18 +120,21 @@
       g.players.forEach((p) => {
         if (ONW.mimic.beforeEff(before, p.id) === ONW.mimic.eff(g, p.id) || ONW.mimic.eff(g, p.id) !== ONW.ROLE.POET) return;
         if (c.isDead(p.id) || ONW.hiddenDrunk(g, p.id) || sealed(g, p.id) || (ONW.hack && ONW.hack.isFakeUi(g, p.id))) return;   // ハッキングされた人には本当の通知は出さない
+        const seat = ONW.roleNoticeSeat(g, p.id, ONW.ROLE.POET);   // 知らないうちに詩人になった人には出さない（クライアントの詩人はエージェントへ）
+        if (!seat) return;
         if (g.poetSeen) delete g.poetSeen[p.id];
         const lines = deliver(g, p.id), tx = textOf(lines);
-        if (p.isCpu) { cpuLearn(g, p.id, lines); tx.forEach((t) => c.hold(p.id, t)); return; }
-        tx.forEach((t) => c.hold(p.id, t));
-        if (g.soberLines && g.soberLines[p.id]) g.soberLines[p.id].push(...tx);
-        c.send(p.id, { t: "poetday", lines, role: ONW.shownRole(g.currentRoles[p.id]) });
+        if (p.isCpu && seat === p.id) { cpuLearn(g, p.id, lines); tx.forEach((t) => c.hold(p.id, t)); return; }
+        tx.forEach((t) => c.hold(seat, t));
+        if (g.soberLines && g.soberLines[seat]) g.soberLines[seat].push(...tx);
+        const sp = g.players.find((q) => q.id === seat);
+        if (sp && !sp.isCpu) c.send(seat, { t: "poetday", lines, role: ONW.shownRole(g.currentRoles[p.id]) });
       });
     },
     /** 昼に酔いが覚めたCPUの詩人も通知を覚える */
     soberReveal: { order: 91, run(c, ids) { const g = c.g; ids.forEach((id) => { const p = g.players.find((q) => q.id === id); if (p && p.isCpu && ONW.mimic.eff(g, id) === ONW.ROLE.POET && !sealed(g, id)) cpuLearn(g, id, deliver(g, id)); }); } },
     /** 待機時間: CPUの詩人も通知を覚える */
-    settlePost: { order: 26, run(c) { const g = c.g; ONW.poetHolders(g).forEach((p) => { if (p.isCpu) cpuLearn(g, p.id, deliver(g, p.id)); }); } },
+    settlePost: { order: 26, run(c) { const g = c.g; ONW.poetHolders(g).forEach((p) => { if (p.isCpu && ONW.roleNoticeSeat(g, p.id, ONW.ROLE.POET) === p.id) cpuLearn(g, p.id, deliver(g, p.id)); }); } },   // 知らないうちに詩人になったCPU・クライアントCPUには覚えさせない
     /** 待機時間: 最終盤面で酔いが覚めている詩人に通知を伝える（再入室では、すでに伝えた分だけ同じ内容を返す） */
     settleMsg: { order: 26, run(c, p, mode) {
       const g = c.g;
@@ -139,10 +142,16 @@
         const fl = g.hackRole[p.id] === "poet" && !sealed(g, p.id) ? ONW.hack.pub(g, p.id, "poet", mode === "settle") : null;
         return fl ? { logs: textOf(fl), poet: { lines: fl } } : {};
       }
-      if (p.isCpu || ONW.mimic.eff(g, p.id) !== ONW.ROLE.POET || ONW.hiddenDrunk(g, p.id) || sealed(g, p.id)) return {};
-      if (mode === "resync" && !(g.poetSeen || {})[p.id]) return {};
-      const lines = deliver(g, p.id);
-      return { logs: textOf(lines), poet: { lines } };
+      if (p.isCpu) return {};
+      const client = ONW.proxyAgent && ONW.proxyAgent.active(g, p.id) ? ONW.proxyAgent.clientOf(g, p.id) : null;
+      for (const holder of [p.id, client].filter(Boolean)) {   // 本人分＋クライアント分（クライアントの詩人通知はエージェントだけが得る）
+        if (ONW.mimic.eff(g, holder) !== ONW.ROLE.POET || ONW.hiddenDrunk(g, holder) || sealed(g, holder)) continue;
+        if (ONW.roleNoticeSeat(g, holder, ONW.ROLE.POET) !== p.id) continue;   // 知らないうちに詩人になった本人には、通知もカードのめくれも出さない
+        if (mode === "resync" && !(g.poetSeen || {})[holder]) continue;
+        const lines = deliver(g, holder);
+        return { logs: textOf(lines), poet: { lines } };
+      }
+      return {};
     } },
   });
 })(window.ONW);

@@ -42,6 +42,7 @@ window.ONW = window.ONW || {};
   /**
    * 狂人の人狼判定昇格（狂人代用人狼）。
    * 設定ONで、最終盤面に本物の人狼が1人もおらず、狂人がいるとき、狂人のうち1人を人狼判定に昇格させる。
+   * 例外: 双子が上書きで狂人系になった場合は、元双子全員が昇格する（g.twinMadGroup）。
    * 昇格するのは「配布時に決めておいたカード」（certainPromotion が決める）で、役職が入れ替わっても
    * 昇格の判定ごとカードについていく。最終的にそのカードを持っている人が昇格する。
    * （カードが墓地にあるなど持ち主がいない場合や、将来の「上書き型」の能力で狂人でなくなった場合は、残った狂人からランダム）
@@ -57,7 +58,11 @@ window.ONW = window.ONW || {};
     if (!mads.length) return;
     const holder = game.masterCard ? ids.find((id) => ONW.cardAt(game, id) === game.masterCard || ONW.cardAt(game, id + "#chemical") === game.masterCard) : null;
     // 昼の黒狐など投票判定より前に何度も呼ばれても昇格者がぶれないよう、既存の昇格者がまだ狂人系ならそのままにする
-    game.promotedWolfIds = [holder && mads.includes(holder) ? holder : (prev.find((id) => mads.includes(id)) || ONW.utils.randomChoice(mads))];
+    const primary = holder && mads.includes(holder) ? holder : (prev.find((id) => mads.includes(id)) || ONW.utils.randomChoice(mads));
+    // 双子が上書きで狂人系になった場合は元双子全員が昇格する（どっちも昇格。作者仕様 2026-12-13。
+    // twins.js の overwrite が g.twinMadGroup に元メンバーを記録する。最終盤面で狂人系の人だけ）
+    const twinMad = game.twinMadGroup || [];
+    game.promotedWolfIds = twinMad.includes(primary) ? twinMad.filter((id) => mads.includes(id)) : [primary];
   };
 
   /** 人狼系か（人狼王が「他の人狼系」を探すときは、人狼王自身は数えない: kingMode のとき人狼王は除く） */

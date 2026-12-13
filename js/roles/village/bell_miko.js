@@ -124,6 +124,8 @@ init(g);
 if (eff(g, id)!== ID) return 0;
 if ((g.hackRole || {})[id]) return 0; // ハッキングされている本物の鈴の巫女には出さない
 if (ONW.seal && ONW.seal.is(g, id)) return 0; // 封印されていると鳴らない
+const seat = ONW.roleNoticeSeat(g, id, ID); // 知らないうちに鈴の巫女になった人には鳴らさない（回数の記録は残す。クライアントの鈴はエージェントへ）
+if (!seat) return 0;
 if (!g.bellSeeded[id]) {
 g.bellSeeded[id] = true;
 g.bellUnnotified[id] = (Number(g.bellUnnotified[id]) || 0) + nightCount(g, id);
@@ -132,7 +134,7 @@ if (ONW.hiddenDrunk(g, id)) return 0; // 酔っ払い中は貯めておく（酔
 const n = Number(g.bellUnnotified[id]) || 0;
 if (n <= 0) return 0;
 g.bellUnnotified[id] = 0;
-if (sendFn) sendFn(id, n);
+if (sendFn) sendFn(seat, n);
 return n;
 }
 /** 全員ぶんの未配信の鈴を sendFn(id, count) で流す（net.js の hostBellDay スイープ・dayNotice から） */
@@ -214,11 +216,15 @@ out.logs.push(ringText(f));
 out.bellRing = Array.from({ length: f}, () => p.id);
 return out;
 }
-const n = deliver(g, p.id, null); // 種まき＋未通知の消化（酔っ払い中・封印中・ハッキング中は 0）
+const client = ONW.proxyAgent && ONW.proxyAgent.active(g, p.id) ? ONW.proxyAgent.clientOf(g, p.id) : null;
+[p.id, client].filter(Boolean).forEach((holder) => { // 本人分＋クライアント分（クライアントの鈴はエージェントだけに鳴る）
+if (ONW.roleNoticeSeat(g, holder, ID)!== p.id) return;
+const n = deliver(g, holder, null); // 種まき＋未通知の消化（酔っ払い中・封印中・ハッキング中・知らない保持者は 0）
 if (n > 0) {
 out.logs.push(ringText(n));
-out.bellRing = Array.from({ length: n}, () => p.id);
+out.bellRing = [...(out.bellRing || []), ...Array.from({ length: n}, () => p.id)];
 }
+});
 return out;
 },
 /** 待機時間の演出（作者メモ）: 鈴の巫女本人の画面でだけ、鈴のバナーが回数ぶん出て、SEが回数ぶん鳴る */
@@ -232,7 +238,10 @@ end(SK) { if (ONW.ui && ONW.ui.clearBell) ONW.ui.clearBell();}, // 昼になっ�
 /** 酔いが覚めた瞬間: 待機時間に出せなかった鈴（夜の回数＋昼に貯まった分）をまとめて鳴らす */
 soberReveal: { order: 30, run(c, ids) {
 const g = c.g;
-ids.forEach((id) => deliver(g, id, (i, n) => c.send(i, { t: "bellnews", count: n, text: ringText(n)})));
+ids.forEach((id) => { // 酔いが覚めた本人分＋、エージェントが覚めたときのクライアント分
+const client = ONW.proxyAgent && ONW.proxyAgent.active(g, id) ? ONW.proxyAgent.clientOf(g, id) : null;
+[id, client].filter(Boolean).forEach((holder) => deliver(g, holder, (i, n) => c.send(i, { t: "bellnews", count: n, text: ringText(n)})));
+});
 }},
 /** 昼の間に鈴の巫女になった人へ: 夜の回数を種まきして、鳴らせればその場で鳴らす（マイクラ版 notifyBellMikoAtDayStart の昼の呼び出し） */
 dayNotice(c) {

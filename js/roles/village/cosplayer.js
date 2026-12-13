@@ -35,6 +35,7 @@
     d.used = true;
     ONW.cosplayPlace(g, id, role);
     const stolen = ONW.magician ? ONW.magician.trySteal(g, id, role, "cosplayer", "auto") : false;   // 魔法使い: 自分の役職を変えたので奪われる（docs/magician.md）
+    if (!stolen && ONW.noteKnownRole) ONW.noteKnownRole(g, id, role);   // 知ってコスプレした役職（本人通知の宛先判定用）
     return { role, shown: ONW.shownRole(role), stolen };
   }
   ONW.cosplayer = { ELIGIBLE, pool, ensureDraw, shownOf, validPick, namesOf, place, draw: (g, id) => store(g)[id] || null };

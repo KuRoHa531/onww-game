@@ -218,6 +218,9 @@
     }
     if (X && X !== "proxy_agent") {
       G.forEach((id) => applyRole(g, id, X, leavers[0]));
+      // 狂人系に上書きされた元双子は全員で昇格する（片方だけ (+人狼) にならない。作者仕様 2026-12-13）。
+      // 関係は解散するので、昇格判定（vote.updatePromotion）用に元メンバーを記録しておく
+      if ((ONW.MAD_KIND || []).includes(X)) g.twinMadGroup = [...new Set([...leavers, ...G])];
       g.twinGroup = [];
     } else if (X === "proxy_agent") {
       // エージェントは1人まで: 相方までエージェントにはしない（相方は双子のまま残る）
@@ -397,7 +400,7 @@
    *  ケミカル2枚目）が現世にいてカードが墓地にある場合だけ寄せ直す */
   T.setup = function (g) {
     if (!g || !g.players || !g.currentRoles) return;
-    g.twinGroup = []; g.twinMax = 0; g.twinTold = {}; g.twinPending = {}; g.twinLoverExtra = []; g.twinReverserExtra = []; g.twinLoverTold = {};
+    g.twinGroup = []; g.twinMax = 0; g.twinTold = {}; g.twinPending = {}; g.twinLoverExtra = []; g.twinReverserExtra = []; g.twinLoverTold = {}; g.twinMadGroup = [];
     const total = g.players.filter((p) => FAMILY.has(g.currentRoles[p.id])).length + (g.center || []).filter((r) => FAMILY.has(r)).length;
     if (!total && !holders(g).length) return;
     gatherCards(g, {});

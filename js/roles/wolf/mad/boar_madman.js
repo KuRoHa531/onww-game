@@ -19,7 +19,9 @@
 * ・封印されている猪の狂人は、夜に選べず、投票の強制も働かない（マイクラ版: sealed の猪は effectiveVoteRecords の対象外。
 * 封印対象: マイクラ版 YAMINABE_SEAL_TARGET_ROLES に入っているため sealTarget: true）。
 * ・夜に選べなかった猪の狂人（シャッフラーで置かれた等）は、マイクラ版 ensureBoarMadmanTargetsBeforeDay と同じく、
-* 待機時間のはじめ（settlePre）にランダムな相手が突進先として補完され、本人にだけ「あなたは○○に突進します。」と届く。
+* 待機時間のはじめ（settlePre）にランダムな相手が突進先として補完され、自分が猪の狂人だと知っている本人にだけ
+* 「あなたは○○に突進します。」と届く（シャッフラー・双子の上書き連動などで知らないうちに猪になった人には知らせない。
+* 知らせると役職が変わったことが漏れるため。クライアントの猪はエージェントへ届く）。
 * 補完の対象外はマイクラ版どおり: ハッキングされている本物の猪・酔いが覚めていない猪・封印されている猪。
 * カルメンに囁かれて夜能力をもう1回使える場合も、突進先が無ければ選び直せるのがマイクラ版だが、
 * Web版ではこの補完が同じ状態（突進先なしでは昼を迎えない）を保証する。
@@ -131,9 +133,31 @@ return counts;
 }
 
 /**
+* 本人が「自分は猪の狂人だ」と知っているか（補完の通知を出してよいか）。
+* 配られた役職が猪の狂人（模倣先・クローンの思い込み・ケミカルのもう1枚を含む）か、
+* 後覚者で待機時間に最終役職を知る場合だけ知っている。
+* シャッフラー・交換者・双子の上書き連動などで知らないうちに猪の狂人になった人に
+* 「あなたは○○に突進します。」と知らせると、役職が変わったことが漏れる（作者指摘 2026-12-13）。
+* 記憶喪失の猪も知らないので出さない。
+*/
+function knowsBoar(g, id) { return ONW.knowsRole(g, id, ID); } // 共通ヘルパー（js/state.js。判定材料は従来どおり）
+/** 補完の通知の宛先（知らせてよい席。なければ null）。クライアントの猪は結果がエージェントだけのものなのでエージェントへ */
+function autoNotifySeat(g, id) {
+const P = ONW.proxyAgent;
+if (P && P.isClient(g, id)) {
+const agent = P.agentOf(g, id);
+if (!agent || !P.active(g, agent)) return null; // 孤児クライアントには結果を届けない
+if (ONW.hiddenDrunk(g, agent) || (ONW.amnesia && ONW.amnesia.is(g, agent)) || (ONW.hack && ONW.hack.isFakeUi(g, agent))) return null; // 代行できないエージェントには出さない（酔い覚めの連鎖で選べる）
+return agent;
+}
+return knowsBoar(g, id) ? id : null;
+}
+
+/**
 * 夜に選べなかった猪の狂人への補完（マイクラ版 ensureBoarMadmanTargetsBeforeDay。待機時間のはじめ settlePre で呼ぶ）。
 * 最終盤面で猪の狂人を持ち、突進先が無く、ハッキングされておらず・酔いが覚めていなくもなく・封印もされていない人に、
-* ランダムな自分以外の参加者を突進先にする。本人への通知文は g.boarMadmanAuto[持ち主] = 突進先 に残し、settleMsg が届ける。
+* ランダムな自分以外の参加者を突進先にする。通知文は g.boarMadmanAuto[宛先] = [突進先...] に残し、settleMsg が届ける。
+* 宛先は autoNotifySeat（知らないうちに猪になった本人には知らせない。突進先の補完自体は行う）。
 */
 function ensureTargets(c) {
 const g = c.g;
@@ -148,7 +172,8 @@ const others = (g.players || []).filter((q) => q.id!== p.id);
 if (!others.length) return;
 const t = others[Math.floor(Math.random() * others.length)].id;
 setTarget(g, p.id, t);
-(g.boarMadmanAuto = g.boarMadmanAuto || {})[p.id] = t;
+const seat = autoNotifySeat(g, p.id);
+if (seat) { const auto = (g.boarMadmanAuto = g.boarMadmanAuto || {}); (auto[seat] = auto[seat] || []).push(t); }
 if (g.nightLogsAll) g.nightLogsAll.push(`猪の狂人 ${p.name} は ${nm(g, t)} に突進します。`);
 });
 }
@@ -188,7 +213,7 @@ if ((ONW.WOLF_KIND || []).includes(tr) || tr === "wolf_marked" || (g.promotedWol
 return out;
 }
 
-ONW.boarMadman = { targetOf, pairs, activePairs, forcedTarget, setTarget, nightLine, coText, coShort, applyForcing, ensureTargets, resultData, lines, achievements};
+ONW.boarMadman = { targetOf, pairs, activePairs, forcedTarget, setTarget, nightLine, coText, coShort, applyForcing, ensureTargets, knowsBoar, autoNotifySeat, resultData, lines, achievements};
 
 // ---- CPUの夜の行動: 自分以外の1人をランダムに選ぶ（デバッグの指定があればそれ。犬の狂人の cpuRun と同じ） ----
 function cpuRun(n, p, label, cur, rid) {
@@ -257,11 +282,11 @@ pickPlayer: (id, K) => [coText(K.nameOf(id)), { kind: ID, target: id}, null, "di
 },
 /** 待機時間のはじめ: 夜に選べなかった猪の狂人に、ランダムな突進先を補完する（マイクラ版 ensureBoarMadmanTargetsBeforeDay） */
 settlePre: { order: 20, run(c) { ONW.boarMadman.ensureTargets(c);}},
-/** 待機時間: 補完で突進先が決まった猪の狂人にだけ、その相手を知らせる（マイクラ版の tell「あなたは○○に突進します。」） */
+/** 待機時間: 補完で突進先が決まったことを、知らせてよい宛先（autoNotifySeat）にだけ知らせる（マイクラ版の tell「あなたは○○に突進します。」） */
 settleMsg: { order: 20, run(c, p, mode) {
-const g = c.g, t = (g.boarMadmanAuto || {})[p.id];
-if (mode!== "settle" ||!t) return {};
-return { logs: [`あなたは${nm(g, t)}に突進します。`]};
+const g = c.g, ts = (g.boarMadmanAuto || {})[p.id];
+if (mode!== "settle" ||!ts) return {};
+return { logs: [].concat(ts).map((t) => `あなたは${nm(g, t)}に突進します。`)};
 }},
 /** 結果発表: 票数が出る前に、全員の画面で猪の狂人のカードから突進先へ 🐗 が突進する（作者メモ） */
 stageResult: {

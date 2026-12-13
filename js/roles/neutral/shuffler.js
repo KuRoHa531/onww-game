@@ -125,6 +125,7 @@
   function shuffle(g, holder, t) {
     const by = ONW.cardAt(g, holder), from = g.currentRoles[t], role = draw(from, t === holder);
     ONW.shufflerPlace(g, t, role, by);
+    if (t === holder && ONW.noteKnownRole) ONW.noteKnownRole(g, holder, role);   // 自分に置いたシャッフラー本人は新しい役職を知っている（本人通知の宛先判定用）
     if (t === holder && ONW.magician) ONW.magician.trySteal(g, holder, role, "shuffler", "auto");   // 魔法使い: 自分を変化させたときだけ奪われる（他人を変化させたときは奪われない。マイクラ版 night.js の self 条件。docs/magician.md）
     return { target: t, role, from };
   }

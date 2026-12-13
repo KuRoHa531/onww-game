@@ -135,6 +135,7 @@
       });
       setTarget(g, id, role);
     }
+    if (!stolen && ONW.noteKnownRole) ONW.noteKnownRole(g, id, role);   // 知ってコピーした役職（本人通知の宛先判定用）
     if (ONW.newsNote) ONW.newsNote(g, ID);
     return { ok: true, role, stolen: !!stolen };
   }

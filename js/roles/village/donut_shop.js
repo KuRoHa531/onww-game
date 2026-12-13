@@ -84,6 +84,24 @@
 
   /** 届ける処理本体（マイクラ版 processDonutShopDeliveries）。notify は即時通知用（酔い覚め・昼の再実行のときだけ渡す。
    *  昼開始時（settlePre）は通知を settleMsg がまとめて出すので渡さない） */
+  /** 失敗通知を届けてよい席（知らないうちにドーナツ屋系になった送り主には出さない。クライアントの送り主はエージェントへ） */
+  function failSeat(g, senderId) {
+    const kind = functioningKind(g, senderId) || KIND_OF[(g.donutFailed || {})[senderId]] || "donut_shop";
+    return ONW.roleNoticeSeat(g, senderId, kind);
+  }
+  /** 未通知の失敗を、届けてよい送り主（の席）へ知らせる */
+  function notifyFailures(g, notify) {
+    ensure(g);
+    if (!notify) return;
+    Object.keys(g.donutFailed || {}).forEach((sid) => {
+      if (g.donutStatus[sid] !== "failed" || (g.donutFailTold || {})[sid] || (g.hackRole || {})[sid]) return;
+      const seat = failSeat(g, sid);
+      if (!seat) return;   // 知らない送り主には出さず、知ったあとの再実行で届けるため未通知のまま残す
+      g.donutFailTold[sid] = true;
+      notify(seat, { t: "donutnews", kind: null, text: failText(g.donutFailed[sid]) });
+    });
+  }
+
   function resolve(g, notify) {
     ensure(g);
     const senders = functioningSenders(g);
@@ -102,8 +120,8 @@
         g.donutStatus[s.id] = "failed";
         g.donutFailed[s.id] = kind;
         g.donutLog.push({ sender: s.id, recipient: null, kind });
-        // 失敗通知はハッキングされている送り主には出さない（マイクラ版 notifyDonutShopFailure）。settleMsg 側でも同じ条件で出す
-        if (notify && !(g.hackRole || {})[s.id] && !g.donutFailTold[s.id]) { g.donutFailTold[s.id] = true; notify(s.id, { t: "donutnews", kind: null, text: failText(kind) }); }
+        // 失敗通知はハッキングされている送り主・知らないうちにドーナツ屋系になった送り主には出さない（マイクラ版 notifyDonutShopFailure）。settleMsg 側でも同じ条件で出す
+        notifyFailures(g, notify);
         continue;
       }
       g.donutDelivered[rid] = true;
@@ -116,6 +134,7 @@
       (g.observeLog = g.observeLog || []).push({ from: s.id, players: [rid], graves: [], role: functioningKind(g, s.id), poetOnly: true });
       attemptNotice(g, rid, notify);
     }
+    notifyFailures(g, notify);   // 前回知らなかった送り主が知ったあと・代行できるようになったあとの再実行でも届ける
   }
 
   /** 保留・未送信の受け取り通知を再送する（封印が解けたあとの dayNotice など） */
@@ -150,7 +169,7 @@
     return out;
   }
 
-  ONW.donut = { KINDS, KIND_OF, functioningKind, functioningSenders, isDonutHolder, resolve, sweepNotices, attemptNotice, noticeText, FAIL_TEXT, failText, lines, achievements };
+  ONW.donut = { KINDS, KIND_OF, functioningKind, functioningSenders, isDonutHolder, resolve, sweepNotices, attemptNotice, noticeText, FAIL_TEXT, failText, failSeat, notifyFailures, lines, achievements };
 
   ONW.defineRole("donut_shop", {
     info: { deck: 163, count: 0, name: "ドーナツ屋", team: VILLAGE, wakeOrder: null, sort: 23.9,
@@ -169,10 +188,13 @@
         out.logs.push(noticeText(g.donutKind[p.id]));   // 情報確認に残す（再入室の作り直しでも同じ文が入る）
         if (mode === "settle") { out.donut = [p.id]; out.donutKind = g.donutKind[p.id]; }   // 演出は待機時間の初回だけ
       }
-      if (g.donutStatus[p.id] === "failed" && !(g.hackRole || {})[p.id] && !g.donutFailTold[p.id]) {
-        g.donutFailTold[p.id] = true;
-        out.logs.push(failText(g.donutFailed[p.id]));   // 狂ったドーナツ屋の送り主には粗悪なドーナツの文面（マイクラ版 notifyCrazyDonutShopFailure）
-      }
+      const client = ONW.proxyAgent && ONW.proxyAgent.active(g, p.id) ? ONW.proxyAgent.clientOf(g, p.id) : null;
+      [p.id, client].filter(Boolean).forEach((sid) => {   // 本人分＋クライアント分（失敗通知はエージェントだけが得る）
+        if (g.donutStatus[sid] === "failed" && !(g.hackRole || {})[sid] && !g.donutFailTold[sid] && failSeat(g, sid) === p.id) {
+          g.donutFailTold[sid] = true;
+          out.logs.push(failText(g.donutFailed[sid]));   // 狂ったドーナツ屋の送り主には粗悪なドーナツの文面（マイクラ版 notifyCrazyDonutShopFailure）
+        }
+      });
       return out;
     },
 

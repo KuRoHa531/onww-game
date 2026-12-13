@@ -71,6 +71,61 @@ window.ONW.WW_LOCKED = true;
   ONW.hiddenDrunk = (g, id) => !!((g.drunkOverlay && g.drunkOverlay[id] && !(g.drunkRevealed && g.drunkRevealed[id])) || (g.amnesiaOverlay && g.amnesiaOverlay[id]));
   // 酔っ払いだけ（記憶喪失を含まない）。後から恋人にされた通知は記憶喪失でも気付けるので、その判定はこちら
   ONW.drunkHidden = (g, id) => !!(g.drunkOverlay && g.drunkOverlay[id] && !(g.drunkRevealed && g.drunkRevealed[id]));
+  /** 本人が「自分は role だ」と知っているか（配布時点で分かる材料だけ。猪の狂人の補完通知 knowsBoar と同じ判定）。
+   *  配られた役職が role（模倣先・クローンの思い込み・ケミカルのもう1枚を含む）か、後覚者で待機時間に最終役職を知る場合だけ。
+   *  シャッフラー・交換者・双子の上書き連動などで知らないうちに role になった人に、その役職の本人通知を出すと役職が変わったことが漏れる。
+   *  記憶喪失の人も知らないので出さない */
+  ONW.knowsRole = (g, id, role) => {
+    if (!g || !id || !role) return false;
+    if (ONW.amnesia && ONW.amnesia.is(g, id)) return false;
+    if (g.amnesiaOverlay && g.amnesiaOverlay[id]) return false;
+    const ini = (g.initialRoles || {})[id];
+    if (ini === role || ini === "insomniac") return true;
+    if (((g.roleTrail || {})[id] || []).includes("insomniac")) return true;   // 後覚者だった人は待機時間に最終役職を知る
+    if (ini === "mimic_wolf" && (g.mimicRole || {})[id] === role) return true;
+    if (ini === "clone" && ((g.initialCloneThoughtRole || {})[id] === role || (g.cloneThoughtRole || {})[id] === role)) return true;
+    const ov = g.chemicalOverlay && g.chemicalOverlay[id];
+    if (ov && (ov.initial === role || ov.initial === "insomniac" || (ov.trail || []).includes("insomniac"))) return true;
+    return false;
+  };
+  /** 知って手に入れた／酔い覚めで最終役職を知った記録（g.knownRoleNotice[席ID] = [役職ID...]。net.js の gotInfo・soberUp・朝/昼の連鎖、
+   *  シャッフラー自己配置・コスプレ・コピリストの適用点が積む）。本人通知の宛先判定 knowsOwnRole が見る */
+  ONW.noteKnownRole = (g, id, role) => {
+    if (!g || !id || !role) return;
+    const m = (g.knownRoleNotice = g.knownRoleNotice || {});
+    const list = (m[id] = m[id] || []);
+    if (!list.includes(role)) list.push(role);
+  };
+  /** いま本人が「自分は role だ」と知っているか（knowsRole の配布材料＋知って手に入れた記録）。
+   *  怪盗・墓荒らし・ドッペル・パッチ・乞食・ラッキーブロックで知って手に入れた分は各役職の既存記録でも見る。
+   *  模倣の人狼・クローンを知って手に入れた場合は、その模倣先・思い込み先も知っている */
+  ONW.knowsOwnRole = (g, id, role) => {
+    if (!g || !id || !role) return false;
+    if ((ONW.amnesia && ONW.amnesia.is(g, id)) || (g.amnesiaOverlay && g.amnesiaOverlay[id])) return false;
+    if (ONW.knowsRole(g, id, role)) return true;
+    if (((g.knownRoleNotice || {})[id] || []).includes(role)) return true;
+    if ((g.robberSeen || {})[id] === role || (g.relicSeen || {})[id] === role || (g.doppelCopy || {})[id] === role || (g.patchStolenRole || {})[id] === role) return true;
+    const lucky = (g.luckyResult || {})[id];
+    if (lucky && lucky.kind === "change" && lucky.role === role) return true;
+    if ((g.beggarResults || []).some((e) => e && e.by === id && !e.failed && e.role === role)) return true;
+    const cur = (g.currentRoles || {})[id];
+    if (role !== "mimic_wolf" && cur === "mimic_wolf" && (g.mimicRole || {})[id] === role && ONW.knowsOwnRole(g, id, "mimic_wolf")) return true;
+    if (role !== "clone" && cur === "clone" && (g.cloneThoughtRole || {})[id] === role && ONW.knowsOwnRole(g, id, "clone")) return true;
+    return false;
+  };
+  /** その役職の本人通知を届けてよい席（なければ null）。クライアントの保持者は猪の補完通知と同じくエージェントへ届け、
+   *  孤児クライアント・代行できないエージェント（酔い・記憶喪失・ハッキング思い込み）には出さない。
+   *  クライアントでなければ、本人がその役職だと知っている場合だけ本人へ */
+  ONW.roleNoticeSeat = (g, id, role) => {
+    const P = ONW.proxyAgent;
+    if (P && P.isClient(g, id)) {
+      const agent = P.agentOf(g, id);
+      if (!agent || !P.active(g, agent)) return null;   // 孤児クライアントには結果を届けない
+      if (ONW.hiddenDrunk(g, agent) || (ONW.hack && ONW.hack.isFakeUi(g, agent))) return null;   // 代行できないエージェントには出さない（酔い覚めの連鎖で選べる）
+      return agent;
+    }
+    return ONW.knowsOwnRole(g, id, role) ? id : null;
+  };
   /** 配布時の恋人の相方のid（なければ null）。恋人(重複役職)は「人」についているので、役職が入れ替わっても相方は変わらない。夜の「〇〇と恋人です」の表示はこれだけを見る */
   ONW.loverMate = (g, id) => (g && g.loverOf && g.loverOf[id]) || null;
   /** 恋人の相方すべて（配布時の恋人 + 純愛者で成立した恋人。複数の恋人関係を同時に持てる）。純愛者の組は待機時間に g.pureLoverPairs へ確定する(roles/neutral/pure_lover.js) */

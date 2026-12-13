@@ -261,41 +261,28 @@
         out.logs.push(f.text);
         return out;
       }
-      const role = eff(g, p.id);
-      // エージェント代行: クライアントがホタルのままだった結果（開拓者通知）は本人に届かず、エージェントだけが得る（作者仕様 2026-12-12）
-      const pxAgent = ONW.proxyAgent && ONW.proxyAgent.agentOf(g, p.id);
-      if (role === ID && pxAgent && ONW.proxyAgent.active(g, pxAgent)) return out;
-      if (ONW.proxyAgent && ONW.proxyAgent.active(g, p.id)) {
-        const client = ONW.proxyAgent.clientOf(g, p.id);
-        if (client && eff(g, client) === ID && !ONW.hiddenDrunk(g, client) && !(g.hackRole || {})[client] && !(ONW.seal && ONW.seal.is(g, p.id))) {
+      const client = ONW.proxyAgent && ONW.proxyAgent.active(g, p.id) ? ONW.proxyAgent.clientOf(g, p.id) : null;
+      [p.id, client].filter(Boolean).forEach((holder) => {   // 本人分＋クライアント分（クライアントのホタル・銀狼通知はエージェントだけが得る）
+        if (ONW.hiddenDrunk(g, holder) || (g.hackRole || {})[holder]) return;
+        if ((ONW.seal && ONW.seal.is(g, holder)) || (holder !== p.id && ONW.seal && ONW.seal.is(g, p.id))) return;
+        const role = eff(g, holder);
+        if (role === ID && ONW.roleNoticeSeat(g, holder, ID) === p.id) {   // 知らないうちにホタルになった人には、開拓者情報もめくれも出さない
           out.hotaruTb = trailblazers(g);
-          if (!(g.hotaruTbTold || {})[client]) { (g.hotaruTbTold = g.hotaruTbTold || {})[client] = true; out.logs.push(tbText(g)); }
-          return out;
+          if (!(g.hotaruTbTold || {})[holder]) {
+            (g.hotaruTbTold = g.hotaruTbTold || {})[holder] = true;
+            out.logs.push(tbText(g));
+          }
         }
-      }
-      if (role === ID) {
-        if (ONW.hiddenDrunk(g, p.id)) return out;   // 酔っ払い中は出さない（酔い覚めの soberReveal で届く）
-        if ((g.hackRole || {})[p.id]) return out;   // ハッキングされているホタルには出さない（本物のホタルは対象外なので通常は起きない）
-        if (ONW.seal && ONW.seal.is(g, p.id)) return out;   // 封印されていると開拓者を知ることもできない
-        out.hotaruTb = trailblazers(g);
-        if (!(g.hotaruTbTold || {})[p.id]) {
-          (g.hotaruTbTold = g.hotaruTbTold || {})[p.id] = true;
-          out.logs.push(tbText(g));
+        if (role === "silver_wolf" && ONW.roleNoticeSeat(g, holder, "silver_wolf") === p.id) {   // 知らないうちに銀狼になった人にも、サム通知もめくれも出さない
+          const sams = samTargets(g);
+          if (!sams.length) return;
+          out.hotaruSam = sams;   // 銀狼本人の画面でだけサムのカードがサムの面でめくれる（サム役職の stageSettle "settleHotaruSam"。作者決定 2026-11-26）。文と違い、再入室の再送でも開拓者のめくりと同じく届く（クライアント側は quiet / shown で再演を抑える）
+          if (!(g.hotaruSamTold || {})[holder]) {
+            (g.hotaruSamTold = g.hotaruSamTold || {})[holder] = true;
+            out.logs.push("この中にサムがいるようです。");
+          }
         }
-        return out;
-      }
-      if (role === "silver_wolf") {
-        if (ONW.hiddenDrunk(g, p.id) || (g.hackRole || {})[p.id]) return out;
-        if (ONW.seal && ONW.seal.is(g, p.id)) return out;
-        const sams = samTargets(g);
-        if (!sams.length) return out;
-        out.hotaruSam = sams;   // 銀狼本人の画面でだけサムのカードがサムの面でめくれる（サム役職の stageSettle "settleHotaruSam"。作者決定 2026-11-26）。文と違い、再入室の再送でも開拓者のめくりと同じく届く（クライアント側は quiet / shown で再演を抑える）
-        if (!(g.hotaruSamTold || {})[p.id]) {
-          (g.hotaruSamTold = g.hotaruSamTold || {})[p.id] = true;
-          out.logs.push("この中にサムがいるようです。");
-        }
-        return out;
-      }
+      });
       return out;
     },
     /** 待機時間の演出: 開拓者のカードが、ホタル本人の画面でだけ開拓者の面でめくれる（運命までは分からない） */
@@ -307,18 +294,24 @@
     /** 酔いが覚めたホタル／銀狼へ: 保留していた通知を届ける（本人だけ。ホタルには開拓者のカードのめくり付き、銀狼にはサムのカードのめくり付き） */
     soberReveal: { order: 54, run(c, ids) {
       const g = c.g;
-      ids.forEach((id) => {
-        const role = eff(g, id);
-        if (role === ID) {
-          if ((g.hotaruTbTold || {})[id] || (g.hackRole || {})[id] || (ONW.seal && ONW.seal.is(g, id))) return;
-          (g.hotaruTbTold = g.hotaruTbTold || {})[id] = true;
-          const pxA = ONW.proxyAgent && ONW.proxyAgent.agentOf(g, id);   // 代行中は開拓者通知もエージェントだけへ
-          c.send(pxA && ONW.proxyAgent.active(g, pxA) ? pxA : id, { t: "hotarunews", text: tbText(g), tb: trailblazers(g) });
-        } else if (role === "silver_wolf") {
-          if ((g.hotaruSamTold || {})[id] || (g.hackRole || {})[id] || (ONW.seal && ONW.seal.is(g, id)) || !samExists(g)) return;
-          (g.hotaruSamTold = g.hotaruSamTold || {})[id] = true;
-          c.send(id, { t: "hotarunews", text: "この中にサムがいるようです。", sam: samTargets(g) });   // sam: 銀狼本人の画面でサムのカードがめくれる（net.js の hotarunews が stageFlash "hotaruFlash" に role "sam" で積む。作者決定 2026-11-26）
-        }
+      ids.forEach((id) => {   // 酔いが覚めた本人分＋、エージェントが覚めたときのクライアント分
+        const client = ONW.proxyAgent && ONW.proxyAgent.active(g, id) ? ONW.proxyAgent.clientOf(g, id) : null;
+        [id, client].filter(Boolean).forEach((holder) => {
+          const role = eff(g, holder);
+          if (role === ID) {
+            if ((g.hotaruTbTold || {})[holder] || (g.hackRole || {})[holder] || (ONW.seal && ONW.seal.is(g, holder))) return;
+            const seat = ONW.roleNoticeSeat(g, holder, ID);   // クライアント分はエージェントへ（酔い覚めで知った本人は registry で通る）
+            if (!seat) return;
+            (g.hotaruTbTold = g.hotaruTbTold || {})[holder] = true;
+            c.send(seat, { t: "hotarunews", text: tbText(g), tb: trailblazers(g) });
+          } else if (role === "silver_wolf") {
+            if ((g.hotaruSamTold || {})[holder] || (g.hackRole || {})[holder] || (ONW.seal && ONW.seal.is(g, holder)) || !samExists(g)) return;
+            const seat = ONW.roleNoticeSeat(g, holder, "silver_wolf");
+            if (!seat) return;
+            (g.hotaruSamTold = g.hotaruSamTold || {})[holder] = true;
+            c.send(seat, { t: "hotarunews", text: "この中にサムがいるようです。", sam: samTargets(g) });   // sam: 銀狼本人の画面でサムのカードがめくれる（net.js の hotarunews が stageFlash "hotaruFlash" に role "sam" で積む。作者決定 2026-11-26）
+          }
+        });
       });
     } },
     /** 酔い覚めで届いた開拓者／サム通知の演出（stage.js の flashes が g.hotaruFlash を渡す。本人だけに届く "hotarunews" で積まれる）:

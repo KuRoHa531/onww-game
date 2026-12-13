@@ -122,14 +122,16 @@
   function drainDay(g) {
     const pend = g.hakamoriDayPending || [];
     if (!pend.length) return [];
-    g.hakamoriDayPending = [];
     const hs = holdersNow(g);
-    if (!hs.length) return [];
+    // 知らないうちに墓守になった保持者には届けない（クライアントの墓守はエージェントへ）。届け先が無い間は未配信のまま残し、知ったあと・代行できるようになったあとに届ける
+    const seats = [...new Set(hs.map((id) => ONW.roleNoticeSeat(g, id, ID)).filter(Boolean))];
+    if (!seats.length) return [];
+    g.hakamoriDayPending = [];
     const out = [];
     pend.forEach((gs) => {
       const text = disturbText(countsOf(gs), "day");
       if (!text) return;
-      hs.forEach((to) => { (g.hakamoriDayLog = g.hakamoriDayLog || []).push({ to, graves: gs.slice() }); out.push({ to, graves: gs.slice(), text }); });
+      seats.forEach((to) => { (g.hakamoriDayLog = g.hakamoriDayLog || []).push({ to, graves: gs.slice() }); out.push({ to, graves: gs.slice(), text }); });
     });
     return out;
   }
@@ -233,12 +235,14 @@
       const ids = Object.keys(peeks);
       if (!ids.length) return out;
       const ev = [];
-      ids.filter((id) => id !== p.id).forEach((id) => {   // 他の保持者の公開分: 本人以外の全員にバナー＋情報確認で届く
+      ids.filter((id) => id !== p.id && ONW.roleNoticeSeat(g, id, ID) !== p.id).forEach((id) => {   // 他の保持者の公開分: 本人以外の全員にバナー＋情報確認で届く（知らない保持者の分も公開される。クライアント分の公開文は、本人通知を受けるエージェントには出さない）
         out.logs.push(pubText(peeks[id].role));
         ev.push({ kind: "pub", text: pubText(peeks[id].role) });
       });
-      const mine = peeks[p.id];
-      if (mine) {   // 待機時間開始時点の保持者本人: めくれ演出＋荒らされ通知（自分の公開文は本人には出ない）
+      const client = ONW.proxyAgent && ONW.proxyAgent.active(g, p.id) ? ONW.proxyAgent.clientOf(g, p.id) : null;
+      const mineId = [p.id, client].filter(Boolean).find((id) => peeks[id] && ONW.roleNoticeSeat(g, id, ID) === p.id);   // 知らないうちに墓守になった本人には、めくれも荒らされ通知も出さない
+      const mine = mineId ? peeks[mineId] : null;
+      if (mine) {   // 待機時間開始時点の保持者本人（クライアント分はエージェント）: めくれ演出＋荒らされ通知（自分の公開文は本人には出ない）
         out.logs.push(peekText(mine.idx, mine.role));
         ev.push({ kind: "peek", idx: mine.idx, role: mine.role });
         const note = disturbText(nightCounts(g), "settle");

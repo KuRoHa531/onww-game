@@ -2588,6 +2588,12 @@ body:has(.dbg-sheet) .snd-btn, body:has(.dbg-sheet) .snd-panel { visibility: hid
 /* 妖狐投票の結果（得票数・追放された人）。本投票の画面にも残る */
 .foxvote-box { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: rgba(160, 160, 170, .14); font-size: .9rem; line-height: 1.5; }
 .foxvote-box__t { font-weight: 700; margin-bottom: 2px; }
+/* 妖狐投票中の天秤の注意書き: 天秤の制限が効かないことを見落とさないよう、金色の枠と地で目立たせる */
+.libra-fox-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 14px 0; padding: 12px 14px; border: 2px solid #e8c268; border-radius: 10px; background: linear-gradient(180deg, rgba(232, 194, 104, .30), rgba(232, 194, 104, .15)); color: #ffe9a8; font-size: 16px; font-weight: 800; line-height: 1.5; text-align: center; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 0 18px rgba(232, 194, 104, .35); animation: libraFoxNoteGlow 1.8s ease-in-out infinite alternate; }
+.libra-fox-note strong { text-wrap: balance; }
+.libra-fox-note__mark { flex: 0 0 auto; font-size: 21px; line-height: 1; filter: drop-shadow(0 0 6px rgba(255, 224, 120, .8)); }
+@keyframes libraFoxNoteGlow { from { box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 0 10px rgba(232, 194, 104, .25); } to { box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 0 24px rgba(232, 194, 104, .55); } }
+@media (prefers-reduced-motion: reduce) { .libra-fox-note { animation: none; } }
 
 /* ---- 鍵師: 🔓→🔑→🔒（朝の演出）/ 🔒に弾かれる（失敗の演出） ---- */
 .tb-front.tb-team-key { border-color: #e0b84a; }
