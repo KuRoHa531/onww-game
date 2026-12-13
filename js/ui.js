@@ -353,17 +353,42 @@ window.ONW = window.ONW || {};
         ${isHost ? `<div class="stepper"><button onclick="${minus}">−</button><span>${value}</span><button onclick="${plus}">＋</button></div>` : `<span>${value}</span>`}
       </div>`;
   const setRow = (isHost, game, label, key, dflt) => stepRow(isHost, label, game[key] ?? dflt, `ONW.net.changeSetting('${key}',-1)`, `ONW.net.changeSetting('${key}',1)`);
-  /** 変化先のON/OFFのチップ（変化役 b が変化できる役職 list） */
+  // 変化先の有無設定の検索（役職名の部分一致。入力中はチップの表示だけ切り替えるので、日本語入力の途中でも切れない）
+  let tfQuery = "";
+  const tfSearchHtml = () => `<input class="onw-input rm-search tf-search" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="変化先の役職名で検索" value="${esc(tfQuery)}" oninput="ONW.ui.setTfSearch(this.value)" aria-label="変化先の役職名で検索"><p class="night-step__hint tf-none" hidden>「${esc(tfQuery.trim())}」に当てはまる変化先がありません。</p>`;
+  const applyTfSearch = () => {
+    const q = tfQuery.trim().toLowerCase();
+    let shown = 0;
+    document.querySelectorAll("#rs-overlay .tf-item").forEach((el) => {
+      const hit = !q || (el.dataset.tfName || "").includes(q);
+      el.style.display = hit ? "" : "none";
+      if (hit) shown++;
+    });
+    const none = document.querySelector("#rs-overlay .tf-none");
+    if (none) { none.hidden = !(q && shown === 0); none.textContent = `「${tfQuery.trim()}」に当てはまる変化先がありません。`; }
+  };
+  ui.setTfSearch = function (v) { tfQuery = String(v || ""); applyTfSearch(); };
+  /** 変化先のON/OFFのカード（変化役 b が変化できる役職 list）。2列グリッドで、役職名の行を押すとON/OFF、下の行が確率調整 */
   const tfChipsHtml = (game, isHost, b, list) => {
     const offList = game.transformOff || [];
+    const weighted = ONW.roles.TF_WEIGHT_BASES.includes(b);   // 確率調整は光の使徒・闇の化身・銀色の影だけ（ラッキーブロックには付けない）
     const usable = (list || []).filter((t) => !ONW.addons || ONW.addons.roleEnabled(game, t));   // OFFのベータ役職は変化候補設定にも出さない（js/addons.js）
-    return `<div class="tf-set__chips">${usable.map((t) => {
+    return `<div class="tf-set__grid">${usable.map((t) => {
       const on = !offList.includes(`${b}:${t}`);
-      const label = `${esc(ONW.roles.getInfo(t).name)} ${on ? "ON" : "OFF"}`;
-      return isHost ? `<button class="btn tf-chip ${on ? "tf-on" : "tf-off"}" onclick="ONW.net.toggleTarget('${b}','${t}')">${label}</button>` : `<span class="tf-chip ${on ? "tf-on" : "tf-off"}">${label}</span>`;
+      const name = esc(ONW.roles.getInfo(t).name);
+      const headInner = `<span class="tf-card__name">${name}</span><span class="tf-state ${on ? "tf-state--on" : "tf-state--off"}">${on ? "ON" : "OFF"}</span>`;
+      const head = isHost ? `<button type="button" class="tf-card__head" onclick="ONW.net.toggleTarget('${b}','${t}')" aria-pressed="${on}">${headInner}</button>` : `<span class="tf-card__head">${headInner}</span>`;
+      const tfName = esc(ONW.roles.getInfo(t).name.toLowerCase());
+      if (!weighted) return `<div class="tf-card tf-item ${on ? "" : "tf-card--off"}" data-tf-name="${tfName}">${head}</div>`;
+      const adj = ONW.roles.tfAdj(game, b, t), adjText = adj > 0 ? `+${adj}` : `${adj}`;
+      const val = `<span class="tf-adj__val ${adj ? "is-adj" : ""}">${adjText}</span>`;
+      const stepper = isHost
+        ? `<div class="tf-adj"><button type="button" class="tf-adj__btn" ${adj <= -9 ? "disabled" : ""} onclick="ONW.net.changeTfWeight('${b}','${t}',-1)" aria-label="${name}の確率を下げる">−</button>${val}<button type="button" class="tf-adj__btn" ${adj >= 9 ? "disabled" : ""} onclick="ONW.net.changeTfWeight('${b}','${t}',1)" aria-label="${name}の確率を上げる">＋</button></div>`
+        : `<div class="tf-adj tf-adj--ro">${val}</div>`;
+      return `<div class="tf-card tf-item ${on ? "" : "tf-card--off"}" data-tf-name="${tfName}">${head}${stepper}</div>`;
     }).join("")}</div>`;
   };
-  const TF_HINT = `<p class="night-step__hint">押すと、変化先にする役職をON/OFFできます。OFFの役職には変化せず、COの候補にも出ません。全部OFFだとこの変化役は変化しません。</p>`;
+  const TF_HINT = `<p class="night-step__hint">役職名を押すとON/OFFできます。OFFの役職には変化せず、COの候補にも出ません。全部OFFだとこの変化役は変化しません。<br>−／＋は出る確率の調整です（既定±0。+1で2倍、+9で10倍、-1で2分の1、-9で10分の1）。</p>`;
   const hint = (t) => `<p class="night-step__hint">${t}</p>`;
   /** ON/OFFを切り替える1行（ホストはボタン・ほかの人は表示のみ）。key は net.toggleOpt が受け付ける設定名 */
   const onoffRow = (isHost, game, label, key, dflt) => { const on = dflt ? game[key] !== false : game[key] === true; return `<div class="field-row"><label>${label}</label>${isHost ? `<button class="btn" onclick="ONW.net.toggleOpt('${key}')">${on ? "ON" : "OFF"}</button>` : `<span>${on ? "ON" : "OFF"}</span>`}</div>`; };
@@ -375,10 +400,10 @@ window.ONW = window.ONW || {};
     mayor: (g, h) => setRow(h, g, "投票数", "mayorVoteCount", 2) + hint("メイヤーが昼の投票で持つ票数です（2〜10票）。最終盤面でメイヤーを持っている人の1票が、この票数ぶんとして数えられます。"),
     mad_mayor: (g, h) => setRow(h, g, "投票数", "madMayorVoteCount", 2) + hint("狂ったメイヤーが昼の投票で持つ票数です（2〜10票。メイヤーとは別の設定）。最終盤面で狂ったメイヤーを持っている人の1票が、この票数ぶんとして数えられます。"),
     smoke_madman: (g, h) => onoffRow(h, g, "能力対象のプレイヤー名も隠す", "smokeHideAbility") + hint("ON: 煙幕のあいだ、昼の能力対象（酔いが覚めたあとの夜能力・昼能力）のプレイヤー名が「？？？」になります。煙幕がもくもくしたあと、名前が「？？？」に変わって席がシャッフルされ、能力を選ぶたびにも席がランダムに入れ替わります。OFF（初期値）: 名前はそのまま見えます。") + onoffRow(h, g, "投票対象のプレイヤー名も隠す", "smokeHideVote") + hint("ON: 煙幕のあいだ、投票対象のプレイヤー名が「？？？」になります。投票の開始時にも席がシャッフルされ、昼のあいだとは別の並びになります。OFF（初期値）: 名前はそのまま見えます。能力対象とは別々に設定できます。"),
-    light_apostle: (g, h) => `<h3 class="set-sub">変化先の有無</h3>${TF_HINT}${tfChipsHtml(g, h, "light_apostle", ONW.TRANSFORM_GROUPS.light_apostle)}`,
-    dark_avatar: (g, h) => { const L = roleLists(); return `<h3 class="set-sub">変化先の有無（人狼系）</h3>${TF_HINT}${tfChipsHtml(g, h, "dark_avatar", L.wolfLike)}<h3 class="set-sub">変化先の有無（狂人系）</h3>${tfChipsHtml(g, h, "dark_avatar", L.madLike)}`; },
-    silver_shadow: (g, h) => `<h3 class="set-sub">変化先の有無</h3>${TF_HINT}${tfChipsHtml(g, h, "silver_shadow", ONW.TRANSFORM_GROUPS.silver_shadow)}`,
-    lucky_block: (g, h) => `<h3 class="set-sub">変化先の有無</h3>${hint("押すと、ラッキーブロックの変化先にする役職をON/OFFできます。OFFの役職には変化しません。")}${tfChipsHtml(g, h, "lucky_block", ONW.luckyBlock ? ONW.luckyBlock.candidates() : [])}`,
+    light_apostle: (g, h) => `<h3 class="set-sub">変化先の有無</h3>${tfSearchHtml()}${TF_HINT}${tfChipsHtml(g, h, "light_apostle", ONW.TRANSFORM_GROUPS.light_apostle)}`,
+    dark_avatar: (g, h) => { const L = roleLists(); return `<h3 class="set-sub">変化先の有無（人狼系）</h3>${tfSearchHtml()}${TF_HINT}${tfChipsHtml(g, h, "dark_avatar", L.wolfLike)}<h3 class="set-sub">変化先の有無（狂人系）</h3>${tfChipsHtml(g, h, "dark_avatar", L.madLike)}`; },
+    silver_shadow: (g, h) => `<h3 class="set-sub">変化先の有無</h3>${tfSearchHtml()}${TF_HINT}${tfChipsHtml(g, h, "silver_shadow", ONW.TRANSFORM_GROUPS.silver_shadow)}`,
+    lucky_block: (g, h) => `<h3 class="set-sub">変化先の有無</h3>${tfSearchHtml()}${hint("押すと、ラッキーブロックの変化先にする役職をON/OFFできます。OFFの役職には変化しません。")}${tfChipsHtml(g, h, "lucky_block", ONW.luckyBlock ? ONW.luckyBlock.candidates() : [])}`,
   };
   // ---- 役職設定 > アサイン設定（js/assign.js / docs/assign.md）----
   // OFF（初期値）: 従来どおり。ON: 配役設定の枚数が「候補」になり、陣営ごとの最少〜最大人数と、役職ごとの出る確率で、試合の開始のときに配役数ぴったりを抽選する。
@@ -444,7 +469,7 @@ window.ONW = window.ONW || {};
   let rmKind = null;   // 役職設定の重なるメニュー（deck / detail / assign）
   let rsRole = null;   // 設定メニューを開いている役職
   let rsKind = null;   // null = 詳細設定の役職ごとの設定 / "chance" = 配役設定の役職ごとの「出る確率」（アサイン設定。枚数も同じ画面で変えられる）
-  ui.openRoleSet = function (role) { if (!ROLE_SETTINGS[role]) return; rsRole = role; rsKind = null; ui.refreshRoleSet(); };
+  ui.openRoleSet = function (role) { if (!ROLE_SETTINGS[role]) return; rsRole = role; rsKind = null; tfQuery = ""; ui.refreshRoleSet(); };
   /** 配役設定の役職を押したとき: 役職ごとの出る確率（枚数・①②…の確率）が、画面をずらさず上に重なるメニュー（#rs-overlay）で出る */
   ui.openRoleChance = function (role) { if (!(role in (ONW.game.roleCounts || {}))) return; rsRole = role; rsKind = "chance"; ui.refreshRoleSet(); const c = document.querySelector("#rs-overlay .rs-card"); if (c) c.scrollTop = 0; };
   ui.closeRoleSet = function () { rsRole = null; rsKind = null; const w = document.getElementById("rs-overlay"); if (w) w.remove(); };
@@ -466,6 +491,7 @@ window.ONW = window.ONW || {};
       ${rsKind === "chance" ? roleChanceBody(rsRole, g, ONW.net.isHost) : ROLE_SETTINGS[rsRole](g, ONW.net.isHost)}
     </div>`;
     const card = w.querySelector(".rs-card"); if (card) card.scrollTop = top;
+    applyTfSearch();   // 変化先の検索中なら、描き直したチップにも絞り込みを当て直す
   };
 
   // ---- 役職設定の重なるメニュー共通: 役職の検索（ヒットの仕方はwikiの「役職名」検索と同じ = 大文字小文字を区別しない部分一致）----

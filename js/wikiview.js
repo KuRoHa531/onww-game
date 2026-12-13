@@ -86,8 +86,10 @@ window.ONW = window.ONW || {};
     const tf = tfBlocks.map(({ b, label, list }) => `
       <div class="gd-tf"><div class="gd-tf__name t-${info(b).team}">${esc(info(b).name)}の変化先${label}</div>
         <div class="gd-tf__chips">${list.map((r) => {
-          const on = !off.includes(`${b}:${r}`);
-          return `<span class="gd-chip ${on ? "gd-chip--on" : "gd-chip--off"}">${esc(info(r).name)} ${on ? "ON" : "OFF"}</span>`;
+          const adj = ONW.roles && ONW.roles.TF_WEIGHT_BASES.includes(b) ? ONW.roles.tfAdj(g, b, r) : 0;
+          const on = !off.includes(`${b}:${r}`) && adj > -1;
+          const adjText = adj !== 0 ? ` ${adj > 0 ? "+" : ""}${adj}` : "";
+          return `<span class="gd-chip ${on ? "gd-chip--on" : "gd-chip--off"}">${esc(info(r).name)} ${on ? "ON" : "OFF"}${adjText}</span>`;
         }).join("")}</div></div>`).join("");
     const seerMax = g.seerGraveCount ?? 2, fakeSeerMax = g.fakeSeerGraveCount ?? seerMax, madSeerMax = g.madSeerGraveCount ?? seerMax;
     return `

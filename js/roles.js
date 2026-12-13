@@ -134,10 +134,40 @@ window.ONW = window.ONW || {};
    * 変化役（光の使徒・闇の化身・銀色の影）は試合開始時に、同じ陣営の役職へランダムに変化する。
    * プレイヤーの手札も墓地の札も変化する。変化前は transformFrom / centerTransformFrom に残す。
    */
-  /** 変化先の有無設定(OFFのものを除いた変化先)。全部OFFなら空 = 変化しない。OFFのベータ役職（アドオン設定）も変化先にならない */
+  /** 変化先の確率調整（光の使徒・闇の化身・銀色の影だけ）: 調整値 -9〜+9（既定0）。重みは +側 1+調整値（+1で2倍、+9で10倍）、-側 1/(1-調整値)（-1で2分の1、-9で10分の1）。出なくなるのは有無設定のOFFだけ */
+  roles.TF_WEIGHT_BASES = ["light_apostle", "dark_avatar", "silver_shadow"];
+  roles.tfAdj = function tfAdj(game, base, target) {
+    const v = game && game.transformWeights ? game.transformWeights[`${base}:${target}`] : 0;
+    return Number.isFinite(v) ? Math.max(-9, Math.min(9, Math.trunc(v))) : 0;
+  };
+  roles.tfWeight = (game, base, target) => { const a = roles.tfAdj(game, base, target); return a >= 0 ? 1 + a : 1 / (1 - a); };
+  /** 保存・ルールコード・通信から来た調整値を安全な形にする（対象は光・闇・銀だけ。0は持たない） */
+  roles.sanitizeTfWeights = function sanitizeTfWeights(raw) {
+    const out = {};
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+    for (const [k, v] of Object.entries(raw)) {
+      const i = typeof k === "string" ? k.indexOf(":") : -1;
+      if (i < 0 || !Number.isFinite(v)) continue;
+      const base = k.slice(0, i), target = k.slice(i + 1);
+      if (!roles.TF_WEIGHT_BASES.includes(base) || !(ONW.TRANSFORM_GROUPS[base] || []).includes(target)) continue;
+      const adj = Math.max(-9, Math.min(9, Math.trunc(v)));
+      if (adj !== 0) out[k] = adj;
+    }
+    return out;
+  };
+  /** 候補 list から重み付きで1つ引く（引けるものが無ければ null） */
+  roles.pickTf = function pickTf(game, base, list) {
+    const opts = (list || []).map((t) => [t, roles.tfWeight(game, base, t)]).filter(([, w]) => w > 0);
+    const total = opts.reduce((n, [, w]) => n + w, 0);
+    if (!total) return null;
+    let x = Math.random() * total;
+    for (const [t, w] of opts) { x -= w; if (x < 0) return t; }
+    return opts[opts.length - 1][0];
+  };
+  /** 変化先の有無設定(OFFのものを除いた変化先)。全部OFFなら空 = 変化しない。OFFのベータ役職（アドオン設定）も変化先にならない。確率調整では出なくならない（-9でも10分の1） */
   roles.enabledTargets = function enabledTargets(game, base) {
     const off = game.transformOff || [];
-    return (ONW.TRANSFORM_GROUPS[base] || []).filter((t) => !off.includes(`${base}:${t}`) && (!ONW.addons || ONW.addons.roleEnabled(game, t)));
+    return (ONW.TRANSFORM_GROUPS[base] || []).filter((t) => !off.includes(`${base}:${t}`) && roles.tfWeight(game, base, t) > 0 && (!ONW.addons || ONW.addons.roleEnabled(game, t)));
   };
 
   // ---- 前の試合の変化先を避ける（連戦で同じ役職が続かないように）----
@@ -162,7 +192,7 @@ window.ONW = window.ONW || {};
   };
 
   roles.applyTransforms = function applyTransforms(game) {
-    const pick = ONW.utils.randomChoice, G = ONW.TRANSFORM_GROUPS;
+    const G = ONW.TRANSFORM_GROUPS;
     const pool = (b) => ONW.roles.enabledTargets(game, b);
     game.transformFrom = {}; game.centerTransformFrom = {};
     const lockedKeys = new Set();   // デバッグで変化先を指定した枠はシナジーで動かさない
@@ -193,7 +223,7 @@ window.ONW = window.ONW || {};
         const fresh2 = list.filter((t) => !recent.has(t)), fresh3 = all.filter((t) => !recent.has(t));
         if (fresh2.length) list = fresh2; else if (fresh3.length) list = fresh3;
       }
-      const t = pick(list);
+      const t = roles.pickTf(game, base, list);
       mark(t);
       return t;
     };

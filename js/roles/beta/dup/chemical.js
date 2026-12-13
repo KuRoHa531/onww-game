@@ -248,7 +248,7 @@
         if ((ONW.TRANSFORM_GROUPS || {})[fixedSub]) {
           const forcedTf = ONW.debug.chemicalSubTf ? ONW.debug.chemicalSubTf(g, id) : null;
           const pool = ONW.roles && ONW.roles.enabledTargets ? ONW.roles.enabledTargets(g, fixedSub) : ((ONW.TRANSFORM_GROUPS || {})[fixedSub] || []);
-          const after = forcedTf || (pool.length ? pool[Math.floor(Math.random() * pool.length)] : fixedSub);
+          const after = forcedTf || (pool.length && ONW.roles.pickTf ? ONW.roles.pickTf(g, fixedSub, pool) : pool.length ? pool[Math.floor(Math.random() * pool.length)] : fixedSub);
           return { initial: after, current: after, from: fixedSub, trail: [], bound: {}, state: {}, tieKey: null };
         }
         return { initial: fixedSub, current: fixedSub, from: undefined, trail: [], bound: {}, state: {}, tieKey: null };
