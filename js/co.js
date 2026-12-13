@@ -139,6 +139,7 @@ window.ONW = window.ONW || {};
     if (kind === "donut") return set({ step: "donut", kind, chain });   // ドーナツ屋: 届けました / 届けられませんでした（マイクラ版のドーナツ屋COフォーム）
     if (kind === "crazydonut") return set({ step: "crazydonut", kind, chain });   // 狂ったドーナツ屋: 粗悪なドーナツを届けました / 届けられませんでした（マイクラ版のCOフォームは名乗った役職で品名が切り替わる）
     if (kind === "screw") return set({ step: "screw", kind, chain });   // スクリューガム: 銀狼がいます / 銀狼がいません（マイクラ版のスクリューガムCOフォーム）
+    if (kind === "oracle") return set({ step: "oracle", kind, chain });   // 天啓者: 知った陣営名（または「いない」）を選ぶ
     if (kind === "mp") return set({ step: "mp", kind, chain });   // 多重人格: 今の人格は村人です / 狂人です（マイクラ版の多重人格COフォーム）
     if (kind === "counselor") return set({ step: "counseltgt", kind, chain });   // カウンセラー: 更生させようとした相手を選ぶ → 成功した/失敗したを選ぶ（マイクラ版のカウンセラーCOフォーム）
     if (kind === "psychologist") return set({ step: "psytgt1", kind, chain });   // 心理士: 検査した1人目を選ぶ → 2人目を選ぶ → 適合した/適合しなかったを選ぶ（マイクラ版の心理士COフォーム）
@@ -223,6 +224,8 @@ co.poetPick = function (id) {
   co.pickCrazyDonut = function (delivered) { done(delivered ? "粗悪なドーナツを届けました。" : "粗悪なドーナツを届けられませんでした。", { kind: "crazydonut", delivered }, null, "disclose", delivered ? "粗悪なドーナツを届けた" : "粗悪なドーナツを届けられなかった"); };
   // スクリューガムの結果開示（マイクラ版のスクリューガムCOフォーム: 銀狼がいます / 銀狼がいません）
   co.pickScrew = function (has) { done(has ? "銀狼がいます。" : "銀狼がいません。", { kind: "screw", has }, null, "disclose", has ? "銀狼がいる" : "銀狼がいない"); };
+  // 天啓者の結果開示（知った陣営名を選ぶ。「いない」も言える）
+  co.pickOracle = function (name) { const t = ONW.oracle ? ONW.oracle.textOf(name || null) : (name ? `現世に${name}がいるようです。` : "現世に単独勝利の可能性がある第三陣営はいないようです。"); done(t, { kind: "oracle", name: name || null }, null, "disclose", name || "単独第三なし"); };
   co.pickMp = function (mad) { done(mad ? "今の人格は狂人です。" : "今の人格は村人です。", { kind: "mp", mad: !!mad }, null, "disclose", mad ? "人格は狂人" : "人格は村人"); };   // 多重人格: 今の人格を選ぶ
   // カウンセラーの結果開示（マイクラ版のカウンセラーCOフォーム: 更生させようとした相手を選ぶ → 成功した/失敗したを選ぶ）
   co.counselTarget = function (id) { set({ step: "counselres", kind: "counselor", target: id, chain: (G().co || {}).chain }); };
@@ -520,6 +523,9 @@ co.poetPick = function (id) {
     } else if (s.step === "screw") {
       title = "結果開示";
       body = `<p class="night-step__hint">銀狼がいるか選んでください。</p>` + btn("銀狼がいます", "ONW.co.pickScrew(true)") + btn("銀狼がいません", "ONW.co.pickScrew(false)") + back;
+    } else if (s.step === "oracle") {
+      title = "結果開示";
+      body = `<p class="night-step__hint">現世にいる単独勝利の可能性がある第三陣営を選んでください。</p>` + ((ONW.oracle && ONW.oracle.NAMES) || []).map((n) => btn(`現世に${n}がいるようです`, `ONW.co.pickOracle('${n}')`)).join("") + btn("現世にいないようです", "ONW.co.pickOracle(null)") + back;
     } else if (s.step === "mp") {
       title = "結果開示";
       body = `<p class="night-step__hint">今の人格を選んでください。</p>` + btn("今の人格は村人です", "ONW.co.pickMp(false)") + btn("今の人格は狂人です", "ONW.co.pickMp(true)") + back;

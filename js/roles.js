@@ -1154,6 +1154,7 @@ window.ONW = window.ONW || {};
     { trigger: "kitsune_hunter", label: "狐系の役職", anyOf: ["fox", "fox_marked", "kogitsune", "black_fox", "kitsune_wolf"], min: 1 },   // キツネ狩りが出る闇鍋には、狐系（妖狐・狐憑き・子狐・黒狐・狐狼）のどれかを最低1枚出す（作者指定 2026-12-11）。出した役職自身のシナジーも連鎖する: 黒狐→占い師・人狼必須＋キツネ狩り40%（既にいるので抽選なし）／子狐・狐狼→妖狐必須→占い師必須／狐憑き→妖狐・占い師・村人必須／妖狐→占い師必須。黒狐の排他に触れる対象は bfOk で置かない。キツネ狩りは役職ファイルが後から読み込まれるので trigger は文字列
     { trigger: "blasphemer", playersOnly: true, swapFromGrave: true, replaceTrigger: true, label: "妖狐（現世）", anyOf: ["fox"], min: 1 },   // 冒涜者が出る闇鍋には、妖狐が必ず現世にいる（作者指定 2026-12-12。占い師は妖狐のシナジーで付いてくる。役職ファイルが後から読み込まれるので trigger は文字列）
     { trigger: "proxy_agent", playersOnly: true, label: "夜能力または昼能力を持つ役職", get anyOf() { return ONW.proxyAgent ? ONW.proxyAgent.abilityRoles() : []; }, min: 1 },   // エージェントが現世にいるときは、クライアントになれる夜能力・昼能力持ちが必ず現世にいる（作者指定 2026-12-12）。対象は proxy_agent.js の abilityRoles から自動
+    { trigger: "oracle", label: "単独勝利の可能性がある第三陣営", anyOf: ["prankster", "wagerer", "shuffler", "watcher", "detective", "predictor", "demon_duke", "bounty_hunter", "balancer", "tanner", "love_tanner", "executioner", "thread_spinner", "god", "lawyer", "yokai_tanuki", "fox"], min: 1 },   // 天啓者が出る闇鍋には、単独勝利リストの役職が1人以上必ず出現する（墓地・現世は問わない。作者指定 2026-12-13）。天啓者は役職ファイルが後から読み込まれるので trigger は文字列
   ];
   /**
    * 確率・専用ステップで処理するシナジーの、一覧表示用のデータ（wiki のシナジー一覧とゲーム内ガイドに出すためのもの。処理そのものは applySynergy の専用ステップ側にある）。
