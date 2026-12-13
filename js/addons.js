@@ -75,4 +75,5 @@ window.ONW = window.ONW || {};
   A.registerBetaRole("twins");   // 双子（ベータ役職10つ目。js/roles/beta/village/twins.js）
   A.registerBetaRole("blasphemer");   // 冒涜者（ベータ役職11つ目。js/roles/beta/neutral/blasphemer.js）
   A.registerBetaRole("oracle");   // 天啓者（ベータ役職12つ目。js/roles/beta/village/oracle.js）
+  A.registerBetaRole("whisper_madman");   // 囁やく狂人（ベータ役職13つ目。js/roles/beta/wolf/mad/whisper_madman.js）
 })(window.ONW);

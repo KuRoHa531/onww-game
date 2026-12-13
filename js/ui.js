@@ -1028,22 +1028,27 @@ window.ONW = window.ONW || {};
   ui.tpPlaceholder = function (game) { return `テレパシーで送信（${ui.tpPartners(game).join("・")}にだけ届きます）`; };
   /** テレパシーの送信先切り替え（人狼ジャッジメント式）。接続の成分に入っている生存者だけに出る。送信先は g.tpMode（false=全体チャット / true=テレパシー）。
    *  テレパシーモード中は「誰にだけ届くか」の注記も出す（全体チャットと間違えて秘密を喋る事故を防ぐ） */
+  ui.whisperActive = function (game) { return !!(game && game.whisperMode && game.myWhisper && !game.isDead && !game.isSpectator); };
   ui.tpToggle = function (game) {
-    if (!game.myTelepathy || game.myTelepathy.length < 2 || game.isDead || game.isSpectator) return "";
-    return `<div class="tp-toggle"><div class="chat-tabs"><button class="btn${game.tpMode ? "" : " btn--on"}" onclick="ONW.ui.setTpMode(false)">全体チャット</button><button class="btn${game.tpMode ? " btn--on" : ""}" onclick="ONW.ui.setTpMode(true)">テレパシー</button></div>${game.tpMode ? `<p class="tp-note">テレパシー中： ${esc(ui.tpPartners(game).join("・"))} にだけ届きます</p>` : ""}</div>`;
+    const tp = game.myTelepathy && game.myTelepathy.length >= 2 && !game.isDead && !game.isSpectator;
+    const wh = game.myWhisper && !game.isDead && !game.isSpectator;   // 囁き: 送信できる囁やく狂人本人だけに切り替えが出る
+    if (!tp && !wh) return "";
+    const mode = ui.whisperActive(game) ? "whisper" : game.tpMode && tp ? "tp" : "main";
+    return `<div class="tp-toggle"><div class="chat-tabs"><button class="btn${mode === "main" ? " btn--on" : ""}" onclick="ONW.ui.setChatMode('main')">全体チャット</button>${tp ? `<button class="btn${mode === "tp" ? " btn--on" : ""}" onclick="ONW.ui.setChatMode('tp')">テレパシー</button>` : ""}${wh ? `<button class="btn${mode === "whisper" ? " btn--on" : ""}" onclick="ONW.ui.setChatMode('whisper')">囁き</button>` : ""}</div>${mode === "tp" ? `<p class="tp-note">テレパシー中： ${esc(ui.tpPartners(game).join("・"))} にだけ届きます</p>` : mode === "whisper" ? `<p class="tp-note">囁き中： 人狼判定のプレイヤーなど、見える人にだけ匿名で届きます</p>` : ""}</div>`;
   };
   /** 送信先の切り替え: 画面全体を作り直さず、切り替えボタンと入力欄だけをその場で直す（大きいチャットを開いたままでも、下書きを消さずに切り替えられる） */
-  ui.setTpMode = function (on) { const g = ONW.game; if (!g) return; g.tpMode = !!on; ui.syncTpUi(); };
+  ui.setTpMode = function (on) { const g = ONW.game; if (!g) return; g.tpMode = !!on; if (on) g.whisperMode = false; ui.syncTpUi(); };
+  ui.setChatMode = function (mode) { const g = ONW.game; if (!g) return; g.tpMode = mode === "tp"; g.whisperMode = mode === "whisper"; ui.syncTpUi(); };
   ui.syncTpUi = function () {
     const g = ONW.game; if (!g) return;
     document.querySelectorAll(".tp-toggle").forEach((el) => { const h = ui.tpToggle(g); if (h) el.outerHTML = h; });
-    const tp = ui.tpActive(g), blocked = !!g.muzzled && !tp;   // 口封じが止めるのは全体チャットだけ（テレパシーは口封じ無効・マイクラ版準拠）
+    const tp = ui.tpActive(g), wh = ui.whisperActive(g), blocked = !!g.muzzled && !tp && !wh;   // 口封じが止めるのは全体チャットだけ（テレパシー・囁きは口封じ無効）
     ["chat-in", "chat-in-big"].forEach((id) => {
       const inp = document.getElementById(id); if (!inp) return;
       const row = inp.closest(".chat-input"), btn = row ? row.querySelector("button") : null;
-      if (row) row.classList.toggle("tp-on", tp);
+      if (row) row.classList.toggle("tp-on", tp || wh);
       inp.disabled = blocked;
-      inp.placeholder = tp ? ui.tpPlaceholder(g) : blocked ? "🤐 あなたは口封じされています" : "";
+      inp.placeholder = wh ? "囁きで送信（見える人にだけ匿名で届きます）" : tp ? ui.tpPlaceholder(g) : blocked ? "🤐 あなたは口封じされています" : "";
       if (btn) btn.disabled = blocked;
     });
   };
@@ -2445,7 +2450,7 @@ window.ONW = window.ONW || {};
       return wl.length ? wl.map((c) => `<div class="chat-line chat-tp"><span class="chat-ghost__tag">【狼】</span><strong class="rs-pl rs-me">${esc(c.name)}</strong>: ${esc(c.text)}</div>`).join("") : `<div class="chat-line chat-empty">まだ発言はありません。</div>`;
     }
     // 観戦者・死亡者には、議論と霊界の発言が時刻順に1本で流れる。生存者には議論だけ（霊界の発言は届かない）
-    const src = [...(ui.canGhost() ? mergedChat(game) : (game.chatLog || [])), ...(game.tpLogView || []).map((c) => ({ ...c, tp: true }))].sort((a, b) => (a.at || 0) - (b.at || 0));   // テレパシー: 届いた人（成分のメンバー・観戦者）にだけ、時刻順に混ざって流れる
+    const src = [...(ui.canGhost() ? mergedChat(game) : (game.chatLog || [])), ...(game.tpLogView || []).map((c) => ({ ...c, tp: true })), ...(game.whisperLogView || []).map((c) => ({ ...c, whisper: true }))].sort((a, b) => (a.at || 0) - (b.at || 0));   // テレパシー: 届いた人（成分のメンバー・観戦者）にだけ、時刻順に混ざって流れる
     const names = ONW.utils.playerNames();   // COの文章の中のプレイヤー名をオレンジにする
     const bub = game.bubbleChat === true;   // 吹き出しチャット（ルーム設定）。ON のとき、発言をアイコン+名前つきの吹き出しにする
     const meP = (game.lobbyPlayers || [])[game.meIndex], myName = (meP && meP.name) || game.myName || (ONW.net && ONW.net.myName) || null;   // 試合中に入り直すと lobbyPlayers/meIndex は作り直されない（ロビー配布が来ない）ので、配役メッセージで届く myName を正にする（自分の発言が他人の吹き出しになる対策）
@@ -2460,7 +2465,9 @@ window.ONW = window.ONW || {};
       const mine = m[1] === myName;
       return `<div class="bub bub--co${mine ? " bub--me" : ""}">${ONW.account && ONW.account.avatarHtml ? ONW.account.avatarHtml(m[1], null, "av--bub") : ""}<div class="bub__body">${nameRow(esc(m[1]), achvByName[m[1]], mine, "")}<div class="bub__text">${ONW.utils.tintCo(m[2], names, false)}</div></div></div>`;
     };
-    const lines = src.map((c) => c.tp
+    const lines = src.map((c) => c.whisper
+      ? `<div class="chat-line chat-whisper"><span class="chat-ghost__tag">【囁き】</span>${esc(c.text)}</div>`
+      : c.tp
       ? `<div class="chat-line chat-tp"><span class="chat-ghost__tag">【テレパシー】</span><strong class="rs-pl rs-me">${esc(c.name)}</strong>: ${esc(c.text)}</div>`
       : bub && c.ghost ? bubble(c, " bub--ghost") : bub && c.kind === "co" && coBubble(c) ? coBubble(c) : c.ghost
       ? `<div class="chat-line chat-ghost"><span class="chat-ghost__tag">【霊界】</span><strong class="rs-pl rs-me">${esc(c.name)}</strong>: ${esc(c.text)}</div>`
@@ -2932,12 +2939,12 @@ window.ONW = window.ONW || {};
     if (ui.isPc()) return;   // PC版はチャット欄が最初から大きいので、全画面にしない
     if (!ui.dblOpenGate("big")) return;   // 全画面チャットはダブルタップでのみ開く（誤タップ防止。作者要望 2026-12-09）
     const ciPre = document.getElementById("chat-in"); if (ciPre) chatDraft = ciPre.value;   // 簡易表示の下書きを拾ってから開く（下書きは共有で1つ）
-    const g = ONW.game, day = g.phase === ONW.PHASE.ONLINE_DAY, canGhost = ui.canGhost(), canSend = canGhost || (day && !g.isSpectator && (!g.muzzled || (g.myTelepathy && g.myTelepathy.length > 1)));   // 観戦者・死亡者はいつでも書ける（霊界チャットになる）。口封じ中でもテレパシーの成分に入っていれば、テレパシー送信のために開ける（口封じはテレパシーに効かない）
+    const g = ONW.game, day = g.phase === ONW.PHASE.ONLINE_DAY, canGhost = ui.canGhost(), canSend = canGhost || (day && !g.isSpectator && (!g.muzzled || (g.myTelepathy && g.myTelepathy.length > 1) || g.myWhisper));   // 観戦者・死亡者はいつでも書ける（霊界チャットになる）。口封じ中でもテレパシーの成分に入っていれば、テレパシー送信のために開ける（口封じはテレパシーに効かない）
     const wrap = document.createElement("div");
     wrap.id = "chat-overlay";
     wrap.innerHTML = `<div class="co-head"><span>チャット</span><span id="chat-timer" class="chat-timer"></span><button class="btn" onclick="ONW.ui.closeChat()">閉じる</button></div>
       <div id="chat-log-big" class="chat-log chat-log--big"></div>
-      ${canSend ? `${ui.tpToggle(g)}<div class="chat-input${ui.tpActive(g) ? " tp-on" : ""}"><input id="chat-in-big" class="onw-input" maxlength="300"${ui.tpActive(g) ? ` placeholder="${esc(ui.tpPlaceholder(g))}"` : ""} onkeydown="if(event.key==='Enter')ONW.co.sendChat()"><button class="btn" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" ontouchend="event.preventDefault();ONW.co.sendChat()" onclick="ONW.co.sendChat()">送信</button></div>` : ""}`;
+      ${canSend ? `${ui.tpToggle(g)}<div class="chat-input${ui.tpActive(g) || ui.whisperActive(g) ? " tp-on" : ""}"><input id="chat-in-big" class="onw-input" maxlength="300"${ui.whisperActive(g) ? ` placeholder="囁きで送信（見える人にだけ匿名で届きます）"` : ui.tpActive(g) ? ` placeholder="${esc(ui.tpPlaceholder(g))}"` : ""} onkeydown="if(event.key==='Enter')ONW.co.sendChat()"><button class="btn" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" ontouchend="event.preventDefault();ONW.co.sendChat()" onclick="ONW.co.sendChat()">送信</button></div>` : ""}`;
     document.body.appendChild(wrap);
     ui.lockPage(true);                 // 開いている間、ページ本体は動かさない
     ui.fitChat();
@@ -3218,9 +3225,9 @@ window.ONW = window.ONW || {};
         ${(ui.logsHeld(game) ? [] : (game.dayLines || []).filter((t) => !(ONW.smoke && ONW.smoke.hiding(game) && ONW.smoke.hiddenLog(t)))).map((t) => `<p class="night-step__hint"><strong>${esc(t)}</strong></p>`).join("")}
         ${ui.chatTabs(game)}
         <div id="chat-log" class="chat-log" onclick="ONW.ui.openChat()"></div>
-        ${game.isDead ? ui.ghostInput(game) : `${ui.tpToggle(game)}<div class="chat-input${ui.tpActive(game) ? " tp-on" : ""}">
-          <input id="chat-in" class="onw-input" maxlength="300" ${game.muzzled && !game.tpMode ? `disabled placeholder="🤐 あなたは口封じされています"` : `${ui.tpActive(game) ? ` placeholder="${esc(ui.tpPlaceholder(game))}"` : ""}`} onkeydown="if(event.key==='Enter')ONW.co.sendChat()">
-          <button class="btn" onclick="ONW.co.sendChat()"${game.muzzled && !game.tpMode ? " disabled" : ""}>送信</button>
+        ${game.isDead ? ui.ghostInput(game) : `${ui.tpToggle(game)}<div class="chat-input${ui.tpActive(game) || ui.whisperActive(game) ? " tp-on" : ""}">
+          <input id="chat-in" class="onw-input" maxlength="300" ${game.muzzled && !game.tpMode && !game.whisperMode ? `disabled placeholder="🤐 あなたは口封じされています"` : `${ui.whisperActive(game) ? ` placeholder="囁きで送信（見える人にだけ匿名で届きます）"` : ui.tpActive(game) ? ` placeholder="${esc(ui.tpPlaceholder(game))}"` : ""}`} onkeydown="if(event.key==='Enter')ONW.co.sendChat()">
+          <button class="btn" onclick="ONW.co.sendChat()"${game.muzzled && !game.tpMode && !game.whisperMode ? " disabled" : ""}>送信</button>
         </div>`}
       </section>`;
   };

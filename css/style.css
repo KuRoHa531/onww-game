@@ -1819,6 +1819,8 @@ body.deal-fit .onw-app > .deal-stage { flex: 0 0 auto; margin: 0; }
 .chat-tp { color: #cdb2ff; }
 .chat-tp .chat-ghost__tag { color: #b18cff; font-weight: 700; }
 .chat-tp strong { color: #b18cff; }
+.chat-whisper { color: #ffb3c1; }
+.chat-whisper .chat-ghost__tag { color: #ff8fa3; font-weight: 700; }
 .cb-chip.cb-dead { opacity: .55; }
 
 
