@@ -169,6 +169,13 @@ window.ONW = window.ONW || {};
     const off = game.transformOff || [];
     return (ONW.TRANSFORM_GROUPS[base] || []).filter((t) => !off.includes(`${base}:${t}`) && roles.tfWeight(game, base, t) > 0 && (!ONW.addons || ONW.addons.roleEnabled(game, t)));
   };
+  /** 変化先の有無設定で出す確率: ONの候補全体（闇の化身は人狼系＋狂人系を通算）の中で、その役職が引かれる割合（0〜1）。OFF・候補外は0。何かを上げ下げ・ON/OFFすると、他の役職の確率も自動でずれる */
+  roles.tfChance = function tfChance(game, base, target) {
+    const list = roles.enabledTargets(game, base);
+    if (!list.includes(target)) return 0;
+    const total = list.reduce((n, t) => n + roles.tfWeight(game, base, t), 0);
+    return total > 0 ? roles.tfWeight(game, base, target) / total : 0;
+  };
 
   // ---- 前の試合の変化先を避ける（連戦で同じ役職が続かないように）----
   // 直近 TF_HIST_GAMES 試合ぶんの「変化して出た役職」を覚えておき、次の試合の変化先では、たまにだけ(TF_REPEAT_RATE)被りを許して、あとは避ける。

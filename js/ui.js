@@ -381,14 +381,16 @@ window.ONW = window.ONW || {};
       const tfName = esc(ONW.roles.getInfo(t).name.toLowerCase());
       if (!weighted) return `<div class="tf-card tf-item ${on ? "" : "tf-card--off"}" data-tf-name="${tfName}">${head}</div>`;
       const adj = ONW.roles.tfAdj(game, b, t), adjText = adj > 0 ? `+${adj}` : `${adj}`;
-      const val = `<span class="tf-adj__val ${adj ? "is-adj" : ""}">${adjText}</span>`;
+      const pct = ONW.roles.tfChance(game, b, t) * 100;   // ONの候補全体の中での確率。調整・ON/OFF・候補の増減で他の役職ぶんも自動でずれる
+      const pctText = pct >= 10 ? pct.toFixed(1) : pct.toFixed(2);
+      const val = `<span class="tf-adj__val ${adj ? "is-adj" : ""}">${adjText}<span class="tf-adj__pct">${pctText}%</span></span>`;
       const stepper = isHost
         ? `<div class="tf-adj"><button type="button" class="tf-adj__btn" ${adj <= -9 ? "disabled" : ""} onclick="ONW.net.changeTfWeight('${b}','${t}',-1)" aria-label="${name}の確率を下げる">−</button>${val}<button type="button" class="tf-adj__btn" ${adj >= 9 ? "disabled" : ""} onclick="ONW.net.changeTfWeight('${b}','${t}',1)" aria-label="${name}の確率を上げる">＋</button></div>`
         : `<div class="tf-adj tf-adj--ro">${val}</div>`;
       return `<div class="tf-card tf-item ${on ? "" : "tf-card--off"}" data-tf-name="${tfName}">${head}${stepper}</div>`;
     }).join("")}</div>`;
   };
-  const TF_HINT = `<p class="night-step__hint">役職名を押すとON/OFFできます。OFFの役職には変化せず、COの候補にも出ません。全部OFFだとこの変化役は変化しません。<br>−／＋は出る確率の調整です（既定±0。+1で2倍、+9で10倍、-1で2分の1、-9で10分の1）。</p>`;
+  const TF_HINT = `<p class="night-step__hint">役職名を押すとON/OFFできます。OFFの役職には変化せず、COの候補にも出ません。全部OFFだとこの変化役は変化しません。<br>−／＋は出る確率の調整です（既定±0。+1で2倍、+9で10倍、-1で2分の1、-9で10分の1）。％はONの候補の中でその役職になる確率で、どれかを上げ下げ・ON/OFFすると他の役職の％も自動で変わります。</p>`;
   const hint = (t) => `<p class="night-step__hint">${t}</p>`;
   /** ON/OFFを切り替える1行（ホストはボタン・ほかの人は表示のみ）。key は net.toggleOpt が受け付ける設定名 */
   const onoffRow = (isHost, game, label, key, dflt) => { const on = dflt ? game[key] !== false : game[key] === true; return `<div class="field-row"><label>${label}</label>${isHost ? `<button class="btn" onclick="ONW.net.toggleOpt('${key}')">${on ? "ON" : "OFF"}</button>` : `<span>${on ? "ON" : "OFF"}</span>`}</div>`; };
