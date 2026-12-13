@@ -70,8 +70,10 @@
     ["akujoHonmei", "akujoKeep", "cupidPair", "breakerTargets", "keyTargets", "watchdogOwners", "pureLoverTargets", "loveTargets", "freeterTargets", "visitorTargets", "muzzleTargets", "gremlinPicks", "mimicRole", "mindWolfTarget", "mindWolfSeen", "senseSeerTarget", "senseSeerSeen", "reverserTarget", "mosesBonus"].forEach((k) => { if (g[k]) delete g[k][t]; });
     if (g.reverserTarget) Object.keys(g.reverserTarget).forEach((h) => { if (g.reverserTarget[h] === t) delete g.reverserTarget[h]; });   // 対象についていた (+反転) も消える（反転者の持ち主の記録のうち、対象に付けたもの。docs/reverser.md）
     if (g.shufflerMarks) delete g.shufflerMarks[card];   // シャッフラーの印も消える
+    const hadDrunk = !!(g.drunkOverlay && g.drunkOverlay[t] && !(g.drunkRevealed && g.drunkRevealed[t]));   // 未覚醒の酔っ払い: 待機時間に抹消後の役職として目覚める（作者仕様 2026-12-13。酔っ払いタイマーも出ない）
     if (g.drunkOverlay) delete g.drunkOverlay[t];        // 酔っ払い(重複役職)も消える
     if (ONW.proxyAgent) { ONW.proxyAgent.clearClient(g, t); if (g.proxyClientOf) delete g.proxyClientOf[t]; ONW.proxyAgent.fix(g); }   // クライアントは抹消で関係ごと消える。エージェント抹消ではクライアントは孤児になる（作者仕様）
+    if (g.chemicalOverlay) delete g.chemicalOverlay[t];   // ケミカル(重複役職)も消える（作者仕様 2026-12-13: 人狼＆村人(+ケミカル)→村人）
     const hadAmnesia = !!(ONW.amnesia && ONW.amnesia.clear(g, t));   // 記憶喪失(重複役職)も消える（作者決定 2026-12-11。少佐では消えない）。消えた人は抹消後の役職（村人など）として目覚める（settleMsg）
     if (g.drunkRevealed) delete g.drunkRevealed[t];
     (g.pureLoverGen = g.pureLoverGen || {})[card] = ((g.pureLoverGen || {})[card] || 0) + 1;   // このカードの純愛者などの関係は別の世代 = 切れる
@@ -84,7 +86,7 @@
     if (ONW.fixExecutioners) ONW.fixExecutioners(g);
     if (ONW.pureLover && ONW.pureLover.note) ONW.pureLover.note(g, [t]);
     if (ONW.twins) ONW.twins.sync(g);   // 双子: 抹消で上書きされたら相方も同じ役職に
-    return hadAmnesia;
+    return { hadAmnesia, hadDrunk };
   }
   /**
    * 夜に選ばれた抹消を実行する（待機時間のはじめに1回。c = net.js の RC()）。戻り値: 成功した抹消のリスト
@@ -105,11 +107,11 @@
         g.nightLogsAll.push(`抹消の人狼 ${nm(g, actorId)} は ${nm(g, t)} の役職がロックされていたため、抹消に失敗しました。`);
         return;
       }
-      const beforeRole = g.currentRoles[t], after = afterRole(beforeRole);
+      const beforeRole = g.currentRoles[t], after = (ONW.chemical && ONW.chemical.is(g, t)) ? ONW.ROLE.VILLAGER : afterRole(beforeRole);   // ケミカルが抹消されたら村人1枚になる（作者仕様 2026-12-13）
       const hadLover = breakLovers(g, t) > 0;
-      const hadAmnesia = overwrite(g, t, after);
+      const { hadAmnesia, hadDrunk } = overwrite(g, t, after);
       if (ONW.threadSpinner) ONW.threadSpinner.removeByPlayer(g, t, "eraser");   // 抹消された人が糸紡ぎのペアのメンバーなら、そのペアは消える（糸紡ぎは敗北。マイクラ版 removeThreadPairsByPlayer "eraser"）
-      const r = { actorId, targetId: t, beforeRole, afterRole: after, hadLover, hadAmnesia };
+      const r = { actorId, targetId: t, beforeRole, afterRole: after, hadLover, hadAmnesia, hadDrunk };
       g.eraserWolfResults.push(r); done.push(r);
     });
     return done;
@@ -125,25 +127,27 @@
     return ft ? { ok: false, logs: ["【抹消通知】", ft] } : null;
   }
   /**
-   * 記憶喪失の人が抹消された場合の、本人への目覚め通知（作者決定 2026-12-11「抹消の場合、村人として目覚めるべき」）。
+   * 記憶喪失・未覚醒の酔っ払いの人が抹消された場合の、本人への目覚め通知（作者決定 2026-12-11「抹消の場合、村人として目覚めるべき」・2026-12-13 酔っ払いも待機時間で村人として目覚め、酔っ払いタイマーもないのが正常）。
    * 元の役職は分からず、抹消後の役職（村人陣営・第三陣営→村人 / 人狼系→人狼 / 狂人系→狂人）として目覚める。
    * 待機時間の settleMsg で届き、クライアントは直後に自分のカードをその役職でめくる（net.js の amnWake）。
-   * ハッキングと重なっていたら思い込み優先で出さない。ケミカルのもう1枚を出した盤面（sub pass）では二重に出さない。
+   * ハッキングと重なっていたら思い込み優先（記憶喪失だけなら出さず、酔っ払いなら思い込み役職として目覚める形にしてタイマーを消す）。ケミカルのもう1枚を出した盤面（sub pass）では二重に出さない。
    */
   function wakeFor(c, p) {
     const g = c.g, id = p.id;
     if (p.isCpu) return null;
-    const r = (g.eraserWolfResults || []).find((x) => x.targetId === id && x.hadAmnesia);
+    const r = (g.eraserWolfResults || []).find((x) => x.targetId === id && (x.hadAmnesia || x.hadDrunk));
     if (!r) return null;
-    if (ONW.hack && ONW.hack.isFakeUi(g, id)) return null;
+    const fake = !!(ONW.hack && ONW.hack.isFakeUi(g, id));
+    if (fake && !r.hadDrunk) return null;
+    const wakeRole = fake ? (g.hackRole || {})[id] : r.afterRole;
     if (ONW.chemical && ONW.chemical.inSubSlot(g, id)) return null;
     const rn = c.rn || ((x) => (ONW.ROLE_INFO[x] || {}).name || x);
-    const sub = ONW.chemical && ONW.chemical.is(g, id) ? (ONW.chemical.ov(g, id) || {}).current : null;
-    const chem = sub ? ONW.chemical.displayChem(g, id, false, [{ slot: "main", role: ONW.shownRole(r.afterRole) }, { slot: "sub", role: ONW.shownRole(sub) }]) : null;   // 本人向け表示では常時、優先タグ・並びで優先を漏らさない
-    const roleName = chem ? ONW.chemical.pairLabel(chem.map((x) => x.role)) : rn(r.afterRole);
+    const sub = !fake && ONW.chemical && ONW.chemical.is(g, id) ? (ONW.chemical.ov(g, id) || {}).current : null;
+    const chem = sub ? ONW.chemical.displayChem(g, id, false, [{ slot: "main", role: ONW.shownRole(wakeRole) }, { slot: "sub", role: ONW.shownRole(sub) }]) : null;   // 本人向け表示では常時、優先タグ・並びで優先を漏らさない
+    const roleName = chem ? ONW.chemical.pairLabel(chem.map((x) => x.role)) : rn(wakeRole);
     const lines = [`目覚めました。あなたの役職は「${roleName}」です。`];
-    if (r.afterRole === ONW.ROLE.WEREWOLF && K.soberLines) lines.push(...K.soberLines(c, id, r.afterRole));   // 人狼として目覚めたら相方も分かる
-    return { logs: lines, amnWake: { role: ONW.shownRole(r.afterRole), chem } };
+    if (!fake && r.afterRole === ONW.ROLE.WEREWOLF && K.soberLines) lines.push(...K.soberLines(c, id, r.afterRole));   // 人狼として目覚めたら相方も分かる
+    return { logs: lines, amnWake: { role: ONW.shownRole(wakeRole), chem } };
   }
   /** COボタンの結果開示の文（マイクラ版 main.js の「〇〇を抹消対象にしました。」と同じ） */
   const coText = (name) => `${name} を抹消対象にしました。`;
@@ -230,7 +234,7 @@
       } },
     },
     // 待機時間のメッセージ: 抹消した本人に結果（演出用 erase と、情報確認に載る文）。
-    // 記憶喪失のまま抹消された本人には、抹消後の役職として目覚める通知（amnWake。直後にカードがめくれる）。再入室でも同じ内容を返す
+    // 記憶喪失・未覚醒の酔っ払いのまま抹消された本人には、抹消後の役職として目覚める通知（amnWake。直後にカードがめくれ、酔っ払いタイマーも出ない）。再入室でも同じ内容を返す
     settleMsg: { order: 40, run(c, p, mode) {
       const g = c.g, id = p.id;
       const wake = ONW.eraserWolf.wakeFor(c, p);

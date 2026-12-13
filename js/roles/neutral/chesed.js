@@ -16,7 +16,9 @@
  * ・昼の表示（作者メモ）: 自分のカードに、コーヒータイム中は☕とカウントダウンが出る。酔っ払いと同時の場合は
  *   上が黄色・白背景の🍺、下が茶色・白背景の☕の2段表示になり、片方が終われば片方だけになる（stage.js の .tb-drunk / .tb-coffee）。
  * ・酔っ払いとの相互作用: コーヒーで酔いが覚めることはない（マイクラ版に酔い覚め効果は無い）。ケセドが酔っ払い（未覚醒）の間は夜に選べない
- *   （他の夜役職と同じ。覚めたあとも選び直しはしない）。墓荒らし・ドッペルゲンガーでケセドを手にした場合は朝のうちに選べる（morning / cpuNight.chain）。
+ *   （他の夜役職と同じ）。酔いが覚めて昼に使った場合は、使った時点でコーヒータイムが始まり（議論時間の1/3）、
+ *   渡された人へ占い結果がその場で届いて占い先のカードがめくれる（作者報告 2026-12-13。act の昼分岐＋flushDay）。
+ *   墓荒らし・ドッペルゲンガーでケセドを手にした場合は朝のうちに選べる（morning / cpuNight.chain）。
  * ・ハッキング: ケセドは銀狼のハッキング対象から外れない（マイクラ版の除外はヴァニティ・ホタルのみ。NO_HACK に追加しない）。
  *   思い込み先にもなり得る（マイクラ版の偽ケセド文「○○を占い、○○にコーヒーを渡しました。」を silver_wolf.js の fakeResult に追加）。
  *   思い込んだ人の選択は本物の記録・コーヒータイムには一切影響しない。本物のケセドがハッキングされている場合も、夜の選択・コーヒー・勝利は通常どおり働く
@@ -55,13 +57,39 @@
   }
   /** その人が関わる組（ケセド本人として / 渡された人として） */
   const pairsInvolving = (g, id) => pairs(g).filter((x) => x.by === id || x.recipient === id);
-  /** 夜・朝の選択を記録する（人間・CPU共通の本体）。戻り値: 記録できたら true */
+  /** 夜・朝・昼の選択を記録する（人間・CPU共通の本体）。戻り値: 記録できたら true */
   function act(g, holder, target, recipient) {
     if (!target || !recipient || target === holder || recipient === holder) return false;
     (g.chesedTarget = g.chesedTarget || {})[holder] = target;
     (g.chesedRecipient = g.chesedRecipient || {})[holder] = recipient;
     (g.chesedResultRole = g.chesedResultRole || {})[holder] = resultRoleFor(g, target);
+    if (g.phase === ONW.PHASE.ONLINE_DAY) {
+      // 昼に使った（酔い覚め等）: 待機時間の settlePost/settleMsg はもう過ぎているので、その場でコーヒータイムを始め、
+      // 渡された人への占い結果の知らせを積む（flushDay が届ける。作者報告 2026-12-13）
+      const until = Math.max(0, (g.remain != null ? g.remain : (g.timers || {}).day || 0) - coffeeSecs(g));
+      g.coffeeMute = g.coffeeMute || {};
+      [holder, recipient].forEach((x) => { g.coffeeMute[x] = g.coffeeMute[x] == null ? until : Math.min(g.coffeeMute[x], until); });
+      (g.chesedDayPending = g.chesedDayPending || []).push({ by: holder, target, recipient, role: g.chesedResultRole[holder] });
+    }
     return true;
+  }
+  /** 昼に使われた分の知らせを届ける（人間の昼連鎖は morning.dayNotify、CPUの酔い覚めは cpuLateVisits、取りこぼしは net.js の dayTick が呼ぶ） */
+  function flushDay(c) {
+    const g = c.g, pend = g.chesedDayPending || [];
+    if (!pend.length) return;
+    g.chesedDayPending = [];
+    pend.forEach((pr) => {
+      const until = (g.coffeeMute || {})[pr.recipient];
+      const byP = c.byId(pr.by), rcP = c.byId(pr.recipient);
+      if (byP && !byP.isCpu) c.send(pr.by, { t: "coffeestart", coffeeUntil: (g.coffeeMute || {})[pr.by] });   // ケセド本人: 自分のカードの☕表示
+      if (!rcP || rcP.isCpu) return;
+      if (ONW.hiddenDrunk(g, pr.recipient)) { c.send(pr.recipient, { t: "coffeestart", coffeeUntil: until }); return; }   // 酔い中・記憶喪失: コーヒー表示だけ。占い結果は酔い覚めの soberReveal で届く
+      const key = pr.by + ">" + pr.recipient;
+      if ((g.chesedTold || {})[key]) return;
+      (g.chesedTold = g.chesedTold || {})[key] = true;
+      const text = `ケセドからコーヒーを受け取りました。ケセドから占い結果を受け取りました。${nm(g, pr.target)} は ${c.rn(pr.role)} でした。`;
+      c.send(pr.recipient, { t: "chesednews", text, target: pr.target, role: pr.role, coffeeUntil: until });   // 占い先のカードが結果の役職でめくれる（stageFlash）
+    });
   }
   /** コーヒータイム中かどうか（ホスト側の判定。net.js の発言・COブロックと CPU の遅延が使う） */
   function isMuted(g, id) {
@@ -88,7 +116,7 @@
     return out;
   }
 
-  ONW.chesed = { holders, pairs, pairsInvolving, act, resultRoleFor, coffeeSecs, isMuted, extraWins, coText, coTextPast, coShort, achievements };
+  ONW.chesed = { holders, pairs, pairsInvolving, act, flushDay, resultRoleFor, coffeeSecs, isMuted, extraWins, coText, coTextPast, coShort, achievements };
 
   // ---- CPUの夜の行動: 自分以外の2人をランダムに選ぶ（デバッグの指定があればそれ。1人目=占い先、2人目=コーヒーを渡す人） ----
   function cpuRun(n, p, label, cur, rid) {
@@ -147,7 +175,10 @@
         g.nightLogsAll.push(`${c.label} ${c.me.name} は ${nameOf(t)} の占い結果を ${nameOf(r)} に渡しました。`);
         return { lines: [`${nameOf(r)} に占い結果とコーヒーを渡しました。`], reveal: null, nextChain: null };
       },
+      dayNotify(c) { flushDay(c); },   // 昼（酔い覚め）に使った: その場でコーヒータイム＋相手へ占い結果
     },
+    // 酔いが覚めたCPUのケセドが昼に使った分も、その場で届ける（人間の昼連鎖と同じ）
+    cpuLateVisits(c) { flushDay(c); },
     // 昼開始のコーヒータイム確定（待機時間の開始 = settlePost）: ケセドと渡された人のミュートを、昼タイマー基準で先に決めておく
     // （settleMsg が coffeeUntil を渡すために必要。実際のブロックは net.js が g.coffeeMute を見て行う。マイクラ版 startCoffeeMuteAtDayStart と同じ対象）
     settlePost(c) {
