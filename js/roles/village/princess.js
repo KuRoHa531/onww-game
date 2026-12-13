@@ -27,9 +27,9 @@
   const dead = (g, id) => (g.deadIds || []).includes(id);
   const nameOf = (g, id) => (g.players.find((q) => q.id === id) || {}).name || "?";
 
-  /** 昇格できる姫君の席: 最終盤面で姫君を持っていて、死んでいなくて、封印されていない人（酔っている人も昇格できる。判定は最終盤面）。gone: 結果発表用の「すでに死んでいる人」の Set */
+  /** 昇格できる姫君の席: 最終盤面で姫君を持っていて、死んでいなくて、封印されていない人（酔っている人も昇格できる。判定は最終盤面。記憶喪失の姫君は昇格自体が起こらない。2026-12-13作者決定）。gone: 結果発表用の「すでに死んでいる人」の Set */
   function candidates(g, gone) {
-    return g.players.map((p) => p.id).filter((id) => (ONW.chemical ? ONW.chemical.hasRole(g, id, R().PRINCESS) : g.currentRoles[id] === R().PRINCESS) && !sealed(g, id) && !dead(g, id) && !(gone && gone.has(id)));
+    return g.players.map((p) => p.id).filter((id) => (ONW.chemical ? ONW.chemical.hasRole(g, id, R().PRINCESS) : g.currentRoles[id] === R().PRINCESS) && !sealed(g, id) && !(g.amnesiaOverlay && g.amnesiaOverlay[id]) && !dead(g, id) && !(gone && gone.has(id)));
   }
   /** 姫君 id を女王に昇格させる（カードの上で役職だけが書き換わる。履歴 roleTrail にも残る）。when: "settle"（待機時間）| "day"（昼中に女王が死んだ）| "result"（追放された女王の継承）。queen: 倒れた女王の席 */
   function promote(g, id, when, queen, extra) {

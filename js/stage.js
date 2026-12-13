@@ -790,7 +790,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
         s.classList.toggle("rev-odd", rc % 2 === 1);   // 奇数回の反転: カードは上下逆なので、マーク（恋人・酔っ払いなど）も右下に上下逆で出す。偶数回は正位置
         if (rc > 0) s.style.setProperty("--rot", (rc * 180) + "deg"); else s.style.removeProperty("--rot");
       }
-      if (!(ph(g) === ONW.PHASE.ONLINE_RESULT && g.resultStage !== "sheet")) s.classList.remove("ratears", "ratears-alert", "ratrevive");   // 鼠の耳は結果発表のときだけ全体に見える（それ以外は鼠本人の ratpeek だけ。次の試合に残さない）
+      if (!(ph(g) === ONW.PHASE.ONLINE_RESULT && g.resultStage !== "sheet")) { if (s.classList.contains("ratears")) s.classList.add("ratears-off"); s.classList.remove("ratears", "ratears-alert", "ratrevive"); }   // 鼠の耳は結果発表のときだけ全体に見える（それ以外は鼠本人の ratpeek だけ。次の試合に残さない。片付けは滑らせず即座に消す）
       s.classList.toggle("ratpeek", !!(g.myRatHide && isP && k === "p:" + g.myRatHide && !hideAny && (ph(g) === ONW.PHASE.ONLINE_DAY || ph(g) === ONW.PHASE.ONLINE_VOTE)));   // 鼠の狂人: 逃げ込んでいる間、逃げ先のカードの裏から鼠がひょっこり顔を出す（昼の間は隠れている本人の画面だけ。アサシン・賞金稼ぎの選択中でカードが「？」になっている間は出さない。全員に見えるのは結果発表の場面だけ）
       s.classList.toggle("pick", pickable(k, m, g));
       s.classList.toggle("sel", !!sel);

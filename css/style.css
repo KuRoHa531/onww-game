@@ -1070,21 +1070,21 @@ body.chat-mode .chat-log:not(.result-chat) { flex: 1 1 0; }
 body.chat-mode .panel > * { flex-shrink: 0; } body.chat-mode .panel > .chat-log { flex-shrink: 1; }
 
 /* キーボードを開いている間（議論・投票・観戦のそのままのチャット入力欄にフォーカスがある間。js/ui.js が body.kb-chat を付け外しする）:
-   --app-h が見えている範囲まで縮むのに、テーブルと COボード（変化公開・CO状況）は元の大きさのまま残るため、チャットのログが潰れ、
-   入力欄がボードの下に隠れてしまう（作者再報告 2026-12-09）。打っている間だけテーブルを畳み、ボードを細くして、ログと入力欄の場所を空ける。
-   フォーカスが外れたらクラスが外れて全部元に戻る。ボードは細くなるだけで消えないので、中はスクロールして見られる */
+   打っている間は変化公開・CO状況（COボード）を出さない（作者指示。細くするだけでは変化公開が見えたままだった 2026-12-13再報告）。
+   ボタン行（情報確認・CO・昼能力・夜能力）はチャット欄の上へ回し、チャット入力欄がキーボードのすぐ上に来る形にする。
+   縦向きではテーブルも畳む。フォーカスが外れたらクラスが外れて全部元に戻る */
+@media (max-width: 999px) {
+  body.chat-mode.kb-chat .co-board { display: none; }
+  body.chat-mode.kb-chat .co-dock { order: -1; }
+}
 @media (max-width: 999px) and (orientation: portrait) {
   body.chat-mode.kb-chat #stage-col { display: none; }
-  body.chat-mode.kb-chat .co-board { max-height: calc(var(--app-h, 100dvh) * 0.16); }
-}
-@media (max-width: 999px) and (orientation: landscape) and (max-height: 640px) {
-  body:has(#table.on).chat-mode.kb-chat .co-board { max-height: calc(var(--app-h, 100dvh) * 0.22); }
 }
 
 /* プレイヤー一覧（COボード）の高さは、固定の上限（26vh等）で決め打ちせず、画面の空きに合わせて自動で伸縮させる（作者指示 2026-12-09）。
    .co-dock を縦の flex にし、ボタン行（.co-bar）は自然な高さのまま（大きさ・位置は変えない）、ボードだけが空きを吸収して中身の高さいっぱいまで広がる。
    縮む側はチャット欄（.panel: flex 1 1 auto / min-height 0）が先に吸収する。画面全体の大きさとボタンの大きさ・配置には一切触らない。
-   キーボード表示中（body.kb-chat）は上の ?v=208 の従来動作（ボードを細くする）がそのまま効くよう、対象から外してある。
+   キーボード表示中（body.kb-chat）は上の kb-chat ルール（ボードを隠す）がそのまま効くよう、対象から外してある。
    それでも入り切らない極端な場合（人数が非常に多い・変化公開が長い・画面が極端に低い）だけ、従来どおりボード内スクロール＋ ui.fitBoard の文字縮小で受ける */
 body.chat-mode:not(.kb-chat) .co-dock { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
 body.chat-mode:not(.kb-chat) .co-dock > .co-bar { flex: 0 0 auto; }
@@ -2172,6 +2172,23 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .result-sheet .rs-tag-clonevillage { color: #55ff55; }   /* クローン: 思い込み役職「(+役職名)」を、その役職の陣営の色で（ペルソナと同じ） */
 .result-sheet .rs-tag-clonewolf { color: #ff5555; }
 .result-sheet .rs-tag-clonethird { color: #aaaaaa; }
+/* 役職履歴の背景（作者指示 2026-12-13）: 役職名の裏に薄い陣営色。役につく札は背景が途切れず続き、
+   プレイヤーにつく重複札は途切れて（左に少し隙間）重複の色の背景になる */
+.result-sheet .rs-rolebg, .result-sheet .rs-dupbg { padding: .08em .28em; border-radius: .35em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.result-sheet .rs-rolebg--village { background: rgba(85, 255, 85, .13); }
+.result-sheet .rs-rolebg--wolf { background: rgba(255, 85, 85, .15); }
+.result-sheet .rs-rolebg--third { background: rgba(170, 170, 170, .16); }
+.result-sheet .rs-rolebg--dup { background: rgba(245, 197, 24, .16); }
+.result-sheet .rs-rolebg + .rs-rolebg { margin-left: -.28em; }   /* シャッフラー・反転の札で背景色が切り替わっても、隙間なく続いて見えるように */
+.result-sheet .rs-tag-twins { color: #55ff55; }   /* 双子系: 「(+三つ子)」等は重複役ではないので村人陣営の色 */
+.result-sheet .rs-dupbg { margin-left: .3em; }
+.result-sheet .rs-dupbg--drunk { background: rgba(255, 170, 0, .18); }
+.result-sheet .rs-dupbg--love { background: rgba(255, 119, 221, .18); }
+.result-sheet .rs-dupbg--amnesia { background: rgba(184, 196, 232, .2); }
+.result-sheet .rs-dupbg--chemical { background: rgba(199, 146, 255, .2); }
+.result-sheet .rs-dupbg--client { background: rgba(79, 209, 165, .2); }
+.result-sheet .rs-dupbg--keep { background: rgba(255, 158, 201, .18); }
+.result-sheet .rs-dupbg--thread { background: rgba(245, 245, 255, .16); }
 .result-sheet .rs-tag-cat { color: #aaaaaa; }   /* シュレディンガーの猫: 参照先が第三陣営の役職のときの「(+役職名)」 */
 .result-sheet .rs-tag-mgdark { color: #ff5555; }   /* 魔法少女: 闇堕ちした人の「(+人狼)」 */
 .result-sheet .rs-tag-mgvillage { color: #55ff55; }   /* 魔法少女: 闇堕ちしていない人の「(+村人)」 */
@@ -3624,9 +3641,13 @@ body.menu-tight .lobby-list .result-role { padding-top: 14px; }
 .rt-nose { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); width: 17%; height: 11%; border-radius: 50%; background: #ef92a9; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
 .rt-wh { position: absolute; top: 56%; width: 34%; height: 13%; background-image: linear-gradient(rgba(70,74,80,.55), rgba(70,74,80,.55)), linear-gradient(rgba(70,74,80,.45), rgba(70,74,80,.45)), linear-gradient(rgba(70,74,80,.45), rgba(70,74,80,.45)); background-size: 100% 1.5px, 92% 1.5px, 84% 1.5px; background-position: 0 0, 0 50%, 0 100%; background-repeat: no-repeat; }
 .rt-wh.l { left: -26%; transform: rotate(6deg); } .rt-wh.r { right: -26%; transform: rotate(-6deg); }
-/* 結果発表: 空白のカードがめくれたあと、隠れ先のカードから鼠の耳だけが全体に見える（rat_madman.js の watchResult が .ratears を付ける） */
-.tb-ratears { position: absolute; left: 50%; top: 0; width: 72%; aspect-ratio: 1.7; z-index: -1; pointer-events: none; transform: translate(-50%, 8%); transition: transform .55s cubic-bezier(.3, 1.5, .5, 1); }
-.tb-seat.ratears .tb-ratears { transform: translate(-50%, -82%); }
+/* 結果発表: 空白のカードがめくれたあと、隠れ先のカードから鼠の耳だけが全体に見える（rat_madman.js の watchResult が .ratears を付ける）。
+   耳の要素は全席に常にあるので、.ratears が無い間は visibility で隠す（カードの裏に置くだけだと、めくり途中で
+   カードが細くなったときに耳の端が横から見えてしまう）。戻るときは滑り降りてから隠れる（visibility の遅延）。
+   結果シート・次の試合への片付け（.ratears-off）は滑らせず即座に消す */
+.tb-ratears { position: absolute; left: 50%; top: 0; width: 72%; aspect-ratio: 1.7; z-index: -1; pointer-events: none; visibility: hidden; transform: translate(-50%, 8%); transition: transform .55s cubic-bezier(.3, 1.5, .5, 1), visibility 0s linear .55s; }
+.tb-seat.ratears .tb-ratears { visibility: visible; transform: translate(-50%, -82%); transition: transform .55s cubic-bezier(.3, 1.5, .5, 1), visibility 0s; }
+.tb-seat.ratears-off .tb-ratears { visibility: hidden; transition: none; }
 .tb-ratears i { position: absolute; top: 0; width: 44%; aspect-ratio: 1; border-radius: 50%; background: #99a0aa; box-shadow: inset 0 -4px 7px rgba(0, 0, 0, .2); }
 .tb-ratears i::after { content: ""; position: absolute; inset: 26%; border-radius: 50%; background: #eda9bc; }
 .tb-ratears .l { left: 0; transform-origin: 80% 90%; }

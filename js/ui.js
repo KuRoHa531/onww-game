@@ -1274,7 +1274,7 @@ window.ONW = window.ONW || {};
     const mpInfo = mpP ? ONW.roles.getInfo(mpP) : null;
     const loverInfo = ONW.roles.getInfo("lover");
     const chemName = (c) => c.role === "amnesia" || c.role === "drunk" ? "？？？" : (ONW.chemical ? ONW.chemical.shortName(c.role) : ONW.roles.getInfo(c.role).name);
-    const chemTitle = game.myChem ? `${game.myChem.map((c) => `<span class="t-${ONW.roles.getInfo(c.role).team}">${esc(chemName(c))}</span>`).join("＆")}${ONW.chemical ? ONW.chemical.tagForRoles(game.myChem.map((c) => c.from || c.role)) : "(+ケミカル)"}` : "";
+    const chemTitle = game.myChem ? `${game.myChem.map((c) => `<span class="t-${ONW.roles.getInfo(c.role).team}">${esc(chemName(c))}</span>`).join("＆")}` : "";   // 配布時は (+ケ)/(+ケミカル) を付けない（作者指示 2026-12-13。リザルトでは付ける）
     const chemDesc = game.myChem ? (game.myChem.every((c) => c.role === "amnesia")
       ? `<p class="night-step__hint" style="white-space:pre-line;"><strong>？？？ ＆ ？？？</strong>（記憶喪失。2枚とも自分の役職は分かりません）\n${esc(ONW.roleDesc("amnesia", game))}</p>`
       : game.myChem.every((c) => c.role === "drunk")
@@ -1361,7 +1361,7 @@ window.ONW = window.ONW || {};
       <div class="dl-player">
         <div class="dl-icon">${ONW.account.avatarHtml(p.name, null, "av--fill")}</div>
         <div class="dl-slot">${p.chem ? `<div class="dl-chem">${card(p, pStart + pStep * i)}${card({ id: p.id, ini: p.chem.ini, from: p.chem.from }, pStart + pStep * i + 0.15)}</div>` : card(p, pStart + pStep * i)}</div>
-        <span class="dl-name">${esc(p.name)}${p.chem ? "(+ケミカル)" : ""}</span>
+        <span class="dl-name">${esc(p.name)}</span>
       </div>`).join("");
     // SE: 観戦の配布でも、全員のカードがめくれる瞬間（flip1 / 変化は flip2 / 恋人は flipL）に合わせる。同時にめくれるので時刻ごとに1回だけ
     const specFlipTimes = new Set([flip1]);
@@ -2936,16 +2936,26 @@ window.ONW = window.ONW || {};
     if (!kbChatInput) return;
     const vv = window.visualViewport;
     if (vv) document.documentElement.style.setProperty("--app-h", vv.height + "px");
+    /* キーボードが開くとき、ブラウザがフォーカス中の入力欄を見せようとしてページを持ち上げる（visualViewport がずれる）ことがある。
+       そのまま --app-h だけ縮めると、画面が上にずれたまま下に大きな空白が残る（作者報告 2026-12-13: スマホでたまにこうなる）。
+       議論画面のそのままの入力欄のときは、持ち上がり分を毎回戻して画面を見えている範囲にぴったり合わせる */
+    if (kbChatInput.id === "chat-in" && document.body.classList.contains("chat-mode") && (!window.matchMedia || window.matchMedia("(max-width: 999px)").matches)) {
+      if ((window.scrollX || window.scrollY || (vv && vv.offsetTop)) && window.scrollTo) window.scrollTo(0, 0);
+      pinChatBottom(document.getElementById("chat-log"));   // 高さが変わったら、張り付き中のときだけ最新へ戻す
+    }
   }
   function restoreAppH() {
     document.documentElement.style.setProperty("--app-h", window.innerHeight + "px");   // index.html の保持値（キーボードが無い時の高さ = innerHeight）に戻す
   }
   /* 議論・投票・観戦画面の「そのままのチャット入力欄」(#chat-in) にフォーカスがある間だけ body.kb-chat を付ける（css/style.css の kb-chat ルールで、
-     テーブルを畳み・COボード（変化公開・CO状況）を細くして、チャットのログと入力欄がキーボード表示時に潰れたりボードの下に隠れたりしないようにする。
-     作者再報告 2026-12-09: キーボードを開くと変化公開でチャットが見えない）。
+     テーブルを畳み・COボード（変化公開・CO状況）を隠し・ボタン行をチャット欄の上へ回して、入力欄がキーボードのすぐ上に来るようにする。
+     作者指示: チャットを開いているときは変化公開を見せない）。
      大きいチャット(#chat-in-big)・ロビーチャットは専用のフィット処理があるので対象外。人狼モードは盤面の作りが違うので対象外 */
   function syncKbChatClass() {
-    const on = !!kbChatInput && kbChatInput.id === "chat-in" && document.body.classList.contains("chat-mode") && !(ONW.game && ONW.game.gameMode === "ww");
+    // PC（幅1000px以上）ではチャット入力中も変化公開・CO状況を消さない（作者指示 2026-12-13）。
+    // kb-chat クラス自体をスマホ幅（999px以下）だけに付ける（:not(.kb-chat) のボード伸縮ルールが外れるのも防ぐ）
+    const narrow = !window.matchMedia || window.matchMedia("(max-width: 999px)").matches;
+    const on = narrow && !!kbChatInput && kbChatInput.id === "chat-in" && document.body.classList.contains("chat-mode") && !(ONW.game && ONW.game.gameMode === "ww");
     const had = document.body.classList.contains("kb-chat");
     document.body.classList.toggle("kb-chat", on);
     if (on !== had) ONW.ui.fitBoard();   // ボードの高さが変わったら、文字の縮み具合(--cb-s)も合わせ直す
@@ -3203,7 +3213,7 @@ window.ONW = window.ONW || {};
       <section class="panel">
         <h2>${game.dukeIds ? "魔界公爵追放会議" : game.foxVoteOn ? "妖狐投票" : "投票"}</h2>
         <p class="lede">上のテーブルで、追放したい人の<strong>カードを押して</strong>ください。もう一度押すと未投票に戻ります。タイマーが終わった時に、選んでいる人に投票されます。</p>
-        ${game.dukeIds ? `<p class="night-step__hint">魔界公爵追放会議です。<strong>魔界公爵だと思う人</strong>のカードを押してください（生存者のみ・1人1票。妖狐投票で狐系を当てたキツネ狩りは2票です。自分にも投票できます。投票しなくてもかまいません）。最多得票の人が魔界公爵なら処刑され、そうでなければ魔界公爵の勝利です。</p>` : ""}${game.foxVoteOn ? `<p class="night-step__hint">最多得票の人（同数最多も）が<strong>妖狐・狐憑き・黒狐・狐狼</strong>のときだけ追放されます。キツネ狩りが狐系（子狐を含む）に投票していた場合は、最多得票でなくてもその1票で追放されます（そうでなければ誰も追放されず、票数だけ発表されます）。このあとに通常の投票があります。</p>${game.libraFoxNote ? `<p class="night-step__hint">※天秤は通常投票のみ効果を発揮します</p>` : ""}` : ""}
+        ${game.dukeIds ? `<p class="night-step__hint">魔界公爵追放会議です。<strong>魔界公爵だと思う人</strong>のカードを押してください（生存者のみ・1人1票。妖狐投票で狐系を当てたキツネ狩りは2票です。自分にも投票できます。投票しなくてもかまいません）。最多得票の人が魔界公爵なら処刑され、そうでなければ魔界公爵の勝利です。</p>` : ""}${game.foxVoteOn && game.libraFoxNote ? `<p class="night-step__hint">※天秤は通常投票のみ効果を発揮します</p>` : ""}
         <p class="night-step__hint vote-now">${sel ? `現在の投票先: <strong>${esc(nmv(sel.id, sel.name))}</strong>` : "現在: 未投票"}</p>
         ${log}
       </section>`;
@@ -3307,7 +3317,42 @@ window.ONW = window.ONW || {};
     const LH = (h) => `<div class="rs-line rs-hist">${h}</div>`;   // 役職履歴・墓地: 同じ人の行は途中で改行しない（はみ出すときは行ごと横にスクロール）
     const H = (t) => `<div class="rs-head">${t}</div>`;
     const sep = `<hr class="rs-sep">`;
-    const seg = (s) => `<span class="t-${s.team}">${esc(s.name)}</span>${s.hack ? `<span class="rs-tag-${s.hack.k}">${esc(s.hack.t)}</span>` : ""}${s.chem ? `＆<span class="t-${s.chem.team}">${esc(s.chem.name)}</span>${s.chem.hack ? `<span class="rs-tag-${s.chem.hack.k}">${esc(s.chem.hack.t)}</span>` : ""}` : ""}${s.sfx ? `<span class="t-wolf">${esc(s.sfx)}</span>` : ""}${(s.tags || []).map((t) => `<span class="rs-tag-${t.k}">${esc(t.t)}</span>`).join("")}`;
+    // 役職名の裏に薄い陣営色の背景を敷く（作者指示 2026-12-13）: 重複が役についている札（仮面・思い込み・シャッフラー等）は
+    // 背景が役職名から途切れず続き、プレイヤーについている重複札（酔っ払い・恋人・記憶喪失・ケミカル・クライアント・キープ・ペア）は
+    // 背景が途切れて、重複の色の背景になる。同じ背景が続く部分は1つの span にまとめる
+    const DUP_TAGS = { drunk: 1, love: 1, amnesia: 1, chemical: 1, client: 1, keep: 1, thread: 1 };   // キープ・ペアもプレイヤーにつく（作者訂正 2026-12-13）
+    const THIRD_TAGS = { shuffler: 1, reverse: 1 };   // シャッフラー・反転は第三陣営なので、その札の背景は第三陣営の色（作者指摘 2026-12-13）
+    const seg = (s) => {
+      const parts = [];   // {bg: 背景の種類, html}
+      const rolePart = (team, html) => parts.push({ bg: `rs-rolebg rs-rolebg--${team}`, html });
+      // (+シャッフラー)・(+反転) が付いた段階は、役職名の背景も第三陣営の色だけにする（元の役の陣営色背景は付けない。作者指摘 2026-12-13）
+      const thirdSeg = (s.tags || []).some((t) => THIRD_TAGS[t.k]);
+      const mainTeam = thirdSeg ? "third" : s.team;
+      const chemTeam = thirdSeg ? "third" : (s.chem && s.chem.team);
+      rolePart(mainTeam, `<span class="t-${s.team}">${esc(s.name)}</span>`);
+      if (s.hack) rolePart(mainTeam, `<span class="rs-tag-${s.hack.k}">${esc(s.hack.t)}</span>`);
+      if (s.chem) {
+        parts.push({ bg: "", html: `<span class="rs-dim">＆</span>` });
+        rolePart(chemTeam, `<span class="t-${s.chem.team}">${esc(s.chem.name)}</span>`);
+        if (s.chem.hack) rolePart(chemTeam, `<span class="rs-tag-${s.chem.hack.k}">${esc(s.chem.hack.t)}</span>`);
+      }
+      if (s.sfx) rolePart(mainTeam, `<span class="t-wolf">${esc(s.sfx)}</span>`);
+      // 役につく札（仮面の (+保安官) 等）は役職名のすぐ後ろに寄せる。プレイヤーにつく重複札が先に付いていると、
+      // 仮面札が重複札の後ろに来て背景が途切れて見えるため（作者指摘 2026-12-13）
+      const tags = [...(s.tags || [])].sort((a, b) => (DUP_TAGS[a.k] ? 1 : 0) - (DUP_TAGS[b.k] ? 1 : 0));
+      tags.forEach((t) => {
+        if (DUP_TAGS[t.k]) parts.push({ bg: `rs-dupbg rs-dupbg--${t.k}`, html: `<span class="rs-tag-${t.k}">${esc(t.t)}</span>` });
+        else if (THIRD_TAGS[t.k]) rolePart("third", `<span class="rs-tag-${t.k}">${esc(t.t)}</span>`);   // シャッフラー・反転の札は第三陣営の色の背景（役につく札なので隙間は空けない）
+        else rolePart(mainTeam, `<span class="rs-tag-${t.k}">${esc(t.t)}</span>`);   // (+三つ子) 等も重複役ではないので、役職名の背景がそのまま続く（作者指摘 2026-12-13）
+      });
+      const out = [];
+      parts.forEach((p) => {
+        const last = out[out.length - 1];
+        if (last && p.bg && last.bg === p.bg) last.html += p.html;
+        else out.push({ ...p });
+      });
+      return out.map((p) => p.bg ? `<span class="${p.bg}">${p.html}</span>` : p.html).join("");
+    };
     const chain = (segs) => segs.map(seg).join(' <span class="rs-dim">→</span> ');
     const winTeam = res.abandoned ? "none" : res.title.startsWith("村人") ? "village" : res.title.startsWith("人狼") ? "wolf" : "third";
     const none = (t) => L(`<span class="rs-dim">${t}</span>`);

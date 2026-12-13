@@ -202,6 +202,7 @@ function seatElOf(R, k) { const t = R && R.$t && R.$t(); return t && t.querySele
 function showEars(R, k, alert, countIt) {
 const el = seatElOf(R, k); if (!el) return;
 if (countIt !== false) earsCount[k] = (earsCount[k] || 0) + 1;
+el.classList.remove("ratears-off");   // 片付け用の即消しを解いてから出す（耳は下の位置から滑り上がる）
 el.classList.add("ratears");
 if (alert) { el.classList.remove("ratears-alert"); void el.offsetWidth; el.classList.add("ratears-alert"); setTimeout(() => el.classList.remove("ratears-alert"), 650); }
 }
@@ -214,7 +215,7 @@ function clearEars(R) {
 Object.keys(earsCount).forEach((k) => delete earsCount[k]);
 const t = R && R.$t && R.$t();
 const root = t && t.querySelectorAll ? t : (typeof document !== "undefined" ? document : null);
-if (root && root.querySelectorAll) root.querySelectorAll(".tb-seat.ratears, .tb-seat.ratears-alert, .tb-seat.ratrevive").forEach((e) => e.classList.remove("ratears", "ratears-alert", "ratrevive"));
+if (root && root.querySelectorAll) root.querySelectorAll(".tb-seat.ratears, .tb-seat.ratears-alert, .tb-seat.ratrevive").forEach((e) => { e.classList.add("ratears-off"); e.classList.remove("ratears", "ratears-alert", "ratrevive"); });   // 片付けは滑らせず即座に消す（結果シート・次の試合に耳が残らない）
 }
 /** 空白のカードに「鼠の狂人」の文字とアイコンが戻る（戻る瞬間に少し跳ねる） */
 function reviveSeat(R, k) {

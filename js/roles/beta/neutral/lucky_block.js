@@ -482,7 +482,7 @@
         (g.morningDone = g.morningDone || {})[p.id] = false;
         (g.hackChain = g.hackChain || {})[p.id] = f.role;
         c.hold(p.id, "この能力を、議論中に1回だけ使えます。");
-        c.send(p.id, { t: "carmenact", role: ONW.shownRole(f.role), chain: f.role, draw: ONW.hack.chainDraw ? ONW.hack.chainDraw(g, p.id, f.role) : null });
+        c.send(p.id, { t: "carmenact", role: ONW.shownRole(f.role), chain: f.role, chainSlot: g._chemSubPass && ONW.chemical && ONW.chemical.is(g, p.id) ? "sub" : "main", draw: ONW.hack.chainDraw ? ONW.hack.chainDraw(g, p.id, f.role) : null });
       });
       Object.keys(g.luckyResult || {}).forEach((id) => {
         const res = g.luckyResult[id];
@@ -499,12 +499,12 @@
         (g.morningAct = g.morningAct || {})[id] = fa;
         (g.morningDone = g.morningDone || {})[id] = false;
         if (p.isCpu) {   // CPU: 少し遅れて自動で使う（酔い覚めCPUと同じ）。runNight("late") は pendingChain を見るので、連鎖できる役職なら立てておく（cpu.sober と同じ作法。これが無いと猪の狂人の突進先など、CPUの昼使用が空転する）
-          if (ONW.cpu.kit && ONW.cpu.kit.infoOf && ONW.cpu.chainRoles && ONW.cpu.chainRoles().includes(fa)) { const ci = ONW.cpu.kit.infoOf(g, id); if (ci && !ci.pendingChain) ci.pendingChain = fa; }
+          if (ONW.cpu.kit && ONW.cpu.kit.infoOf && ONW.cpu.chainRoles && ONW.cpu.chainRoles().includes(fa)) { const ci = ONW.cpu.kit.infoOf(g, id); if (ci) (ci.pendingChains = ci.pendingChains || []).push({ role: fa, slot: g._chemSubPass && ONW.chemical && ONW.chemical.is(g, id) ? "sub" : "main" }); }
           const wait = 2500 + Math.floor(Math.random() * 4000);
           setTimeout(() => { if (g.phase === ONW.PHASE.ONLINE_DAY && ONW.cpu && ONW.cpu.runNight) ONW.cpu.runNight(g, "late", [id]); }, wait);
         } else {
           c.hold(id, "この能力を、議論中に1回だけ使えます。");
-          c.send(id, { t: "carmenact", role: ONW.shownRole(fin), chain: fa, draw: ONW.roleDef(fa) && ONW.roleDef(fa).chainDraw ? ONW.roleDef(fa).chainDraw(c, id) : null });
+          c.send(id, { t: "carmenact", role: ONW.shownRole(fin), chain: fa, chainSlot: g._chemSubPass && ONW.chemical && ONW.chemical.is(g, id) ? "sub" : "main", draw: ONW.roleDef(fa) && ONW.roleDef(fa).chainDraw ? ONW.roleDef(fa).chainDraw(c, id) : null });
         }
       });
     } },

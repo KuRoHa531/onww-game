@@ -66,12 +66,15 @@ window.ONW = window.ONW || {};
     // 人間エージェントの代行は net.js の人間計画が扱う。エージェントが酔い・記憶喪失なら誰も使えない。
     const cpus = (() => {
       const out = baseCpus.filter((p) => !isProxyClient(g, p.id));
-      if (stage === "late") return out;
+      if (stage === "late") {   // エージェント酔い覚め: クライアントの夜能力を代行で使う（作者仕様 2026-12-13）
+        (ids || []).forEach((aid) => { const cid = proxyClientOf(g, aid); const client = cid && g.players.find((q) => q.id === cid); if (client && !ONW.drunkHidden(g, aid) && !(ONW.amnesia && ONW.amnesia.is(g, aid))) out.push({ ...client, _proxy: aid }); });
+        return out;
+      }
       g.players.forEach((agent) => {
         const clientId = proxyClientOf(g, agent.id);
         if (!clientId) return;
         const auto = agent.isCpu || (ONW.hack && ONW.hack.autoReal(g, agent));
-        if (!auto || (g.drunkOverlay && g.drunkOverlay[agent.id]) || (ONW.amnesia && ONW.amnesia.is(g, agent.id))) return;
+        if (!auto || ONW.drunkHidden(g, agent.id) || (ONW.amnesia && ONW.amnesia.is(g, agent.id))) return;
         const client = g.players.find((q) => q.id === clientId);
         if (client) out.push({ ...client, _proxy: agent.id });
       });
@@ -81,7 +84,7 @@ window.ONW = window.ONW || {};
     const act = (p) => ONW.mimic.actRole(g, p.id, role(p));   // 夜に使う能力の役職（模倣の人狼は模倣先。仲間表示など「カードそのもの」は role(p) のまま）
     // 人狼系は互いを知っている（役職ごとの情報は cpuInit: 狂信者・マーリン・共有者・従者・処刑人・大狼・神）
     if (all || stage === "init") g.players.filter((p) => p.isCpu && ONW.amnesia && ONW.amnesia.is(g, p.id) && !(g.drunkOverlay && g.drunkOverlay[p.id])).forEach((p) => { ONW.amnesia.known(g, p.id).forEach((k) => { infoOf(g, p.id).known[k.id] = k.cpuRole || k.role; }); });   // 記憶喪失CPU: 知っているのはランダムな2人の初期役職だけ（相方は知らない）
-    if (all || stage === "init") g.players.forEach((p) => { const cid = proxyClientOf(g, p.id); if (cid && p.isCpu) infoOf(g, p.id).proxyRole = ONW.proxyAgent.clientRoles(g, cid); });   // エージェントCPUはクライアントの役職だけ知る
+    if (all || stage === "init") g.players.forEach((p) => { const cid = proxyClientOf(g, p.id); if (cid && p.isCpu) infoOf(g, p.id).proxyRole = ONW.proxyAgent.clientRoles(g, cid); });   // 知るのは能力を持つ役だけ（作者仕様 2026-12-13: 片方だけ能力持ちなら両方知る必要はない）   // エージェントCPUはクライアントの役職だけ知る
     if (all || stage === "init") cpus.forEach((p) => {
       const initOne = () => {
         const vis = (r) => ONW.VISIBLE_WOLF.includes(r), look = (r) => ONW.WOLF_LOOK.includes(r);
@@ -176,10 +179,13 @@ window.ONW = window.ONW || {};
         cpu.learnInfo(g, id, f2);
         const fa = ONW.mimic.actRole(g, id, f2), hs = ONW.roleHook(fa, "cpuSober");
         if (hs) hs(g, id, i, sh2);
-        if (cpu.chainRoles().includes(fa) && !(ONW.proxyAgent && ONW.proxyAgent.isClient(g, id))) (i.pendingChains = i.pendingChains || []).push({ role: fa, slot });   // クライアントの能力は夜に代行済み
+        if (cpu.chainRoles().includes(fa) && !(ONW.roleDef(fa) || {}).noDayChain && !(ONW.proxyAgent && ONW.proxyAgent.isClient(g, id))) (i.pendingChains = i.pendingChains || []).push({ role: fa, slot });   // noDayChain（見張り番等）は人間と同じく昼に使えない   // クライアントの能力は夜に代行済み
       };
       soberOne("main");
       if (ONW.chemical && ONW.chemical.is(g, id)) ONW.chemical.withSlot(g, id, "sub", () => soberOne("sub"));
+      { const cid = ONW.proxyAgent && ONW.proxyAgent.active(g, id) ? ONW.proxyAgent.clientOf(g, id) : null;   // エージェント酔い覚め: クライアントの夜能力を代行で使う
+        if (cid) { i.proxyRole = ONW.proxyAgent.clientRoles(g, cid); const ci = infoOf(g, cid);
+          (ONW.chemical && ONW.chemical.is(g, cid) ? ["main", "sub"] : ["main"]).forEach((slot) => { const add = () => { const fa = ONW.mimic.actRole(g, cid, g.currentRoles[cid]); if (cpu.chainRoles().includes(fa) && !(ONW.roleDef(fa) || {}).noDayChain) (ci.pendingChains = ci.pendingChains || []).push({ role: fa, slot }); }; if (slot === "sub") ONW.chemical.withSlot(g, cid, "sub", add); else add(); }); } }
       i.pendingChain = null;
     });
     cpu.lateVisits = [];

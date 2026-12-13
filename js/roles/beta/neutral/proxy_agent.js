@@ -73,8 +73,10 @@
   /** クライアントの能力役職（ケミカルなら能力を持つ側。両方あれば両方） */
   P.clientRoles = (g, client) => P.rolesOf(g, client).filter((r) => P.hasAbility(r));
   P.clientRoleNames = function (g, client) {
+    // 知るのは能力を持つ役だけ（作者仕様 2026-12-13: クライアントがケミカルで片方だけ能力持ちなら、両方知る必要はない。両方能力持ちなら両方知る）
     const order = new Map((ONW.ROLE_ORDER || []).map((r, i) => [r, i]));
-    const roles = P.clientRoles(g, client).slice().sort((a, b) => ((order.get(a) ?? 9999) - (order.get(b) ?? 9999)) || String(a).localeCompare(String(b)));   // 並びでクライアントの優先を漏らさない
+    const ability = P.clientRoles(g, client);
+    const roles = (ability.length ? ability : P.rolesOf(g, client)).slice().sort((a, b) => ((order.get(a) ?? 9999) - (order.get(b) ?? 9999)) || String(a).localeCompare(String(b)));   // 並びでクライアントの優先を漏らさない
     const names = roles.map((r) => roles.length > 1 && ONW.chemical ? ONW.chemical.shortName(r) : (ONW.ROLE_INFO[r] || {}).name || r);
     return names.length ? names.join("＆") : ((ONW.ROLE_INFO[(g.currentRoles || {})[client]] || {}).name || "");
   };

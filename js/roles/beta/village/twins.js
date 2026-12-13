@@ -40,11 +40,12 @@
     return n >= 3 && T.isMember(g, id) ? T.nameFor(n) : null;
   };
 
-  /** 双子カードの枚数に合わせて役職IDを改名する（2枚=双子、3枚=三つ子…）。initial=true は配役直後（初期役職自体を書き換え、履歴の段階を積まない） */
-  function renameCards(g, initial) {
+  /** 双子カードの枚数に合わせて役職IDを改名する（2枚=双子、3枚=三つ子…）。initial=true は配役直後（初期役職自体を書き換え、履歴の段階を積まない）。
+   *  countOverride は配役直後に模倣・クローン等を含めた人数で改名するとき（最初から三つ子として出す。作者仕様 2026-12-13） */
+  function renameCards(g, initial, countOverride) {
     const seats = (g.players || []).filter((p) => FAMILY.has(g.currentRoles[p.id]));
     const graves = (g.center || []).map((r, i) => (FAMILY.has(r) ? i : -1)).filter((i) => i >= 0);
-    const count = seats.length + graves.length;
+    const count = Math.max(seats.length + graves.length, countOverride || 0);
     if (!count) return;
     const target = T.idForCount(Math.max(2, count));
     seats.forEach((p) => {
@@ -96,10 +97,10 @@
   function stateSync(g) {
     const G = T.group(g);
     if (G.length < 2) return;
-    // 酔い: 片方が酔っていれば全員酔う（エージェントは酔わない仕様を優先し、エージェント本人だけ除く）
+    // 酔い: 片方が酔っていれば全員酔う（エージェントも酔う。作者仕様 2026-12-13）
     if (G.some((id) => (g.drunkOverlay || {})[id])) {
       g.drunkOverlay = g.drunkOverlay || {};
-      G.forEach((id) => { if (g.currentRoles[id] !== "proxy_agent") g.drunkOverlay[id] = true; });
+      G.forEach((id) => { g.drunkOverlay[id] = true; });
     }
     // 記憶喪失: 片方が記憶喪失なら全員（知っている2人は新しく作る）
     if (G.some((id) => (g.amnesiaOverlay || {})[id])) {
@@ -401,7 +402,20 @@
     if (!total && !holders(g).length) return;
     gatherCards(g, {});
     g.twinGroup = holders(g); g.twinMax = Math.max(g.twinMax || 0, g.twinGroup.length);
-    renameCards(g, true);
+    renameCards(g, true, g.twinGroup.length);
+    // 模倣・クローンで最初から三つ子以上の場合: 模倣先・思い込みも人数に合わせ、配布時点から
+    // 「双子」ではなく「三つ子」として出る形にする（作者仕様 2026-12-13。模倣・クローンの
+    // 割り当ては setup より前なので、ここで記録をそろえる。役職情報の行も同じ名前へ）
+    if (g.twinGroup.length >= 2) {
+      const target = T.idForCount(g.twinGroup.length);
+      g.twinGroup.forEach((id) => {
+        if (g.mimicRole && FAMILY.has(g.mimicRole[id])) g.mimicRole[id] = target;
+        if (g.cloneThoughtRole && FAMILY.has(g.cloneThoughtRole[id])) g.cloneThoughtRole[id] = target;
+        if (g.initialCloneThoughtRole && FAMILY.has(g.initialCloneThoughtRole[id])) g.initialCloneThoughtRole[id] = target;
+      });
+      const memberNames = new Set(g.twinGroup.map((id) => nm(g, id)));
+      [g.mimicInfo, g.cloneInfo].forEach((list) => (list || []).forEach((x) => { if (memberNames.has(x.by) && FAMILY.has(x.role)) x.role = target; }));
+    }
     stateSync(g);
     if (ONW.pureLover) ONW.pureLover.sync(g);   // 配布時恋人の複製を確定する
     g.twinGroup.forEach((id) => { g.twinTold[id] = g.twinGroup.length; });
