@@ -18,6 +18,10 @@ window.ONW = window.ONW || {};
   /** 追加勝利の経路キー（ONW.vote.extraWinRoute の返り値。結果履歴の xwin 印と対応。docs/stats.md） */
   const XWIN_ROUTES = ["shuffled", "reversed", "love", "rasetsu", "lover"];
   stats.XWIN_ROUTES = XWIN_ROUTES;
+  /** 重複役職として戦績に加算するのは恋人・酔っ払い・記憶喪失・ケミカルだけ（作者指示 2026-12-14）。
+   *  クライアント・反転・シャッフラー・キープは加算しない。酔っ払い・記憶喪失・ケミカルは経験（play）だけ（作者指示 2026-12-14） */
+  const DUP_STATS = ["dup_lover", "dup_drunk", "dup_amnesia", "dup_chemical"];
+  stats.DUP_STATS = DUP_STATS;
   const teamOf = (role) => { try { return ONW.roles.getInfo(role).team; } catch (e) { return "village"; } };
   const rate = (w, n) => (n ? Math.round((w * 1000) / n) / 10 : 0);
   /** 役職別カウンタの形を {play, fin, w} にそろえる（旧形式 {n,w,ex} = 配られた役職で数えた分は、なった回数・最終回数とも n として近似する） */
@@ -102,16 +106,12 @@ window.ONW = window.ONW || {};
       done.add(key);
       const turned = (result.cursed || []).some((c) => c.id === me.id);   // 呪われし者: 吊られて人狼陣営になった人の戦績は、最終役職（村人陣営）ではなく人狼陣営で数える
       const became = [...new Set((Array.isArray(me.became) && me.became.length ? me.became : [me.ini, me.role]).filter((r) => typeof r === "string" && r))];   // この試合で「なった」役職すべて（マイクラ版の「なった回数」用）
-      // 重複役職（状態）の戦績: 結果履歴の自分の行にある印を dup_* の疑似役職として「なった役職」に混ぜる。
-      // カウンタ側（setup.sql「12.」）は dup_ で始まるIDにも fin・w を付けるので、経験=play / 勝利=w / 敗北=fin-w で読める
+      // 重複役職の戦績: 恋人・酔っ払い・記憶喪失・ケミカルだけを dup_* の疑似役職として「なった役職」に混ぜる（作者指示 2026-12-14）。
+      // クライアント・反転・シャッフラー・キープは加算しない。酔っ払い・記憶喪失・ケミカルは経験（play）だけ（勝利・敗北は付けない。setup.sql「14.」）
+      if (me.lover) became.push("dup_lover");
+      if (me.drunk) became.push("dup_drunk");
       if (me.amnesia) became.push("dup_amnesia");
       if (me.chemical) became.push("dup_chemical");
-      if (me.client) became.push("dup_client");
-      if (me.drunk) became.push("dup_drunk");
-      if (me.lover) became.push("dup_lover");
-      if ((me.rev || 0) > 0) became.push("dup_reverse");
-      if (me.shuf) became.push("dup_shuffled");
-      if (me.keep) became.push("dup_keep");
       // 追加勝利の経路（作者指示 2026-12-09）: 経路つきで勝った試合は xwin_<経路> の疑似IDを混ぜる。
       // カウンタ側（setup.sql「13.」）は xwin_* に「その経路で勝った回数」だけを w として数え、その試合の最終役職には
       // 経験（play）だけを付ける（その役職としては勝利にも敗北にも入れない）。dup_* の勝利も xwin 側で数えるので付けない
@@ -156,13 +156,14 @@ window.ONW = window.ONW || {};
         : [...new Set([r.initial_role, r.final_role].filter(Boolean))];
       const hasX = became.some((role) => role.indexOf("xwin_") === 0);   // 追加勝利の経路つきで勝った試合（カウンタ側 setup.sql「13.」と同じ扱い）
       became.forEach((role) => {
+        if (role.indexOf("dup_") === 0 && !DUP_STATS.includes(role)) return;   // 恋・酔・記・ケ以外の重複（旧記録のクライアント・反転・シャッフラー・キープ）は加算しない
         const x = (roles[role] = roles[role] || { play: 0, fin: 0, w: 0 });
         if (role.indexOf("xwin_") === 0) { if (r.won) x.w++; return; }   // 専用カウンタは「その経路で勝った回数」だけを数える（play・fin は付けない＝勝利率外）
         x.play++;
       });
       const f = r.final_role || r.initial_role;
       if (f && !hasX) { const x = (roles[f] = roles[f] || { play: 0, fin: 0, w: 0 }); x.fin++; if (r.won) x.w++; }   // xwin の試合は、最終役職には経験（play）だけ（勝利にも敗北にも入れない）
-      became.filter((role) => role.indexOf("dup_") === 0).forEach((role) => { const x = roles[role]; x.fin++; if (r.won && !hasX) x.w++; });   // 重複役職は「その状態だった試合数」が fin（カウンタ側の「12.」と同じ扱い）。xwin の試合の勝利は専用カウンタ側で数えるので dup には付けない
+      became.filter((role) => role === "dup_lover").forEach((role) => { const x = roles[role]; x.fin++; if (r.won && !hasX) x.w++; });   // 恋人だけ「その状態だった試合数」が fin。酔っ払い・記憶喪失・ケミカルは経験だけ（勝利・敗北なし）。xwin の試合の勝利は専用カウンタ側で数えるので dup には付けない
     });
     return {
       total, wins, losses: total - wins, rate: rate(wins, total), executed: rows.filter((r) => r.executed).length,

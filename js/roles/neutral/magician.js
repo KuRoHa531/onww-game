@@ -208,6 +208,24 @@
       if (logs.length) out.logs = logs;
       return out;
     },
+    /** 酔い覚め: 夜・朝の盗み通知が酔っ払いで出せなかった分を、通知＋魔法陣の演出で再送する */
+    soberReveal: { order: 53, run(c, ids) {
+      const g = c.g;
+      ids.forEach((id) => {
+        const client = ONW.proxyAgent && ONW.proxyAgent.active(g, id) ? ONW.proxyAgent.clientOf(g, id) : null;
+        [id, client].filter(Boolean).forEach((holder) => {
+          const mine = (g.magicianStealLog || []).filter((e) => (e.when === "night" || e.when === "morning") && (e.magicians || []).includes(holder) && !(e.toldIds || []).includes(holder));
+          if (!mine.length) return;
+          const p = (g.players || []).find((q) => q.id === holder);
+          const seat = p && !p.isCpu && ONW.roleNoticeSeat ? ONW.roleNoticeSeat(g, holder, (g.currentRoles || {})[holder]) : null;
+          if (p && !p.isCpu && !seat) return;   // 届け先が無い間は未通知のまま（再入室の settleMsg で届く）
+          mine.forEach((e) => {
+            (e.toldIds = e.toldIds || []).push(holder);
+            if (seat) c.send(seat, { t: "magiciannews", text: noticeText(g, e), role: e.role, from: e.target });
+          });
+        });
+      });
+    } },
     // 待機時間の演出（stage.js の stageSettle が g.settleMagician を受け取って呼ぶ。魔法使いの画面にしか届かない）:
     // order 60 = 指令通知(52)より後・封印(95)より前。朝のめくり系（〜52）と重ならない遅い位置で、魔法陣→カード出現→裏戻し
     stageSettle: {

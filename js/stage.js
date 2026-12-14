@@ -1713,9 +1713,12 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   // ---------------------------------------------------------
   // 変化公開: 画面いっぱいの古びた紙に書かれ、下の固定欄へ移動する
   // ---------------------------------------------------------
+  let paperQueue = [];   // 「今回の配役」の紙 → 変化公開の紙 の順に出すための待ち行列（変化公開の紙自体は前のまま）
   function finishPaper(wrap) {
     paperTimers.forEach(clearTimeout); paperTimers = [];
     if (wrap && wrap.parentNode) wrap.remove();
+    const next = paperQueue.shift();
+    if (next) { next(); return; }   // 次の紙がある間は tfIntro・BGM・新聞待ちをそのままにする
     const g = G(); g.tfIntro = false;
     if (ONW.sound) ONW.sound.release();   // BGM: 変化公開が終わったら、フェーズどおりの曲へ戻す
     ONW.ui.updateBoard();
@@ -1726,7 +1729,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (wrap.dataset.flying) return;
     wrap.dataset.flying = "1";
     paperTimers.forEach(clearTimeout); paperTimers = [];
-    const paper = wrap.querySelector(".tfp-paper"), tgt = document.querySelector("#co-board .cb-tf");
+    const paper = wrap.querySelector(".tfp-paper"), tgt = document.querySelector(wrap.dataset.target || "#co-board .cb-tf");
     if (!tgt) { finishPaper(wrap); return; }
     const pr = paper.getBoundingClientRect(), tr = tgt.getBoundingClientRect();
     const s = Math.min(tr.width / pr.width, tr.height / pr.height, 1);
@@ -1756,6 +1759,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   /** ホストのスキップが届いた: 紙を今すぐ下の欄へ飛ばす（まだ紙が出ていなければ、これから出さない） */
   stage.skipPaper = function () {
     const g = G();
+    paperQueue = [];   // スキップしたら「今回の配役」→変化公開の残りも出さない
     g.newsSkip = true;   // ホストのスキップは、このあとに出る新聞の紙も飛ばす（新聞は情報確認から見られる）
     g.mapoSkip = true;   // 麻婆豆腐の演出も同じく飛ばす（完成は情報確認から見られる）
     g.hiyayakkoSkip = true;   // 冷奴の演出も同じく飛ばす（完成は情報確認から見られる）
@@ -1776,6 +1780,77 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (!lines || !lines.length) return 0;
     const dur = (t) => Math.min(0.7, Math.max(0.3, [...t].length * 0.05)), last = lines[lines.length - 1];
     return Math.round((0.55 + (lines.length - 1) * 0.75 + dur(last) + 1.3 + 1.05 + 0.3) * 1000);
+  };
+  /** 「今回の配役」の紙が出始めてから下の欄に収まるまでの時間(ms)。昼のタイマーはこの後（変化公開があればその後）に始める */
+  stage.deckPaperMs = function (groups) {
+    if (!groups || !groups.length) return 0;
+    return Math.round((0.35 + groups.length * 0.45 + 1.2 + 1.05 + 0.3) * 1000);
+  };
+  function trimDeckSeps(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll(".deck-sep").forEach((s) => {
+      const p = s.previousElementSibling, n = s.nextElementSibling;
+      // 右に役がない（行末）・左に役がない（行頭）区切りの「・」は出さない（作者指示 2026-12-14）。visibility で消すので改行位置は変わらない
+      s.style.visibility = (!p || !n || p.offsetTop !== s.offsetTop || n.offsetTop !== s.offsetTop) ? "hidden" : "";
+    });
+  }
+  function fitDeckPaper(wrap) {
+    const paper = wrap.querySelector(".tfp-paper");
+    if (!paper || !wrap.isConnected) return;
+    let fs = 25;
+    paper.style.setProperty("--deck-fs", fs + "px");
+    for (let k = 0; k < 24 && paper.offsetHeight > window.innerHeight * 0.88 && fs > 12; k++) { fs = Math.max(12, Math.floor(fs * 0.93 * 10) / 10); paper.style.setProperty("--deck-fs", fs + "px"); }   // 役職が多いときは紙が画面の縦に収まるまで文字を小さくする
+    trimDeckSeps(wrap);
+  }
+  /** 「今回の配役」の紙: 変化公開と同じ古紙に、配役した役を陣営色・黒い縁でコンパクトに出す（作者承認プレビュー 2026-12-14） */
+  stage.deckPaper = function (groups) {
+    document.querySelectorAll(".tfp-wrap").forEach((w) => w.remove());
+    if (ONW.sound && groups && groups.length) ONW.sound.hold("transform");
+    paperTimers.forEach(clearTimeout); paperTimers = [];
+    const TITLE = { village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" };
+    const wrap = document.createElement("div");
+    wrap.className = "tfp-wrap";
+    wrap.dataset.target = "#co-board .cb-deckpaper";
+    const canSkipPaper = !!(ONW.net && ONW.net.isHost);
+    wrap.style.cursor = "default";
+    wrap.innerHTML = `<div class="tfp-dim"></div>
+      <div class="tfp-paper tfp-paper--deck">
+        <div class="tfp-title tfp-title--deck"><span style="--n:5;--d:.1s;--dur:.35s">今回の配役</span></div>
+        ${groups.map((gr, i) => `<div class="deck-block deck-block--${esc(gr.team)}" style="animation-delay:${(0.35 + i * 0.45).toFixed(2)}s">
+          <div><span class="deck-badge">${esc(TITLE[gr.team] || gr.team)}</span></div>
+          <div class="deck-roles">${gr.items.map((it) => `<span class="deck-role">${esc((ONW.ROLE_INFO[it.r] || {}).name || it.r)}${it.n > 1 ? `×${it.n}` : ""}</span>`).join('<span class="deck-sep">・</span>')}</div>
+        </div>`).join("")}
+        ${canSkipPaper ? `<div class="tfp-hint">ダブルタップでスキップ</div>` : ""}
+      </div>`;
+    document.body.appendChild(wrap);
+    fitDeckPaper(wrap);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitDeckPaper(wrap));
+    [60, 300, 900].forEach((ms) => paperTimers.push(setTimeout(() => fitDeckPaper(wrap), ms)));
+    const onResize = () => fitDeckPaper(wrap);
+    window.addEventListener("resize", onResize);
+    const mo = new MutationObserver(() => { if (!wrap.isConnected) { window.removeEventListener("resize", onResize); mo.disconnect(); } });
+    mo.observe(document.body, { childList: true });
+    if (canSkipPaper) {
+      let last = 0, lx = 0, ly = 0;
+      wrap.addEventListener("pointerup", (e) => {
+        const now = Date.now();
+        if (now - last < 400 && Math.abs(e.clientX - lx) < 40 && Math.abs(e.clientY - ly) < 40) { last = 0; ONW.net.skipPaper(); }
+        else { last = now; lx = e.clientX; ly = e.clientY; }
+      });
+    }
+    if (ONW.sound && groups && groups.length) groups.forEach((gr, i) => {
+      for (let k = 0; k < 3; k++) paperTimers.push(setTimeout(() => { if (ONW.sound) ONW.sound.se("reveal_text"); }, Math.round((0.35 + i * 0.45) * 1000 + k * 90)));
+    });
+    const endAt = 0.35 + groups.length * 0.45 + 1.2;
+    paperTimers.push(setTimeout(() => fly(wrap), endAt * 1000));
+  };
+  /** 昼開始の紙を順に出す: 「今回の配役」（あるとき）→ 変化公開（前のまま） */
+  stage.papers = function (tf) {
+    paperQueue = [];
+    if (tf && tf.deck && tf.deck.length) paperQueue.push(() => stage.deckPaper(tf.deck));
+    if (tf && tf.mode === "reveal" && tf.lines && tf.lines.length) paperQueue.push(() => stage.paper(tf.lines));
+    const first = paperQueue.shift();
+    if (first) first();
   };
   stage.paper = function (lines) {
     document.querySelectorAll(".tfp-wrap").forEach((w) => w.remove());
@@ -1908,7 +1983,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   /** 変化公開の紙がこれから出る・出ている最中か（新聞はその後に出す） */
   function tfBusy(g) {
     const tv = g.tfView;
-    return !!(g.tfIntro || document.querySelector(".tfp-wrap") || (tv && tv.mode === "reveal" && tv.lines && tv.lines.length && !g.tfShown));
+    return !!(g.tfIntro || document.querySelector(".tfp-wrap") || (tv && ((tv.mode === "reveal" && tv.lines && tv.lines.length) || (tv.deck && tv.deck.length)) && !g.tfShown));
   }
   /** 待っている新聞を、出せるなら出す（変化公開の紙が終わったとき・ホストのスキップのときにも呼ばれる） */
   function runNews() {

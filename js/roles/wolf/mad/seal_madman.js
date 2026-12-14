@@ -220,7 +220,24 @@
     if (mine && claims.some((c) => RESULT_KINDS.includes(c.kind))) s -= 2.0;
     return s;
   }
-  ONW.seal = { cpuSealResult, cpuVoteSee, cpuVoteScore, SEALED_CLAIM, specLines, noticeable, revealFail, revealPut, of, is, sealedIds, dayBlocked, ignoringSeal, DAY_TEXT, intend, commit, apply, settle, failIfSealed, FAIL_TEXT, NOTICE_TEXT, sealLine, labelOf, byRole, failText, noticeText, dayText, actRoleOf };
+  /** 封印された本人へ昼に通知＋マークを届ける（昼連鎖で封印したとき・酔い覚めのとき）。
+   *  holder を渡したときは、その人が封印元の場合だけ（すでに別の人に封印されていたら、その封印の通知経路に任せる）。
+   *  酔っ払い中の対象は印を付けずに保留し、酔い覚め（soberReveal）で届ける。同じ封印元からの通知は1回だけ */
+  function notify(c, target, holder) {
+    const g = c.g;
+    if (!target || !of(g, target)) return;
+    if (holder && of(g, target) !== holder) return;
+    if ((g.sealNewsTold || {})[target] === of(g, target)) return;
+    if (ONW.hiddenDrunk(g, target)) return;
+    const p = g.players.find((q) => q.id === target);
+    if (!p) return;
+    (g.sealNewsTold = g.sealNewsTold || {})[target] = of(g, target);
+    if (p.isCpu) return;   // CPUは noticeable で封印を申告できる（マークの演出は不要）
+    let seat = ONW.roleNoticeSeat ? ONW.roleNoticeSeat(g, target, (g.currentRoles || {})[target]) : target;
+    if (!seat) { if (ONW.proxyAgent && ONW.proxyAgent.isClient(g, target)) return; seat = target; }
+    c.send(seat, { t: "sealnews", text: noticeText(g, target), mark: byRole(g, target) === "elfrinde" ? "elfrinde" : "seal_madman" });
+  }
+  ONW.seal = { cpuSealResult, cpuVoteSee, cpuVoteScore, SEALED_CLAIM, specLines, noticeable, revealFail, revealPut, of, is, sealedIds, dayBlocked, ignoringSeal, DAY_TEXT, intend, commit, apply, settle, failIfSealed, FAIL_TEXT, NOTICE_TEXT, sealLine, labelOf, byRole, failText, noticeText, dayText, actRoleOf, notify };
 
   // ---- CPUの夜の行動: 自分以外の1人をランダムに選ぶ（デバッグの指定があればそれ）。夜は選んだ相手を控えるだけ（決着は段階の終わり）。朝のうち(墓荒らし・ドッペル・酔い覚め)はその場で封印 ----
   function cpuRun(n, p, label, cur, rid) {
@@ -229,7 +246,7 @@
     if (!t) return;
     i.mode = "seal"; i.target = t.id;
     if (!cur) { ONW.seal.intend(g, p.id, t.id); return; }
-    if (ONW.seal.apply(g, p.id, t.id, { hold: n.hold }) === "ok") { n.nn(rid); n.ob(p.id, [t.id]); }
+    if (ONW.seal.apply(g, p.id, t.id, { hold: n.hold }) === "ok") { n.nn(rid); n.ob(p.id, [t.id]); if (n.stage === "late") (g.sealDayPending = g.sealDayPending || []).push({ holder: p.id, target: t.id }); }   // 昼に封印: 対象への通知は cpuLateVisits で届ける
   }
 
   const uiPick = {
@@ -315,8 +332,9 @@
      *   酔っ払い（まだ覚めていない人）は気づけないので、何も出さない。再入室でも同じ内容を返す */
     settleMsg: { order: 5, run(c, p, mode) {
       const g = c.g;
-      if (p.isCpu || !ONW.seal.is(g, p.id) || (g.drunkOverlay && g.drunkOverlay[p.id]) || !ONW.seal.noticeable(g, p.id)) return {};
+      if (p.isCpu || !ONW.seal.is(g, p.id) || ONW.hiddenDrunk(g, p.id) || !ONW.seal.noticeable(g, p.id)) return {};   // 酔いが覚めた後は drunkOverlay が残っていても通知する（hiddenDrunk で見る）
       const markKey = ONW.seal.byRole(g, p.id) === "elfrinde" ? "sealMarkElf" : "sealMark";   // エルフリンデに封印された人は鎖と魔法陣の面（elfrinde.js の stageSettle が出す）
+      (g.sealNewsTold = g.sealNewsTold || {})[p.id] = ONW.seal.of(g, p.id);   // 待機時間に知らせた分は、昼・酔い覚めで二重に知らせない
       if (ONW.roleIsActive(ONW.mimic.actRole(g, p.id, g.initialRoles[p.id]))) {
         const rv = (g.morningReveals || {})[p.id];
         return rv && rv.kind === "seal" ? {} : { [markKey]: [p.id] };
@@ -337,6 +355,31 @@
       };
       SK.later(go, 600);
     } }, end: { order: 95, run(SK) { Object.keys(SK.up).forEach((k) => { if (SK.up[k] === SK.SEAL_MARK) { delete SK.up[k]; delete SK.glow[k]; } }); SK.paint(SK.G()); } } },   // 昼になったら、お札が残っていれば外す
+    /** 酔い覚め: 封印されていた本人へ、保留していた封印通知＋マークを届ける */
+    soberReveal: { order: 55, run(c, ids) {
+      ids.forEach((id) => {
+        const client = ONW.proxyAgent && ONW.proxyAgent.active(c.g, id) ? ONW.proxyAgent.clientOf(c.g, id) : null;
+        [id, client].filter(Boolean).forEach((holder) => ONW.seal.notify(c, holder));
+      });
+    } },
+    /** 酔い覚めCPUが昼に封印したとき: 対象へ通知＋マークを届ける */
+    cpuLateVisits(c) {
+      const pend = c.g.sealDayPending || [];
+      if (!pend.length) return;
+      c.g.sealDayPending = [];
+      pend.forEach(({ holder, target }) => ONW.seal.notify(c, target, holder));
+    },
+    dayCheck(c) { const pend = c.g.sealDayPending || []; if (!pend.length) return; c.g.sealDayPending = []; pend.forEach(({ holder, target }) => ONW.seal.notify(c, target, holder)); },   // 昼連鎖の封印通知の取りこぼし防止（dayNotify で届いた分は notify 側で止まる）
+    /** 昼の封印通知の演出（sealnews で積まれる）: 自分のカードに封印マーク（御札／鎖と魔法陣）が貼られて揺れ、数秒後に元の面に戻る */
+    stageFlash: { field: "sealFlash", when: "late", run(list, SK) {
+      list.forEach((x, i) => SK.later(() => {
+        const k = `p:${ONW.net.myId()}`, face = x.mark === "elfrinde" ? SK.ELFRINDE_MARK : SK.SEAL_MARK;
+        const prev = SK.up[k], prevGlow = SK.glow[k];
+        SK.show(k, face, true);
+        SK.later(() => SK.shake(k), 650);
+        SK.later(() => { if (SK.up[k] !== face) return; if (prev === undefined) delete SK.up[k]; else SK.up[k] = prev; if (!prevGlow) delete SK.glow[k]; SK.paint(SK.G()); }, 2200);
+      }, i * 300));
+    } },
     /** 墓荒らし・ドッペルゲンガーで封印の狂人を手にしたとき: 朝のうちに1人選んで、その場で封印できる（昼に酔いが覚めて手にしたときも同じ） */
     morning: {
       run(c) {
@@ -344,8 +387,10 @@
         const g = c.g, id = c.id, t = c.players[0];
         const r = ONW.seal.apply(g, id, t, { hold: () => {} });
         if (r === "failed") return { lines: [ONW.seal.failText(g, id)], reveal: ONW.seal.revealFail(id, ONW.seal.byRole(g, id)), nextChain: null, failed: true };   // 3of4e: 封印されていて失敗: 自分のカードに封印（封印した側の見た目）が貼られて揺れる
+        if (g.phase === ONW.PHASE.ONLINE_DAY) (g.sealDayPending = g.sealDayPending || []).push({ holder: id, target: t });   // 昼連鎖: 対象への通知（dayNotify / dayCheck で届ける）
         return { lines: [sealLine(g, t)], reveal: ONW.seal.revealPut(t), nextChain: null };                                            // 3of4e: その場で封印: 封印した相手のカードにお札が貼られる
       },
+      dayNotify(c) { if (c.players.length) ONW.seal.notify(c, c.players[0], c.id); },   // 昼連鎖で封印: 対象へ通知＋マーク（失敗・すでに封印済みなら notify 側で止まる）
     },
   });
 })(window.ONW);

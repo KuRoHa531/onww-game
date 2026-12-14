@@ -424,6 +424,8 @@ window.ONW.WW_LOCKED = true;
     if (ONW.mimic && ONW.mimic.isBorrow(role)) { if (g.mimicRole && g.mimicRole[fromId]) g.mimicRole[toId] = g.mimicRole[fromId]; else ONW.mimic.choose(g, toId); }   // 模倣の人狼をコピーしたら、模倣先も同じ（マイクラ版と同じ）。9of9: コピー元に模倣先がなければ決める   // 開拓者をコピーしたら運命も同じ（マイクラ版 copyTrailblazerFate）
     if (role === "clone" && ONW.clone) { if (g.cloneThoughtRole && g.cloneThoughtRole[fromId]) g.cloneThoughtRole[toId] = g.cloneThoughtRole[fromId]; else ONW.clone.ensure(g, toId); }   // クローンをコピーしたら、思い込みも同じ（マイクラ版 copyCloneThoughtRole。コピー元に無ければ決める）
     if (role === "persona" && ONW.persona) { if (g.personaMaskRole && g.personaMaskRole[fromId]) g.personaMaskRole[toId] = g.personaMaskRole[fromId]; else ONW.persona.ensure(g, toId); }   // ペルソナをコピーしたら、仮面も同じ（マイクラ版 copyPersonaMaskRole。コピー元に無ければ決める）
+    ["nanokaMode", "nanokaLongNightTarget", "nanokaLoveTarget", "nanokaPhotoTarget", "nanokaPhotoSeen"].forEach((k) => { if (g[k]) delete g[k][toId]; });   // 上書きされた なのか形態の記録は消す（形態をコピーしたときは下で新しく決める）
+    if (ONW.nanoka) ONW.nanoka.assignDerived(g, toId);   // なのか形態（三月なのか・長夜月・羅刹）をコピーしたら、形態状態と対象（長夜月の救済先・羅刹の愛する人）を新しく決める
     if (ONW.multiPersona) ONW.multiPersona.syncOne(g, toId);   // 多重人格: コピーでなったら村人固定で登録、別の役職に上書きされたら「なった先」を知らせる
     if (ONW.matthias) ONW.matthias.copyLinks(g, fromId, toId, role, false);   // マティアス／娘ちゃんのコピー: 娘をコピーした人は同じ親の娘になる（マティアスは引き継がず、朝のうちに自分で選ぶ）
     const t = (g.roleTrail = g.roleTrail || {});
@@ -668,7 +670,7 @@ window.ONW.WW_LOCKED = true;
       inGame: false,                  // 試合中か（ホストがルームに戻るまで true）
       spectators: [], specNames: {},  // 途中参加の観戦者
       deadIds: [], ghostLog: [], chatTab: "main", isDead: false, specInfo: null, specInfoOpen: true, nightResolved: false,   // 死亡者 / 霊界チャット / 観戦者向けの全員情報
-      codeText: "", importText: "", codeMsg: "", coBoard: [], boardView: [], tfView: null, tfLines: [], tfPairs: [], boardOpen: false, resultChatOpen: false, nightInfoClosed: false,
+      codeText: "", importText: "", codeMsg: "", coBoard: [], boardView: [], tfView: null, tfLines: [], tfPairs: [], deckPaper: null, boardOpen: false, resultChatOpen: false, nightInfoClosed: false,
       lobbyPlayers: [], meIndex: 0, showSettings: false, setPage: null, roleOpen: {}, presetName: "", renameIdx: null, renameText: "", isSpectator: false,
       timers: { deal: 5, night: 45, morning: 10, settle: 5, day: 120, vote: 30 }, // 各フェーズの秒数（起こる順: 役職配布(演出のあとの待ち) → 夜 → 朝 → 待機時間 → 昼・議論 → 夕方・投票。マイクラ版の初期値 / 朝・待機時間・役職配布は新規）
       graveCount: 2,                  // 墓地の枚数（マイクラ版の初期値）

@@ -27,5 +27,6 @@
     groups: { selfAsWolf: 1, "transform:light_apostle": 11 },
     nightMsg: () => ({ text: "仲間の人狼はいません。" }),   // 本物の人狼と同じ表示(仲間のカードは出ない)
     got(c, p) { c.hold(p.id, "仲間の人狼はいません。"); },   // 手にしたら、自分は相方のいない一人の人狼だと思い込む
+    soberLines: () => ["仲間の人狼はいません。"],   // 酔い覚め・朝コピーでも同じ（夜の通知が出ない経路）
   });
 })(window.ONW);

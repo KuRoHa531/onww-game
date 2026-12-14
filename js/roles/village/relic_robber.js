@@ -169,8 +169,9 @@
         if (ONW.magician) ONW.magician.trySteal(g, id, got, "relic_robber", "auto");   // 魔法使い: 変化後の役職を奪われる（奪われたら連鎖能力は使えない = after が最終役職を見て自動で止まる。docs/magician.md）
         const lines = [`墓地${idx + 1}枚目と役職を交換しました。あなたの新しい役職は「${rn(ONW.shownRole(got))}」です。`];
         g.nightLogsAll.push(ONW.watcher.graveText(`${c.label} ${c.me.name}`, idx0, idx, rn(got)) || `${c.label} ${c.me.name} は 墓地${idx + 1} と役職を交換し、${rn(got)} になりました。`);
-        lines.push(...c.soberInfoLines(g, id, got));   // 模倣の人狼を引いたら「〜を模倣しています。」もここに入る（mimic_wolf.soberLines）
+        lines.push(...c.soberInfoLines(g, id, got, { via: "chain" }));   // 模倣の人狼を引いたら「〜を模倣しています。」もここに入る（mimic_wolf.soberLines）。バーテンダーを引いてもカクテルは渡らない
         const reveal = ONW.mimic.tag(g, id, got, { kind: "relic", target: idx, role: ONW.shownRole(got) });   // 墓地と入れ替わる演出（朝も、昼に酔いが覚めたときも出す。昼は hostRecv が reveal.day を立て、数秒後に閉じる）
+        if (got === "persona" && ONW.persona) reveal.persona = ONW.persona.maskOf(g, id);   // ペルソナを引いたら、自分のカードに仮面が見えるように
         return { lines, reveal, nextChain: null };
       },
       after(c, res) {   // 昼に墓地と交換した先の役職にも能力があれば、続けて1回使える

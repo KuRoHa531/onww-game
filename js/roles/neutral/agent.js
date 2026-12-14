@@ -31,7 +31,7 @@
 * 神の祝福: マイクラ版では祝福の追加勝利リストに入る。Web の祝福は（神などを除く）全員が勝者になる形なので自動で一致する。
 * 実績（Wiki）: agent_loss「絶縁」/ first_agent「神託代行者」/ win_agent「無我夢中、阿鼻叫喚、支離滅裂」（Web版に実績の保存は無いので ID の返却のみ）
 * ※マイクラ版との差異: (1) CPU の指令開示でマイクラ版は指令キー（village_win 等）をそのまま文に入れている箇所がある（キー表示バグとみて Web は指令文で出す）。
-* (2) 酔い覚めで指令は届かない（マイクラ版に酔い覚め時の通知が無いため。指令なし＝ silent 相当）。
+* (2) 酔っ払いで指令が下されなかった人は、酔い覚め時に指令が下されて通知される（soberReveal。守れ対象への通知も同じ）。
 * (3) 読経者で封印が解けたときの指令の再通知は Web に枠組みが無いため未実装（静観の発言ブロックは現在の封印状態で判定するので、解ければ自動で効く）。
 * (4) 昼能力のボタンは「対象を守れ」の代行者にだけ出るため、マイクラ版の「現在の指令では昼能力を使用できません。」という文には Web では相当が無い。 */
 (function () {
@@ -142,6 +142,31 @@ return [];
 },
 });
 
+/** 指令通知の文（settleMsg と酔い覚め通知で共用） */
+function commandLines(g, id) {
+const info = A.infoOf(g, id);
+if (ONW.seal && ONW.seal.is(g, id)) {
+const sealerName = ONW.seal.byRole && ONW.seal.byRole(g, id) === "elfrinde" ? "エルフリンデ" : "封印の狂人";
+return ["【指令通知】", `あなたは${sealerName}に封印されていたため、どんな指令か分かりませんでした。`, "※指令自体は下されています。"];
+}
+if (info.key === "protect") {
+const t = A.protectTargetOf(g, id);
+return ["【指令通知】", `指令:「${t? nm(g, t): "？"}を守れ」`, "詳細：対象が生存していれば追加勝利"];
+}
+return ["【指令通知】", `指令:「${info.title}」`, `詳細:${info.detail}`];
+}
+/** 守れ対象への通知（昼に届ける分。対象が酔っ払い中なら、対象の酔い覚めまで保留する） */
+function notifyProtectTarget(c, target) {
+const g = c.g;
+if (!target || (g.agentProtectNewsTold || {})[target]) return;
+if (ONW.hiddenDrunk && ONW.hiddenDrunk(g, target)) return;   // 対象の酔い覚め（soberReveal）で届ける
+(g.agentProtectNewsTold = g.agentProtectNewsTold || {})[target] = true;
+const p = (g.players || []).find((q) => q.id === target);
+if (!p || p.isCpu) return;
+const seat = ONW.roleNoticeSeat ? ONW.roleNoticeSeat(g, target, (g.currentRoles || {})[target]) : target;
+c.send(seat || target, { t: "agentnews", lines: ["【代行者通知】", "代行者に守られているようです。"] });
+}
+
 ONW.defineRole("agent", {
     info: { sealTarget: true, deck: 133, name: "代行者", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 53,
 desc: "昼開始時にランダムな指令を受けます。指令を達成すると追加勝利します。封印されている場合も指令は下されますが、内容は分かりません。「対象を守れ」の指令のときは、昼に指令対象を再確認できます。"},
@@ -153,23 +178,37 @@ const g = c.g, logs = [];
 let field = null;
 // 本人への指令通知（指令が下された人だけ。ハッキング・酔っ払いには下されていないので何も届かない）
 if (g.currentRoles && g.currentRoles[p.id] === "agent" && A.commandOf(g, p.id)) {
-const info = A.infoOf(g, p.id);
-if (ONW.seal && ONW.seal.is(g, p.id)) {
-const sealerName = ONW.seal.byRole && ONW.seal.byRole(g, p.id) === "elfrinde" ? "エルフリンデ" : "封印の狂人";   // 封印した側で文面を変える（マイクラ版 notifyAgentCommand）
-logs.push("【指令通知】", `あなたは${sealerName}に封印されていたため、どんな指令か分かりませんでした。`, "※指令自体は下されています。");
-} else if (info.key === "protect") {
-const t = A.protectTargetOf(g, p.id);
-logs.push("【指令通知】", `指令:「${t? nm(g, t): "？"}を守れ」`, "詳細：対象が生存していれば追加勝利");
-} else {
-logs.push("【指令通知】", `指令:「${info.title}」`, `詳細:${info.detail}`);
-}
+logs.push(...commandLines(g, p.id));
 field = { lines: logs.slice()};
 }
 // 対象への通知（「対象を守れ」の対象。封印されていない代行者のときだけ assignAtDayStart で印が付く）
-if ((g.agentProtectTold || {})[p.id]) logs.push("【代行者通知】", "代行者に守られているようです。");
+if ((g.agentProtectTold || {})[p.id]) { logs.push("【代行者通知】", "代行者に守られているようです。"); if (!(ONW.hiddenDrunk && ONW.hiddenDrunk(g, p.id))) (g.agentProtectNewsTold = g.agentProtectNewsTold || {})[p.id] = true; }
 if (!logs.length) return {};
 return { logs, agent: field};
 },
+/** 酔い覚め: 酔っ払いで指令が下されなかった代行者に、その場で指令を下して通知する（守れ対象へも。CPUは指令が下れば発言・昼能力の判定がそのまま効く） */
+soberReveal: { order: 51, run(c, ids) {
+const g = c.g;
+ids.forEach((id) => {
+const client = ONW.proxyAgent && ONW.proxyAgent.active(g, id) ? ONW.proxyAgent.clientOf(g, id) : null;
+[id, client].filter(Boolean).forEach((holder) => {
+if ((g.currentRoles || {})[holder] === "agent" && !A.commandOf(g, holder) && !(ONW.hack && ONW.hack.isHacked(g, holder))) {
+const key = A.ensureCommand(g, holder);
+const p = (g.players || []).find((q) => q.id === holder);
+if (p && !p.isCpu) {
+const seat = ONW.roleNoticeSeat ? ONW.roleNoticeSeat(g, holder, "agent") : holder;
+if (seat) c.send(seat, { t: "agentnews", lines: commandLines(g, holder) });
+}
+if (key === "protect" && !(ONW.seal && ONW.seal.is(g, holder))) {
+const t = A.protectTargetOf(g, holder);
+if (t) { (g.agentProtectTold = g.agentProtectTold || {})[t] = true; notifyProtectTarget(c, t); }
+}
+}
+// 守れ対象本人が覚めたとき: 保留していた「守られている」通知を届ける
+if ((g.agentProtectTold || {})[holder]) notifyProtectTarget(c, holder);
+});
+});
+} },
 stageSettle: { field: "settleAgent", shown: "settleAgentShown",
 run: { order: 52, run(lines, SK) { SK.later(() => { if (ONW.stage.observe) ONW.stage.observe(lines, { title: "📜 指令通知"});}, 600);}}},
 coResult: {

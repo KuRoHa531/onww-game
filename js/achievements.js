@@ -702,6 +702,15 @@ const label = achv.labelOf(id);
 if (!label) return `<span class="pl-name">${nameHtml}</span>`;
 return `<span class="pl-stack"><span class="pl-achv" style="color:${achv.colorOf(id)}">${esc(label)}</span><span class="pl-name">${nameHtml}</span></span>`;
 };
+/** 実績が何の役職の実績か（役名だけ。役職実績でない場合は空） */
+achv.roleNameOf = (id) => { const d = DEFS.get(id); const info = d && d.r && ONW.ROLE_INFO ? ONW.ROLE_INFO[d.r] : null; return info ? info.name || "" : ""; };
+/** プレイヤーメニュー（ホスト譲渡・プロフィールを見る）の装備中実績（作者決定 2026-12-14: 実績名はカテゴリ色、その下に役名だけ。役職実績でない場合は実績だけ） */
+achv.menuHtml = function (id) {
+const label = achv.labelOf(id);
+if (!label) return "";
+const roleName = achv.roleNameOf(id);
+return `<div class="pm-achv"><div class="pm-achv__name" style="color:${achv.colorOf(id)}">${esc(label)}</div>${roleName ? `<div class="pm-achv__role">${esc(roleName)}</div>` : ""}</div>`;
+};
 achv.randomId = () => (DATA.length? DATA[Math.floor(Math.random() * DATA.length)].i: null);
 
 // アカウントのログイン/ログアウトに追従して読み直す

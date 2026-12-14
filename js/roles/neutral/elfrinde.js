@@ -150,7 +150,7 @@
     if (!t) return;
     i.mode = "seal"; i.target = t.id;
     if (!cur) { ONW.seal.intend(g, p.id, t.id); return; }
-    if (ONW.seal.apply(g, p.id, t.id, { hold: n.hold }) === "ok") { n.nn(rid); n.ob(p.id, [t.id]); }
+    if (ONW.seal.apply(g, p.id, t.id, { hold: n.hold }) === "ok") { n.nn(rid); n.ob(p.id, [t.id]); if (n.stage === "late") (g.sealDayPending = g.sealDayPending || []).push({ holder: p.id, target: t.id }); }   // 昼に封印: 対象への通知は seal_madman の cpuLateVisits で届ける
   }
 
   const uiPick = {
@@ -213,8 +213,10 @@
         const g = c.g, id = c.id, t = c.players[0];
         const r = ONW.seal.apply(g, id, t, { hold: () => {} });
         if (r === "failed") return { lines: [ONW.seal.failText(g, id)], reveal: ONW.seal.revealFail(id, ONW.seal.byRole(g, id)), nextChain: null, failed: true };   // 封印されていて失敗: 自分のカードに封印（封印した側の見た目）が貼られて揺れる
+        if (g.phase === ONW.PHASE.ONLINE_DAY) (g.sealDayPending = g.sealDayPending || []).push({ holder: id, target: t });   // 昼連鎖: 対象への通知（dayNotify / seal_madman の dayCheck で届ける）
         return { lines: [ONW.seal.sealLine(g, t)], reveal: ONW.seal.revealPut(t, "elfrinde"), nextChain: null };                                            // その場で封印: 封印した相手のカードに鎖と魔法陣が貼られる
       },
+      dayNotify(c) { if (c.players.length) ONW.seal.notify(c, c.players[0], c.id); },   // 昼連鎖で封印: 対象へ通知＋マーク（失敗・すでに封印済みなら notify 側で止まる）
     },
   });
 })(window.ONW);

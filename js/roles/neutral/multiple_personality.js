@@ -126,7 +126,7 @@ const M = (ONW.multiPersona = {
     const rec = g.mpRecord[id]; if (!rec) return;
     if (ONW.seal && ONW.seal.is(g, id)) return;                       // 封印されている間は分からない（マイクラ版）
     if (g.hackRole && g.hackRole[id]) return;                        // 銀狼にハッキングされている人は除く（マイクラ版の開始チェック）
-    if (g.drunkOverlay && g.drunkOverlay[id]) { g.mpPending[id] = true; return; }   // 酔いが覚めるまで保留
+    if (ONW.hiddenDrunk(g, id)) { g.mpPending[id] = true; return; }   // 酔いが覚めるまで保留（覚めた後は drunkOverlay が残っていても通知する）
     const text = `あなたの初期人格は${labelOf(rec.init)}でした。`;
     if (g.phase === "ONLINE_DAY" || g.phase === "day") {
       g.mpLive.push({ id, kind: "became", face: roleOfPersona(rec.init), text });
@@ -143,7 +143,7 @@ const M = (ONW.multiPersona = {
     const rec = g.mpRecord[id]; if (rec) rec.awayPending = newRole;
     if (g.smokeOn) return;                                            // 煙幕中は分からない（マイクラ版）
     if (ONW.seal && ONW.seal.is(g, id)) return;                       // 封印中は分からない（マイクラ版）
-    if (g.drunkOverlay && g.drunkOverlay[id]) return;                 // 酔っ払い中は通知なし（マイクラ版に保留の仕組みなし）
+    if (ONW.hiddenDrunk(g, id)) return;                 // 酔っ払い中は通知なし（マイクラ版に保留の仕組みなし。覚めた後は通知する）
     const text = `あなたは${(ONW.ROLE_INFO[newRole] || {}).name || newRole}になりました。`;
     if (g.phase === "ONLINE_DAY" || g.phase === "day") {
       g.mpLive.push({ id, kind: "away", face: newRole, text });
@@ -236,7 +236,7 @@ const M = (ONW.multiPersona = {
     if (when === "night") {
       if (!roleUsed || !GUI_NIGHT.includes(roleUsed) || INFO_ONLY_NIGHT.includes(roleUsed)) return;
       // 例外（マイクラ版）: 鍵師にロックされたコスプレイヤー / 夜能力として使えない運命の開拓者は反転しない
-      if (roleUsed === "cosplayer" && (g.keyLocks || []).includes(actorId)) return;
+      if (roleUsed === "cosplayer" && ONW.keymaster && ONW.keymaster.locked(g, actorId)) return;   // keyLocks は {ID: 回数} のオブジェクト（奇数回でロック中）
       if (roleUsed === "trailblazer" && ONW.trailblazer && ONW.trailblazer.fateOf) {
         const fate = ONW.trailblazer.fateOf(g, actorId);
         if (!fate || fate === "none") return;
@@ -254,7 +254,7 @@ const M = (ONW.multiPersona = {
       g.mpSeen[id] = (g.mpSeen[id] || 0) + 1;
       const persona = M.personaOf(g, id);
       if (g.hackRole && g.hackRole[id]) return;                     // ハッキングされている保持者には通知しない（反転自体はする）
-      if (g.drunkOverlay && g.drunkOverlay[id]) { g.mpPending[id] = true; return; }   // 酔い覚めまで保留
+      if (ONW.hiddenDrunk(g, id)) { g.mpPending[id] = true; return; }   // 酔い覚めまで保留（覚めた後は反転を通知する）
       const text = `あなたは${labelOf(persona)}になりました。`;
       if (when === "day") {
         g.mpShown[id] = g.mpSeen[id];
@@ -328,7 +328,7 @@ const M = (ONW.multiPersona = {
   faceFor(g, id) {
     M.ensure(g);
     if (!M.isHolder(g, id)) return null;
-    if (g.drunkOverlay && g.drunkOverlay[id]) return null;
+    if (ONW.hiddenDrunk(g, id)) return null;   // 酔いが覚めた後は人格の面を出す（drunkOverlay は覚めた後も残る）
     const rec = g.mpRecord[id];
     if (!rec) return "villager";
     return roleOfPersona(afterFlips(rec.init, g.mpShown[id] || 0));

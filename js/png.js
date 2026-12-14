@@ -332,5 +332,98 @@ window.ONW = window.ONW || {};
     png.download(png.renderLines(png.buildInfoLines(res)), "onw-info");
   };
 
+  /** 現在の配役（試合前・ルーム設定の役職構成）→ 色付きの行リスト。陣営ごとに、配役設定と同じ並び（wiki順） */
+  png.buildDeckLines = function (game) {
+    const g = game || {};
+    const L = [], T = (t, c, b) => ({ t, c: c || C.ink, b });
+    const add = (...segs) => L.push({ segs });
+    const head = (t, c) => L.push({ segs: [{ t, c: c || C.head, b: true }] });
+    const sep = () => L.push({ sep: true });
+    const counts = g.roleCounts || {};
+    const need = ONW.assign ? ONW.assign.need(g) : (g.villageSize || 0) + (g.graveCount || 0);
+    const have = ONW.assign ? ONW.assign.have(g) : Object.values(counts).reduce((n, v) => n + (v || 0), 0);
+    L.push({ segs: [{ t: "現在の配役", c: C.head, b: true }], big: true, center: true });
+    add(T(`${g.villageSize || 0}人村 / 墓地${g.graveCount || 0}枚 / 配役${need}枚`, C.dim));
+    if (g.assignOn) add(T(`アサイン設定ON: 下の枚数は候補です（候補 ${have}枚から配役${need}枚を抽選します）`, C.info));
+    else add(T(`現在 ${have}枚 / 必要 ${need}枚`, have === need ? C.good : C.dead));
+    // 枚数が入っている役職だけ（OFFのベータ役職は配役設定の一覧にも出ないので除く）
+    const picked = ONW.sortByRoleOrder(Object.keys(counts).filter((r) => (counts[r] || 0) > 0 && (!ONW.addons || ONW.addons.roleEnabled(g, r))));
+    const infoOf = (r) => ONW.roles.getInfo(r);
+    // 双子は設定1で相方ぶんを含めて2枚（奇数は切り上げ）なので、実枚数で出す（作者指示 2026-12-14）
+    const effCount = (r) => counts[r] + (r === "twins" ? counts[r] % 2 : 0);
+    const roleSegs = (list) => list.flatMap((r, i) => {
+      const n = counts[r], eff = effCount(r);
+      const chances = g.assignOn && ONW.assign ? Array.from({ length: n }, (_, k) => ONW.assign.chance(g, r, k)).filter((p) => p !== 100) : [];
+      return [...(i ? [T("、", C.dim)] : []), T(infoOf(r).name, team(infoOf(r).team), true), ...(eff > 1 ? [T(`×${eff}`, C.vote)] : []), ...(chances.length ? [T(`（出る確率 ${Array.from({ length: n }, (_, k) => `${ONW.assign.chance(g, r, k)}%`).join("・")}）`, C.dim)] : [])];
+    });
+    const group = (title, list, c) => {
+      if (!list.length) return;
+      sep();
+      const sum = list.reduce((n, r) => n + effCount(r), 0);
+      head(`${title}（${sum}枚）`, c);
+      add(...roleSegs(list));
+    };
+    const byTeam = (t) => picked.filter((r) => infoOf(r).team === t);
+    group("村人陣営", byTeam(ONW.TEAM.VILLAGE), C.village);
+    // 人狼陣営は配役設定と同じく 闇の化身 → 人狼系 → 狂人系 に分ける
+    const wolf = byTeam(ONW.TEAM.WOLF);
+    const dark = wolf.filter((r) => r === "dark_avatar");
+    const mad = wolf.filter((r) => r !== "dark_avatar" && (ONW.MAD_KIND || []).includes(r));
+    const wolfLike = wolf.filter((r) => r !== "dark_avatar" && !mad.includes(r));
+    if (wolf.length) {
+      sep();
+      head(`人狼陣営（${wolf.reduce((n, r) => n + counts[r], 0)}枚）`, C.wolf);
+      if (dark.length) add(...roleSegs(dark));
+      if (wolfLike.length) add(T("人狼系: ", C.dim), ...roleSegs(wolfLike));
+      if (mad.length) add(T("狂人系: ", C.dim), ...roleSegs(mad));
+    }
+    group("第三陣営", byTeam(ONW.TEAM.THIRD), C.third);
+    if (!picked.length) { sep(); add(T("配役に役職が入っていません。", C.dim)); }
+    // 重複役職（配役の枚数には数えない。ケミカルだけ1人ごとに配役が1枚増える）
+    const dup = [];
+    const dupRow = (kind, label, n, unit, color) => {
+      if (!n) return;
+      const chances = ONW.assign ? Array.from({ length: n }, (_, k) => ONW.assign.dupChance(g, kind, k)).filter((p) => p !== 100) : [];
+      dup.push([T(label, color, true), T(` ${n}${unit}`, C.vote), ...(chances.length ? [T(`（確率 ${Array.from({ length: n }, (_, k) => `${ONW.assign.dupChance(g, kind, k)}%`).join("・")}）`, C.dim)] : [])]);
+    };
+    if (!ONW.addons || ONW.addons.roleEnabled(g, "chemical")) dupRow("chemical", "ケミカル", g.chemicalCount || 0, "人", "#c792ff");
+    if (!ONW.addons || ONW.addons.roleEnabled(g, "amnesia")) dupRow("amnesia", "記憶喪失", g.amnesiaCount || 0, "人", "#b8c4e8");
+    dupRow("drunk", "酔っ払い", g.drunkCount || 0, "人", "#ffaa00");
+    dupRow("lover", "恋人", g.loverCount || 0, "組", "#ff77dd");
+    if (dup.length) {
+      sep(); head("重複役職");
+      dup.forEach((segs) => add(...segs));
+    }
+    return L;
+  };
+  /** 現在の配役をPNG画像で保存する（試合前・ロビー／ルーム設定から） */
+  png.saveDeck = function (game) {
+    png.download(png.renderLines(png.buildDeckLines(game)), "onw-deck");
+  };
+  /** 現在の配役をPNG画像で共有する（Web Share API。使えない端末では保存に落とす） */
+  png.shareDeck = function (game) {
+    const cvs = png.renderLines(png.buildDeckLines(game));
+    const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
+    const base = `onw-deck-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}`;
+    const toFile = (cv, i) => new Promise((resolve) => {
+      const name = cvs.length > 1 ? `${base}-${i + 1}.png` : `${base}.png`;
+      if (cv.toBlob) cv.toBlob((blob) => resolve(blob ? new File([blob], name, { type: "image/png" }) : null), "image/png");
+      else resolve(null);
+    });
+    Promise.all(cvs.map(toFile)).then((files) => {
+      const list = files.filter(Boolean);
+      if (list.length && navigator.share && (!navigator.canShare || navigator.canShare({ files: list }))) {
+        return navigator.share({ files: list, title: "現在の配役", text: "ワンナイト人狼 〜混沌に潜みし狼達〜 現在の配役" });
+      }
+      png.note("この端末では共有できないため、画像を保存します");
+      png.download(cvs, "onw-deck");
+      return null;
+    }).catch((e) => {
+      if (e && e.name === "AbortError") return;   // 共有シートを閉じただけ
+      png.note("共有できなかったため、画像を保存します");
+      png.download(cvs, "onw-deck");
+    });
+  };
+
   ONW.png = png;
 })(window.ONW);

@@ -162,12 +162,19 @@ nightMsgAct(c, p) {
 const t = ensureTarget(c.g, p.id);
 return t? { lines: [`カクテルを${c.nameOf(t)}に渡しました。`]}: {};
 },
-// 酔いが覚めた時点でバーテンダーだった人: その場でカクテルを渡す（マイクラ版 showSoberedRoleNightInfo）
-soberLines(c, id) {
+// 酔いが覚めた時点でバーテンダーだった人: その場でカクテルを渡す（マイクラ版 showSoberedRoleNightInfo）。
+// ドッペル・墓荒らしの朝取得（opts.via="chain"）では渡らない（仕様。soberLines の流用で渡ってしまっていた）
+soberLines(c, id, fin, opts) {
+if (opts && opts.via === "chain") return [];
 const t = ensureTarget(c.g, id, { late: true});
 return t? [`カクテルを${c.nameOf(t)}に渡しました。`]: [];
 },
-cpuNight: { order: 35, stage: "seer", chain: true, run: cpuRun},
+// chain は付けない: 朝取得（ドッペル・墓荒らし等）で無意味な連鎖スロットが積まれないように。酔い覚めCPUは cpuSober で渡す
+cpuNight: { order: 35, stage: "seer", run: cpuRun},
+cpuSober(g, id) {
+const had = targetOf(g, id), t = ensureTarget(g, id, { late: true});
+if (t && !had) { g.nightResults = g.nightResults || {}; (g.nightResults[id] = g.nightResults[id] || []).push(`カクテルを${nm(g, t)}に渡しました。`); }
+},
 // CPU: 本物は「バーテンダーCO」＋結果（渡した相手）。対象が無い（思い込み・手にしただけ）ときはCOだけ
 cpuClaim(k, g, p, r, i, c) {
 c.co = ID;

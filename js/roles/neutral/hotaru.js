@@ -113,6 +113,20 @@
     return null;
   }
 
+  /** 未通知の銀狼へサム通知を届ける（昼にサム化したとき用。酔っ払い中の銀狼は酔い覚めの soberReveal で届くので、ここでは印を付けない） */
+  function notifySam(c) {
+    const g = c.g, sams = samTargets(g);
+    if (!sams.length) return;
+    (g.players || []).forEach((p) => {
+      if (eff(g, p.id) !== "silver_wolf") return;
+      if ((g.hotaruSamTold || {})[p.id] || (g.hackRole || {})[p.id] || ONW.hiddenDrunk(g, p.id) || (ONW.seal && ONW.seal.is(g, p.id))) return;
+      const seat = ONW.roleNoticeSeat(g, p.id, "silver_wolf");
+      if (!seat) return;
+      (g.hotaruSamTold = g.hotaruSamTold || {})[p.id] = true;
+      c.send(seat, { t: "hotarunews", text: "この中にサムがいるようです。", sam: sams });
+    });
+  }
+
   const H = (ONW.hotaru = {
     ID, SAM, CARDS, holders, samHolders, choiceOf, teamOf, trailblazers, samTargets, samExists,
     /** 実績（最終盤面でホタル／サムを持っている人。サムの実績はホタルから変身した人だけ） */
@@ -136,6 +150,7 @@
     const sam = f.hotaruChoice === "sam" ? true : f.hotaruChoice === "hotaru" ? false : Math.random() < 0.5;
     if (sam) {
       applySam(g, p.id);
+      if (cur && n.stage === "late") g.hotaruSamPending = true;   // 昼にサム化: 銀狼への通知は cpuLateVisits で届ける
       g.nightLogsAll.push(`${label} ${p.name} は サムに変身しました。`);
       n.hold(p.id, "あなたはサムに変身しました。");
       n.nn(rid);
@@ -236,12 +251,16 @@
         const g = c.g, sel = c.sel || {};
         if ((g.currentRoles || {})[c.id] !== ID) { setChoice(g, c.id, "hotaru_failed"); return { lines: ["変身できませんでした。"], reveal: { kind: "hotaru", cards: CARDS.slice(), pick: null, role: null }, failed: true }; }
         if (ONW.keymaster && ONW.keymaster.gate(g, c.id, [])) { setChoice(g, c.id, "hotaru"); return { lines: [ONW.keymaster.fail(g, c.id, "self", "変身", [], c.label)], reveal: { kind: "hotaru", cards: CARDS.slice(), pick: null, role: null }, failed: true }; }   // 封印の失敗は net.js の mchain が先に返す
-        if (sel.pick === 1) { applySam(g, c.id); return { lines: ["あなたはサムに変身しました。"], reveal: { kind: "hotaru", cards: CARDS.slice(), pick: 1, role: SAM } }; }
+        if (sel.pick === 1) { applySam(g, c.id); if (g.phase === ONW.PHASE.ONLINE_DAY) g.hotaruSamPending = true; return { lines: ["あなたはサムに変身しました。"], reveal: { kind: "hotaru", cards: CARDS.slice(), pick: 1, role: SAM } }; }   // 昼にサム化: 銀狼への通知（dayNotify / dayCheck で届ける）
         setChoice(g, c.id, "hotaru");
         return { lines: ["あなたはホタルのまま夜を明かしました。"], reveal: { kind: "hotaru", cards: CARDS.slice(), pick: Number.isInteger(sel.pick) ? sel.pick : null, role: null } };
       },
+      dayNotify(c) { if (choiceOf(c.g, c.id) === "sam") notifySam(c); },   // 昼にサム化: 未通知の銀狼へサム通知（変身失敗・変身なしでは choice が sam にならない）
     },
     cpuNight: { order: 92, stage: "gremlin", chain: true, run: cpuRun },   // グレムリン(80)・マティアス(90)のあと・なのか(95)の前
+    /** 酔い覚めCPUが昼にサム化したとき: 未通知の銀狼へサム通知を届ける */
+    cpuLateVisits(c) { if (c.g.hotaruSamPending) { c.g.hotaruSamPending = false; notifySam(c); } },
+    dayCheck(c) { if (c.g.hotaruSamPending) { c.g.hotaruSamPending = false; notifySam(c); } },   // 昼サム化の銀狼通知の取りこぼし防止（dayNotify で届いた分は notifySam 側で止まる）
     cpuChainResult,
     /** 待機時間の知らせ: ホタルのままの人には開拓者を（カードのめくり＋文）、本物の銀狼にはサムの存在を（文＋サムのカードのめくり。作者決定 2026-11-26）。
      *  ハッキングでホタルと思い込んでいる人には、偽の開拓者通知（作者指示 2026-12-07。見張り番の偽通知と同じ作り） */

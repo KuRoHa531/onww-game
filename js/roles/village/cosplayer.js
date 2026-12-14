@@ -85,7 +85,7 @@
     n.hold(p.id, `山札から3枚めくり、「${n.rn(r.shown)}」にコスプレしました。あなたの新しい役職は「${n.rn(r.shown)}」です。`);
     if (!r.stolen) ONW.cpu.learnInfo(g, p.id, r.role);   // コスプレ先の「夜の始まりに見える情報」（共有者の相方・人狼の仲間など）も知る。魔法使いに奪われたときは村人なので知らない
     const ga = ONW.mimic.gotAct(g, p.id, r.role);   // 模倣の人狼になったら模倣先の能力
-    i.pendingChain = !r.stolen && ONW.cpu.chainRoles(SELF).includes(ga) ? ga : null;   // コスプレ先に夜の行動があれば、朝のうちに続けて使う（コスプレイヤー→墓荒らし→占い師）。魔法使いに奪われたときは使えない
+    i.pendingChain = !r.stolen && ONW.cpu.chainRoles(SELF).includes(ga) && !(n.stage === "late" && (ONW.roleDef(ga) || {}).noDayChain) ? ga : null;   // コスプレ先に夜の行動があれば、朝のうちに続けて使う（コスプレイヤー→墓荒らし→占い師）。魔法使いに奪われたときは使えない。昼（late）の noDayChain（見張り番・少佐）は人間と同じく使えない
     if (!cur) n.nn(SELF);
   }
   const cpuFail = { short: "ロックで失敗", text: "自身の役職がロックされていたためコスプレに失敗しました。", claim: null };
@@ -270,7 +270,8 @@
       },
       after(c, res) {   // コスプレ先にも夜の能力があれば続けて1回使える（コスプレイヤー→墓荒らし→占い師）
         const g = c.g, id = c.id, ga = ONW.mimic.gotAct(g, id, g.currentRoles[id]);
-        if (ONW.roleIsActive(ga)) { res.nextChain = ga; g.morningAct[id] = ga; g.morningDone[id] = false; res.lines.push(g.phase === c.PH.ONLINE_DAY ? "この役職の能力も、議論中に1回だけ使えます。" : "この役職の能力も、朝のうちに1回だけ使えます。"); }
+        // 昼の noDayChain（見張り番・少佐）は昼に使えない（朝のうちは使える）
+        if (ONW.roleIsActive(ga) && !(g.phase === c.PH.ONLINE_DAY && (ONW.roleDef(ga) || {}).noDayChain)) { res.nextChain = ga; g.morningAct[id] = ga; g.morningDone[id] = false; res.lines.push(g.phase === c.PH.ONLINE_DAY ? "この役職の能力も、議論中に1回だけ使えます。" : "この役職の能力も、朝のうちに1回だけ使えます。"); }
       },
       peek: (c) => c.soberPeek(c.g, c.id, c.g.currentRoles[c.id]),
     },

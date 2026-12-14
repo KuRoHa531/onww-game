@@ -10,17 +10,32 @@ window.ONW = window.ONW || {};
   const pf = {};
   const esc = (s) => ONW.utils.esc(s);
   const TEAM = { village: ["村人陣営", "t-village"], wolf: ["人狼陣営", "t-wolf"], third: ["第三陣営", "t-third"], dup: ["重複役職", "t-dup"] };
-  /** 重複役職（状態）の疑似IDと表示名・並び順（作者要望 2026-11-29: 酔っ払い/恋人/反転/シャッフラー/キープの経験・勝利・敗北も出す） */
-  const DUP_NAMES = { dup_amnesia: "記憶喪失", dup_chemical: "ケミカル", dup_client: "クライアント", dup_drunk: "酔っ払い", dup_lover: "恋人", dup_reverse: "反転", dup_shuffled: "シャッフラー", dup_keep: "キープ" };
+  /** 重複役職の疑似IDと表示名・並び順。加算・表示するのは恋人・酔っ払い・記憶喪失・ケミカルだけ（作者指示 2026-12-14）。
+   *  クライアント・反転・シャッフラー・キープは出さない（旧カウンタに残っていても表示しない）。酔っ払い・記憶喪失・ケミカルは経験だけ */
+  const DUP_NAMES = { dup_lover: "恋人", dup_drunk: "酔っ払い", dup_amnesia: "記憶喪失", dup_chemical: "ケミカル" };
   const DUP_ORDER = Object.keys(DUP_NAMES);
   /** 追加勝利の専用カウント（作者指示 2026-12-09）: 経路つきで勝った回数だけを別に数える。勝率は出さない（勝利率外）。
-   *  その役職としての戦績は経験のみに入り、勝利はこちらのカウンタが担う（docs/stats.md / setup.sql「13.」） */
-  const XWIN_NAMES = { xwin_shuffled: "シャッフラーで変化させられて勝利", xwin_reversed: "反転つきで勝利", xwin_love: "一目惚れの無理心中で勝利", xwin_rasetsu: "羅刹の愛する人として勝利", xwin_lover: "恋人として勝利" };
-  const XWIN_ORDER = Object.keys(XWIN_NAMES);
+   *  その役職としての戦績は経験のみに入り、勝利はこちらのカウンタが担う（docs/stats.md / setup.sql「13.」）。
+   *  表示は独立カテゴリにせず、元の役（経路の役）の勝率とかの下に出す（作者指示 2026-12-14）。
+   *  付ける場所は重複役職の方ではなく第三陣営の役の方（シャッフラー・反転者。作者訂正 2026-12-14）。
+   *  無理心中は一目惚れしてるてるの下。恋人の追加勝利は無いので xwin_lover は出さない（作者訂正 2026-12-14）。
+   *  書き方は「追加勝利」ではなく役ごとに言う（作者指示 2026-12-14） */
+  const XWIN_PARENT = { xwin_shuffled: "shuffler", xwin_reversed: "reverser", xwin_love: "love_tanner", xwin_rasetsu: "rasetsu" };
+  const XWIN_LABEL = { shuffler: "シャッフルさせられて勝利", reverser: "反転させられて勝利", love_tanner: "心中させられて勝利", rasetsu: "愛する人として勝利" };
   let token = 0, cur = null, frMsg = "", lastSt = null, openTeam = null; let openDeaths = false;   // 死亡回数セクションの開閉（役職別と同じ押して開く式。作者要望 2026-11-29）   // openTeam: 戦績で開いている陣営（village / wolf / third / null=閉じている）
   let pfTab = "stats";   // プロフィールのタブ（stats=戦績 / achv=実績）。別の人を開いたら戦績に戻す。同じ人の開き直し（実績の装備など）では維持する
 
-  const rn = (r) => { try { return ONW.roles.getInfo(r).name; } catch (e) { return r; } };
+  /** 役職ID→表示名。古い記録の別名（teruteru 等）や事典にしか無いIDでも英語IDのまま出さない（作者指摘 2026-12-14） */
+  const ROLE_ALIAS = { teruteru: "tanner" };
+  const rn = (r) => {
+    if (!r) return "";
+    if (DUP_NAMES[r]) return DUP_NAMES[r];
+    const id = ROLE_ALIAS[r] || r;
+    const inf = (ONW.ROLE_INFO || {})[id];
+    if (inf && inf.name) return inf.name;
+    const wk = (window.ONW_WIKI_ROLES || []).find((x) => x.id === id || x.key === String(id).toUpperCase());
+    return (wk && wk.name) || "不明な役職";
+  };
   const pct = (v) => `${v.toFixed(1)}%`;
 
   /** フレンド申請の欄（相手と自分の関係に合わせて表示を変える） */
@@ -177,16 +192,17 @@ window.ONW = window.ONW || {};
     if (team !== "wolf") return team === "third" ? "third" : "village";
     return (ONW.MAD_KIND || []).includes(r) ? "mad" : "wolf";   // 人狼陣営のうち groups.mad の役職が狂人系、それ以外は人狼系
   }
-  const row = (cls, name, x, rateOf, r) => {
+  const row = (cls, name, x, rateOf, r, xwin) => {
+    const xw = xwin > 0 ? `<div class="pf-row pf-row--xwin"><span>└ ${esc(XWIN_LABEL[r] || "追加勝利")}</span><span><span class="pf-win">${xwin}回</span></span><b></b></div>` : "";
     const lose = (x.fin || 0) - (x.w || 0);   // 敗北は fin - w で自動算出（旧データもそのまま変換できる）
     const xp = `<span class="pf-xp">経験${x.play}回</span>`, wn = `<span class="pf-win">勝利${x.w}回</span>`, ls = `<span class="pf-lose">敗北${lose}回</span>`;
-    if (r === "light_apostle" || r === "dark_avatar" || r === "silver_shadow")
-      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp}</span><b></b></div>`;   // 変化の素は、その役職のまま試合が終わることはあり得ないので経験のみ（作者決定 2026-11-29）
+    if (r === "light_apostle" || r === "dark_avatar" || r === "silver_shadow" || r === "dup_drunk" || r === "dup_amnesia" || r === "dup_chemical")
+      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp}</span><b></b></div>` + xw;   // 変化の素は、その役職のまま試合が終わることはあり得ないので経験のみ（作者決定 2026-11-29）。酔っ払い・記憶喪失・ケミカルも経験だけ（作者指示 2026-12-14）
     if (r === "doppelganger" || r === "loser" || r === "nanoka")
-      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${ls}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;   // ドッペルゲンガーのままでは勝てない／負け組は最終役職だと必ず敗北するので、勝利は出さない（作者決定 2026-11-29）。なのかも、なのかのまま勝つことはないので同じ扱い（作者指示 2026-12-08）
+      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${ls}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>` + xw;   // ドッペルゲンガーのままでは勝てない／負け組は最終役職だと必ず敗北するので、勝利は出さない（作者決定 2026-11-29）。なのかも、なのかのまま勝つことはないので同じ扱い（作者指示 2026-12-08）
     if (r === "winner")
-      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${wn}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;   // 勝ち組は最終役職だと必ず追加勝利するので、敗北は出さない（作者決定 2026-11-29）
-    return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${wn} ・ ${ls}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>`;   // それ以外の役職は0回でも全部出す（作者決定 2026-11-29）
+      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${wn}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>` + xw;   // 勝ち組は最終役職だと必ず追加勝利するので、敗北は出さない（作者決定 2026-11-29）
+    return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${wn} ・ ${ls}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>` + xw;   // それ以外の役職は0回でも全部出す（作者決定 2026-11-29）
   };
   const sum = (list) => list.reduce((a, [, x]) => ({ n: a.n + (x.fin || 0), w: a.w + (x.w || 0) }), { n: 0, w: 0 });
 
@@ -195,12 +211,20 @@ window.ONW = window.ONW || {};
     const groups = { village: [], wolf: [], mad: [], third: [], dup: [] };
     // 内部専用役職（配役されず、なることでのみ現れる形態）は、まだ記録が無くても戦績の行を常時出す（作者指示 2026-12-08）
     const roles = { sam: { play: 0, fin: 0, w: 0 }, daughter: { play: 0, fin: 0, w: 0 }, mitsuki_nanoka: { play: 0, fin: 0, w: 0 }, long_night_moon: { play: 0, fin: 0, w: 0 }, rasetsu: { play: 0, fin: 0, w: 0 }, ...(st.roles || {}) };
-    Object.entries(roles).forEach(([r, x]) => { const k = kindOf(r); if (k !== "xwin") groups[k].push([r, x]); });   // xwin_* は追加勝利カウントの専用セクションで出す
+    // 追加勝利がある経路は、元の役の行が無くても行を作ってその下に出す（無理心中で巻き込まれた人は一目惚れしてるてる自体の戦績が無いことがある）
+    Object.entries(XWIN_PARENT).forEach(([xk, parent]) => { if (((st.roles || {})[xk] || {}).w > 0 && !roles[parent]) roles[parent] = { play: 0, fin: 0, w: 0 }; });
+    Object.entries(roles).forEach(([r, x]) => {
+      const k = kindOf(r);
+      if (k === "xwin") return;   // xwin_* 自体は行にせず、元の役の下に出す
+      if (k === "dup" && !DUP_NAMES[r]) return;   // 恋・酔・記・ケ以外の重複（旧カウンタのクライアント・反転・シャッフラー・キープ）は出さない
+      if (r !== "dup_lover" && k === "dup") x = { play: x.play || 0, fin: 0, w: 0 };   // 酔っ払い・記憶喪失・ケミカルは経験だけ（旧カウンタの勝利・敗北も数えない。タブ合計にも入れない）
+      groups[k].push([r, x]);
+    });
     Object.values(groups).forEach((g) => g.sort((a, b) => (b[1].fin || 0) - (a[1].fin || 0) || (b[1].play || 0) - (a[1].play || 0) || ONW.roleRank(a[0]) - ONW.roleRank(b[0])));
-    groups.dup.sort((a, b) => DUP_ORDER.indexOf(a[0]) - DUP_ORDER.indexOf(b[0]));   // 重複役職は固定の並び（酔っ払い/恋人/反転/シャッフラー/キープ）
+    groups.dup.sort((a, b) => DUP_ORDER.indexOf(a[0]) - DUP_ORDER.indexOf(b[0]));   // 重複役職は固定の並び（恋人/酔っ払い/記憶喪失/ケミカル）
     const TABS = [["village", "村人陣営", ["village"]], ["wolf", "人狼陣営", ["wolf", "mad"]], ["third", "第三陣営", ["third"]], ["dup", "重複役職", ["dup"]]];
     const list = (k) => groups[k].length
-      ? groups[k].map(([r, x]) => row(TEAM[k === "mad" ? "wolf" : k][1], DUP_NAMES[r] || rn(r), x, st.rateOf, r)).join("")
+      ? groups[k].map(([r, x]) => row(TEAM[k === "mad" ? "wolf" : k][1], DUP_NAMES[r] || rn(r), x, st.rateOf, r, xwinOf(st, r))).join("")
       : `<p class="night-step__hint" style="margin:4px 0;">まだ戦績がありません。</p>`;
     const tabs = TABS.map(([t, label, kinds]) => {
       const tot = sum(kinds.flatMap((k) => groups[k])), on = openTeam === t;
@@ -218,12 +242,10 @@ window.ONW = window.ONW || {};
     }
     return `<div class="pf-teams">${tabs}</div>${body}`;
   }
-  /** 追加勝利カウント（専用カウンタ）: 経路つきで勝った回数があるものだけを、勝った回数だけ出して並べる（勝率・敗北は出さない） */
-  function xwinHtml(st) {
-    const rows = XWIN_ORDER.filter((k) => (st.roles || {})[k] && ((st.roles[k].w || 0) > 0));
-    if (!rows.length) return "";
-    return `<h2>追加勝利カウント</h2><div class="pf-roles">` + rows.map((k) =>
-      `<div class="pf-row"><span class="t-third">${esc(XWIN_NAMES[k])}</span><span><span class="pf-win">勝利${st.roles[k].w}回</span></span><b></b></div>`).join("") + `</div>`;
+  /** 元の役 r の下に出す追加勝利回数（経路カウンタ xwin_* の w） */
+  function xwinOf(st, r) {
+    const xk = Object.keys(XWIN_PARENT).find((k) => XWIN_PARENT[k] === r);
+    return xk ? (((st.roles || {})[xk] || {}).w || 0) : 0;
   }
 
   /** 死亡回数（マイクラ版 showDeathStats と同じ: 生存 / 全体死亡回数 / 死因別をマイクラ版の並びで全種出す）。
@@ -281,7 +303,6 @@ window.ONW = window.ONW || {};
       </div>
       <h2>陣営別・役職別（最終役職）</h2>
       <div id="pf-teams">${teamsHtml(st)}</div>
-      <div id="pf-xwin">${xwinHtml(st)}</div>
       <div id="pf-deaths">${deathsHtml(st)}</div>
       <h2>直近の戦い</h2><div class="pf-recent">${recent}</div>`;
   }

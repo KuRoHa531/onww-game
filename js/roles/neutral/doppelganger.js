@@ -200,8 +200,9 @@
         const stolen = ONW.magician ? ONW.magician.trySteal(g, id, got, "doppelganger", "auto") : false;   // 魔法使い: 変化後の役職を奪われる（奪われたら連鎖能力は使えない。docs/magician.md）
         const lines = [`${c.nameOf(t)} をコピーしました。あなたの新しい役職は「${rn(ONW.shownRole(got))}」です。${seen === "doppelganger" ? "（ドッペルゲンガーをコピーしたので村人になります）" : ""}`];
         g.nightLogsAll.push(ONW.watcher.hopLine(ch, `${c.label} ${c.me.name}`, c.nameOf, (x) => `${x} をコピーしよう`, (x) => `${x} の役職をコピーしよう`, (x) => `${x} の役職をコピーし、${rn(got)} になりました。`) || `${c.label} ${c.me.name} は ${c.nameOf(t)} をコピーし、${rn(got)} になりました。`);
-        lines.push(...c.soberInfoLines(g, id, got));   // 模倣の人狼をコピーしたら「〜を模倣しています。」もここに入る（mimic_wolf.soberLines）
+        lines.push(...c.soberInfoLines(g, id, got, { via: "chain" }));   // 模倣の人狼をコピーしたら「〜を模倣しています。」もここに入る（mimic_wolf.soberLines）。バーテンダーをコピーしてもカクテルは渡らない
         const reveal = ONW.mimic.tag(g, id, got, { kind: "doppel", target: t, seen: ONW.shownRole(seen), role: ONW.shownRole(got) });   // コピー演出（朝も、昼に酔いが覚めたときも出す）
+        if (got === "persona" && ONW.persona) reveal.persona = ONW.persona.maskOf(g, id);   // ペルソナをコピーしたら、自分のカードに仮面が見えるように
         const ga = ONW.mimic.gotAct(g, id, got);   // 模倣の人狼をコピーしたら、模倣先の能力を使える
         return { lines, reveal, nextChain: !stolen && ONW.roleIsActive(ga) ? ga : null };
       },

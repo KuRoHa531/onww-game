@@ -587,6 +587,10 @@ window.ONW = window.ONW || {};
     </div>`;
     const card = w.querySelector(".rg-card"); if (card) card.scrollTop = top;
   };
+  /** 現在の配役を画像で保存・共有するボタン（試合前・ロビーのルーム設定から。画像の中身は js/png.js buildDeckLines） */
+  function deckPngBtns() {
+    return `<div class="btn-row"><button class="btn" onclick="ONW.png.saveDeck(ONW.game)">配役を画像で保存</button><button class="btn" onclick="ONW.png.shareDeck(ONW.game)">配役を共有</button></div>`;
+  }
   function deckPage(game, isHost) {
     const c = game.roleCounts, need = ONW.assign.need(game), have = ONW.assign.have(game);   // 双子1枚設定の相方ぶんを含む実効枚数
     const row = (label, value, minus, plus) => stepRow(isHost, label, value, minus, plus);
@@ -613,7 +617,7 @@ window.ONW = window.ONW || {};
       <div class="role-group t-wolf">${head("wolf", "人狼陣営", [...L0.dark, ...L0.wolfLike, ...L0.madLike])}</div>
       <div class="role-group t-third">${head("third", "第三陣営", L0.third)}</div>
       <div class="role-group t-dup"><button class="rg-head" onclick="ONW.ui.openRoleGroup('dup')"><span>重複役職</span><span class="rg-count">${(!ONW.addons || ONW.addons.roleEnabled(game, "chemical")) ? `ケ${game.chemicalCount || 0}人・` : ""}${(!ONW.addons || ONW.addons.roleEnabled(game, "amnesia")) ? `忘${game.amnesiaCount || 0}人・` : ""}酔${game.drunkCount || 0}人・恋${game.loverCount || 0}組 <b class="set-tab__go">›</b></span></button></div>`;
-    return `<p class="night-step__hint">${game.assignOn ? `アサイン設定ON: ここで入れた枚数は候補です。配役${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}）を、ゲーム開始のときに抽選します / 現在の候補 ${have}枚` : `必要枚数: ${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}） / 現在 ${have}枚${ONW.assign.twinExtra(game) ? "（双子の相方1枚を含む）" : ""}`}</p>${roles}`;
+    return `<p class="night-step__hint">${game.assignOn ? `アサイン設定ON: ここで入れた枚数は候補です。配役${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}）を、ゲーム開始のときに抽選します / 現在の候補 ${have}枚` : `必要枚数: ${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}） / 現在 ${have}枚${ONW.assign.twinExtra(game) ? "（双子の相方1枚を含む）" : ""}`}</p>${deckPngBtns()}${roles}`;
   }
   // ---- 役職設定: 配役設定 / 詳細設定 / アサイン設定は、画面をずらさず上に重なるメニュー（#rm-overlay）で開く ----
   const RM_TITLE = { deck: "配役設定", detail: "詳細設定", assign: "アサイン設定" };
@@ -838,7 +842,9 @@ window.ONW = window.ONW || {};
           <p class="night-step__hint">押すと、画面の上に重なってメニューが出ます。</p>
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('deck')"><span>配役設定</span><span class="rg-count">${have}/${need}枚</span><span class="set-tab__go">›</span></button>
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('detail')"><span>詳細設定</span><span class="rg-count">役職ごとの設定</span><span class="set-tab__go">›</span></button>
-          <button class="set-tab" onclick="ONW.ui.openRoleMenu('assign')"><span>アサイン設定</span><span class="rg-count">${game.assignOn ? "ON" : "OFF"}</span><span class="set-tab__go">›</span></button>`)}
+          <button class="set-tab" onclick="ONW.ui.openRoleMenu('assign')"><span>アサイン設定</span><span class="rg-count">${game.assignOn ? "ON" : "OFF"}</span><span class="set-tab__go">›</span></button>
+          <p class="night-step__hint">試合が始まる前に、現在の配役を画像にして保存・共有できます。</p>
+          ${deckPngBtns()}`)}
         ${sec("secTimer", "タイマー設定", `夜${game.timers.night}秒・昼${game.timers.day}秒`, game.gameMode === "ww" ? timersWw : timers)}
         ${sec("secSys", "システム設定", "", `
           ${game.gameMode === "ww" ? "" : `
@@ -972,6 +978,7 @@ window.ONW = window.ONW || {};
     const offline = p.status === "offline", prof = canProf;
     w.innerHTML = `<div class="pm-card" role="dialog" aria-modal="true">
       <div class="pm-title">${esc(p.name)}</div><button class="x-close" type="button" aria-label="閉じる" title="閉じる" onclick="ONW.ui.closePlayerMenu()">✕</button>
+      ${ONW.achievements && ONW.achievements.menuHtml ? ONW.achievements.menuHtml(p.achv) : ""}
       ${host ? `<button class="btn pm-btn" ${offline ? "disabled" : ""} onclick="ONW.ui.pmTransfer()">ホスト譲渡</button>
       <button class="btn pm-btn" onclick="ONW.ui.pmSpectate()">${p.spec ? "観戦 OFF にする（参加に戻す）" : "観戦 ON にする"}</button>
       <button class="btn pm-btn pm-btn--danger" onclick="ONW.ui.pmKick()">キック</button>` : ""}
@@ -2662,15 +2669,18 @@ window.ONW = window.ONW || {};
         <div class="cb-line"><span class="cb-name rs-pl rs-me">${ONW.account.avatarMap[p.name] ? ONW.account.avatarHtml(p.name, null, "av--xs") : ""}${esc(p.name)}${p.cpu ? '<small class="cb-cpu">CPU</small>' : ""}</span><span class="cb-co ${cls}">${label}</span></div></div>`;
     }).join("");
     const tf = g.tfView;
-    if (tf && tf.mode === "reveal" && tf.lines.length && !g.tfShown) {   // 最初の1回だけ、画面に大きく書き出す
+    const hasPaper = !!(tf && ((tf.mode === "reveal" && tf.lines && tf.lines.length) || (tf.deck && tf.deck.length)));
+    if (hasPaper && !g.tfShown) {   // 最初の1回だけ、画面に大きく書き出す（「今回の配役」→変化公開の順）
       g.tfShown = true; g.tfIntro = true;
-      ONW.stage.paper(tf.lines);
+      ONW.stage.papers(tf);
     }
     let appear = "";
-    if (tf && tf.lines.length && !g.tfIntro && !g.tfAppeared) { g.tfAppeared = true; appear = "cb-tf--appear"; }   // 出現のフェードは最初の1回だけ（CPUの発言で更新されても点滅させない）
+    if (tf && (tf.lines.length || (tf.deck && tf.deck.length)) && !g.tfIntro && !g.tfAppeared) { g.tfAppeared = true; appear = "cb-tf--appear"; }   // 出現のフェードは最初の1回だけ（CPUの発言で更新されても点滅させない）
+    const deckBlock = tf && tf.deck && tf.deck.length
+      ? `<div class="cb-deckpaper ${appear} ${g.tfIntro ? "tf-hide" : ""}"><div class="cb-deckpaper-title">今回の配役</div>${tf.deck.map((gr) => `<div class="cb-deck-row cb-deck-row--${esc(gr.team)}"><span class="cb-deck-badge">${esc({ village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" }[gr.team] || gr.team)}</span><span class="cb-deck-roles">${gr.items.map((it) => `<span class="cb-deck-role">${esc((ONW.ROLE_INFO[it.r] || {}).name || it.r)}${it.n > 1 ? `×${it.n}` : ""}</span>`).join('<span class="cb-deck-sep">・</span>')}</span></div>`).join("")}</div>` : "";
     const tfBlock = tf && tf.lines.length
       ? `<div class="cb-tf ${tf.mode === "reveal" ? "cb-tf--paper" : ""} ${appear} ${g.tfIntro ? "tf-hide" : ""}"><div class="cb-tf-title">${tf.mode === "reveal" ? "変化公開" : "変化先の候補"}</div>${tf.lines.map((t) => `<span class="cb-tf-item">${esc(t)}</span>`).join("")}</div>` : "";
-    const html = `<div class="cb-title"><span>プレイヤー一覧 / CO状況</span></div><div class="cb-chips">${chips}</div>${tfBlock}`;
+    const html = `<div class="cb-title"><span>プレイヤー一覧 / CO状況</span></div><div class="cb-chips">${chips}</div>${deckBlock}${tfBlock}`;
     if (el.__html === html) return;      // 内容が変わっていなければ触らない（スクロール位置も保つ）
     el.__html = html;
     el.innerHTML = html;
@@ -2683,6 +2693,11 @@ window.ONW = window.ONW || {};
     let k = 1;
     el.style.setProperty("--cb-s", "1");
     while (el.scrollHeight > el.clientHeight + 1 && k > 0.5) { k = Math.round((k - 0.05) * 100) / 100; el.style.setProperty("--cb-s", String(k)); }
+    el.querySelectorAll(".cb-deck-sep").forEach((s) => {
+      const p = s.previousElementSibling, n = s.nextElementSibling;
+      // 右に役がない（行末）・左に役がない（行頭）区切りの「・」は出さない（作者指示 2026-12-14）。visibility で消すので改行位置は変わらない
+      s.style.visibility = (!p || !n || p.offsetTop !== s.offsetTop || n.offsetTop !== s.offsetTop) ? "hidden" : "";
+    });
   };
   window.addEventListener("resize", () => ONW.ui.fitBoard());
 
@@ -2756,9 +2771,10 @@ window.ONW = window.ONW || {};
   // ロビーチャットは常時表示ではなく、💬ボタンで背景透過のオーバーレイとして重ねて出す（作者指定 2026-11-26）
   let lobbyChatOpen = false;
   let lobbyDraft = "";   // ロビーチャットの下書き: 閉じても消えず、開き直すと途中から書ける（作者要望 2026-11-26）
-  /* 全画面チャット（大きいチャット・結果のチャット）は誤操作防止のため、同じ導線への
+  /* 試合中の全画面チャット（大きいチャット）は誤操作防止のため、同じ導線への
      2回連続の短い間隔の操作（スマホはダブルタップ、PCはダブルクリック）でのみ開く（作者要望 2026-12-09）。
-     ロビーチャットだけは1回のタップ/クリックで開く（作者訂正 2026-12-10）。
+     ロビーチャットは1回のタップ/クリックで開く（作者訂正 2026-12-10）。
+     結果の「チャットを見る」も1回のタップ/クリックで開く（作者訂正 2026-12-14）。
      閉じる操作は従来どおり1回で効く。判定は時刻比較のみで、タイマーは使わない */
   const DBL_OPEN_MS = 350;
   let lastOpenGate = { key: "", at: 0 };
@@ -3330,7 +3346,7 @@ window.ONW = window.ONW || {};
   };
   ui.openResultChat = function () {
     if (document.getElementById("rchat-overlay")) return;
-    if (!ui.dblOpenGate("result")) return;   // 全画面チャットはダブルタップ／ダブルクリックでのみ開く（誤操作防止。作者要望 2026-12-09）
+    // 結果の「チャットを見る」はワンクリック／ワンタップで開く（作者訂正 2026-12-14）
     // 結果画面では、霊界チャットも含めて全員が読める。場所は分けず、発言順に並べる（霊界の発言は 👻 付き）
     const names = ONW.utils.playerNames();
     const lines = mergedChat(ONW.game).map((c) => c.ghost
