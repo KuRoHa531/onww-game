@@ -3873,18 +3873,23 @@ body.menu-tight .lobby-list .result-role { padding-top: 14px; }
 .co-grid--result .co-search { grid-column: 1 / -1; width: 100%; box-sizing: border-box; min-height: 42px; font-size: 15px; }
 .co-grid--result .co-sub { margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--gold); opacity: .9; }
 
-/* ---- CO詳細と情報確認を同時に開く（2026-12-15 作者指示）: 両方開いたら、スマホは上下・PCは左右に分けて重ねない ---- */
+/* ---- CO詳細と情報確認を同時に開く（2026-12-15 作者指示）: スマホは情報確認が上・CO詳細が下、PCは左右に分けて重ねない。
+   CO詳細は最初からその場所（スマホは下側・PCは右側）に置く。情報確認を開いてもCO詳細の場所がずれないようにする（2026-12-15 作者指示） ---- */
 .cbd-info-btn { padding: 4px 10px; font-size: 12px; white-space: nowrap; }
 .info-head-btns { display: inline-flex; gap: 6px; }
 .info-head-btns .btn { padding: 4px 10px; font-size: 13px; white-space: nowrap; }
 @media (max-width: 999px) {
   body.info-open.co-detail-open .info-overlay .info-card { max-height: 38vh; max-height: 38dvh; }
-  body.info-open #coboard-overlay { align-items: flex-end; padding: 8px; background: transparent; pointer-events: none; }
-  body.info-open #coboard-overlay .cbd-box { pointer-events: auto; width: 100%; max-height: 57vh; max-height: 57dvh; }
+  #coboard-overlay { align-items: flex-end; padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
+  #coboard-overlay .cbd-box { width: 100%; max-height: 57vh; max-height: 57dvh; }
+  body.info-open #coboard-overlay { background: transparent; pointer-events: none; }
+  body.info-open #coboard-overlay .cbd-box { pointer-events: auto; }
 }
 @media (min-width: 1000px) {
-  body.info-open #coboard-overlay { inset: 0 0 0 auto; width: min(560px, 46vw); padding: 14px; background: transparent; pointer-events: none; }
-  body.info-open #coboard-overlay .cbd-box { pointer-events: auto; width: 100%; max-height: calc(100dvh - 28px); }
+  #coboard-overlay { inset: 0 0 0 auto; width: min(560px, 46vw); padding: 14px; }
+  #coboard-overlay .cbd-box { width: 100%; max-height: calc(100dvh - 28px); }
+  body.info-open #coboard-overlay { background: transparent; pointer-events: none; }
+  body.info-open #coboard-overlay .cbd-box { pointer-events: auto; }
   body.info-open:not(:has(#table.on)) .info-overlay { inset: 0 auto 0 0; width: min(540px, 44vw); background: transparent; pointer-events: none; }
   body.info-open:not(:has(#table.on)) .info-overlay .info-card { pointer-events: auto; width: 100%; }
 }

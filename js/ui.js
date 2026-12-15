@@ -2703,7 +2703,7 @@ window.ONW = window.ONW || {};
     }
     saveMarkers();
     ui.updateBoard();
-    if (document.getElementById("marker-overlay")) ui.openMarkerPicker(id);   // 選択中表示を更新（複数選べるので開いたまま）
+    if (document.getElementById("marker-overlay")) ui.openMarkerPicker(id, true);   // 選択中表示を更新（複数選べるので開いたまま。候補セクションの開閉も保つ）
   };
   ui.closeMarkerPicker = function () { const w = document.getElementById("marker-overlay"); if (w) w.remove(); };
   ui.toggleMarkerCand = function (btn) {   // マーカーの候補セクションは、押さないと表示されない（作者指示 2026-12-15）
@@ -2713,16 +2713,17 @@ window.ONW = window.ONW || {};
     btn.setAttribute("aria-expanded", box.hidden ? "false" : "true");
     btn.classList.toggle("mk-sec-open", !box.hidden);
   };
-  ui.openMarkerPicker = function (id) {
+  ui.openMarkerPicker = function (id, keepCand) {   // 候補セクションは閉じているのがデフォルト（作者指示 2026-12-15）。keepCand はマーカー付け外しの再描画用で、開いていた候補だけ保つ
     const g = ONW.game, rows = boardRows(g);
     syncMarkers(g, rows);
     const p = rows.find((x) => x.id === id);
     if (!p) return;
+    // 役職一覧は配役にある役職＋候補セクションだけに絞る（すべての役職があると候補セクションの意味がない。作者指摘 2026-12-15）
     const deckRoles = [];
-    ((g.tfView && g.tfView.deck) || []).forEach((gr) => (gr.items || []).forEach((it) => { if (!deckRoles.includes(it.r)) deckRoles.push(it.r); }));
-    (g.deck || []).forEach((x) => { const r = typeof x === "string" ? x : x.r; if (r && !deckRoles.includes(r)) deckRoles.push(r); });
-    const order = ONW.ROLE_ORDER || Object.keys(ONW.ROLE_INFO || {});
-    const allRoles = order.filter((r) => ONW.ROLE_INFO[r] && r !== "client");
+    const addDeckRole = (r) => { if (r && r !== "client" && ONW.ROLE_INFO[r] && !deckRoles.includes(r)) deckRoles.push(r); };
+    ((g.tfView && g.tfView.deck) || []).forEach((gr) => (gr.items || []).forEach((it) => addDeckRole(it.r)));
+    (g.deck || []).forEach((x) => addDeckRole(typeof x === "string" ? x : x.r));
+    ((g.tfView && g.tfView.pairs) || []).forEach((pr) => { addDeckRole(pr && pr.b); addDeckRole(pr && pr.a); });   // 変化公開の役も置ける
     const tfLines = ((g.tfView && g.tfView.lines) || []).join(" ");
     const candSecs = [
       ["shuffler", "シャッフル候補", () => (ONW.shuffler ? ONW.shuffler.pool() : [])],
@@ -2732,21 +2733,22 @@ window.ONW = window.ONW || {};
     const mine = markersOf(id);
     const chip = (m) => `<button type="button" class="mk-chip ${markerCls(m)} ${mine.includes(m) ? "mk-on" : ""}" data-name="${esc(markerLabel(m))}" onclick="ONW.ui.setMarker(${markerArg(id)}, ${markerArg(m)})">📌 ${esc(markerLabel(m))}</button>`;
     let w = document.getElementById("marker-overlay");
+    const openCand = keepCand && w ? [...w.querySelectorAll(".mk-sec-btn.mk-sec-open")].map((b) => b.dataset.cand) : [];
+    const prevQuery = keepCand && w && w.querySelector(".mk-search") ? w.querySelector(".mk-search").value : "";
     if (!w) { w = document.createElement("div"); w.id = "marker-overlay"; document.body.appendChild(w); }
     w.onclick = (e) => { if (e.target === w) ui.closeMarkerPicker(); };
     w.innerHTML = `<div class="mk-box" role="dialog" aria-modal="true" aria-label="マーカー">
       <div class="mk-title"><span>${esc(p.name)} のマーカー</span><span class="mk-sum">自分だけに見えます・複数置けます</span><button class="x-close" type="button" aria-label="閉じる" onclick="ONW.ui.closeMarkerPicker()">✕</button></div>
-      <input class="mk-search" type="search" placeholder="役職名で検索" aria-label="役職名で検索">
+      <input class="mk-search" type="search" placeholder="役職名で検索" aria-label="役職名で検索" value="${esc(prevQuery)}">
       <div class="mk-list">
         <div class="mk-sec">陣営</div><div class="mk-chips">${["team:village", "team:wolf", "team:third"].map(chip).join("")}</div>
         ${deckRoles.length ? `<div class="mk-sec">今回の配役</div><div class="mk-chips">${deckRoles.map(chip).join("")}</div>` : ""}
-        ${candSecs.map(([, label, list]) => `<button type="button" class="mk-sec mk-sec-btn" aria-expanded="false" onclick="ONW.ui.toggleMarkerCand(this)">${label}<span class="mk-sec-go">›</span></button><div class="mk-chips mk-cand-chips" hidden>${[...new Set(list())].filter((r) => ONW.ROLE_INFO[r]).map(chip).join("")}</div>`).join("")}
-        <div class="mk-sec">すべての役職</div><div class="mk-chips">${allRoles.map(chip).join("")}</div>
+        ${candSecs.map(([key, label, list]) => `<button type="button" class="mk-sec mk-sec-btn ${openCand.includes(key) ? "mk-sec-open" : ""}" data-cand="${key}" aria-expanded="${openCand.includes(key) ? "true" : "false"}" onclick="ONW.ui.toggleMarkerCand(this)">${label}<span class="mk-sec-go">›</span></button><div class="mk-chips mk-cand-chips" ${openCand.includes(key) ? "" : "hidden"}>${[...new Set(list())].filter((r) => ONW.ROLE_INFO[r]).map(chip).join("")}</div>`).join("")}
       </div>
       ${mine.length ? `<button type="button" class="mk-clear" onclick="ONW.ui.setMarker(${markerArg(id)}, null)">マーカーを全部外す（${mine.length}個）</button>` : ""}
     </div>`;
     const input = w.querySelector(".mk-search");
-    if (input) input.addEventListener("input", () => {
+    const applySearch = () => {
       const q = input.value.trim();
       w.querySelectorAll(".mk-chip").forEach((c) => { c.style.display = !q || c.dataset.name.includes(q) ? "" : "none"; });
       w.querySelectorAll(".mk-cand-chips").forEach((box) => {   // 検索には候補の中の役職も引っかかる（作者指示 2026-12-15）
@@ -2755,7 +2757,8 @@ window.ONW = window.ONW || {};
         box.hidden = q ? !hit : !(btn && btn.classList.contains("mk-sec-open"));
         if (btn) btn.style.display = q && !hit ? "none" : "";
       });
-    });
+    };
+    if (input) { input.addEventListener("input", applySearch); if (prevQuery) applySearch(); }
   };
   let coDetailOpen = false;
   ui.openCoDetail = function () { coDetailOpen = true; document.body.classList.add("co-detail-open"); ui.refreshCoDetail(); };   // 情報確認と同時に開ける（作者指示 2026-12-15。両方開いたら上下／左右に分けて出す）
