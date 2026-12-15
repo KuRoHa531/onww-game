@@ -2758,8 +2758,8 @@ window.ONW = window.ONW || {};
     });
   };
   let coDetailOpen = false;
-  ui.openCoDetail = function () { coDetailOpen = true; ui.refreshCoDetail(); };
-  ui.closeCoDetail = function () { coDetailOpen = false; const w = document.getElementById("coboard-overlay"); if (w) w.remove(); };
+  ui.openCoDetail = function () { coDetailOpen = true; document.body.classList.add("co-detail-open"); ui.refreshCoDetail(); };   // 情報確認と同時に開ける（作者指示 2026-12-15。両方開いたら上下／左右に分けて出す）
+  ui.closeCoDetail = function () { coDetailOpen = false; document.body.classList.remove("co-detail-open"); const w = document.getElementById("coboard-overlay"); if (w) w.remove(); };
   ui.refreshCoDetail = function () {
     if (!coDetailOpen) return;
     const g = ONW.game, me = ONW.net.myId(), rows = boardRows(g), names = ONW.utils.playerNames();
@@ -2970,7 +2970,7 @@ window.ONW = window.ONW || {};
           else if (roleByName[rest]) {
             const role = roleByName[rest];
             if (src === "robber") { out.push({ type: "self", role, via: "robber" }); out.push({ type: "wasrole", target: j, role }); }   // 怪盗「B → パン屋」は自分がパン屋になった＋Bは元々パン屋
-            else if (src === "doppelganger") { out.push({ type: "selfdup", role }); out.push({ type: "role", target: j, role, exact }); }   // ドッペルはコピーで重複する
+            else if (src === "doppelganger") { out.push({ type: "selfdup", role }); out.push({ type: "role", target: j, role, exact }); }   // ドッペルはコピーで重複するので、コピー元本人の同じ役職COとは対抗にしない（作者指示 2026-12-15）
             else out.push({ type: "role", target: j, role, exact });
           }
           else if ((m = rest.match(/^(.+)（(.+)）$/)) && roleByName[m[2]]) {   // グレムリン: コピー元 → コピー先（役職）。両方その役職
@@ -3173,7 +3173,7 @@ window.ONW = window.ONW || {};
       document.body.appendChild(w);
     }
     const html = `<div class="cbd-box" role="dialog" aria-modal="true" aria-label="CO状況">
-      <div class="cbd-title"><span>プレイヤー一覧 / CO状況</span><span class="cbd-sum">${coDone}/${rows.length} CO済み・未CO ${rows.length - coDone}</span><button class="x-close" type="button" aria-label="閉じる" title="閉じる" onclick="ONW.ui.closeCoDetail()">✕</button></div>
+      <div class="cbd-title"><span>プレイヤー一覧 / CO状況</span><span class="cbd-sum">${coDone}/${rows.length} CO済み・未CO ${rows.length - coDone}</span><button class="btn cbd-info-btn" type="button" onclick="ONW.ui.openInfo()">情報確認</button><button class="x-close" type="button" aria-label="閉じる" title="閉じる" onclick="ONW.ui.closeCoDetail()">✕</button></div>
       <div class="cbd-grid">${cards}</div></div>`;
     if (w.__html === html) return;   // 変わっていなければ触らない（スクロール位置を保つ）
     const grid = w.querySelector(".cbd-grid"), keep = grid ? grid.scrollTop : 0;
@@ -3708,7 +3708,7 @@ window.ONW = window.ONW || {};
     wrap.className = "info-overlay";
     wrap.onclick = (e) => { if (e.target === wrap) ui.closeInfo(); };
     wrap.innerHTML = `<div class="info-card">
-      <div class="info-head"><span>情報確認</span><button class="btn" onclick="ONW.ui.closeInfo()">閉じる</button></div>
+      <div class="info-head"><span>情報確認</span><span class="info-head-btns">${(ONW.game.boardView || []).length || (ONW.game.players || []).length ? `<button class="btn" onclick="ONW.ui.openCoDetail()">CO状況</button>` : ""}<button class="btn" onclick="ONW.ui.closeInfo()">閉じる</button></span></div>
       <div class="info-body" id="info-body">${ui.infoBodyHtml()}</div></div>`;
     document.body.appendChild(wrap);
     document.body.classList.add("info-open");   // スマホ: 情報確認は上側に出し、下側の CO ボタンはそのまま押せる

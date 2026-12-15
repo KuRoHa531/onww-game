@@ -685,7 +685,7 @@ body.is-title .credits-link {
 .chat-input .onw-input { flex: 1; max-width: none; }
 
 /* COボタン */
-.co-panel { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-top: 10px; background: var(--bg-panel-raised); }
+.co-panel { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-top: 10px; background: var(--bg-panel-raised); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }   /* 高さが合わされたとき中だけスクロールし、下の画面に透けて重ならない（2026-12-15 作者指摘） */
 .co-title { color: var(--gold); font-weight: 700; margin-bottom: 8px; }
 .co-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 /* 情報開示: 2列のタイルにして、スクロールしなくても選べるようにする（戻るは見出しの横） */
@@ -3857,3 +3857,35 @@ body.menu-tight .lobby-list .result-role { padding-top: 14px; }
 #marker-overlay .mk-chip { padding: 3px 9px; border: 1px solid rgba(255,255,255,.3); border-radius: 999px; background: rgba(255,255,255,.06); color: var(--ink); font-size: 13px; font-weight: 700; cursor: pointer; }
 #marker-overlay .mk-chip.mk-on { outline: 2px solid var(--gold); }
 #marker-overlay .mk-clear { padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-panel); color: var(--ink); font-size: 13px; font-weight: 700; cursor: pointer; }
+
+/* ---- 結果開示を分かりやすく（2026-12-15 作者指摘）: 見出し=誰の結果か、案内=何を選ぶか（全幅の質問欄）、選択肢=2列タイル。
+   候補・伏せる・戻る・確定は選択肢と見た目を分ける ---- */
+.co-panel--result { padding: 12px; }
+.co-panel--result .co-title { font-size: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.co-grid--result { gap: 7px; }
+.co-grid--result .night-step__hint { grid-column: 1 / -1; margin: 0 0 2px; padding: 8px 10px; border-left: 3px solid var(--gold); border-radius: 0 8px 8px 0; background: rgba(232, 211, 106, .09); color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.5; }
+.co-grid--result .co-btn { background: var(--bg-panel); min-height: 46px; padding: 8px 6px; font-size: 15px; font-weight: 700; line-height: 1.35; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+.co-grid--result .co-btn--cand { grid-column: 1 / -1; min-height: 42px; border-style: dashed; border-color: var(--gold-dim); background: #2b2a30; color: var(--gold); }
+.co-grid--result .co-btn--cand::after { content: " ›"; opacity: .7; }
+.co-grid--result .co-btn--sub { border-style: dashed; color: var(--ink-dim); font-weight: 400; }   /* opacityで弱くすると下が透けるので色で弱くする */
+.co-grid--result .co-btn--back { grid-column: 1 / -1; min-height: 40px; border-style: dashed; background: var(--bg-panel); color: var(--ink-dim); font-weight: 400; }   /* 「戻る」の透明で下が透けて重なって見えた（2026-12-15 作者指摘） */
+.co-grid--result .co-btn--confirm { grid-column: 1 / -1; border-color: var(--gold); background: #3a3524; color: var(--gold); }
+.co-grid--result .co-search { grid-column: 1 / -1; width: 100%; box-sizing: border-box; min-height: 42px; font-size: 15px; }
+.co-grid--result .co-sub { margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--gold); opacity: .9; }
+
+/* ---- CO詳細と情報確認を同時に開く（2026-12-15 作者指示）: 両方開いたら、スマホは上下・PCは左右に分けて重ねない ---- */
+.cbd-info-btn { padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+.info-head-btns { display: inline-flex; gap: 6px; }
+.info-head-btns .btn { padding: 4px 10px; font-size: 13px; white-space: nowrap; }
+@media (max-width: 999px) {
+  body.info-open.co-detail-open .info-overlay .info-card { max-height: 38vh; max-height: 38dvh; }
+  body.info-open #coboard-overlay { align-items: flex-end; padding: 8px; background: transparent; pointer-events: none; }
+  body.info-open #coboard-overlay .cbd-box { pointer-events: auto; width: 100%; max-height: 57vh; max-height: 57dvh; }
+}
+@media (min-width: 1000px) {
+  body.info-open #coboard-overlay { inset: 0 0 0 auto; width: min(560px, 46vw); padding: 14px; background: transparent; pointer-events: none; }
+  body.info-open #coboard-overlay .cbd-box { pointer-events: auto; width: 100%; max-height: calc(100dvh - 28px); }
+  body.info-open:not(:has(#table.on)) .info-overlay { inset: 0 auto 0 0; width: min(540px, 44vw); background: transparent; pointer-events: none; }
+  body.info-open:not(:has(#table.on)) .info-overlay .info-card { pointer-events: auto; width: 100%; }
+}
+#coboard-overlay .cbd-title { flex-wrap: wrap; white-space: normal; }

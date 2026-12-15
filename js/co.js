@@ -475,7 +475,10 @@ co.poetPick = function (id) {
   // ---- 描画 ----
   const LOCKABLE = ["robber", "relic", "cosplay", "tm", "doppel", "shuffler", "gremlin", "eraser"];   // 鍵師のロックで能力が弾かれることがある役職（結果開示の最初の画面に「ロックされて失敗」を出す）
   const lockBtn = (kind) => (LOCKABLE.includes(kind) ? btn("ロックされて失敗", "ONW.co.lockFailed()") : "");
-  const btn = (label, fn) => `<button class="btn co-btn" onclick="${fn}">${label}</button>`;
+  const btn = (label, fn) => {   // 結果開示の選択肢と、候補・伏せる・戻る・確定を見た目で分ける（2026-12-15 作者指摘「結果開示分かりづらくない？」）
+    const cls = /openCand/.test(fn) ? " co-btn--cand" : /Done\(\)|seerDone/.test(fn) ? " co-btn--confirm" : /\.back\(\)|Back\(\)/.test(fn) || label === "戻る" ? " co-btn--back" : /lockFailed|'hide'|'fail'/.test(fn) ? " co-btn--sub" : "";
+    return `<button class="btn co-btn${cls}" onclick="${fn}">${label}</button>`;
+  };
   // deck は [{r, cand}]（古い形式の文字列も受け付ける）。変化先の候補には「(変化候補)」を付ける
   const TEAM_ORDER = { village: 0, wolf: 1, third: 2 };   // COボタンの並び: 村人陣営 → 人狼陣営 → 第三陣営（同じ陣営の中は、基準の並び ONW.ROLE_ORDER=wikiの順。同じ役職どうしはもとの並び）
   const teamRank = (r) => { const t = (ONW.roles.getInfo(r) || {}).team; return t in TEAM_ORDER ? TEAM_ORDER[t] : 3; };
@@ -511,7 +514,7 @@ co.poetPick = function (id) {
     if (!s) { el.innerHTML = ""; return; }
     const back = btn("戻る", "ONW.co.back()");
     let title = "COボタン", body = "";
-    if (s.step === "menu") { const mb = (label, desc, fn) => `<button class="btn co-btn" onclick="${fn}">${label}<span class="co-btn__d">${desc}</span></button>`; body = mb("役職CO", "自分の役職を名乗る", "ONW.co.roleMenu()") + mb("結果開示", "能力の結果を言う", "ONW.co.result()") + mb("情報開示", "自分が受けたことを伝える", "ONW.co.info()") + mb("CO取り消し", "COと結果開示を消す", "ONW.co.cancel()"); }
+    if (s.step === "menu") { const mb = (label, desc, fn) => `<button class="btn co-btn" onclick="${fn}">${label}<span class="co-btn__d">${desc}</span></button>`; body = mb("役職CO", "自分の役職を名乗る", "ONW.co.roleMenu()") + mb("結果開示", G().myCo && !String(G().myCo).startsWith("team:") ? `${rn(G().myCo)}の能力の結果を言う` : "能力の結果を言う", "ONW.co.result()") + mb("情報開示", "自分が受けたことを伝える", "ONW.co.info()") + mb("CO取り消し", "COと結果開示を消す", "ONW.co.cancel()"); }
     else if (s.step === "role") {
       title = "役職CO";
       body = roleBtns("roleCo") + ["village", "wolf", "third"].map((t) => btn(`<span class="t-${t}">${{ village: "村人陣営CO", wolf: "人狼陣営CO", third: "第三陣営CO" }[t]}</span>`, `ONW.co.teamCo('${t}')`)).join("") + back;
@@ -795,8 +798,14 @@ co.poetPick = function (id) {
         (s.cos || []).map((co, i) => btn(labelOf(co), `ONW.co.cancelPick(${i})`)).join("") + back;
     }
     const isInfo = !!INFO_BACK[s.step];
+    const isResult = !isInfo && !["menu", "role", "cancelpick"].includes(s.step);   // 結果開示（候補・ロック・後覚者など含む）は専用レイアウト
+    if (isResult && title === "結果開示") {   // 誰の結果か見出しで分かるように（連鎖は「怪盗→保安官の結果開示」）
+      const pth = (G().coPath || []).filter((r) => ONW.ROLE_INFO[r]);
+      const role = pth.length ? pth : [roleIdOfKind(s.kind) || G().myCo].filter((r) => r && ONW.ROLE_INFO[r]);
+      if (role.length) title = `${role.map((r) => esc(rn(r))).join("→")}の結果開示`;
+    }
     const backBtn = isInfo ? `<button class="co-back" type="button" onclick="${infoBackFn(s.step)}">← 戻る</button>` : "";
-    el.innerHTML = `<div class="co-panel${isInfo ? " co-panel--info" : ""}"><div class="co-title">${backBtn}<span class="co-title__t">${title}</span><button class="x-close" type="button" aria-label="閉じる" title="閉じる" onclick="ONW.co.close()">✕</button></div><div class="co-grid${isInfo ? " co-grid--2" : ""}">${body}</div></div>`;
+    el.innerHTML = `<div class="co-panel${isInfo ? " co-panel--info" : ""}${isResult ? " co-panel--result" : ""}"><div class="co-title">${backBtn}<span class="co-title__t">${title}</span><button class="x-close" type="button" aria-label="閉じる" title="閉じる" onclick="ONW.co.close()">✕</button></div><div class="co-grid${isInfo || isResult ? " co-grid--2" : ""}${isResult ? " co-grid--result" : ""}">${body}</div></div>`;
     try { fitPanel(); } catch (e) { /* 高さ合わせに失敗してもパネルは出す */ }
   };
 
