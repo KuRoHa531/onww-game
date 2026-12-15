@@ -225,6 +225,9 @@
   }
 
   ONW.defineRole("demon_duke", {
+    coResult: { kind: "demon_duke", form: "partners", partnerHint: "初期役職の人狼を選んでください。いなければそのまま確定します。", noneLabel: "人狼はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "人狼は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "人狼はいませんでした。", { kind: "demon_duke", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 人狼").join("、") : "人狼なし"] },
+
     achievements,   // 実績
     stageResult: {
       duke: { order: 5, run(R) { const v = R.res.duke; if (v) ONW.demonDuke.fx(R, v); } },

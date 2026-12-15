@@ -40,6 +40,10 @@
   }
 
   ONW.defineRole("schrodinger_cat", {
+    coResult: { kind: "schrodinger_cat", form: "options", optionHint: "撃たれた相手を選んでください。",
+      optionList: () => [{ id: "sheriff", label: "保安官に撃たれました", team: "village" }, { id: "mimic", label: "模倣保安官に撃たれました", team: "wolf" }, { id: "vanity", label: "ヴァニティに撃たれました", team: "third" }, { id: "none", label: "撃たれていません", team: "third" }],
+      pickOption: (id) => { const t = { sheriff: "保安官に撃たれました。", mimic: "模倣保安官に撃たれました。", vanity: "ヴァニティに撃たれました。", none: "撃たれていません。" }[id]; return [t, { kind: "schrodinger_cat", by: id }, null, "disclose", t.replace(/。$/, "")]; } },
+
     achievements,   // 実績
     // 結果発表の演出(stage.js の startResult / skipResult が引く)
     //   flipped: 追放・道連れでめくれた猫 / rest: めくられずに残っていた猫（追放されなかった猫）/ skip: スキップ時は2回目の面で見せる

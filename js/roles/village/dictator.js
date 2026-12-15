@@ -61,6 +61,9 @@
   }
 
   ONW.defineRole("dictator", {
+    coResult: { kind: "dictator", form: "target", targetLabel: "独裁処刑した相手",
+      pickPlayer: (id, K) => [K.nameOf(id) + "を独裁処刑しました。", { kind: "dictator", target: id }, null, "disclose", K.nameOf(id) + "を独裁処刑"] },
+
     achievements,   // 実績
     info: { sealTarget: true, deck: 64, name: "独裁者", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 17.8,
       desc: "夜の能力はありません。昼の議論中に「昼能力」ボタンから独裁を宣言すると、すぐに議論を打ち切り（投票はしません）、選んだ相手だけを処刑します。従者がご主人の身代わりになることがあります（クーデターのときは身代わりになれません）。使えるのは酔いが覚めたあとの昼に1回だけで、最終的に独裁者を持っている人が使えます。" },

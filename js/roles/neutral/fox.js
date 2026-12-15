@@ -222,6 +222,9 @@ ONW.fox = { isFoxLike, curseTargets, curseNow, lateCurse, takeover, takeoverText
   }
 
   ONW.defineRole("fox", {
+    coResult: { kind: "fox", form: "partners", partnerHint: "子狐がいたら選んでください。いなければそのまま確定します。", noneLabel: "子狐はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "子狐は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "子狐はいませんでした。", { kind: "fox", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 子狐").join("、") : "子狐なし"] },
+
     achievements,   // 実績
     // CPUの発言: 第三陣営の役職は名乗らない（必ず他の村役職を騙る。本当のCOはしない）
     cpuClaim(k, g, p, r, i, c) { const pl = k.coverLie(g, p, r); c.co = pl.co; c.result = pl.result; },

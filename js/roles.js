@@ -155,9 +155,9 @@ window.ONW = window.ONW || {};
     }
     return out;
   };
-  /** 候補 list から重み付きで1つ引く（引けるものが無ければ null） */
-  roles.pickTf = function pickTf(game, base, list) {
-    const opts = (list || []).map((t) => [t, roles.tfWeight(game, base, t)]).filter(([, w]) => w > 0);
+  /** 候補 list から重み付きで1つ引く（引けるものが無ければ null）。weightFn を渡すと、その役職の重みを差し替えられる（盤面の被り・直近回避の抑制用） */
+  roles.pickTf = function pickTf(game, base, list, weightFn) {
+    const opts = (list || []).map((t) => [t, weightFn ? weightFn(t) : roles.tfWeight(game, base, t)]).filter(([, w]) => w > 0);
     const total = opts.reduce((n, [, w]) => n + w, 0);
     if (!total) return null;
     let x = Math.random() * total;
@@ -169,7 +169,7 @@ window.ONW = window.ONW || {};
     const off = game.transformOff || [];
     return (ONW.TRANSFORM_GROUPS[base] || []).filter((t) => !off.includes(`${base}:${t}`) && roles.tfWeight(game, base, t) > 0 && (!ONW.addons || ONW.addons.roleEnabled(game, t)));
   };
-  /** 変化先の有無設定で出す確率: ONの候補全体（闇の化身は人狼系＋狂人系を通算）の中で、その役職が引かれる割合（0〜1）。OFF・候補外は0。何かを上げ下げ・ON/OFFすると、他の役職の確率も自動でずれる */
+  /** 変化先の有無設定で出す％: ONの候補全体（闇の化身は人狼系＋狂人系を通算）の中での重みの割合（0〜1）。実際の出方は盤面の被り回避・直近回避・シナジーでずれる。OFF・候補外は0。何かを上げ下げ・ON/OFFすると、他の役職の％も自動でずれる */
   roles.tfChance = function tfChance(game, base, target) {
     const list = roles.enabledTargets(game, base);
     if (!list.includes(target)) return 0;
@@ -180,7 +180,7 @@ window.ONW = window.ONW || {};
   // ---- 前の試合の変化先を避ける（連戦で同じ役職が続かないように）----
   // 直近 TF_HIST_GAMES 試合ぶんの「変化して出た役職」を覚えておき、次の試合の変化先では、たまにだけ(TF_REPEAT_RATE)被りを許して、あとは避ける。
   // 覚える場所: このブラウザ(ホスト)の localStorage と、画面を開いている間のメモリ。ルームを作り直しても、同じブラウザなら続く。
-  const TF_HIST_GAMES = 2, TF_REPEAT_RATE = 0.2, TF_HIST_KEY = "onw.tfhist.v1";
+  const TF_HIST_GAMES = 4, TF_REPEAT_RATE = 0.2, TF_HIST_KEY = "onw.tfhist.v1";
   roles.tfHistory = null;   // [[役職ID, ...], ...] 古い順。最後が直前の試合
   roles.loadTfHistory = function () {
     if (roles.tfHistory) return roles.tfHistory;
@@ -230,7 +230,23 @@ window.ONW = window.ONW || {};
         const fresh2 = list.filter((t) => !recent.has(t)), fresh3 = all.filter((t) => !recent.has(t));
         if (fresh2.length) list = fresh2; else if (fresh3.length) list = fresh3;
       }
-      const t = roles.pickTf(game, base, list);
+      // 確率調整で上げた役職（調整値が正）は、被り回避・直近回避で候補から外れていても候補に戻す。
+      // ただし盤面にすでにいる場合は重みを3分の1に抑え、二枚出るのが増えにくいようにする（絶対に出ないわけではない）。
+      // 直近の試合で出た場合も重みを2分の1に抑える。共有者・双子は二枚出るのが正常なので、被りの抑制はしない。
+      // 調整していない役職・下げた役職は従来どおり。シナジーはこのあと従来どおり優先して置き換える。
+      const TF_DUP_SUPPRESS = 1 / 3, TF_RECENT_SUPPRESS = 1 / 2, TF_PAIR_OK = ["mason", "twins"];
+      const minUsed = all.length ? Math.min(...all.map((t) => used[t] || 0)) : 0;
+      const mult = {};
+      all.forEach((t) => {
+        if (roles.tfAdj(game, base, t) <= 0) return;
+        const dup = !TF_PAIR_OK.includes(t) && (base === ONW.ROLE.LIGHT_APOSTLE ? (used[t] || 0) > minUsed : (used[t] || 0) > 0);
+        let m = 1;
+        if (dup) m *= TF_DUP_SUPPRESS;
+        if (recent.has(t)) m *= TF_RECENT_SUPPRESS;
+        if (m < 1) mult[t] = m;
+        if (!list.includes(t)) list = [...list, t];
+      });
+      const t = roles.pickTf(game, base, list, (target) => roles.tfWeight(game, base, target) * (mult[target] || 1));
       mark(t);
       return t;
     };

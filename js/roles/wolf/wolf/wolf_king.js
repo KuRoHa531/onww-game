@@ -98,6 +98,9 @@
   }
 
   ONW.defineRole("wolf_king", {
+    coResult: { kind: "wolf_king", form: "partners", partnerHint: "相方の人狼がいたら選んでください。いなければそのまま確定します。", noneLabel: "人狼はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "人狼は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "人狼はいませんでした。", { kind: "wolf_king", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 人狼").join("、") : "人狼なし"] },
+
     achievements,   // 実績
     // CPUの発言: 待機時間に全員へ公開済みなので、本当に人狼王COする(嘘をついても意味がない)
     cpuFirst: (k, g, p) => [{ p, text: `${k.rn("wolf_king")}CO`, co: "wolf_king", claim: null, gap: 3500 }],

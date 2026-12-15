@@ -21,6 +21,9 @@
   }
 
   ONW.defineRole("tofu_wolf", {
+    coResult: { kind: "tofu_wolf", form: "partners", partnerHint: "相方の人狼がいたら選んでください。いなければそのまま確定します。", noneLabel: "人狼はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "人狼は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "人狼はいませんでした。", { kind: "tofu_wolf", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 人狼").join("、") : "人狼なし"] },
+
     achievements,   // 実績
     info: { deck: 26, name: "豆腐の人狼", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 1.25,
       desc: "1票でも投票されると、処刑される人と同時にめくられ、メンタル崩壊で死亡します。ただし麻婆の人狼がいる間は、1票ではメンタル崩壊せず（最多得票のときだけ追放）、2票持ちになります。" },

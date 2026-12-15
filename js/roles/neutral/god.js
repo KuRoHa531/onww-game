@@ -24,6 +24,9 @@
   }
 
   ONW.defineRole("god", {
+    coResult: { kind: "god", form: "targetrole", targetLabel: "役職を言う相手", repeat: true,
+      pickRole: (role, who, s, K) => role === "hide" ? [who + " の役職は伏せます。", { kind: "god", target: s.target, hide: true }, null, "disclose", who + " → 伏せる"] : [who + "は" + K.rn(role) + "でした。", { kind: "god", target: s.target, role }, null, "disclose", who + " → " + K.rn(role)] },
+
     achievements,   // 実績
     // 結果発表の演出(stage.js の startResult / skipResult が引く): 神降臨(生存している神がめくれると、ファーンと神が降臨) / 神の祝福(追放・道連れで死んだ神がキラキラ → 全員めくれたあと、負けた人が吹き飛ばされ、残りの人が祝福で勝つ)
     stageResult: {

@@ -322,6 +322,9 @@
   });
 
   ONW.defineRole("daughter", {
+    coResult: { kind: "daughter", form: "target", targetLabel: "マティアス",
+      pickPlayer: (id, K) => [K.nameOf(id) + " がマティアスでした。", { kind: "daughter", target: id }, null, "disclose", "マティアス: " + K.nameOf(id)] },
+
     info: { deck: 123, name: "娘ちゃん", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 51,
       desc: "マティアスに選ばれた人がなる役職で、直接配役することはできません。夜の能力はありません。マティアスが死亡しそうになると、生存していれば犠牲になってマティアスの死亡を回避します。マティアスと両方生存していればマティアスと一緒に勝利し、犠牲以外の理由で死亡した場合は娘ちゃんだけが勝利します（犠牲になって死亡した場合は勝利しません）。" },
     // 変化候補には一切入らない（マイクラ版: SILVER_SHADOW / LIGHT_APOSTLE / DARK_AVATAR のどれにも DAUGHTER は入っていない。内部専用役職なので groups は付けない）

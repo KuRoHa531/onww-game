@@ -103,6 +103,9 @@
   ONW.curseWolf = { holders, applyVoteCurse, achievements };
 
   ONW.defineRole(ID, {
+    coResult: { kind: "curse_wolf", form: "partners", partnerHint: "相方の人狼がいたら選んでください。いなければそのまま確定します。", noneLabel: "人狼はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "人狼は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "人狼はいませんでした。", { kind: "curse_wolf", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 人狼").join("、") : "人狼なし"] },
+
     info: { sealTarget: true, deck: 132, name: "呪術の人狼", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 1.597,
       desc: "自分が投票した相手が最多得票になった場合、その相手を追放ではなく呪殺します。呪殺は追放時に発動する能力や身代わり、護衛を貫通します。封印されている場合は発動しません。" },
     groups: { wolf: 8.98, "transform:dark_avatar": 9.48 },   // 人狼系（闇の化身の変化先。並びは ROLE_ORDER = wiki の order 89）

@@ -38,6 +38,9 @@
   }
 
   ONW.defineRole("bounty_hunter", {
+    coResult: { kind: "bounty_hunter", form: "target", targetLabel: "人狼判定だと思う人",
+      pickPlayer: (id, K) => [K.nameOf(id) + " が人狼判定だと思います。", { kind: "bounty_hunter", target: id }, null, "disclose", "狙い: " + K.nameOf(id)] },
+
     achievements,   // 実績
     // 結果発表の演出(stage.js の startResult / skipResult が引く。アサシンの演出のあと・全員がめくれる前):
     //   賞金稼ぎのカードが金色に脈打つ → 選ばれた相手のカードが手配書に変わる(顔写真の位置は「？」) → 的中なら狼マーク🐺 / 外れならバツマーク❌

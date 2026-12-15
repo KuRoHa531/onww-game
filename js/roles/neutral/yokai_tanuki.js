@@ -120,6 +120,9 @@
   const cpuLearn = (g, id, k) => { const vis = visibleWolfIds(g, id); g.players.forEach((q) => { if (vis.includes(q.id)) { const r = (ONW.chemical ? ONW.chemical.rolesOf(g, q.id, true) : [g.initialRoles[q.id]]).find((x) => ONW.WOLF_KIND.includes(x) || x === ONW.ROLE.SPY); k.infoOf(g, id).known[q.id] = k.seenAs(r || g.initialRoles[q.id]); } }); };
 
   ONW.defineRole(ID, {
+    coResult: { kind: "yokai_tanuki", form: "partners", partnerHint: "人狼系とスパイを選んでください。いなければそのまま確定します。", noneLabel: "人狼系・スパイはいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "人狼系・スパイは " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "人狼系・スパイはいませんでした。", { kind: "yokai_tanuki", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 人狼系・スパイ").join("、") : "人狼系・スパイなし"] },
+
     info: { deck: 125, name: "妖狸", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 51.5,
       desc: "人狼・狂信者・マーリン・魔界公爵から人狼に見え、自分は初期役職の人狼系とスパイを知ります。昇格狂人は分かりません。占い結果は妖狸で、呪殺可能な占いにより呪殺されます（呪殺されるとたぬきマークで表示されます）。最初から人狼系が存在し、人狼陣営勝利時に生存していれば単独勝利します。神の祝福では呪殺・執行されていなければ勝利できます。" },
     wolfLook: true,   // 人狼・狂信者・マーリン・魔界公爵からは🐺に見える（スパイと同じ仕組み。ONW.WOLF_LOOK / WOLF_LOOK_ALL へ自動で入る）

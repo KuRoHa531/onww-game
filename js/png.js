@@ -11,6 +11,7 @@ window.ONW = window.ONW || {};
   C.grave = "#5aa9ff";    // 墓地名（墓地1 など）
   C.player = "#ffb86b";   // 夜行動結果・昼行動結果・役職情報の文章中のプレイヤー名（役職名は陣営の色）
   C.chatCo = "#7fd3e6"; C.ghost = "#2f7bff"; C.sys = "#f0a85a"; C.death = "#e8685e";   // チャット画面と同じ色（CO=水色 / 霊界=青 / システム=橙 / 死亡=赤）
+  C["dup-drunk"] = "#ffaa00"; C["dup-lover"] = "#ff77dd"; C["dup-amnesia"] = "#b8c4e8"; C["dup-chemical"] = "#c792ff"; C["dup-client"] = "#4fd1a5";   // 重複役のCOはその重複役の色（画面の t-dup-* と同じ）
   const png = {};
 
   /** 結果データ → 色付きの行リスト（画面の最終結果と同じ並び） */

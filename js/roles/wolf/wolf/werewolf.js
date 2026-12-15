@@ -19,6 +19,9 @@
   }
 
   ONW.defineRole("werewolf", {
+    coResult: { kind: "werewolf", form: "partners", partnerHint: "相方の人狼がいたら選んでください。いなければそのまま確定します。", noneLabel: "人狼はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "人狼は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "人狼はいませんでした。", { kind: "werewolf", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 人狼").join("、") : "人狼なし"] },
+
     achievements,   // 実績
     info: { deck: 1, count: 2, name: "人狼", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 1.05,
       desc: "他の人狼を確認できます。" },

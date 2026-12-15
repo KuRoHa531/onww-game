@@ -70,6 +70,9 @@
   }
 
   ONW.defineRole("queen", {
+    coResult: { kind: "queen", form: "partners", partnerHint: "姫君がいたら選んでください。いなければそのまま確定します。", noneLabel: "姫君はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "姫君は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "姫君はいませんでした。", { kind: "queen", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 姫君").join("、") : "姫君なし"] },
+
     achievements,   // 実績
     // 結果発表の演出(stage.js の startResult が引く): 王国滅亡 — 女王が追放・道連れで倒れたあと、他の村人陣営のカードが全員同時にめくれる
     stageResult: {

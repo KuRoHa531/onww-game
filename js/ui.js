@@ -99,7 +99,7 @@ window.ONW = window.ONW || {};
     let html = specDeal ? ui.renderSpecDeal(game) : hostWatching ? ui.renderHostSpectate(game) : renderer ? renderer(game) : "<p>未知のフェーズです。</p>";
     if (!specDeal && (hostWatching || [P.ONLINE_DAY, P.ONLINE_VOTE, P.ONLINE_SPECTATE].includes(game.phase))) {
       const coBtn = (!hostWatching && game.phase === P.ONLINE_DAY)
-        ? `<div id="co-panel"></div><div class="co-bar"><button class="btn" onclick="ONW.ui.openInfo()">情報確認</button> <button class="btn" onclick="ONW.co.open()"${game.muzzled ? " disabled" : ""}>${game.muzzled ? "🤐 COボタン" : "COボタン"}</button> <button id="ab-day-btn" class="btn${ui.abilityHl(game).day ? ' btn--hl' : ''}" onclick="ONW.ui.useAbility('day')">昼能力</button> <button id="ab-night-btn" class="btn${ui.abilityHl(game).night ? ' btn--hl' : ''}" onclick="ONW.ui.useAbility('night')">夜能力</button></div>` : "";
+        ? `<div id="co-panel"></div><div class="co-bar"><button class="btn" onclick="ONW.ui.openInfo()">情報確認</button> <button class="btn" onclick="ONW.co.open()"${game.muzzled || game.isDead ? " disabled" : ""}>${game.muzzled ? "🤐 COボタン" : "COボタン"}</button> <button id="ab-day-btn" class="btn${ui.abilityHl(game).day ? ' btn--hl' : ''}" onclick="ONW.ui.useAbility('day')">昼能力</button> <button id="ab-night-btn" class="btn${ui.abilityHl(game).night ? ' btn--hl' : ''}" onclick="ONW.ui.useAbility('night')">夜能力</button></div>` : "";
       html += `<div class="co-dock">${coBtn}<div id="co-board" class="co-board"></div></div>`;
     }
     // 議論・投票・観戦中は画面を縦に固定し、チャット本文だけをスクロールさせる
@@ -381,7 +381,7 @@ window.ONW = window.ONW || {};
       const tfName = esc(ONW.roles.getInfo(t).name.toLowerCase());
       if (!weighted) return `<div class="tf-card tf-item ${on ? "" : "tf-card--off"}" data-tf-name="${tfName}">${head}</div>`;
       const adj = ONW.roles.tfAdj(game, b, t), adjText = adj > 0 ? `+${adj}` : `${adj}`;
-      const pct = ONW.roles.tfChance(game, b, t) * 100;   // ONの候補全体の中での確率。調整・ON/OFF・候補の増減で他の役職ぶんも自動でずれる
+      const pct = ONW.roles.tfChance(game, b, t) * 100;   // ONの候補全体の中での重みの割合。調整・ON/OFF・候補の増減で他の役職ぶんも自動でずれる
       const pctText = pct >= 10 ? pct.toFixed(1) : pct.toFixed(2);
       const val = `<span class="tf-adj__val ${adj ? "is-adj" : ""}">${adjText}<span class="tf-adj__pct">${pctText}%</span></span>`;
       const stepper = isHost
@@ -390,7 +390,7 @@ window.ONW = window.ONW || {};
       return `<div class="tf-card tf-item ${on ? "" : "tf-card--off"}" data-tf-name="${tfName}">${head}${stepper}</div>`;
     }).join("")}</div>`;
   };
-  const TF_HINT = `<p class="night-step__hint">役職名を押すとON/OFFできます。OFFの役職には変化せず、COの候補にも出ません。全部OFFだとこの変化役は変化しません。<br>−／＋は出る確率の調整です（既定±0。+1で2倍、+9で10倍、-1で2分の1、-9で10分の1）。％はONの候補の中でその役職になる確率で、どれかを上げ下げ・ON/OFFすると他の役職の％も自動で変わります。</p>`;
+  const TF_HINT = `<p class="night-step__hint">役職名を押すとON/OFFできます。OFFの役職には変化せず、COの候補にも出ません。全部OFFだとこの変化役は変化しません。<br>−／＋は出る確率の調整です（既定±0。+1で2倍、+9で10倍、-1で2分の1、-9で10分の1）。％はONの候補の中での重みの割合で、どれかを上げ下げ・ON/OFFすると他の役職の％も自動で変わります。盤面にすでにいる役職や直近4試合で出た役職は、調整していても出にくくなります（共有者・双子を除く）。</p>`;
   const hint = (t) => `<p class="night-step__hint">${t}</p>`;
   /** ON/OFFを切り替える1行（ホストはボタン・ほかの人は表示のみ）。key は net.toggleOpt が受け付ける設定名 */
   const onoffRow = (isHost, game, label, key, dflt) => { const on = dflt ? game[key] !== false : game[key] === true; return `<div class="field-row"><label>${label}</label>${isHost ? `<button class="btn" onclick="ONW.net.toggleOpt('${key}')">${on ? "ON" : "OFF"}</button>` : `<span>${on ? "ON" : "OFF"}</span>`}</div>`; };
@@ -697,7 +697,9 @@ window.ONW = window.ONW || {};
     let head, body;
     if (amTeam === null) {
       head = `<span class="addon-title">${esc(cat.name)}</span><button type="button" class="btn addon-close" onclick="ONW.ui.closeAddonMenu()">閉じる</button>`;
-      body = `${cat.desc ? `<p class="night-step__hint">${esc(cat.desc)}</p>` : ""}` + AM_TEAMS.map(([t, tn]) => {
+      const allDefs = A.defsIn(amCat), allOn = allDefs.filter((d) => A.isOn(g, d.id)).length;
+      const allBtns = isHost && allDefs.length ? `<div class="addon-all"><button type="button" class="btn" onclick="ONW.net.setAllAddons('${amCat}',true)"${allOn === allDefs.length ? " disabled" : ""}>一斉ON</button><button type="button" class="btn" onclick="ONW.net.setAllAddons('${amCat}',false)"${allOn === 0 ? " disabled" : ""}>一斉OFF</button></div>` : "";
+      body = `${cat.desc ? `<p class="night-step__hint">${esc(cat.desc)}</p>` : ""}${allBtns}` + AM_TEAMS.map(([t, tn]) => {
         const defs = addonTeamDefs(amCat, t), on = defs.filter((d) => A.isOn(g, d.id)).length;
         return `<button type="button" class="addon-team" onclick="ONW.ui.openAddonTeam('${t}')"><span class="t-${t}">${tn}</span><span class="rg-count">${defs.length}件中 ${on}件ON</span><span class="set-tab__go">›</span></button>`;
       }).join("");
@@ -2622,7 +2624,7 @@ window.ONW = window.ONW || {};
       return [{ village: "村人陣営CO", wolf: "人狼陣営CO", third: "第三陣営CO" }[t] || "陣営CO", "t-" + t];
     }
     const info = ONW.roles.getInfo(co);
-    return [`${info.name}CO`, "t-" + info.team];
+    return [`${info.name}CO`, ONW.utils.dupCoClass(co) || "t-" + info.team];   // 重複役のCO札は陣営色でなく、その重複役の色（作者指示 2026-12-15）
   }
   /** プレイヤー一覧の行。ホストで boardView が欠けている/古いときは、正規の players（CPU含む）から組み直す（入り直し・引き継ぎで一覧に自分しか出ない対策） */
   function boardRows(g) {
@@ -2632,41 +2634,334 @@ window.ONW = window.ONW || {};
     }
     return bv;
   }
+  /** 1人ぶんの開示結果（CO履歴）の行HTML一覧。連鎖CO（{t, chain, cid}）は「墓荒らし→ドッペルゲンガー→占い師」の見出し＋最後の役職の結果だけにまとめる（作者指示 2026-11-29） */
+  function coResultLines(p, names) {
+    const rs = p.results || [], out = [];
+    for (let i = 0; i < rs.length; i++) {
+      const e = rs[i];
+      if (e && typeof e === "object" && e.chain) {
+        let j = i, longest = e.chain;
+        while (j < rs.length && rs[j] && typeof rs[j] === "object" && rs[j].chain && rs[j].cid === e.cid) { if (rs[j].chain.length >= longest.length) longest = rs[j].chain; j++; }
+        out.push(`<div class="cb-r cb-chain">${longest.map((r) => esc((ONW.roles.getInfo(r) || {}).name || r)).join("→")}</div>`);
+        for (let k = i; k < j; k++) if (rs[k].chain.length === longest.length) out.push(`<div class="cb-r">${ONW.utils.tintCo(rs[k].t, names)}</div>`);
+        i = j - 1;
+      } else out.push(`<div class="cb-r">${ONW.utils.tintCo(String((e && e.t) || e || ""), names)}</div>`);
+    }
+    return out;
+  }
   /** COボタンの「CO履歴」用の表: 左 = アイコン（名前つき）/ 右 = 上段 CO、下段 結果（「対象 → 結果」） */
   ui.coTable = function () {
     const g = ONW.game, me = ONW.net.myId();
     return `<div class="cb-table">` + boardRows(g).map((p) => {
-      const [label0, cls] = p.dead ? [p.fox ? "呪殺" : p.fx || p.mark || "死亡", "co-dead"] : coLabel(p.co);
-      const label = !p.dead && p.cos && p.cos.length > 1 ? p.cos.map((co) => coLabel(co)[0]).join("＋") : label0;
-      const names = ONW.utils.playerNames();
-      const res = (() => {   // 連鎖CO（{t, chain, cid}）は「墓荒らし→ドッペルゲンガー→占い師」の見出し＋最後の役職の結果だけにまとめる（作者指示 2026-11-29）
-        const rs = p.results || [], out = [];
-        for (let i = 0; i < rs.length; i++) {
-          const e = rs[i];
-          if (e && typeof e === "object" && e.chain) {
-            let j = i, longest = e.chain;
-            while (j < rs.length && rs[j] && typeof rs[j] === "object" && rs[j].chain && rs[j].cid === e.cid) { if (rs[j].chain.length >= longest.length) longest = rs[j].chain; j++; }
-            out.push(`<div class="cb-r cb-chain">${longest.map((r) => esc((ONW.roles.getInfo(r) || {}).name || r)).join("→")}</div>`);
-            for (let k = i; k < j; k++) if (rs[k].chain.length === longest.length) out.push(`<div class="cb-r">${ONW.utils.tintCo(rs[k].t, names)}</div>`);
-            i = j - 1;
-          } else out.push(`<div class="cb-r">${ONW.utils.tintCo(String((e && e.t) || e || ""), names)}</div>`);
-        }
-        return out.join("");
-      })();
+      const [label0, cls] = coLabel(p.co);   // 死亡しても元のCOは消さない（半透明の赤を重ねるだけ。作者指示 2026-12-15）
+      const label = p.cos && p.cos.length > 1 ? p.cos.map((co) => coLabel(co)[0]).join("＋") : label0;
+      const res = coResultLines(p, ONW.utils.playerNames()).join("");
       return `<div class="cb-row ${p.id === me ? "cb-me" : ""} ${p.dead ? "cb-dead" : ""}">
         <div class="cb-who">${ONW.account.avatarHtml(p.name, null, "av--sm")}<span class="cb-name rs-pl rs-me">${esc(p.name)}${p.cpu ? '<small class="cb-cpu">CPU</small>' : ""}</span></div>
         <div class="cb-what"><div class="cb-co ${cls}">${label}</div>${res ? `<div class="cb-results">${res}</div>` : ""}</div></div>`;
     }).join("") + `</div>`;
   };
+  /** CO状況の詳細（下欄のCO状況をタップ／クリックで開く。作者指示 2026-12-15）:
+   *  一人ひとり1行に分け、左が名前列（欠けさせない）・右が情報列（COの並び＋対抗相手の名前＋開示結果）。
+   *  対抗はハイライトではなく「対抗 ○○」と相手の名前で出す。未COは破線で弱く、死亡者もCO名を残して死因を添える。
+   *  開いている間は盤面の更新に追随する */
+
+  // ---- 個人マーカー（作者指示 2026-12-15）: 「この人はこの役」と自分だけに見える印を置ける（人狼殺・メトロポリス式）。
+  //      他のプレイヤーには送らない。端末内にだけ保存し、ロビーに戻ったら消える
+  let myMarkers = {}, markerSig = null;
+  const MARKER_STORE = "onw.markers.v1";
+  function syncMarkers(g, rows) {
+    if (!g.inGame || !rows.length) {
+      if (markerSig !== null) { myMarkers = {}; markerSig = null; try { localStorage.removeItem(MARKER_STORE); } catch (e) {} }
+      return;
+    }
+    const sig = rows.map((p) => p.id + ":" + p.name).join("|");
+    if (sig === markerSig) return;
+    markerSig = sig; myMarkers = {};
+    try {
+      const saved = JSON.parse(localStorage.getItem(MARKER_STORE) || "null");
+      if (saved && saved.sig === sig && Date.now() - (saved.at || 0) < 6 * 3600 * 1000) myMarkers = saved.markers || {};
+      Object.keys(myMarkers).forEach((k) => { if (!Array.isArray(myMarkers[k])) myMarkers[k] = myMarkers[k] ? [myMarkers[k]] : []; if (!myMarkers[k].length) delete myMarkers[k]; });   // 旧形式（1人1つ）から複数形式へ
+    } catch (e) {}
+  }
+  function saveMarkers() {
+    try { localStorage.setItem(MARKER_STORE, JSON.stringify({ sig: markerSig, at: Date.now(), markers: myMarkers })); } catch (e) {}
+  }
+  const markerLabel = (m) => !m ? "" : String(m).startsWith("team:")
+    ? ({ village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" }[m.slice(5)] || "陣営")
+    : ((ONW.ROLE_INFO[m] || {}).name || m);
+  const markerCls = (m) => !m ? "" : String(m).startsWith("team:") ? "t-" + m.slice(5)
+    : (ONW.utils.dupCoClass(m) || "t-" + ((ONW.ROLE_INFO[m] || {}).team || "third"));
+  const markersOf = (id) => Array.isArray(myMarkers[id]) ? myMarkers[id] : (myMarkers[id] ? [myMarkers[id]] : []);
+  ui.setMarker = function (id, m) {   // 1人に複数置ける（作者指示 2026-12-15）。押すたびに付け外し、選択画面は閉じない
+    if (!m) delete myMarkers[id];
+    else {
+      const cur = markersOf(id);
+      myMarkers[id] = cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m];
+      if (!myMarkers[id].length) delete myMarkers[id];
+    }
+    saveMarkers();
+    ui.updateBoard();
+    if (document.getElementById("marker-overlay")) ui.openMarkerPicker(id);   // 選択中表示を更新（複数選べるので開いたまま）
+  };
+  ui.closeMarkerPicker = function () { const w = document.getElementById("marker-overlay"); if (w) w.remove(); };
+  ui.toggleMarkerCand = function (btn) {   // マーカーの候補セクションは、押さないと表示されない（作者指示 2026-12-15）
+    const box = btn && btn.nextElementSibling;
+    if (!box) return;
+    box.hidden = !box.hidden;
+    btn.setAttribute("aria-expanded", box.hidden ? "false" : "true");
+    btn.classList.toggle("mk-sec-open", !box.hidden);
+  };
+  ui.openMarkerPicker = function (id) {
+    const g = ONW.game, rows = boardRows(g);
+    syncMarkers(g, rows);
+    const p = rows.find((x) => x.id === id);
+    if (!p) return;
+    const deckRoles = [];
+    ((g.tfView && g.tfView.deck) || []).forEach((gr) => (gr.items || []).forEach((it) => { if (!deckRoles.includes(it.r)) deckRoles.push(it.r); }));
+    (g.deck || []).forEach((x) => { const r = typeof x === "string" ? x : x.r; if (r && !deckRoles.includes(r)) deckRoles.push(r); });
+    const order = ONW.ROLE_ORDER || Object.keys(ONW.ROLE_INFO || {});
+    const allRoles = order.filter((r) => ONW.ROLE_INFO[r] && r !== "client");
+    const tfLines = ((g.tfView && g.tfView.lines) || []).join(" ");
+    const candSecs = [
+      ["shuffler", "シャッフル候補", () => (ONW.shuffler ? ONW.shuffler.pool() : [])],
+      ["cosplayer", "コスプレ候補", () => (ONW.cosplayer ? ONW.cosplayer.pool() : [])],
+      ["lucky_block", "ラッキーブロック候補", () => (ONW.luckyBlock ? ONW.luckyBlock.candidates().filter((r) => !ONW.addons || ONW.addons.roleEnabled(g, r)) : [])],
+    ].filter(([role]) => deckRoles.includes(role) || (role === "shuffler" && g.candBtn && g.candBtn.sh) || (role === "cosplayer" && g.candBtn && g.candBtn.co) || tfLines.includes((ONW.ROLE_INFO[role] || {}).name || role));
+    const mine = markersOf(id);
+    const chip = (m) => `<button type="button" class="mk-chip ${markerCls(m)} ${mine.includes(m) ? "mk-on" : ""}" data-name="${esc(markerLabel(m))}" onclick="ONW.ui.setMarker(${JSON.stringify(id)}, ${JSON.stringify(m)})">📌 ${esc(markerLabel(m))}</button>`;
+    let w = document.getElementById("marker-overlay");
+    if (!w) { w = document.createElement("div"); w.id = "marker-overlay"; document.body.appendChild(w); }
+    w.onclick = (e) => { if (e.target === w) ui.closeMarkerPicker(); };
+    w.innerHTML = `<div class="mk-box" role="dialog" aria-modal="true" aria-label="マーカー">
+      <div class="mk-title"><span>${esc(p.name)} のマーカー</span><span class="mk-sum">自分だけに見えます・複数置けます</span><button class="x-close" type="button" aria-label="閉じる" onclick="ONW.ui.closeMarkerPicker()">✕</button></div>
+      <input class="mk-search" type="search" placeholder="役職名で検索" aria-label="役職名で検索">
+      <div class="mk-list">
+        <div class="mk-sec">陣営</div><div class="mk-chips">${["team:village", "team:wolf", "team:third"].map(chip).join("")}</div>
+        ${deckRoles.length ? `<div class="mk-sec">今回の配役</div><div class="mk-chips">${deckRoles.map(chip).join("")}</div>` : ""}
+        ${candSecs.map(([, label, list]) => `<button type="button" class="mk-sec mk-sec-btn" aria-expanded="false" onclick="ONW.ui.toggleMarkerCand(this)">${label}<span class="mk-sec-go">›</span></button><div class="mk-chips mk-cand-chips" hidden>${[...new Set(list())].filter((r) => ONW.ROLE_INFO[r]).map(chip).join("")}</div>`).join("")}
+        <div class="mk-sec">すべての役職</div><div class="mk-chips">${allRoles.map(chip).join("")}</div>
+      </div>
+      ${mine.length ? `<button type="button" class="mk-clear" onclick="ONW.ui.setMarker(${JSON.stringify(id)}, null)">マーカーを全部外す（${mine.length}個）</button>` : ""}
+    </div>`;
+    const input = w.querySelector(".mk-search");
+    if (input) input.addEventListener("input", () => {
+      const q = input.value.trim();
+      w.querySelectorAll(".mk-chip").forEach((c) => { c.style.display = !q || c.dataset.name.includes(q) ? "" : "none"; });
+      w.querySelectorAll(".mk-cand-chips").forEach((box) => {   // 検索には候補の中の役職も引っかかる（作者指示 2026-12-15）
+        const btn = box.previousElementSibling;
+        const hit = [...box.querySelectorAll(".mk-chip")].some((c) => c.style.display !== "none");
+        box.hidden = q ? !hit : !(btn && btn.classList.contains("mk-sec-open"));
+        if (btn) btn.style.display = q && !hit ? "none" : "";
+      });
+    });
+  };
+  let coDetailOpen = false;
+  ui.openCoDetail = function () { coDetailOpen = true; ui.refreshCoDetail(); };
+  ui.closeCoDetail = function () { coDetailOpen = false; const w = document.getElementById("coboard-overlay"); if (w) w.remove(); };
+  ui.refreshCoDetail = function () {
+    if (!coDetailOpen) return;
+    const g = ONW.game, me = ONW.net.myId(), rows = boardRows(g), names = ONW.utils.playerNames();
+    syncMarkers(g, rows);
+    const coDone = rows.filter((p) => p.co).length;
+    // ---- 対抗相手（生存者どうし。相手の名前で出す）----
+    // 1) 最終COが同じ（陣営COは除く）。村人・人狼・重複役のように複数いてもおかしくないCOは対抗にしない
+    //    （狼憑きも村人も村人COになるので、村人COどうしは対抗ではない。作者相談 2026-12-15）。
+    //    共有者・双子など相方を結果開示で明かす役職は、結果開示が異なる場合のみ対抗（作者指示 2026-12-15）
+    // 2) 情報対抗（作者指示 2026-12-15）: 占い結果など開示した情報が、相手のCOや相手の開示した情報と食い違う場合も対抗にする（占いに関わらず）。
+    //    例: Aが「B → 人狼」と言ってBがパン屋CO／Aが「墓地1 → ペンギン」と言ってBがペンギンCO。
+    //    開示の短文（CO状況に出ている文）から「誰が何であると言ったか」を読み取るので、CO取り消しで開示が消えれば対抗も消える
+    const oppSets = rows.map(() => new Set());
+    const addOpp = (i, j) => { if (i !== j && !rows[i].dead && !rows[j].dead) { oppSets[i].add(j); oppSets[j].add(i); } };
+    const partnerCo = (co) => co === "mason" || /^twins\d*$/.test(co || "");
+    const partnerSet = (x) => {
+      let set = null;
+      (x.results || []).forEach((e) => {
+        const t = String((e && e.t) || e || "");
+        if (t === "自分だけ") set = new Set([x.name]);
+        else { const m = t.match(/^相方: (.+)$/); if (m) set = m[1] === "伏せる" ? null : new Set([x.name, ...m[1].split("、")]); }
+      });
+      return set;
+    };
+    const MULTI_CO = ["villager", "werewolf", "drunk", "lover", "amnesia", "client", "chemical"];
+    rows.forEach((p, i) => rows.forEach((q, j) => {
+      if (j <= i || !p.co || q.co !== p.co || String(p.co).startsWith("team:") || MULTI_CO.includes(p.co)) return;
+      if (partnerCo(p.co)) {
+        const a = partnerSet(p), b = partnerSet(q);
+        const clash = !!((a && !a.has(q.name)) || (b && !b.has(p.name)) || (a && b && (a.size !== b.size || [...a].some((x) => !b.has(x)))));
+        if (!clash) return;   // 相方の開示が一致・未開示・伏せる場合は対抗にしない
+      }
+      addOpp(i, j);
+    }));
+    // 情報対抗の材料: 役職名→ID、COの内訳（重複役は元の役職と両立するので除く。ケミカルは未開示のもう1枚がありうる）
+    const roleByName = {};
+    Object.entries(ONW.ROLE_INFO || {}).forEach(([id, info]) => { if (info && info.name && !(info.name in roleByName)) roleByName[info.name] = id; });
+    const DUP_CO = ["drunk", "lover", "amnesia", "client"];
+    const cosOf = (p) => (p.cos && p.cos.length ? p.cos : (p.co ? [p.co] : []));
+    const mainsOf = (p) => cosOf(p).filter((c) => !String(c).startsWith("team:") && c !== "chemical" && !DUP_CO.includes(c));
+    const teamsOf = (p) => cosOf(p).filter((c) => String(c).startsWith("team:")).map((c) => c.slice(5));
+    const teamOfRole = (r) => (ONW.ROLE_INFO[r] || {}).team || null;
+    // 名乗った役職 claimed と「asserted である」という情報が両立するか（占われて見える役職・自認の役職・双子系の人数違いは両立。
+    // 自認違いの役職は本人が自認の役職でCOするので、情報が狼憑き・忘却の人狼・偽占い師・ヴァニティ等でCOが村人・占い師・保安官でも両立する）
+    const compatRole = (claimed, asserted) => claimed === asserted
+      || (ONW.seerSees && ONW.seerSees(claimed) === asserted)
+      || (ONW.shownRole && (ONW.shownRole(claimed) === asserted || ONW.shownRole(asserted) === claimed))
+      || (/^twins\d*$/.test(claimed) && /^twins\d*$/.test(asserted));
+    // 自認違いの役職（狼憑き・狐憑き・忘却の人狼・呪われし者・姫君・偽占い師・狼夢人・ヴァニティ）
+    const SELF_AS = [...(ONW.SELF_AS_VILLAGER || []), ...(ONW.SELF_AS_WOLF || []), ...(ONW.SELF_AS_SEER || []), ...(ONW.SELF_AS_SHERIFF || [])];
+    // COとの両立は自認違いまで見る: 村人COでも狼憑きなら占い結果は人狼・狐憑きなら妖狐に出るので、どちらも村人陣営のまま両立する（作者相談 2026-12-15）
+    const compatClaim = (claimed, asserted) => compatRole(claimed, asserted)
+      || SELF_AS.some((r) => ONW.shownRole && ONW.shownRole(r) === claimed && ONW.seerSees && ONW.seerSees(r) === asserted);
+    const wolfKind = (r) => (ONW.WOLF_KIND || []).includes(r);
+    const madKind = (r) => (ONW.MAD_KIND || []).includes(r);
+    // 「人狼である」という情報（占いの人狼結果・見習いの人狼判定）と両立する名乗りか（白狼はどちらでも人狼と出ないので両立しない）
+    const wolfCompat = (c) => compatRole(c, "werewolf") || (wolfKind(c) && c !== "white_wolf");
+    const feelCompat = (c, kind) => {
+      if (kind === "village") return !wolfKind(c) && !madKind(c) && (teamOfRole(c) !== "third" || ["hotaru", "magical_girl", "elfrinde"].includes(c));
+      if (kind === "wolf") return wolfKind(c) || madKind(c) || c === "magical_girl";   // 昇格した狂人・闇落ち魔法少女も人狼の気配
+      if (kind === "mad") return madKind(c);
+      if (kind === "third") return teamOfRole(c) === "third" || c === "elfrinde";
+      return teamOfRole(c) === kind;   // 村人陣営／人狼陣営の気配（写真）
+    };
+    // 相手のCOと情報が食い違うか。名乗りが無ければ（未CO・重複役だけ）対抗にしない。ケミカルで未開示のもう1枚がありうる間も対抗にしない
+    const claimClash = (p, compat, teamOk) => {
+      const mains = mainsOf(p);
+      if (mains.some(compat)) return false;
+      if (cosOf(p).includes("chemical") && mains.length < 2) return false;
+      if (mains.length) return true;
+      const teams = teamsOf(p);
+      return teams.length ? !teams.some(teamOk) : false;
+    };
+    // 気配も自認違いまで見る（狼夢人は村人の気配で人狼CO、ヴァニティは第三陣営の気配で保安官CO）。
+    // ただし忘却の人狼（人狼陣営）の人狼の気配と村人COは対抗のままにする
+    const feelClaimCompat = (c, kind) => feelCompat(c, kind)
+      || SELF_AS.some((r) => teamOfRole(r) !== "wolf" && ONW.shownRole && ONW.shownRole(r) === c && feelCompat(r, kind));
+    const clashRole = (p, r) => claimClash(p, (c) => compatClaim(c, r), (t) => t === teamOfRole(r) || (t === "village" && SELF_AS.some((x) => teamOfRole(x) === "village" && ONW.seerSees && ONW.seerSees(x) === r)));
+    // 村人CO・村人陣営COでも狼憑きなら人狼と出るので対抗にしない
+    const clashWolf = (p) => claimClash(p, (c) => wolfCompat(c) || c === "villager", (t) => t === "wolf" || t === "village");
+    const clashNotWolf = (p) => claimClash(p, (c) => !(wolfKind(c) && c !== "white_wolf"), () => true);
+    const clashFeel = (p, kind) => claimClash(p, (c) => feelClaimCompat(c, kind), (t) => kind === t || (kind === "village" && t === "village") || (kind === "wolf" && t === "wolf") || (kind === "mad" && t === "wolf"));
+    // 複数枚ありうる役職（墓地にあっても現世のCOと対抗しない）
+    const multiRole = (r) => ["villager", "werewolf", "mason", ...DUP_CO, "chemical"].includes(r) || /^twins\d*$/.test(r);
+    // 開示の短文から「言ったこと」を拾う: {type:"role"|"wolf"|"notwolf"|"feel", target, role/kind} / {type:"grave", idx, role} / {type:"self", role} / {type:"partner", target} / {type:"none", roles}
+    const FEEL_KIND = { "村人の気配": "village", "村人陣営の気配": "village", "人狼の気配": "wolf", "人狼陣営の気配": "wolf", "狂っている気配": "mad", "第三陣営の気配": "third" };
+    const nameOrder = rows.map((p, i) => i).sort((a, b) => rows[b].name.length - rows[a].name.length);
+    const asserts = rows.map((p) => {
+      const out = [];
+      (p.results || []).forEach((e) => {
+        const t = String((e && e.t) || e || "").trim();
+        if (!t) return;
+        let m;
+        if ((m = t.match(/^相方: (.+)$/)) && m[1] !== "伏せる") { m[1].split("、").forEach((n) => { const j = rows.findIndex((q) => q.name === n); if (j >= 0) out.push({ type: "partner", target: j }); }); return; }
+        if (t === "銀狼がいない") { out.push({ type: "none", roles: ["silver_wolf"] }); return; }
+        if (t === "単独第三なし" && ONW.oracle) { out.push({ type: "none", roles: [...(ONW.oracle.SOLO_ROLES || []), ...Object.keys(ONW.oracle.FACTION_OF || {})] }); return; }
+        if ((m = t.match(/^→ (.+)$/)) && roleByName[m[1]]) { out.push({ type: "self", role: roleByName[m[1]] }); return; }   // 後覚者の最終役職
+        if ((m = t.match(/^元々(.+)$/)) && roleByName[m[1]]) { out.push({ type: "self", role: roleByName[m[1]] }); return; }
+        if ((m = t.match(/^(.+) に変化$/)) && roleByName[m[1]]) { out.push({ type: "self", role: roleByName[m[1]] }); return; }   // ラッキーブロック
+        if ((m = t.match(/^(.+) を奪った$/)) && roleByName[m[1]]) { out.push({ type: "self", role: roleByName[m[1]] }); return; }   // 魔法使い
+        t.split("、").forEach((seg) => {
+          seg = seg.trim();
+          if ((m = seg.match(/^墓地(\d+) → (.+)$/))) { if (roleByName[m[2]]) out.push({ type: "grave", idx: +m[1], role: roleByName[m[2]] }); return; }
+          if ((m = seg.match(/^自分 → (.+)$/))) { if (roleByName[m[1]]) out.push({ type: "self", role: roleByName[m[1]] }); return; }   // シャッフラー（自分を変化）
+          const j = nameOrder.find((k) => seg.startsWith(rows[k].name + " → "));
+          if (j == null) return;
+          const rest = seg.slice(rows[j].name.length + 3);
+          if (rest === "人狼") out.push({ type: "wolf", target: j });
+          else if (rest === "人狼ではない") out.push({ type: "notwolf", target: j });
+          else if (FEEL_KIND[rest]) out.push({ type: "feel", target: j, kind: FEEL_KIND[rest] });
+          else if (roleByName[rest]) out.push({ type: "role", target: j, role: roleByName[rest] });
+          else if ((m = rest.match(/^(.+)（(.+)）$/)) && roleByName[m[2]]) {   // グレムリン: コピー元 → コピー先（役職）
+            const k2 = rows.findIndex((q) => q.name === m[1]);
+            if (k2 >= 0) out.push({ type: "role", target: k2, role: roleByName[m[2]] });
+          }
+        });
+      });
+      return out;
+    });
+    // 情報と相手のCOの食い違い
+    asserts.forEach((list, i) => list.forEach((a) => {
+      if (a.type === "role" && a.target !== i && clashRole(rows[a.target], a.role)) addOpp(i, a.target);
+      else if (a.type === "wolf" && a.target !== i && clashWolf(rows[a.target])) addOpp(i, a.target);
+      else if (a.type === "notwolf" && a.target !== i && clashNotWolf(rows[a.target])) addOpp(i, a.target);
+      else if (a.type === "feel" && a.target !== i && clashFeel(rows[a.target], a.kind)) addOpp(i, a.target);
+      else if (a.type === "partner" && a.target !== i && mainsOf(rows[a.target]).length && !mainsOf(rows[a.target]).some(partnerCo)) addOpp(i, a.target);
+      else if (a.type === "grave" && !multiRole(a.role)) rows.forEach((q, j) => { if (j !== i && mainsOf(q).some((c) => compatClaim(c, a.role))) addOpp(i, j); });
+      else if (a.type === "self" && !multiRole(a.role)) rows.forEach((q, j) => { if (j !== i && mainsOf(q).some((c) => compatClaim(c, a.role))) addOpp(i, j); });
+      else if (a.type === "none") rows.forEach((q, j) => { if (j !== i && mainsOf(q).some((c) => a.roles.includes(c))) addOpp(i, j); });
+    }));
+    // 情報どうしの食い違い（同じ相手についての役職・人狼判定・気配、同じ墓地の役職、唯一の役職の所在）
+    const roleClash = (r1, r2) => !compatRole(r1, r2) && !compatRole(r2, r1);
+    const feelClash = (k1, k2) => k1 !== k2 && !((k1 === "wolf" && k2 === "mad") || (k1 === "mad" && k2 === "wolf"));   // 昇格した狂人は人狼の気配にも狂っている気配にもなりうる
+    for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) {
+      for (const a of asserts[i]) for (const b of asserts[j]) {
+        const sameTarget = a.target != null && a.target === b.target;
+        if (sameTarget) {
+          if (a.type === "role" && b.type === "role" && roleClash(a.role, b.role)) addOpp(i, j);
+          else if (a.type === "role" && b.type === "wolf" && !wolfCompat(a.role)) addOpp(i, j);
+          else if (a.type === "wolf" && b.type === "role" && !wolfCompat(b.role)) addOpp(i, j);
+          else if (a.type === "role" && b.type === "notwolf" && wolfKind(a.role) && a.role !== "white_wolf") addOpp(i, j);
+          else if (a.type === "notwolf" && b.type === "role" && wolfKind(b.role) && b.role !== "white_wolf") addOpp(i, j);
+          else if ((a.type === "wolf" && b.type === "notwolf") || (a.type === "notwolf" && b.type === "wolf")) addOpp(i, j);
+          else if (a.type === "role" && b.type === "feel" && !feelCompat(a.role, b.kind)) addOpp(i, j);
+          else if (a.type === "feel" && b.type === "role" && !feelCompat(b.role, a.kind)) addOpp(i, j);
+          else if (a.type === "feel" && b.type === "feel" && feelClash(a.kind, b.kind)) addOpp(i, j);
+          else if (a.type === "wolf" && b.type === "feel" && b.kind !== "wolf" && b.kind !== "mad" && b.kind !== "village") addOpp(i, j);
+          else if (a.type === "feel" && b.type === "wolf" && a.kind !== "wolf" && a.kind !== "mad" && a.kind !== "village") addOpp(i, j);
+          else if (a.type === "notwolf" && b.type === "feel" && b.kind === "wolf") addOpp(i, j);
+          else if (a.type === "feel" && b.type === "notwolf" && a.kind === "wolf") addOpp(i, j);
+        }
+        if (a.type === "grave" && b.type === "grave" && a.idx === b.idx && roleClash(a.role, b.role)) addOpp(i, j);
+        // 唯一の役職が墓地／自分／相手のどこにあるかで食い違う場合
+        const uniq = (x) => (x.type === "grave" || x.type === "self") && !multiRole(x.role) ? x.role : null;
+        const ua = uniq(a), ub = uniq(b);
+        if (ua && b.type === "role" && b.target !== i && compatRole(b.role, ua)) addOpp(i, j);
+        if (ub && a.type === "role" && a.target !== j && compatRole(a.role, ub)) addOpp(i, j);
+        if (ua && ub && compatRole(ua, ub)) addOpp(i, j);
+      }
+    }
+    const cards = rows.map((p, pi) => {
+      const cos = p.cos && p.cos.length ? p.cos : (p.co ? [p.co] : []);
+      const badges = cos.length
+        ? cos.map((co) => { const [label, cls] = coLabel(co); return `<span class="cb-co cbd-co ${cls}">${label}</span>`; }).join('<span class="cbd-arrow">→</span>')
+        : `<span class="cb-co cbd-co co-none">未CO</span>`;
+      const opps = [...oppSets[pi]].sort((a, b) => a - b).map((j) => rows[j].name);
+      const oppLine = opps.length /* 対抗が複数いる場合は「霊夢or魔理沙」の形（作者指示 2026-12-15） */ ? `<div class="cbd-opponents"><span class="lbl">対抗</span> <span class="who">${opps.map(esc).join("or")}</span></div>` : "";
+      const hist = coResultLines(p, names).join("");
+      const deadNote = p.dead ? `<div class="cb-r cbd-deadnote">${esc(p.fox ? "呪殺" : p.fx || p.mark || "死亡")}</div>` : "";
+      const body = deadNote + hist || `<div class="cb-r cbd-none">${p.co ? "結果なし" : "まだ名乗っていない"}</div>`;
+      const mks = markersOf(p.id);
+      return `<div class="cbd-card ${p.id === me ? "cb-me" : ""} ${p.co ? "" : "cbd-noco"} ${p.dead ? "cb-dead" : ""}">
+        <div class="cbd-namecol"><span class="cb-name rs-pl rs-me">${esc(p.name)}${p.cpu ? '<small class="cb-cpu">CPU</small>' : ""}</span>${mks.length ? mks.map((mk) => `<button type="button" class="cbd-marker ${markerCls(mk)}" title="自分だけに見えるマーカーを置く" onclick="ONW.ui.openMarkerPicker(${JSON.stringify(p.id)})">📌 ${esc(markerLabel(mk))}</button>`).join("") : `<button type="button" class="cbd-marker mk-none" title="自分だけに見えるマーカーを置く" onclick="ONW.ui.openMarkerPicker(${JSON.stringify(p.id)})">📌 マーカー</button>`}</div>
+        <div class="cbd-infocol"><div class="cbd-inforow">${badges}</div>${oppLine}<div class="cbd-hist">${body}</div></div></div>`;
+    }).join("");
+    let w = document.getElementById("coboard-overlay");
+    if (!w) {
+      w = document.createElement("div");
+      w.id = "coboard-overlay";
+      w.onclick = (e) => { if (e.target === w) ui.closeCoDetail(); };
+      document.body.appendChild(w);
+    }
+    const html = `<div class="cbd-box" role="dialog" aria-modal="true" aria-label="CO状況">
+      <div class="cbd-title"><span>プレイヤー一覧 / CO状況</span><span class="cbd-sum">${coDone}/${rows.length} CO済み・未CO ${rows.length - coDone}</span><button class="x-close" type="button" aria-label="閉じる" title="閉じる" onclick="ONW.ui.closeCoDetail()">✕</button></div>
+      <div class="cbd-grid">${cards}</div></div>`;
+    if (w.__html === html) return;   // 変わっていなければ触らない（スクロール位置を保つ）
+    const grid = w.querySelector(".cbd-grid"), keep = grid ? grid.scrollTop : 0;
+    w.__html = html;
+    w.innerHTML = html;
+    const ng = w.querySelector(".cbd-grid"); if (ng && keep) ng.scrollTop = keep;
+  };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") ui.closeCoDetail(); });
   ui.updateBoard = function () {
     const el = document.getElementById("co-board");
     if (!el) return;
     const g = ONW.game, me = ONW.net.myId();
-    const chips = boardRows(g).map((p) => {
-      const [label0, cls] = p.dead ? [p.fox ? "呪殺" : p.fx || p.mark || "死亡", "co-dead"] : coLabel(p.co);
-      const label = !p.dead && p.cos && p.cos.length > 1 ? p.cos.map((co) => coLabel(co)[0]).join("＋") : label0;
+    const rows = boardRows(g);
+    syncMarkers(g, rows);
+    const chips = rows.map((p) => {
+      const [label, cls] = coLabel(p.co);   // 常に出てる下欄は最終のCOだけ（作者指示 2026-12-15。履歴はタップで開く詳細で見る）。死亡しても元のCOは消さず、半透明の赤を重ねるだけ
+      const mks = markersOf(p.id);
       return `<div class="cb-chip ${p.id === me ? "cb-me" : ""} ${p.dead ? "cb-dead" : ""}">
-        <div class="cb-line"><span class="cb-name rs-pl rs-me">${ONW.account.avatarMap[p.name] ? ONW.account.avatarHtml(p.name, null, "av--xs") : ""}${esc(p.name)}${p.cpu ? '<small class="cb-cpu">CPU</small>' : ""}</span><span class="cb-co ${cls}">${label}</span></div></div>`;
+        <div class="cb-line"><span class="cb-name rs-pl rs-me">${ONW.account.avatarMap[p.name] ? ONW.account.avatarHtml(p.name, null, "av--xs") : ""}${esc(p.name)}${p.cpu ? '<small class="cb-cpu">CPU</small>' : ""}</span><span class="cb-co ${cls}">${label}</span></div>${mks.map((mk) => `<div class="cb-marker ${markerCls(mk)}">📌 ${esc(markerLabel(mk))}</div>`).join("")}</div>`;
     }).join("");
     const tf = g.tfView;
     const hasPaper = !!(tf && ((tf.mode === "reveal" && tf.lines && tf.lines.length) || (tf.deck && tf.deck.length)));
@@ -2680,11 +2975,12 @@ window.ONW = window.ONW || {};
       ? `<div class="cb-deckpaper ${appear} ${g.tfIntro ? "tf-hide" : ""}"><div class="cb-deckpaper-title">今回の配役</div>${tf.deck.map((gr) => `<div class="cb-deck-row cb-deck-row--${esc(gr.team)}"><span class="cb-deck-badge">${esc({ village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" }[gr.team] || gr.team)}</span><span class="cb-deck-roles">${gr.items.map((it) => `<span class="cb-deck-role">${esc((ONW.ROLE_INFO[it.r] || {}).name || it.r)}${it.n > 1 ? `×${it.n}` : ""}</span>`).join('<span class="cb-deck-sep">・</span>')}</span></div>`).join("")}</div>` : "";
     const tfBlock = tf && tf.lines.length
       ? `<div class="cb-tf ${tf.mode === "reveal" ? "cb-tf--paper" : ""} ${appear} ${g.tfIntro ? "tf-hide" : ""}"><div class="cb-tf-title">${tf.mode === "reveal" ? "変化公開" : "変化先の候補"}</div>${tf.lines.map((t) => `<span class="cb-tf-item">${esc(t)}</span>`).join("")}</div>` : "";
-    const html = `<div class="cb-title"><span>プレイヤー一覧 / CO状況</span></div><div class="cb-chips">${chips}</div>${deckBlock}${tfBlock}`;
-    if (el.__html === html) return;      // 内容が変わっていなければ触らない（スクロール位置も保つ）
+    const html = `<div class="cb-open" role="button" tabindex="0" title="クリック(タップ)で詳細表示" onclick="ONW.ui.openCoDetail()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ONW.ui.openCoDetail();}"><div class="cb-title"><span>プレイヤー一覧 / CO状況</span><span class="cb-detail-hint">クリック(タップ)で詳細表示</span></div><div class="cb-chips">${chips}</div></div>${deckBlock}${tfBlock}`;
+    if (el.__html === html) { ui.refreshCoDetail(); return; }      // 内容が変わっていなければ触らない（スクロール位置も保つ）
     el.__html = html;
     el.innerHTML = html;
     ui.fitBoard();
+    ui.refreshCoDetail();   // 詳細を開いている間は最新のCO・履歴に追随する
   };
   /** プレイヤー一覧・変化公開の欄を、スクロールしなくても見える範囲で一番大きく表示する（足りなければ文字を縮める） */
   ui.fitBoard = function () {

@@ -110,8 +110,16 @@ window.ONW = window.ONW || {};
   };
 
   /**
+   * 重複役職のCOの色（作者指示 2026-12-15: 重複役のCOはその重複役の色にする）。
+   * 色はリザルトの札（.rs-tag-*）と同じ。役職ID → 色クラス（t-dup-<id>。CSSとPNGの色表が対応する）
+   */
+  const DUP_CO_IDS = ["drunk", "lover", "amnesia", "chemical", "client"];
+  utils.dupCoClass = function dupCoClass(role) { return DUP_CO_IDS.includes(role) ? "t-dup-" + role : null; };
+
+  /**
    * COボタン関連の文章（チャットのCO/結果開示の行・CO履歴の結果行）用の色分け。
    *   ・プレイヤー名 → オレンジ(rs-pl) / 役職名 → 陣営の色(t-village・t-wolf・t-third)
+   *   ・重複役職名 → その重複役の色(t-dup-<役職ID>)
    *   ・「村人陣営CO」などの陣営名も、その陣営の色にする
    */
   /** COの文章を [{ t, kind: "player"|"role"|"grave"|"team"|null, team, self }] に分ける（画面 tintCo とPNGで共通）。先頭の「名前:」の名前だけ self:true（紫） */
@@ -124,8 +132,11 @@ window.ONW = window.ONW || {};
     if (lead && !names.includes(lead)) names = [...names, lead];
     const TEAM = { "村人": "village", "人狼": "wolf", "第三": "third" };
     // COボタンの発言「名前: 占い師CO」の名前（発言した人＝文の主語）は、紫(rs-me)にする。ほかの人の名前はオレンジ(rs-pl)のまま
+    const dupByName = {};   // 重複役職名 → 色のキー（dup-<役職ID>。画面は t-dup-<id>、PNGは同じキーの色表）
+    DUP_CO_IDS.forEach((id) => { const info = (ONW.ROLE_INFO || {})[id]; if (info && info.name) dupByName[info.name] = "dup-" + id; });
     const part = (t, first) => {
       const toks = utils.tintTokens(t, { history: names.map((name) => ({ name })) });
+      toks.forEach((k) => { if (k.kind === "role" && dupByName[k.t]) k.team = dupByName[k.t]; });   // 重複役のCOは陣営色（第三=灰）でなく、その重複役の色
       if (first) { const si = toks.findIndex((k) => k.kind === "player"); if (si === 0 && /^\s*[:：]/.test((toks[1] || {}).t || "")) toks[si].self = true; }
       return toks;
     };

@@ -58,6 +58,9 @@
   }
 
   ONW.defineRole("mapo_wolf", {
+    coResult: { kind: "mapo_wolf", form: "partners", partnerHint: "相方の人狼がいたら選んでください。いなければそのまま確定します。", noneLabel: "人狼はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "人狼は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "人狼はいませんでした。", { kind: "mapo_wolf", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 人狼").join("、") : "人狼なし"] },
+
     achievements,   // 実績
     info: { sealTarget: true, deck: 50, name: "麻婆の人狼", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 1.45,
       desc: "他の人狼を確認できます。麻婆の人狼と豆腐の人狼が同時にいるとき、昼の始まりに麻婆豆腐が完成し、豆腐の人狼は1票ではメンタル崩壊せず（最多得票のときだけ追放）2票持ちになります。占い・判定・勝利条件は常に人狼として扱われます。" },

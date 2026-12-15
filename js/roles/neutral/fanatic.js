@@ -123,6 +123,9 @@
   }
 
   ONW.defineRole("fanatic", {
+    coResult: { kind: "fanatic", form: "partners", partnerHint: "妖狐を選んでください。いなければそのまま確定します。", noneLabel: "妖狐はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "妖狐は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "妖狐はいませんでした。", { kind: "fanatic", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 妖狐").join("、") : "妖狐なし"] },
+
     achievements,   // 実績
     // 夜の演出(stage.js が g.foxReveal を受け取って 700ms 後に呼ぶ): 夜の始まりに妖狐のカードが順に表になり、🦊が出る → 夜時間の間ずっと開いたまま（狂信者の🐺と同じ）
     stageNight: {

@@ -19,6 +19,9 @@
   }
 
   ONW.defineRole("white_wolf", {
+    coResult: { kind: "white_wolf", form: "partners", partnerHint: "相方の人狼がいたら選んでください。いなければそのまま確定します。", noneLabel: "人狼はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "人狼は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "人狼はいませんでした。", { kind: "white_wolf", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 人狼").join("、") : "人狼なし"] },
+
     achievements,   // 実績
     info: { deck: 25, name: "白狼", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 1.2,
       desc: "占い結果が村人と出る人狼です。相方や狂信者からは人狼として見えます。" },

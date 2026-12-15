@@ -59,6 +59,9 @@
   const glWin = (res) => (res.execs || []).filter((x) => x.win && x.execId !== x.targetId);   // ターゲットが追放された処刑人
 
   ONW.defineRole("executioner", {
+    coResult: { kind: "executioner", form: "target", targetLabel: "ターゲット",
+      pickPlayer: (id, K) => ["ターゲットは " + K.nameOf(id) + " でした。", { kind: "executioner", target: id }, null, "disclose", "ターゲット: " + K.nameOf(id)] },
+
     // 結果発表の演出(stage.js の startResult / skipResult が引く)
     //   flipped: 追放・道連れ・心中で死んだターゲットのカードがめくれたあと、ギロチンで割れる(R.noFlip に入れて、猫など他の演出に「重なっている」と伝える) / skip: スキップ時は最初から割れた状態 / clear: スキップ時に演出を止める
     stageResult: {

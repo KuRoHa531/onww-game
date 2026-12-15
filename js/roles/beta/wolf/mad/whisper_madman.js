@@ -114,6 +114,9 @@
   ONW.whisperMadman = { ID, SPECIAL, EXCLUDED, holders, canSend, viewers, recipients, hackBelievesWhisper };
 
   ONW.defineRole(ID, {
+    coResult: { kind: "whisper_madman", form: "fixed", fixedLabel: "囁きました",
+      pickFixed: () => ["人狼判定のプレイヤーに囁きました。", { kind: "whisper_madman" }, null, "disclose", "囁いた"] },
+
     info: { deck: 193, name: "囁やく狂人", team: ONW.TEAM.WOLF, wakeOrder: null, sort: 76,
       desc: "人狼判定のプレイヤーだけに\n見えるメッセージを一方的に送信できます。\n誰が送信したかは分かりません。\nスパイ、妖狸、狼憑き、黒狐、狼夢人にも見えます。\n黒子の狂人と囁やく狂人は\n昇格しているかに関わらず見えます。\nケミカルの場合、優先されてる役職が\n見える役の時のみ見えます。\n忘却の人狼、白狼、一匹狼には見えません。" },
     groups: { mad: 3.01, "transform:dark_avatar": 39 },   // 狂人系（人狼判定には数えない）・闇の化身の変化先

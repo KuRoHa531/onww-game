@@ -26,6 +26,8 @@
   }
 
   ONW.defineRole("big_wolf", {
+    coResult: { kind: "big_wolf", form: "graveall" },
+
     achievements,   // 実績
     // 夜の演出(stage.js が g.bigReveal を受け取って 700ms 後に呼ぶ): 夜の始まりに墓地のカードが順に全部開き、赤く光る → 夜時間の間ずっと開いたまま
     stageNight: {

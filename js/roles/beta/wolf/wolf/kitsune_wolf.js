@@ -73,6 +73,9 @@
   ONW.kitsuneWolf = { foxIds, blackFoxIds, foxText, lines };
 
   ONW.defineRole(ID, {
+    coResult: { kind: "kitsune_wolf", form: "partners", partnerHint: "妖狐と黒狐を選んでください。いなければそのまま確定します。", noneLabel: "妖狐・黒狐はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "妖狐・黒狐は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "妖狐・黒狐はいませんでした。", { kind: "kitsune_wolf", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 妖狐系").join("、") : "妖狐系なし"] },
+
     info: { deck: 185, name: "狐狼", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 69,
       desc: "占われると妖狐として呪殺されます。\n狐狼単体で妖狐投票は発生しませんが\n妖狐投票でも死亡します。\n妖狐と黒狐が誰かが常にわかります。" },
     seerSees: "fox",   // 占われたときに見える役職（妖狐）

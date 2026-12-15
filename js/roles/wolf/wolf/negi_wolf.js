@@ -126,6 +126,9 @@
   ONW.negiWolf = { holders, applyMentalCollapse, achievements };
 
   ONW.defineRole(ID, {
+    coResult: { kind: "negi_wolf", form: "partners", partnerHint: "相方の人狼がいたら選んでください。いなければそのまま確定します。", noneLabel: "人狼はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "人狼は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "人狼はいませんでした。", { kind: "negi_wolf", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 人狼").join("、") : "人狼なし"] },
+
     info: { sealTarget: true, deck: 140, name: "葱の人狼", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 1.598,
       desc: "他の人狼を確認できます。豆腐の人狼と同時にいると冷奴が完成し、豆腐の人狼は1票ではメンタル崩壊せず（最多得票のときだけ追放）、冷奴完成後に葱の人狼が死亡すると、豆腐の人狼が生存者全員のメンタルを崩壊させます。占い・判定・勝利条件は人狼として扱われます。" },
     groups: { wolf: 8.99, "transform:dark_avatar": 9.49 },   // 人狼系（闇の化身の変化先。並びは ROLE_ORDER = wiki の order 90）

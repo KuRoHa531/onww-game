@@ -88,6 +88,8 @@
   }
 
   ONW.defineRole(ROLE_ID, {
+    coResult: { kind: "muzzle_madman", form: "target", targetLabel: "口封じした相手", self: true,
+      pickPlayer: (id, K) => [K.nameOf(id) + "を口封じしました。", { kind: "muzzle_madman", target: id }, null, "disclose", K.nameOf(id) + "を口封じ"] },
     achievements,   // 実績
     info: { deck: 53, name: "口封じの狂人", team: ONW.TEAM.WOLF, wakeOrder: 43, sort: 1.85,
       desc: "夜の始まりに、自分を含む全員からランダムな1人を口封じします。口封じされた人は、昼のチャットとCOボタン（結果開示も）が使えません。人狼が誰かは分かりません。人狼を勝たせるのが目的です。" },

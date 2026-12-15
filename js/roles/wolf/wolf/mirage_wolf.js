@@ -64,6 +64,9 @@
   ONW.mirage = { isMirageCard, seerRole, dayRole, noteInspect, achievements, DAY_BLOCKED };
 
   ONW.defineRole("mirage_wolf", {
+    coResult: { kind: "mirage_wolf", form: "partners", partnerHint: "相方の人狼がいたら選んでください。いなければそのまま確定します。", noneLabel: "人狼はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "人狼は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "人狼はいませんでした。", { kind: "mirage_wolf", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 人狼").join("、") : "人狼なし"] },
+
     info: { deck: 71, name: "蜃気狼", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 1.59,
       desc: "占い師・狂った占い師・心眼の人狼・感覚の占い師からは、盤面にあり得るランダムな役職に見えます。自分が何に見えるかは分かりません。墓地でも発動します。相方や狂信者からは人狼として見えます。" },
     // 占われたときの見え方は固定の役職ではなくランダム（ONW.mimic.seerSeen が ONW.mirage を見て差し替える）。seerSees は書かない（書くと本当の役職＝蜃気狼が見えてしまう）

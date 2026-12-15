@@ -63,6 +63,10 @@
   }
 
   ONW.defineRole("observer_wolf", {
+    coResult: { kind: "observer_wolf", form: "two", twoHint: "能力を使っていた人と、使われていた相手を選んでください（1人目が使った人・2人目が相手）。", noneLabel: "能力を使っていた人はいなかった",
+      pickTwo: (sel, K) => [K.nameOf(sel[0]) + "が" + K.nameOf(sel[1]) + "に能力を使っていました。", { kind: "observer_wolf", actor: sel[0], target: sel[1] }, null, "disclose", K.nameOf(sel[0]) + " → " + K.nameOf(sel[1]) + "に能力"],
+      pickNoneTwo: () => ["能力を使っていた人はいませんでした。", { kind: "observer_wolf", none: true }, null, "disclose", "能力使用なし"] },
+
     achievements,   // 実績
     info: { sealTarget: true, deck: 51, name: "観測の人狼", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 1.55,
       desc: "他の人狼を確認できます。朝のあとの待機時間に、昨夜だれが誰（どの墓地）に能力を使っていたかが分かります（能力を使った役職は分かりません）。結果は昼の情報確認からいつでも見返せます。酔っ払っているときは、酔いが覚めたときに分かります。占い・判定・勝利条件は常に人狼として扱われます。" },

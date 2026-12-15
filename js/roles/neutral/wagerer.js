@@ -212,6 +212,10 @@ return [{ p, text: `${W.labelOf(e.key)}勝利を予想していました。`, sh
 ONW.wagerer = W;
 
 ONW.defineRole("wagerer", {
+    coResult: { kind: "wagerer", form: "options", optionHint: "予想した勝利陣営を選んでください。",
+      optionList: () => (ONW.wagerer ? ONW.wagerer.options(ONW.game) : [{ key: "village", label: "村人陣営" }, { key: "wolf", label: "人狼陣営" }]).map((o) => ({ id: o.key, label: o.label + "勝利を予想", team: o.key === "village" ? "village" : o.key === "wolf" ? "wolf" : "third" })),
+      pickOption: (id) => { const label = ONW.wagerer ? ONW.wagerer.labelOf(id) : id; return [label + "勝利を予想していました。", { kind: "wagerer", key: id }, null, "disclose", label + "勝利を予想"]; } },
+
 info: { sealTarget: true, deck: 155, name: "勝負師", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 58,
 desc: "昼の議論中に、勝利すると思う陣営を1つ予想できます（昼時間中なら何度でも選び直せます）。村人陣営と人狼陣営は常に選べて、単独勝利する第三陣営の選択肢は、その役職が初期役職か中央カードに含まれるときだけ出ます。村人陣営か人狼陣営の勝利を当てると追加勝利し、単独第三陣営の勝利を当てると、その勝利を乗っ取って単独勝利します（恋人になっているときは乗っ取れません）。予想は最終盤面で勝負師のカードを持っている人だけが数えられ、封印されていると予想しても当たりません。"},
 groups: { "transform:silver_shadow": 33}, // 銀色の影の変化先（マイクラ版 TRANSFORM_ROLE_GROUPS の SILVER_SHADOW。第三陣営の役職は必ずここに入れる）

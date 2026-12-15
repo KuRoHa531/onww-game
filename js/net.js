@@ -239,9 +239,9 @@ window.ONW = window.ONW || {};
     try {   // 1人の発言の処理で例外が出ても、次の発言を必ず予約する（予約しないと、残りのCPUが二度と話さず議論が止まる。墓荒らしCOの直後で止まった不具合の安全策）
       if (it.co || it.result) pushChat(null, `${it.p.name}: ${it.text}`, "co");   // 人間のCOボタンと同じ表示（「名前: 占い師CO」「名前: 〇〇を占って…」。名前と発言の区切りに「:」を付ける）
       else pushChat(it.p.name, it.text, "chat");
-      if (it.claim) g.cpuClaims.push({ from: it.p.id, ...it.claim });
-      if (it.co) { const e = boardEntry(it.p.id); e.co = it.co; e.cos = [...new Set([...(e.cos || []), it.co])].slice(-2); sendBoard(); }
-      if (it.result) { boardEntry(it.p.id).results.push(it.short || it.text); sendBoard(); }
+      if (it.co) { boardCo(it.p.id, it.co); sendBoard(); }
+      if (it.result) { boardResult(it.p.id, it.short || it.text); sendBoard(); }
+      if (it.claim) g.cpuClaims.push({ from: it.p.id, _seg: boardSegId(it.p.id), ...it.claim });   // _seg: そのCOを取り消したら申告も一緒に消すための印
       if (ONW.cpuTalk) { if (it.co) ONW.cpuTalk.onCo(g, it.p.id); if (it.result && it.claim) ONW.cpuTalk.onResult(g, it.p.id, it.claim); }   // CPUのCO・結果開示を見て、ほかのCPUが反応する（js/cpu-talk.js）
       if (it.after) it.after();
     } catch (e) { if (typeof console !== "undefined" && console.error) console.error("[pump] CPUの発言の処理で例外（キューは続行します）:", e); }
@@ -330,7 +330,8 @@ window.ONW = window.ONW || {};
     if (d.t === "tfskip") { ONW.stage.skipPaper(); return; }   // ホストが変化公開をスキップした → 全員の紙を飛ばす
     if (d.t === "tick") { g.remain = d.sec; tkAuth = d.sec; tkAt = Date.now(); tkOff = 0; ONW.ui.updateTimer(); try { if (ONW.sound && (g.phase === PH().ONLINE_DAY || (g.phase === PH().ONLINE_SPECTATE && g.specPhase === PH().ONLINE_DAY)) && d.sec >= 1 && d.sec <= 20) ONW.sound.se("tick"); } catch (e) {}   // 作者要望（2026-11-26）: 議論の残り20秒からは秒針の音を1秒ごとに鳴らす
       if (d.sec <= 1 && g.phase === PH().ONLINE_MORNING && !g.settling && ONW.stage.morningEnd) ONW.stage.morningEnd(); return; }   // 朝の残り1秒: 朝にめくれた面を裏に戻す（待機時間の演出と重ならないように）
-    if (d.t === "coboard") { g.boardView = d.board || []; g.tfView = d.tf || null; ONW.ui.updateBoard(); if (g.co && g.co.step === "history" && ONW.co) ONW.co.render(); ONW.stage.sync(g); return; }
+    if (d.t === "coboard") { g.boardView = d.board || []; g.tfView = d.tf || null; ONW.ui.updateBoard(); ONW.stage.sync(g); return; }
+    if (d.t === "comyco") { g.myCo = d.myCo || null; g.myViaRole = null; return; }   // CO取り消しのあと、自分の最終COをホストの盤面に合わせる
     if (d.t === "specinfo") { g.specInfo = d.info || null; g.mimicView = (d.info && d.info.mimicMap) || {}; g.cloneView = (d.info && d.info.cloneMap) || {}; g.personaView = (d.info && d.info.personaMap) || {}; if (ONW.ui.isSpecDeal(g)) ONW.ui.render(g); ONW.ui.updateSpecInfo(); ONW.stage.sync(g); return; }   // 観戦者: 全員の役職・夜の行動・投票
     if (d.t === "ghostlog") { g.ghostLog = d.log || []; ONW.ui.updateChat(); return; }                              // 霊界チャット
     if (d.t === "dead") { g.isDead = !!d.v; if (d.v) { g.chatTab = "ghost"; g.ghostLog = d.log || g.ghostLog || []; } else if (g.chatTab === "ghost") g.chatTab = "main"; }   // v:false = スティーブの復活（霊界チャットから村のチャットに戻る）
@@ -648,7 +649,7 @@ window.ONW = window.ONW || {};
   // ---- COボード（プレイヤー一覧 + 誰が何をCOしたか）----
   function boardView() {
     const g = G();
-    return g.players.map((p) => ({ id: p.id, name: p.name, cpu: !!p.isCpu, dead: isDead(p.id), shot: isDead(p.id) && (g.deadKind || {})[p.id] === "shot", step: isDead(p.id) ? ((g.deadStep || {})[p.id] || 0) : 0, fox: (g.foxCursed || []).includes(p.id), kwfox: (g.kwCursed || []).includes(p.id), bffox: (g.bfCursed || []).includes(p.id), tanuki: (g.tanukiCursed || []).includes(p.id), fx: isDead(p.id) && (g.deadKind || {})[p.id] === "foxvote" ? ONW.foxVote.labelOf(g, p.id) : null, mark: isDead(p.id) && !(g.foxCursed || []).includes(p.id) && !(g.tanukiCursed || []).includes(p.id) && (g.deadKind || {})[p.id] !== "shot" ? ONW.deathMarkOf((g.deadKind || {})[p.id], g, p.id) : null, co: (g.coBoard[p.id] || {}).co || null, cos: (g.coBoard[p.id] || {}).cos || ((g.coBoard[p.id] || {}).co ? [(g.coBoard[p.id] || {}).co] : []), results: (g.coBoard[p.id] || {}).results || [] }));
+    return g.players.map((p) => ({ id: p.id, name: p.name, cpu: !!p.isCpu, dead: isDead(p.id), shot: isDead(p.id) && (g.deadKind || {})[p.id] === "shot", step: isDead(p.id) ? ((g.deadStep || {})[p.id] || 0) : 0, fox: (g.foxCursed || []).includes(p.id), kwfox: (g.kwCursed || []).includes(p.id), bffox: (g.bfCursed || []).includes(p.id), tanuki: (g.tanukiCursed || []).includes(p.id), fx: isDead(p.id) && (g.deadKind || {})[p.id] === "foxvote" ? ONW.foxVote.labelOf(g, p.id) : null, mark: isDead(p.id) && !(g.foxCursed || []).includes(p.id) && !(g.tanukiCursed || []).includes(p.id) && (g.deadKind || {})[p.id] !== "shot" ? ONW.deathMarkOf((g.deadKind || {})[p.id], g, p.id) : null, co: boardEntry(p.id).co, cos: boardEntry(p.id).cos, segIds: boardEntry(p.id).segs.filter((x) => x.co).map((x) => x.id), results: boardEntry(p.id).results }));
   }
   /** プレイヤー一覧の下に出す「変化公開」: 公開ON→変化前→変化後 / OFFで候補あり→変化先の候補 / それ以外→なし */
   function tfView() {
@@ -658,7 +659,35 @@ window.ONW = window.ONW || {};
     return lines.length || deck ? { mode: lines.length ? "cand" : "deck", lines, deck } : null;
   }
   function sendBoard() { const m = { t: "coboard", board: boardView(), tf: tfView() }; sendAll(m); sendSpec(m); }
-  function boardEntry(id) { const g = G(); return (g.coBoard[id] = g.coBoard[id] || { co: null, results: [] }); }
+  /** CO盤面の1人ぶん。COごとに「そのCO＋そのあとの結果開示・情報開示」を1つのまとまり(segs)で持ち、
+   *  CO取り消しでそのまとまりごと消せるようにする（作者指示 2026-12-15）。co/cos/results は segs から作り直す派生値 */
+  function boardEntry(id) {
+    const g = G();
+    const e = (g.coBoard[id] = g.coBoard[id] || { co: null, cos: [], results: [], segs: [], segSeq: 0 });
+    if (!Array.isArray(e.segs)) {   // 旧形式（引き継ぎ直後など）: 結果は最後のCOのものとして移す
+      const cos = e.cos && e.cos.length ? e.cos : (e.co ? [e.co] : []);
+      e.segs = cos.map((co, i) => ({ id: i + 1, co, results: i === cos.length - 1 ? (e.results || []) : [] }));
+      if (!cos.length && (e.results || []).length) e.segs = [{ id: 1, co: null, results: e.results }];
+      e.segSeq = e.segs.length;
+    }
+    return boardSync(e);
+  }
+  function boardSync(e) {
+    const coSegs = (e.segs || []).filter((x) => x.co);
+    e.co = coSegs.length ? coSegs[coSegs.length - 1].co : null;
+    e.cos = coSegs.map((x) => x.co);
+    e.results = (e.segs || []).flatMap((x) => x.results || []);
+    return e;
+  }
+  function boardCo(id, co) { const e = boardEntry(id); e.segSeq = (e.segSeq || 0) + 1; e.segs.push({ id: e.segSeq, co, results: [] }); return boardSync(e); }
+  function boardResult(id, result) {
+    const e = boardEntry(id);
+    let seg = e.segs[e.segs.length - 1];
+    if (!seg) { e.segSeq = (e.segSeq || 0) + 1; seg = { id: e.segSeq, co: null, results: [] }; e.segs.push(seg); }
+    seg.results.push(result);
+    return boardSync(e);
+  }
+  function boardSegId(id) { const e = boardEntry(id), seg = e.segs[e.segs.length - 1]; return seg ? seg.id : 0; }
 
   /** 観戦者へも流す（個人の役職などは送らない） */
   function sendSpec(msg) { G().spectators.forEach((id) => send(id, msg)); }
@@ -2205,6 +2234,19 @@ window.ONW = window.ONW || {};
     persist(); broadcastLobby();
   };
 
+  /** アドオン設定: カテゴリ内の項目を一斉に ON/OFF（ベータ役職の一覧の一斉ボタン）。
+   *  OFF にしたベータ役職は、個別トグルと同じく配役からも外す */
+  net.setAllAddons = function (catId, on) {
+    if (!net.isHost || !ONW.addons || !ONW.addons.catById(catId)) return;
+    const g = G(), list = g.addonsOn || (g.addonsOn = []);
+    ONW.addons.defsIn(catId).forEach((d) => {
+      const i = list.indexOf(d.id);
+      if (on && i < 0) list.push(d.id);
+      if (!on && i >= 0) { list.splice(i, 1); if (d.role && g.roleCounts) g.roleCounts[d.role] = 0; }
+    });
+    persist(); broadcastLobby();
+  };
+
   /** 観戦ON/OFF（ロビー中のみ）。ONだと参加者から外れて観戦者の欄に移る */
   net.setSpectate = function (v) {
     const g = G();
@@ -3679,6 +3721,17 @@ window.ONW = window.ONW || {};
     hostSend(msg);
   };
 
+  /** CO取り消し（作者指示 2026-12-15）: seg を指定したらそのCO、指定なしは直近のCOを取り消す。
+   *  そのCOの結果開示も含めてCO状況から消え、「〇〇のCOを取り消しました。」がチャットに流れる */
+  net.cancelCo = function (seg) {
+    if (G().muzzled) return;   // 口封じされている人はCO取り消しもできない（発言できないため）
+    if (ONW.stage && ONW.stage.coffeeLeft && ONW.stage.coffeeLeft(G()) !== null) return;   // ケセド: コーヒータイム中も同じ
+    const now = Date.now();
+    if (net._lastCoCancel && now - net._lastCoCancel < 800) return;   // 二重タップで次のCOまで消さない
+    net._lastCoCancel = now;
+    hostSend({ t: "cocancel", seg: typeof seg === "number" ? seg : null });
+  };
+
   net.detGuess = function (picks) {   // 名探偵: 推理を確定して送る（picks = { 席のID: 役職ID }）
     const msg = { t: "detguess", picks };
     hostSend(msg);
@@ -4029,15 +4082,36 @@ window.ONW = window.ONW || {};
         coRecent[id] = { key, at: now }; }
       if (d.hold) g.holdUntil = Date.now() + 25000;      // CO→結果開示の途中はCPUの発言を待たせる
       if (d.disclose && !d.hold) g.holdUntil = 0;   // holddisclose(結果を残しつつ、次の結果開示へ続ける)のときは待たせ続ける
-      if (d.setRole && d.setRole !== "merlin" && (g.coDeck.some((x) => x.r === d.setRole) || String(d.setRole).startsWith("team:"))) { g.coState[id] = d.setRole; const e = boardEntry(id); e.co = d.setRole; e.cos = [...new Set([...(e.cos || []), d.setRole])].slice(-2); }
-      if (d.disclose || d.info) { const txt = String(d.short || text).slice(0, 80); const ch = Array.isArray(d.chain) && d.chain.length >= 2 ? d.chain.filter((r) => typeof r === "string").slice(0, 6) : null; boardEntry(id).results.push(ch ? { t: txt, chain: ch, cid: d.cid || 0 } : txt); }   // 結果開示も情報開示もCO履歴（COボード）に載せる。連鎖COは経路つきで積み、表示側で「A→B→C＋最後の結果」にまとめる
+      if (d.setRole && d.setRole !== "merlin" && (d.setRole === "chemical" || g.coDeck.some((x) => x.r === d.setRole) || String(d.setRole).startsWith("team:"))) { g.coState[id] = d.setRole; boardCo(id, d.setRole); }   // ケミカルCOは配役に出てるか出てないかに関わらず受け付ける（作者指示 2026-12-15）
+      if (d.disclose || d.info) { const txt = String(d.short || text).slice(0, 80); const ch = Array.isArray(d.chain) && d.chain.length >= 2 ? d.chain.filter((r) => typeof r === "string").slice(0, 6) : null; boardResult(id, ch ? { t: txt, chain: ch, cid: d.cid || 0 } : txt); }   // 結果開示も情報開示もCOボードに載せる（今のCOのまとまりに入るので、取り消すと一緒に消える）。連鎖COは経路つきで積み、表示側で「A→B→C＋最後の結果」にまとめる
       const c = d.claim;
-      if (c && ["seer", "robber", "doppel", "freeter", "servant", "sheriff", "mind", "sense", "seal_madman", "elfrinde"].includes(c.kind) && byId(c.target) && g.initialRoles[id] !== undefined) g.cpuClaims.push({ from: id, kind: c.kind, target: c.target, role: c.role, key: c.key });   // フリーター・従者は、名指しされたCPUが騙りで話を合わせるために記録する / 保安官は、撃ったという申告をCPUの投票判断（保安官 cpuVoteSee）が見る
-      if (c && c.kind === "poet" && g.initialRoles[id] !== undefined) g.cpuClaims.push({ from: id, kind: "poet", role: typeof c.role === "string" ? c.role : undefined, targets: (Array.isArray(c.targets) ? c.targets : []).filter((x) => byId(x)), none: !!c.none });   // 詩人の結果申告（使われていた役職と対象。CPUの投票判断が、配役にない役職を言った嘘を見る）
-      if (c && c.kind === "sealed" && g.initialRoles[id] !== undefined) g.cpuClaims.push({ from: id, kind: "sealed", by: c.by || "seal_madman" });   // 「封印されていました」の申告（封印の狂人 4of4: CPUの投票判断が真偽を見る。by = 封印したと言っている側）
+      if (c && ["seer", "robber", "doppel", "freeter", "servant", "sheriff", "mind", "sense", "seal_madman", "elfrinde"].includes(c.kind) && byId(c.target) && g.initialRoles[id] !== undefined) g.cpuClaims.push({ from: id, _seg: boardSegId(id), kind: c.kind, target: c.target, role: c.role, key: c.key });   // フリーター・従者は、名指しされたCPUが騙りで話を合わせるために記録する / 保安官は、撃ったという申告をCPUの投票判断（保安官 cpuVoteSee）が見る
+      if (c && c.kind === "poet" && g.initialRoles[id] !== undefined) g.cpuClaims.push({ from: id, _seg: boardSegId(id), kind: "poet", role: typeof c.role === "string" ? c.role : undefined, targets: (Array.isArray(c.targets) ? c.targets : []).filter((x) => byId(x)), none: !!c.none });   // 詩人の結果申告（使われていた役職と対象。CPUの投票判断が、配役にない役職を言った嘘を見る）
+      if (c && c.kind === "sealed" && g.initialRoles[id] !== undefined) g.cpuClaims.push({ from: id, _seg: boardSegId(id), kind: "sealed", by: c.by || "seal_madman" });   // 「封印されていました」の申告（封印の狂人 4of4: CPUの投票判断が真偽を見る。by = 封印したと言っている側）
       pushChat(null, `${byId(id).name}: ${text}`, "co");
       sendBoard();
       try { if (ONW.cpuTalk) { if (d.setRole) ONW.cpuTalk.onCo(g, id); if (c) ONW.cpuTalk.onResult(g, id, c); } } catch (e) { if (typeof console !== "undefined" && console.error) console.error("[cpuTalk] COへの反応で例外（続行します）:", e); }   // 人間のCO・結果開示を見て、CPUが反応する（js/cpu-talk.js）
+    }
+
+    if (d.t === "cocancel" && g.phase === PH().ONLINE_DAY && byId(id) && !isDead(id)) {
+      if (ONW.muzzle && ONW.muzzle.isMuzzled(g, id)) { send(id, { t: "muzzlenote" }); return; }   // 口封じされている人はCO取り消しもできない
+      if (ONW.chesed && ONW.chesed.isMuted(g, id)) { send(id, { t: "coffeenote" }); return; }   // ケセド: コーヒータイム中も同じ
+      if (ONW.agent && ONW.agent.isSilent(g, id)) { send(id, { t: "agentnote" }); return; }   // 代行者: 静観の指令の人も同じ
+      const e = boardEntry(id);
+      let idx = -1;   // 取り消すCO: 指定があればそのCO、なければ直近のCO（作者指示 2026-12-15: 複数COしてる場合は選べる）
+      for (let i = e.segs.length - 1; i >= 0; i--) { if (e.segs[i].co && (d.seg == null || e.segs[i].id === d.seg)) { idx = i; break; } }
+      if (idx < 0) return;   // 取り消せるCOがない（もう消えている等）: 何もしない
+      const seg = e.segs[idx];
+      e.segs.splice(idx, 1);   // そのCOの結果開示も含めてCO状況から消す
+      boardSync(e);
+      g.cpuClaims = (g.cpuClaims || []).filter((c) => !(c.from === id && c._seg === seg.id));   // 取り消した開示の申告はCPUの判断にも残さない
+      if (e.co) g.coState[id] = e.co; else delete g.coState[id];
+      g.holdUntil = 0;
+      const label = String(seg.co).startsWith("team:") ? ({ village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" }[seg.co.slice(5)] || "陣営") : rn(seg.co);
+      pushChat(null, `${byId(id).name}: ${label}のCOを取り消しました。`, "co");
+      send(id, { t: "comyco", myCo: e.co || null });
+      sendBoard();
+      return;
     }
 
     if (d.t === "detguess" && g.phase === PH().ONLINE_VOTE && g.detAsk && g.detAsk[id] && !g.detAsk[id].cpu) {   // 名探偵が推理を確定した（同時に推理している人たちのうちの1人）

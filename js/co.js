@@ -1,5 +1,5 @@
 /**
- * co.js — チャット送信 と 本家風「COボタン」（役職CO / 結果開示 / CO履歴）
+ * co.js — チャット送信 と 本家風「COボタン」（役職CO / 結果開示 / 情報開示 / CO取り消し）
  * メニューの状態は game.co に持ち、#co-panel だけを描き直す（チャット入力を壊さない）。
  */
 window.ONW = window.ONW || {};
@@ -8,7 +8,7 @@ window.ONW = window.ONW || {};
   const G = () => ONW.game;
   const rn = (r) => ONW.roles.getInfo(r).name;
   const esc = (s) => ONW.utils.esc(s);
-  const rc = (r) => `<span class="t-${ONW.roles.getInfo(r).team}">${esc(rn(r))}</span>`;   // 役職名は陣営の色（村人=緑 / 人狼=赤 / 第三=薄い灰色。COのラベルと同じ t-<陣営>）
+  const rc = (r) => `<span class="${ONW.utils.dupCoClass(r) || "t-" + ONW.roles.getInfo(r).team}">${esc(rn(r))}</span>`;   // 役職名は陣営の色（村人=緑 / 人狼=赤 / 第三=薄い灰色。重複役はその重複役の色。COのラベルと同じ）
   const pn = (n) => `<span class="rs-pl">${esc(n)}</span>`;   // プレイヤー名はオレンジ（夜行動結果などの画面と同じ rs-pl）
   const nameOf = (id) => (id && id === ONW.net.myId() ? "自分" : ((G().others || []).find((p) => p.id === id) || {}).name || "?");   // 自分を選べる結果開示（シャッフラー）では「自分」
   const seerLike = (r) => r === "seer" || r === "fake_seer" || r === "mad_seer" || r === "whimsical_seer";
@@ -31,7 +31,7 @@ window.ONW = window.ONW || {};
     set({ step: "menu" });   // CO・開示が終わったらパネルは閉じずにCOメニューへ戻る（作者指示 2026-12-06: COボタンまで全部閉じるのは面倒で、続けて結果開示などがしにくい）。開示の画面そのものには戻らない（2026-11-29 作者指示）。閉じたいときは ✕ か COボタン
   }
 
-  co.open = () => { if (G().muzzled) { set(null); return; } set(G().co ? null : { step: "menu" }); };   // 口封じされている人はCOボタンが使えない
+  co.open = () => { if (G().muzzled || G().isDead) { set(null); return; } set(G().co ? null : { step: "menu" }); };   // 口封じされている人・昼中に死亡した人（霊界チャットの人）はCOボタンが開けない（CO状況の詳細は開ける。作者指示 2026-12-15）
   const releaseIfChain = () => { const s = G().co; if (s && s.chain && ONW.net.releaseCoHold) ONW.net.releaseCoHold(); };   // 役職COのあと結果開示の途中で抜けたら、CPUを待たせない
   co.close = () => { releaseIfChain(); G().coPath = null; G().coCid = 0; set(null); };
   co.back = () => { releaseIfChain(); G().coPath = null; G().coCid = 0; set({ step: "menu" }); };
@@ -48,7 +48,7 @@ window.ONW = window.ONW || {};
   // ---- 役職CO ----
   co.roleMenu = () => set({ step: "role" });
   co.roleCo = function (role) {
-    if (role === "cosplayer" || role === "doppelganger" || role === "relic_robber") G().myViaRole = null;   // 変化役を新しくCOしたら、手にした役職の覚えは消す（COし直しで選び直せる）
+    if (["cosplayer", "doppelganger", "relic_robber", "mimic_wolf", "clone", "nanoka"].includes(role)) G().myViaRole = null;   // 変化役を新しくCOしたら、手にした役職の覚えは消す（COし直しで選び直せる）
     G().coPath = null; G().coCid = 0;
     // 作者指示（2026-11-29）: 役職COのあと結果開示を勝手に開かない。結果開示は本人が「結果開示」ボタンを押して開く
     done(`${rn(role)}CO`, null, role);
@@ -61,7 +61,7 @@ window.ONW = window.ONW || {};
     if (!my || String(my).startsWith("team:")) return set({ step: "msg", msg: "先に役職COをしてください。" });
     const via = G().myViaRole;   // コスプレ・ドッペル・墓荒らしで手にした役職があるときは、その役職の結果開示を開く（マイクラ版の resultRole と同じ）
     G().coCid = ++coCidSeq;   // ここから先の開示は1つの連鎖としてCO履歴にまとめる（作者指示 2026-11-29: 「墓荒らし→ドッペルゲンガー→占い師」の形で出す）
-    if ((my === "cosplayer" || my === "doppelganger" || my === "relic_robber") && via && kindOf(via)) { G().coPath = [my, via]; return startResult(kindOf(via)); }
+    if (["cosplayer", "doppelganger", "relic_robber", "mimic_wolf", "clone", "nanoka"].includes(my) && via && kindOf(via)) { G().coPath = [my, via]; return startResult(kindOf(via)); }
     if (kindOf(my)) { G().coPath = [my]; return startResult(kindOf(my)); }
     G().coCid = 0;
     set({ step: "msg", msg: "あなたがCOしている役職には結果開示が必要ありません。" });
@@ -74,8 +74,9 @@ window.ONW = window.ONW || {};
     if (!role || role === "hide") return null;
     const c = coOf(role);
     if (!c || c.noChain) return null;
-    if (c.kind === "relic") return via === "doppel" || via === "cosplay" ? c.kind : null;   // コスプレイヤーが墓荒らしにコスプレしたときも、墓地の交換結果 → 手にした役職の結果へ続く
+    if (c.kind === "relic") return ["doppel", "cosplay", "mimic_wolf", "clone", "nanoka"].includes(via) ? c.kind : null;   // コスプレイヤーが墓荒らしにコスプレしたときも、墓地の交換結果 → 手にした役職の結果へ続く
     if (c.kind === "doppel") return via === "relic" ? c.kind : null;
+    if (["mimic_wolf", "clone", "nanoka"].includes(via)) return c.kind;   // 模倣先・思い込み・形態は、その役職の結果開示へそのまま続く（2026-12-15）
     if (c.kind === "bell" || c.kind === "donut" || c.kind === "hokma") return c.kind;   // 夜の結果がその場で分かる役職は、変化で手にしたときも続けて開示できる（鈴の回数・ドーナツの配達・ホクマーの短縮）
     return ONW.cpu && ONW.cpu.hasChainResult && ONW.cpu.hasChainResult(role) ? c.kind : null;
   };
@@ -103,7 +104,7 @@ window.ONW = window.ONW || {};
   };
   // 詩人・龍の狂人の候補は、夜に対象を選ぶ能力を持つ役職だけに絞る（マイクラ版 shuffleCosplayNarrowFilter と同じ。墓荒らしと自分自身は除く）
   const candNarrow = (roles, caller) => roles.filter((r) => r !== "relic_robber" && r !== caller && ONW.isPoetCandRole(r));   // 詩人・龍の候補絞り込みは isPoetCandRole（観測ログに載る自動能力も含む）
-  const candBtns = (apply) => candPools().map((p) => btn(`${p.label}から選ぶ`, `ONW.co.openCand('${p.key}', '${apply}')`)).join("");
+  const candBtns = (apply) => candPools().map((p) => btn(p.label, `ONW.co.openCand('${p.key}', '${apply}')`)).join("");
   co.openCand = function (key, apply) {
     const p = candPools().find((x) => x.key === key);
     if (!p) return;
@@ -133,6 +134,13 @@ window.ONW = window.ONW || {};
   };
   /** 結果開示の最初の画面（種類ごと）。seer/robber: 相手を選ぶ / relic: 墓地を選ぶ / tm: 2人選ぶ / insom: 最終役職を選ぶ */
   function startResult(kind, chain) {
+    const hk = hookOfKind(kind);
+    if (hk && hk.form === "roleonly") return set({ step: "srole", kind, chain });   // 役職だけを選ぶ開示（ペルソナの仮面・模倣先・形態など。2026-12-15 洗い出し）
+    if (hk && hk.form === "partners") return set({ step: "partners", kind, chain, sel: [] });   // 相方・知っている人を複数選ぶ開示（共有者と同じ形）
+    if (hk && hk.form === "options") return set({ step: "options", kind, chain });   // 選択肢から選ぶ開示（勝負師の予想・シュレディンガーの猫など）
+    if (hk && hk.form === "fixed") return set({ step: "fixed", kind, chain });   // 固定文の開示（囁やく狂人など）
+    if (hk && hk.form === "graveall") return set({ step: "gall", kind, chain, k: 0, results: [], shorts: [] });   // 墓地を全部言う開示（大狼）
+    if (hk && hk.form === "two") return set({ step: "tm", kind, chain, sel: [] });   // 2人を選ぶ開示（観測の人狼）
     if (kind === "relic" || kind === "patch") return set({ step: "rgrave", kind, chain });   // パッチも墓地を選ぶ流れ（文言だけ「盗みました」）
     if (kind === "cosplay") return set({ step: "crole", kind, chain });   // コスプレイヤー: コスプレした役職を選ぶ（山札の役職 / コスプレしなかった / ロックで失敗）
     if (kind === "bell") return set({ step: "bellcount", kind, chain });   // 鈴の巫女: 夜に鳴った回数を選ぶ → 昼に聞こえたかどうかを選ぶ（マイクラ版の鈴の巫女COフォーム）
@@ -227,6 +235,30 @@ co.poetPick = function (id) {
   // 天啓者の結果開示（知った陣営名を選ぶ。「いない」も言える）
   co.pickOracle = function (name) { const t = ONW.oracle ? ONW.oracle.textOf(name || null) : (name ? `現世に${name}がいるようです。` : "現世に単独勝利の可能性がある第三陣営はいないようです。"); done(t, { kind: "oracle", name: name || null }, null, "disclose", name || "単独第三なし"); };
   co.pickMp = function (mad) { done(mad ? "今の人格は狂人です。" : "今の人格は村人です。", { kind: "mp", mad: !!mad }, null, "disclose", mad ? "人格は狂人" : "人格は村人"); };   // 多重人格: 今の人格を選ぶ
+  // ---- 汎用の結果開示（2026-12-15 全役職洗い出しで追加）----
+  co.pickRoleOnly = function (role) {
+    const s = G().co || {}, h = hookOfKind(s.kind); if (!h) return;
+    if (role === "hide") return done(...(h.pickHideOnly ? h.pickHideOnly(K) : ["結果は伏せます。", { kind: s.kind, hide: true }, null, "disclose", "伏せる"]));
+    const args = h.pickRoleOnly(role, K);
+    if (h.chainToRole) return doneChain(args, role, s.kind);   // 模倣先・思い込み・形態の結果開示へ続く
+    return done(...args);
+  };
+  co.pickNoneOnly = function () { const h = hookOfKind((G().co || {}).kind); if (h && h.pickNoneOnly) return done(...h.pickNoneOnly(K)); };
+  co.pickPartner = function (id) {
+    const s = G().co || {}, sel = (s.sel || []).includes(id) ? s.sel.filter((x) => x !== id) : [...(s.sel || []), id];
+    set({ ...s, sel });
+  };
+  co.partnersDone = function () { const s = G().co || {}, h = hookOfKind(s.kind); if (h) return done(...h.partnersDone(s.sel || [], K)); };
+  co.pickOption = function (id) { const h = hookOfKind((G().co || {}).kind); if (h && h.pickOption) return done(...h.pickOption(id, K)); };
+  co.pickFixed = function () { const h = hookOfKind((G().co || {}).kind); if (h && h.pickFixed) return done(...h.pickFixed(K)); };
+  co.pickGallRole = function (role) {
+    const s = G().co || {}, total = G().graveCount || 0;
+    const results = [...(s.results || []), role === "hide" ? `墓地${s.k + 1} を見ました` : `墓地${s.k + 1} を見て ${rn(role)}`];
+    const shorts = [...(s.shorts || []), role === "hide" ? `墓地${s.k + 1} → 伏せる` : `墓地${s.k + 1} → ${rn(role)}`];
+    if (s.k + 1 < total) return set({ ...s, k: s.k + 1, results, shorts });
+    return done(`${results.join("、")} でした。`, { kind: s.kind }, null, "disclose", shorts.join("、"));
+  };
+  co.pickNoneTwo = function () { const h = hookOfKind((G().co || {}).kind); if (h && h.pickNoneTwo) return done(...h.pickNoneTwo(K)); };
   // カウンセラーの結果開示（マイクラ版のカウンセラーCOフォーム: 更生させようとした相手を選ぶ → 成功した/失敗したを選ぶ）
   co.counselTarget = function (id) { set({ step: "counselres", kind: "counselor", target: id, chain: (G().co || {}).chain }); };
   co.counselBack = () => set({ step: "counseltgt", kind: "counselor", chain: (G().co || {}).chain });
@@ -283,7 +315,7 @@ co.poetPick = function (id) {
     const s = G().co, sel = s.sel.includes(id) ? s.sel.filter((x) => x !== id) : [...s.sel, id];
     if (sel.length < 2) return set({ ...s, sel });
     if (s.kind === "gremlin") return set({ step: "gcopy", kind: "gremlin", chain: s.chain, sel });   // グレムリン: 2人(コピー元 → コピー先)を選んだら、コピーした役職を選ぶ
-    done(...(hookOfKind(["gremlin", "evil_woman", "cupid", "chesed", "thread_spinner", "exchanger", "mad_exchanger", "libra"].includes(s.kind) ? s.kind : "tm")).pickTwo(sel, K));   // グレムリン: 1人目がコピー元、2人目がコピー先 / 悪女: 1人目が本命、2人目がキープ / キューピッド: 恋人にした2人 / ケセド: 1人目が占い先、2人目がコーヒーを渡した相手 / 糸紡ぎ: ペアにした2人 / 交換者・狂った交換者: 票数を交換した2人 / 天秤: 投票対象を制限した2人
+    done(...(hookOfKind(["gremlin", "evil_woman", "cupid", "chesed", "thread_spinner", "exchanger", "mad_exchanger", "libra", "observer_wolf"].includes(s.kind) ? s.kind : "tm")).pickTwo(sel, K));   // グレムリン: 1人目がコピー元、2人目がコピー先 / 悪女: 1人目が本命、2人目がキープ / キューピッド: 恋人にした2人 / ケセド: 1人目が占い先、2人目がコーヒーを渡した相手 / 糸紡ぎ: ペアにした2人 / 交換者・狂った交換者: 票数を交換した2人 / 天秤: 投票対象を制限した2人
   };
   co.gremlinRole = (role) => done(...hookOfKind("gremlin").pickRole(role, (G().co || {}).sel || [], K));   // コピーした役職（または「伏せる」）
   co.pickMason = function (id) {
@@ -336,6 +368,7 @@ co.poetPick = function (id) {
     if (!h.pickRole) return done(...hookOfKind("robber").pickRole(role, who, s, K));
     if (s.kind === "doppel") return doneChain(h.pickRole(role, who, s, K), role, "doppel");   // ドッペル → コピーして手にした役職の結果
     if (s.kind === "seer") { const a = h.pickRole(role, who, s, K); return seerSend(a[0], a[1], a[2], a[4]); }   // 占い師系: 連鎖中は対象選択に戻る（墓地の結果も続けて言える）。手動開示は1回で閉じる
+    if (h.repeat) { const a = h.pickRole(role, who, s, K); ONW.net.sendCo(a[0], a[1], a[2], "holddisclose", a[4]); return set({ step: "target", kind: s.kind, chain: s.chain, again: true }); }   // 神: 続けて全員ぶん言える
     return done(...h.pickRole(role, who, s, K));
   };
   co.graveRole = function (role) {
@@ -345,7 +378,21 @@ co.poetPick = function (id) {
     return seerSend(`${results.join("、")} でした。`, null, null, shorts.join("、"));   // 墓地の結果: 連鎖中は対象選択に戻る（プレイヤーの結果も続けて言える）。手動開示は1回で閉じる
   };
 
-  co.history = () => set({ step: "history" });
+  // CO取り消し（作者指示 2026-12-15）: そのCOの結果開示も含めてCO状況から消える。
+  //   複数COしてる場合は、どのCOを取り消すか選べる。一つしかしてない場合はそのまま取り消して未COに戻る
+  co.cancel = function () {
+    const g = G(), mine = (g.boardView || []).find((p) => p.id === ONW.net.myId());
+    const cos = mine && mine.cos && mine.cos.length ? mine.cos : (g.myCo ? [g.myCo] : []);
+    const segIds = mine && mine.segIds ? mine.segIds : [];
+    if (!cos.length) return set({ step: "msg", msg: "取り消せるCOがありません。" });
+    if (cos.length === 1) { ONW.net.cancelCo(segIds[0]); return set({ step: "menu" }); }
+    set({ step: "cancelpick", cos: cos.slice(), segIds: segIds.slice() });
+  };
+  co.cancelPick = function (i) {
+    const s = G().co || {};
+    ONW.net.cancelCo((s.segIds || [])[i]);
+    set({ step: "menu" });
+  };
 
   // ---- 情報開示 ----（本家の「〜ていたことを伝える」系。訪問された / フリーターに就職されている / 従者がいる。CPUの発言と同じ文言）
   co.info = () => set({ step: "info" });
@@ -428,7 +475,7 @@ co.poetPick = function (id) {
   // deck は [{r, cand}]（古い形式の文字列も受け付ける）。変化先の候補には「(変化候補)」を付ける
   const TEAM_ORDER = { village: 0, wolf: 1, third: 2 };   // COボタンの並び: 村人陣営 → 人狼陣営 → 第三陣営（同じ陣営の中は、基準の並び ONW.ROLE_ORDER=wikiの順。同じ役職どうしはもとの並び）
   const teamRank = (r) => { const t = (ONW.roles.getInfo(r) || {}).team; return t in TEAM_ORDER ? TEAM_ORDER[t] : 3; };
-  const deckList = (noCo) => { const base = (G().deck || []).map((x) => (typeof x === "string" ? { r: x } : x)); if (noCo && base.some((x) => x.r === "matthias") && !base.some((x) => x.r === "daughter")) base.push({ r: "daughter" }); if (noCo && (base.some((x) => x.r === "nanoka" && !x.cand) || base.some((x) => x.r === "shuffler" && !x.cand))) ["mitsuki_nanoka", "long_night_moon", "rasetsu"].forEach((r) => { if (!base.some((x) => x.r === r)) base.push({ r }); }); return base.filter((x) => x.r !== "merlin" && x.r !== "amnesia" && x.r !== "chemical" && !(noCo && (x.r === "finger_reader" || x.r === "vanity"))).map((x, i) => ({ x, i })).sort((a, b) => teamRank(a.x.r) - teamRank(b.x.r) || ONW.roleRank(a.x.r) - ONW.roleRank(b.x.r) || a.i - b.i).map((o) => o.x); };   // マーリンはCOボタンに出さない（マーリンCO・マーリンの騙りは禁止）。指読みは役職COボタン(noCo)にだけ出さない（指読みCO禁止）が、占い師などの結果役職の一覧には出す（マイクラ版 availableCoRoles / availableSeerResultRoles）。ヴァニティも役職COボタンにだけ出さない（本人は保安官だと思い込んでいるので、COは保安官でする。マイクラ版 availableCoRoles でヴァニティは保安官に置き換わる。結果役職の一覧には出す）。娘ちゃんは配役に無い内部専用役職だが、マティアスが配役にいるときだけ役職COの一覧に出す（マイクラ版 availableCoRoles と同じ）。なのかの形態3種も配役に無い内部専用役職だが、なのか（またはシャッフラー＝形態になりうる）が配役にいるときだけ役職COの一覧に出す（マイクラ版 availableCoRoles と同じ。実際に形態が出たかでは判断しない＝情報漏れ防止。形態の判定は変化候補としてだけ載っている場合は除く＝2026-11-29修正）
+  const deckList = (noCo) => { const base = (G().deck || []).map((x) => (typeof x === "string" ? { r: x } : x)); if (noCo && base.some((x) => x.r === "matthias") && !base.some((x) => x.r === "daughter")) base.push({ r: "daughter" }); if (noCo && (base.some((x) => x.r === "nanoka" && !x.cand) || base.some((x) => x.r === "shuffler" && !x.cand))) ["mitsuki_nanoka", "long_night_moon", "rasetsu"].forEach((r) => { if (!base.some((x) => x.r === r)) base.push({ r }); }); if (noCo && !base.some((x) => x.r === "chemical")) base.push({ r: "chemical" }); return base.filter((x) => x.r !== "merlin" && x.r !== "amnesia" && (x.r !== "chemical" || noCo) && !(noCo && (x.r === "finger_reader" || x.r === "vanity"))).map((x, i) => ({ x, i })).sort((a, b) => teamRank(a.x.r) - teamRank(b.x.r) || ONW.roleRank(a.x.r) - ONW.roleRank(b.x.r) || a.i - b.i).map((o) => o.x); };   // マーリンはCOボタンに出さない（マーリンCO・マーリンの騙りは禁止）。指読みは役職COボタン(noCo)にだけ出さない（指読みCO禁止）が、占い師などの結果役職の一覧には出す（マイクラ版 availableCoRoles / availableSeerResultRoles）。ヴァニティも役職COボタンにだけ出さない（本人は保安官だと思い込んでいるので、COは保安官でする。マイクラ版 availableCoRoles でヴァニティは保安官に置き換わる。結果役職の一覧には出す）。娘ちゃんは配役に無い内部専用役職だが、マティアスが配役にいるときだけ役職COの一覧に出す（マイクラ版 availableCoRoles と同じ）。なのかの形態3種も配役に無い内部専用役職だが、なのか（またはシャッフラー＝形態になりうる）が配役にいるときだけ役職COの一覧に出す（マイクラ版 availableCoRoles と同じ。実際に形態が出たかでは判断しない＝情報漏れ防止。形態の判定は変化候補としてだけ載っている場合は除く＝2026-11-29修正）
   const roleBtns = (fn, extra = "", skip = []) => deckList(fn === "roleCo").filter((x) => !skip.includes(x.r)).map((x) => btn(rc(x.r) + (x.cand ? " (変化候補)" : ""), `ONW.co.${fn}('${x.r}')`)).join("") + extra;
 
   /** COパネルの高さを、ボタンの上の「見える範囲」に収める（2026-11-07）。
@@ -455,11 +502,12 @@ co.poetPick = function (id) {
   co.render = function () {
     const el = document.getElementById("co-panel");
     if (!el) return;
+    if (G().isDead) { G().co = null; el.innerHTML = ""; return; }   // 昼中に死亡したら、開いていたCOパネルも閉じる
     const s = G().co;
     if (!s) { el.innerHTML = ""; return; }
     const back = btn("戻る", "ONW.co.back()");
     let title = "COボタン", body = "";
-    if (s.step === "menu") { const mb = (label, desc, fn) => `<button class="btn co-btn" onclick="${fn}">${label}<span class="co-btn__d">${desc}</span></button>`; body = mb("役職CO", "自分の役職を名乗る", "ONW.co.roleMenu()") + mb("結果開示", "能力の結果を言う", "ONW.co.result()") + mb("情報開示", "自分が受けたことを伝える", "ONW.co.info()") + mb("CO履歴", "みんなのCOを見る", "ONW.co.history()"); }
+    if (s.step === "menu") { const mb = (label, desc, fn) => `<button class="btn co-btn" onclick="${fn}">${label}<span class="co-btn__d">${desc}</span></button>`; body = mb("役職CO", "自分の役職を名乗る", "ONW.co.roleMenu()") + mb("結果開示", "能力の結果を言う", "ONW.co.result()") + mb("情報開示", "自分が受けたことを伝える", "ONW.co.info()") + mb("CO取り消し", "COと結果開示を消す", "ONW.co.cancel()"); }
     else if (s.step === "role") {
       title = "役職CO";
       body = roleBtns("roleCo") + ["village", "wolf", "third"].map((t) => btn(`<span class="t-${t}">${{ village: "村人陣営CO", wolf: "人狼陣営CO", third: "第三陣営CO" }[t]}</span>`, `ONW.co.teamCo('${t}')`)).join("") + back;
@@ -599,7 +647,7 @@ co.poetPick = function (id) {
     } else if (s.step === "tm") {
       title = "結果開示";
       body = `<p class="night-step__hint">${(hookOfKind(s.kind) || {}).twoHint || "入れ替えた2人を選んでください。"}${s.sel.length ? `（選択中: ${s.sel.map((id) => pn(nameOf(id))).join("、")}）` : ""}</p>` +
-        (G().others || []).map((p) => btn((s.sel.includes(p.id) ? "✓ " : "") + pn(p.name), `ONW.co.pickTm('${p.id}')`)).join("") + (s.sel.length ? "" : lockBtn(s.kind)) + back;
+        (G().others || []).map((p) => btn((s.sel.includes(p.id) ? "✓ " : "") + pn(p.name), `ONW.co.pickTm('${p.id}')`)).join("") + (s.sel.length ? "" : ((hookOfKind(s.kind) || {}).noneLabel ? btn(esc(hookOfKind(s.kind).noneLabel), "ONW.co.pickNoneTwo()") : lockBtn(s.kind))) + back;
     } else if (s.step === "gcopy") {
       title = "結果開示";
       body = `<p class="night-step__hint">${pn(nameOf(s.sel[0]))} の役職を ${pn(nameOf(s.sel[1]))} にコピーして、コピーした役職を選んでください。</p>` + roleBtns("gremlinRole", btn("伏せる", "ONW.co.gremlinRole('hide')")) + candBtns("gremlinRole") + btn("2人を選び直す", "ONW.co.lockBack()") + back;
@@ -644,6 +692,33 @@ co.poetPick = function (id) {
     } else if (s.step === "love") {
       title = "結果開示";
       body = `<p class="night-step__hint">一目惚れした相手を選んでください。</p>` + (G().others || []).map((p) => btn(pn(p.name), `ONW.co.pickLove('${p.id}')`)).join("") + back;
+    } else if (s.step === "srole") {
+      title = "結果開示";
+      const h = hookOfKind(s.kind) || {};
+      const list = h.roleList ? h.roleList().map((r) => btn(rc(r), `ONW.co.pickRoleOnly('${r}')`)).join("")
+        : deckList().filter((x) => !(h.roleExclude || []).includes(x.r)).map((x) => btn(rc(x.r) + (x.cand ? " (変化候補)" : ""), `ONW.co.pickRoleOnly('${x.r}')`)).join("");
+      body = `<p class="night-step__hint">${esc(h.roleHint || "役職を選んでください。")}</p>` + list
+        + (h.roleList ? "" : candBtns("pickRoleOnly"))
+        + (h.noneLabel ? btn(esc(h.noneLabel), "ONW.co.pickNoneOnly()") : "")
+        + btn("伏せる", "ONW.co.pickRoleOnly('hide')") + back;
+    } else if (s.step === "partners") {
+      title = "結果開示";
+      const h = hookOfKind(s.kind) || {};
+      body = `<p class="night-step__hint">${esc(h.partnerHint || "知っている人を選んでください。いなければそのまま確定します。")}${s.sel.length ? `（選択中: ${s.sel.map((id) => pn(nameOf(id))).join("、")}）` : ""}</p>` +
+        (G().others || []).map((p) => btn((s.sel.includes(p.id) ? "✓ " : "") + pn(p.name), `ONW.co.pickPartner('${p.id}')`)).join("") +
+        btn(s.sel.length ? "この人たちで確定" : (h.noneLabel || "いないで確定"), "ONW.co.partnersDone()") + back;
+    } else if (s.step === "options") {
+      title = "結果開示";
+      const h = hookOfKind(s.kind) || {};
+      body = `<p class="night-step__hint">${esc(h.optionHint || "結果を選んでください。")}</p>` +
+        (h.optionList ? h.optionList() : []).map((o) => btn(o.team ? `<span class="t-${o.team}">${esc(o.label)}</span>` : esc(o.label), `ONW.co.pickOption('${o.id}')`)).join("") + back;
+    } else if (s.step === "fixed") {
+      title = "結果開示";
+      const h = hookOfKind(s.kind) || {};
+      body = `<p class="night-step__hint">結果を選んでください。</p>` + btn(esc(h.fixedLabel || "開示する"), "ONW.co.pickFixed()") + back;
+    } else if (s.step === "gall") {
+      title = "結果開示";
+      body = `<p class="night-step__hint">墓地${s.k + 1} の役職を選んでください。</p>` + roleBtns("pickGallRole", btn("伏せる", "ONW.co.pickGallRole('hide')")) + candBtns("pickGallRole") + back;
     } else if (s.step === "info") {
       title = "情報開示";
       body = `<p class="night-step__hint">伝える情報を選んでください。</p>` +
@@ -707,9 +782,13 @@ co.poetPick = function (id) {
         `<input class="onw-input co-search" type="text" placeholder="役職名で検索" value="${esc(s.query || "")}" oninput="ONW.co.candSearch(this.value)">` +
         `<div id="co-cand-roles" style="display:contents">${list}</div>` +
         (rs.length ? "" : `<p class="night-step__hint">候補となる役職がありません。</p>`) + btn("戻る", "ONW.co.candListBack()");
-    } else if (s.step === "history") {
-      title = "CO履歴";
-      body = `<div class="co-hist">${ONW.ui.coTable()}</div>` + back;
+    } else if (s.step === "cancelpick") {
+      title = "CO取り消し";
+      const labelOf = (co) => String(co).startsWith("team:")
+        ? `<span class="t-${co.slice(5)}">${{ village: "村人陣営CO", wolf: "人狼陣営CO", third: "第三陣営CO" }[co.slice(5)] || "陣営CO"}</span>`
+        : rc(co) + "CO";
+      body = `<p class="night-step__hint">どのCOを取り消しますか？そのCOの結果開示も一緒に消えます。</p>` +
+        (s.cos || []).map((co, i) => btn(labelOf(co), `ONW.co.cancelPick(${i})`)).join("") + back;
     }
     const isInfo = !!INFO_BACK[s.step];
     const backBtn = isInfo ? `<button class="co-back" type="button" onclick="${infoBackFn(s.step)}">← 戻る</button>` : "";

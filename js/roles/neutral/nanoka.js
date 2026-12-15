@@ -234,6 +234,8 @@ return k.pick(unk.length? unk: ts);
   }
 
   ONW.defineRole(ID, {
+    coResult: { kind: "nanoka", form: "roleonly", roleHint: "変化した形態を選んでください。", chainToRole: true, roleList: () => ["mitsuki_nanoka", "long_night_moon", "rasetsu"], noneLabel: "変化できなかった", pickNoneOnly: () => ["変化できませんでした。", { kind: "nanoka", none: true }, null, "disclose", "変化できなかった"],
+      pickRoleOnly: (role, K) => [K.rn(role) + "に変化しました。", { kind: "nanoka", role }, null, "disclose", K.rn(role) + " に変化"] },
     achievements,   // 実績
 info: { observe: "player", sealTarget: true, deck: 126, name: "なのか", team: ONW.TEAM.THIRD, wakeOrder: 55, sort: 52.5,
 desc: "夜に、山札からめくれた「長夜月」「三月なのか」「羅刹」の3枚から1枚選んで、その役職に変化します（朝になるまで選び直せます）。鍵師にロックされている・封印されているときは変化できず、変化できなかった場合は勝利できません。長夜月になるとランダムな自分以外の1人に「長夜」がつき、三月なのかは昼能力「写真撮影」が使え、羅刹になるとランダムな自分以外の1人が「愛する人」になります。各形態の勝利条件は、それぞれの役職の説明を見てください。"},

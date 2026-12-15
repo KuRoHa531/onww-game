@@ -145,6 +145,9 @@
   const C = (ONW.clone = { thoughtOf, pool, ensure, assignAll, afterGrave, pubMap, infoLines, votedOriginal, achievements });
 
   ONW.defineRole(ID, {
+    coResult: { kind: "clone", form: "roleonly", roleHint: "思い込んでいる役職を選んでください。", chainToRole: true,
+      pickRoleOnly: (role, K) => [K.rn(role) + "だと思い込んでいました。", { kind: "clone", role }, null, "disclose", "思い込み: " + K.rn(role)] },
+
     info: { deck: 139, name: "クローン", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 17.02,
       desc: "配役時点で現世にいる村人陣営の役職を思い込みます。現世に思い込める村人役職がいなかった場合村人と思い込みます。実際の役職はクローンですが、思い込んだ役職の能力や通知を使用できます。占い結果はクローンです。" },
     groups: { "transform:light_apostle": 58 },   // 光の使徒の変化先（村人系）。並びは ROLE_ORDER（wiki の order 56）で決まる

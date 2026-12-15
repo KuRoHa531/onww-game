@@ -24,6 +24,9 @@
   }
 
   ONW.defineRole("assassin", {
+    coResult: { kind: "assassin", form: "partners", partnerHint: "相方の人狼がいたら選んでください。いなければそのまま確定します。", noneLabel: "人狼はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "人狼は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "人狼はいませんでした。", { kind: "assassin", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 人狼").join("、") : "人狼なし"] },
+
     achievements,   // 実績
     // 結果発表の演出(stage.js の startResult / skipResult が引く): 暗殺者のカードが光り、狙われた相手に照準 → 斬撃 → カードが表になってマーリンかどうかが分かる
     // （選ばれた相手は死なない。当たりは赤い閃光で「暗殺」、外れは静かに「無事」）

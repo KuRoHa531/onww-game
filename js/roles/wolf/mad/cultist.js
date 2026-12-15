@@ -20,6 +20,9 @@
   }
 
   ONW.defineRole("cultist", {
+    coResult: { kind: "cultist", form: "partners", partnerHint: "人狼がいたら選んでください。いなければそのまま確定します。", noneLabel: "人狼はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "人狼は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "人狼はいませんでした。", { kind: "cultist", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 人狼").join("、") : "人狼なし"] },
+
     achievements,   // 実績
     // 夜の演出(stage.js が g.cultReveal を受け取って 700ms 後に呼ぶ): 夜の始まりに人狼プレイヤーのカードが順に表になり、🐺が出る → 夜時間の間ずっと開いたまま
     stageNight: {

@@ -112,6 +112,10 @@
   ONW.moses = M;
 
   ONW.defineRole("moses", {
+    coResult: { kind: "moses", form: "options", optionHint: "今の投票数を選んでください。",
+      optionList: () => Array.from({ length: 16 }, (_, n) => ({ id: String(n), label: n + "票", team: "village" })),
+      pickOption: (id) => ["今の投票数は" + id + "票です。", { kind: "moses", votes: +id }, null, "disclose", "投票数" + id + "票"] },
+
     info: { sealTarget: true, deck: 112, name: "モーゼス", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 16.9,
       desc: "夜と昼の能力はありません。元々の投票数は0票で、夜の能力や昼の能力を使われる（選ばれる）たびに、投票数が1票ずつ増えます。票数はモーゼスの役職（カード）に付属するので、役職が入れ替わると票数もついていきます。封印されている間と、酔いが覚めていない酔っ払いは1票です。" },
     groups: { "transform:light_apostle": 50 },   // 光の使徒の変化先（村人系）。並びは ROLE_ORDER（wiki の order 48）で決まる（番号は所属を表すだけ）

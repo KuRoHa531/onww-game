@@ -211,6 +211,9 @@
   const P = (ONW.persona = { EXCLUDED, maskOf, candidates, ensure, assignAll, afterGrave, displayedRole, displayFor, fakeMask, pubMap, infoLines, applyWinners, achievements, rn, MASK_ART, maskNameScale });
 
   ONW.defineRole(ID, {
+    coResult: { kind: "persona", form: "roleonly", roleHint: "被っていた仮面を選んでください。", roleExclude: ["persona", "nanoka", "doppelganger", "magician", "loser", "relic_robber", "beggar", "hotaru", "shuffler", "princess", "lucky_block", "proxy_agent"], noneLabel: "仮面を見つけられなかった", pickNoneOnly: () => ["仮面を見つけられませんでした。", { kind: "persona", none: true }, null, "disclose", "仮面なし"],
+      pickRoleOnly: (role, K) => [K.rn(role) + "の仮面を被っていました。", { kind: "persona", role }, null, "disclose", K.rn(role) + "の仮面"] },
+
     info: { deck: 158, name: "ペルソナ", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 59,
       desc: "現世にいるランダムな役職の仮面を被りその役職を演じます。占われるとその演じた役職として見えます。演じた役職の能力は使えません。演じた役職のプレイヤーが勝利していれば追加勝利します。演じている役職が上書きによりいなくなっていた場合敗北します。" },
     groups: { "transform:silver_shadow": 34 },   // 銀色の影の変化先（マイクラ版 TRANSFORM_ROLE_GROUPS の SILVER_SHADOW）。光の使徒・闇の化身には入らない

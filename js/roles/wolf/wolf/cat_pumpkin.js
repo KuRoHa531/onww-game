@@ -28,6 +28,9 @@
   }
 
   ONW.defineRole("cat_pumpkin", {
+    coResult: { kind: "cat_pumpkin", form: "partners", partnerHint: "相方の人狼がいたら選んでください。いなければそのまま確定します。", noneLabel: "人狼はいないで確定",
+      partnersDone: (sel, K) => [sel.length ? "人狼は " + sel.map((id) => K.nameOf(id)).join("、") + " でした。" : "人狼はいませんでした。", { kind: "cat_pumpkin", targets: sel }, null, "disclose", sel.length ? sel.map((id) => K.nameOf(id) + " → 人狼").join("、") : "人狼なし"] },
+
     achievements,   // 実績
     info: { sealTarget: true, deck: 49, name: "ネコカボチャ", team: ONW.TEAM.WOLF, wakeOrder: 10, sort: 1.5,
       desc: "他の人狼を確認できます。追放されると、黒猫と同じようにランダムな1人を道連れにします。占い・判定・勝利条件は常に人狼として扱われます。" },
