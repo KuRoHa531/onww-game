@@ -19,6 +19,7 @@ window.ONW = window.ONW || {};
   const coOf = (role) => { const d = ONW.roleDef(role); return d && d.coResult ? d.coResult : null; };
   const kindOf = (role) => { const c = coOf(role); return c ? c.kind : undefined; };
   const hookOfKind = (kind) => { for (const id of ONW.roleIds()) { const c = coOf(id); if (c && c.kind === kind) return c; } return null; };   // その種類の結果開示を持つ役職の coResult
+  const hasDayAbility = (role) => !!(ONW.proxyAgent && ONW.proxyAgent.hasDayAbility && ONW.proxyAgent.hasDayAbility(role));   // 昼能力持ちか（怪盗で盗んだ役職の結果開示は昼能力持ちだけ。作者指示 2026-12-15）
   const K = { rn, nameOf };   // 役職ファイルの coResult に渡す道具
 
   function set(s) { G().co = s; co.render(); }
@@ -48,7 +49,7 @@ window.ONW = window.ONW || {};
   // ---- 役職CO ----
   co.roleMenu = () => set({ step: "role" });
   co.roleCo = function (role) {
-    if (["cosplayer", "doppelganger", "relic_robber", "mimic_wolf", "clone", "nanoka"].includes(role)) G().myViaRole = null;   // 変化役を新しくCOしたら、手にした役職の覚えは消す（COし直しで選び直せる）
+    if (["cosplayer", "doppelganger", "relic_robber", "mimic_wolf", "clone", "nanoka", "robber"].includes(role)) G().myViaRole = null;   // 変化役・怪盗を新しくCOしたら、手にした役職の覚えは消す（COし直しで選び直せる）
     G().coPath = null; G().coCid = 0;
     // 作者指示（2026-11-29）: 役職COのあと結果開示を勝手に開かない。結果開示は本人が「結果開示」ボタンを押して開く
     done(`${rn(role)}CO`, null, role);
@@ -59,9 +60,10 @@ window.ONW = window.ONW || {};
   co.result = function () {
     const my = G().myCo;
     if (!my || String(my).startsWith("team:")) return set({ step: "msg", msg: "先に役職COをしてください。" });
-    const via = G().myViaRole;   // コスプレ・ドッペル・墓荒らしで手にした役職があるときは、その役職の結果開示を開く（マイクラ版の resultRole と同じ）
+    const via = G().myViaRole;   // コスプレ・ドッペル・墓荒らしで手にした役職、怪盗で盗んだ昼能力持ちの役職があるときは、その役職の結果開示を開く（マイクラ版の resultRole と同じ。怪盗は作者指示 2026-12-15）
     G().coCid = ++coCidSeq;   // ここから先の開示は1つの連鎖としてCO履歴にまとめる（作者指示 2026-11-29: 「墓荒らし→ドッペルゲンガー→占い師」の形で出す）
     if (["cosplayer", "doppelganger", "relic_robber", "mimic_wolf", "clone", "nanoka"].includes(my) && via && kindOf(via)) { G().coPath = [my, via]; return startResult(kindOf(via)); }
+    if (my === "robber" && via && hasDayAbility(via) && kindOf(via)) { G().coPath = [my, via]; return startResult(kindOf(via)); }   // 怪盗で盗んだ昼能力持ちの役職は、昼能力を使ったあとに結果開示できる（昼能力持ちだけ）
     if (kindOf(my)) { G().coPath = [my]; return startResult(kindOf(my)); }
     G().coCid = 0;
     set({ step: "msg", msg: "あなたがCOしている役職には結果開示が必要ありません。" });
@@ -73,6 +75,7 @@ window.ONW = window.ONW || {};
   const chainKindOf = (role, via) => {
     if (!role || role === "hide") return null;
     const c = coOf(role);
+    if (via === "robber") return c && hasDayAbility(role) && !c.noChain ? c.kind : null;   // 怪盗で盗んだ昼能力持ちだけ続く。noChain（保安官・交換者など使う前に開示しない役職）は覚えるだけにして、昼能力を使ったあと「結果開示」で開く
     if (!c || c.noChain) return null;
     if (c.kind === "relic") return ["doppel", "cosplay", "mimic_wolf", "clone", "nanoka"].includes(via) ? c.kind : null;   // コスプレイヤーが墓荒らしにコスプレしたときも、墓地の交換結果 → 手にした役職の結果へ続く
     if (c.kind === "doppel") return via === "relic" ? c.kind : null;
@@ -367,6 +370,7 @@ co.poetPick = function (id) {
     const h = hookOfKind(s.kind) || hookOfKind("robber");   // 結果役職の文言は種類ごと(占い師・ドッペル・フリーター)。それ以外は怪盗と同じ形
     if (!h.pickRole) return done(...hookOfKind("robber").pickRole(role, who, s, K));
     if (s.kind === "doppel") return doneChain(h.pickRole(role, who, s, K), role, "doppel");   // ドッペル → コピーして手にした役職の結果
+    if (s.kind === "robber" && role !== "hide" && hasDayAbility(role)) return doneChain(h.pickRole(role, who, s, K), role, "robber");   // 怪盗 → 盗んだ昼能力持ちの役職の結果（昼能力持ちだけ。夜能力の役職は続かない）
     if (s.kind === "seer") { const a = h.pickRole(role, who, s, K); return seerSend(a[0], a[1], a[2], a[4]); }   // 占い師系: 連鎖中は対象選択に戻る（墓地の結果も続けて言える）。手動開示は1回で閉じる
     if (h.repeat) { const a = h.pickRole(role, who, s, K); ONW.net.sendCo(a[0], a[1], a[2], "holddisclose", a[4]); return set({ step: "target", kind: s.kind, chain: s.chain, again: true }); }   // 神: 続けて全員ぶん言える
     return done(...h.pickRole(role, who, s, K));
