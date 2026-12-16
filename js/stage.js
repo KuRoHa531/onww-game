@@ -123,7 +123,8 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   const REN_MARU_MARK = "__renmaru";   // レン: 対象が初期役職から変化していたときに、対象のカードに出る「⭕」の面（レン本人の画面でだけ。役職名は出さない）
   const REN_BATSU_MARK = "__renbatsu";   // レン: 対象が初期役職から変化していなかったときに、対象のカードに出る「❌」の面（レン本人の画面でだけ。役職名は出さない）。どちらの面も、対象の最終役職がモーゼスのときは "@moses" が付き、印の下に「モーゼス」と出る（作者メモ）
   const MASTER_MARK = "__master";   // 従者に見えるご主人の「👑ご主人」の印（役職名は出さない）
-  let lov = {}, shuf = {}, kp = {}, wf = {}, bd = {}, bdCk = {};                       // 結果でめくれた恋人のカードに付ける、右上の丸いハート（夜は共有者・神のカードに付ける）。bdCk = カクテルで酔った人のバッジ（🍺ではなく🍸。バーテンダー）
+  let lov = {}, shuf = {}, kp = {}, wf = {}, bd = {}, bdCk = {}, am = {}, hkB = {};
+  let hackMorph = {};   // 結果発表: ハッキングの思い込み役職 → 本当の役職へ「しゅわーん」と変わる演出の状態（席:スロット → { fake, real, phase }。作者指示 2026-12-16）                       // 結果でめくれた恋人のカードに付ける、右上の丸いハート（夜は共有者・神のカードに付ける）。bdCk = カクテルで酔った人のバッジ（🍺ではなく🍸。バーテンダー）
   let loveMate = null;                // 夜: 自分の恋人の相方 { id, mode }
   const BNT = "__bnt";   // 賞金稼ぎに選ばれたカードの手配書（"__bnt@状態@役職" の形）
   const SENSE_PRE = "__sense@";   // 感覚の占い師: 感じ取った気配の面（"__sense@village" / wolf / mad / third / lover。役職名は出さない）
@@ -190,7 +191,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   // ---------------------------------------------------------
   const seatHtml = (k, label, cls) => `
     <div class="tb-seat ${cls || ""}" data-k="${k}">
-      <div class="tb-card"><div class="tb-ratears"><i class="l"></i><i class="r"></i></div><div class="tb-ratpeek"><span class="rt-face"><i class="rt-ear l"></i><i class="rt-ear r"></i><i class="rt-eye l"></i><i class="rt-eye r"></i><i class="rt-wh l"></i><i class="rt-wh r"></i><i class="rt-nose"></i></span></div><div class="tb-inner"><div class="tb-back"><div class="tb-shot"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="tb-crack"><path d="M50 50 L44 41 L46 33 L38 24 L40 14 L33 4 L34 -8"/><path d="M50 50 L58 43 L57 34 L66 28 L65 17 L73 9"/><path d="M50 50 L61 52 L68 47 L79 51 L85 44 L98 46"/><path d="M50 50 L58 60 L56 69 L66 76 L64 88 L72 98 L71 108"/><path d="M50 50 L42 59 L44 68 L35 74 L36 86 L27 94"/><path d="M50 50 L39 52 L33 58 L22 56 L15 63 L3 61"/><path d="M50 50 L41 45 L31 46 L24 38 L12 40"/><path d="M38 24 L28 25 L21 18"/><path d="M66 28 L76 31 L83 26"/><path d="M66 76 L76 73 L82 80"/><path d="M35 74 L26 70 L19 74"/></g><polygon class="tb-burst" points="50,40 55,43 61,41 59,47 64,51 58,54 60,60 53,57 49,62 46,56 39,58 42,52 37,48 44,47 43,41"/><circle class="tb-ring" cx="50" cy="50" r="5.6"/><circle class="tb-hole" cx="50" cy="50" r="4"/></svg></div></div><div class="tb-front"></div></div><div class="tb-bullet"><i></i></div><div class="tb-drunk"><span class="tb-beer">🍺</span><span class="tb-drunk-n"></span></div><div class="tb-coffee"><span class="tb-coffee-ico">☕</span><span class="tb-coffee-n"></span></div><div class="tb-marks"><div class="tb-wf">🐺</div><div class="tb-lov">❤</div><div class="tb-kp">♡</div><div class="tb-shuf">🔀</div><div class="tb-bd">🍺</div></div></div>
+      <div class="tb-card"><div class="tb-ratears"><i class="l"></i><i class="r"></i></div><div class="tb-ratpeek"><span class="rt-face"><i class="rt-ear l"></i><i class="rt-ear r"></i><i class="rt-eye l"></i><i class="rt-eye r"></i><i class="rt-wh l"></i><i class="rt-wh r"></i><i class="rt-nose"></i></span></div><div class="tb-inner"><div class="tb-back"><div class="tb-shot"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="tb-crack"><path d="M50 50 L44 41 L46 33 L38 24 L40 14 L33 4 L34 -8"/><path d="M50 50 L58 43 L57 34 L66 28 L65 17 L73 9"/><path d="M50 50 L61 52 L68 47 L79 51 L85 44 L98 46"/><path d="M50 50 L58 60 L56 69 L66 76 L64 88 L72 98 L71 108"/><path d="M50 50 L42 59 L44 68 L35 74 L36 86 L27 94"/><path d="M50 50 L39 52 L33 58 L22 56 L15 63 L3 61"/><path d="M50 50 L41 45 L31 46 L24 38 L12 40"/><path d="M38 24 L28 25 L21 18"/><path d="M66 28 L76 31 L83 26"/><path d="M66 76 L76 73 L82 80"/><path d="M35 74 L26 70 L19 74"/></g><polygon class="tb-burst" points="50,40 55,43 61,41 59,47 64,51 58,54 60,60 53,57 49,62 46,56 39,58 42,52 37,48 44,47 43,41"/><circle class="tb-ring" cx="50" cy="50" r="5.6"/><circle class="tb-hole" cx="50" cy="50" r="4"/></svg></div></div><div class="tb-front"></div></div><div class="tb-bullet"><i></i></div><div class="tb-drunk"><span class="tb-beer">🍺</span><span class="tb-drunk-n"></span></div><div class="tb-coffee"><span class="tb-coffee-ico">☕</span><span class="tb-coffee-n"></span></div><div class="tb-marks"><div class="tb-wf">🐺</div><div class="tb-lov">❤</div><div class="tb-kp">♡</div><div class="tb-shuf">🔀</div><div class="tb-bd">🍺</div><div class="tb-am">?</div><div class="tb-hk">⚠️</div></div></div>
       <div class="tb-name">${label}</div><div class="tb-badge"></div>
     </div>`;
   function build(g, list) {
@@ -748,6 +749,37 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   }
   stage.boarCharge = boarChargeFx;
 
+  /** 結果発表: ハッキングされていた人は、まず思い込んでいた役職でめくれ、少し置いてから「しゅわーん」と本当の役職に変わる（作者指示 2026-12-16）。
+   *  paint の中で表示役職を差し替えるので、追放・道連れ・昼の死亡・生存者・ケミカルの2枚目など、どのめくれ方でも同じ演出になる。
+   *  スキップして最終形にしたとき（resultStage === "sheet"）は出さない。思い込みと本当が同じ役職ならそのまま。 */
+  function hackFace(g, k, role) {
+    if (!role || !k.startsWith("p:") || ph(g) !== ONW.PHASE.ONLINE_RESULT || g.resultStage === "sheet" || !g.result || !ONW.ROLE_INFO[role]) return role;
+    const h = (g.result.history || []).find((x) => x.id === k.slice(2));
+    if (!h) return role;
+    const chemNow = typeof badge[k] === "string" && badge[k].startsWith("＆");   // ケミカルの2枚目をめくっている間は「＆役職(+ケミカル)」の札が付く
+    let slot = null, fake = null;
+    if (role === h.chemRole && h.chemHackRole && (chemNow || role !== h.role || !h.hackRole)) { slot = "chem"; fake = h.chemHackRole; }
+    else if (role === h.role && h.hackRole) { slot = "main"; fake = h.hackRole; }
+    else if (role === h.chemRole && h.chemHackRole) { slot = "chem"; fake = h.chemHackRole; }
+    if (!slot) return role;
+    const fakeShown = ONW.shownRole ? ONW.shownRole(fake) : fake;   // 本人が見ていた自認の役職（狼憑き思い込みなら村人、偽占い師思い込みなら占い師）
+    if (!ONW.ROLE_INFO[fakeShown] || fakeShown === role) return role;
+    const key2 = k + ":" + slot;
+    let st = hackMorph[key2];
+    if (!st) {
+      st = hackMorph[key2] = { fake: fakeShown, real: role, phase: "hold" };
+      later(() => {   // 思い込み役職を見せてから、溶けるように変わり始める
+        if (hackMorph[key2] !== st) return;
+        if (up[k] !== st.real || G().resultStage === "sheet") { st.phase = "done"; return; }   // すでに裏返っている（ケミカル等）なら静かに本当の役職へ
+        st.phase = "morph";
+        if (ONW.sound) ONW.sound.se("reveal_text");
+        paint(G());
+        later(() => { if (hackMorph[key2] !== st) return; st.phase = "swap"; paint(G()); }, 380);   // ぼやけた真ん中で本当の役職に切り替わる
+        later(() => { if (hackMorph[key2] !== st) return; st.phase = "done"; paint(G()); }, 820);
+      }, 1000);
+    }
+    return st.phase === "hold" || st.phase === "morph" ? st.fake : role;
+  }
   function paint(g) {
     cosRow(g);   // コスプレイヤーの3枚（あれば）を先に作る
     const el = $t(), m = mode(g), me = ONW.net.myId();
@@ -771,6 +803,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       if (role === CAT && catv[k]) role = `${CAT}@${catv[k].team}${catv[k].sfx ? "@" + catv[k].sfx : ""}`;   // 2回目の面（陣営の色）
       if (!hideOthers && role && bnt[k] && bnt[k] !== "by") { const br = String(role).startsWith(CAT + "@") ? CAT : String(role).startsWith(CUR + "@") ? CUR : role; if (ONW.roles.getInfo(br)) role = `${BNT}@${bnt[k]}@${br}`; }   // 賞金稼ぎに選ばれたカードは手配書の面
       if (!hideOthers && isP && curse[k]) role = curse[k] === true ? FOX_MARK : curse[k] === FOXX_MARK ? FOXX_MARK : curse[k] === TANUKI_MARK ? TANUKI_MARK : curse[k] === KW_MARK ? ONW.ROLE.KITSUNE_WOLF : curse[k] === BF_MARK ? "black_fox" : deadMark(curse[k]);   // 呪殺された妖狐のカードは、待機時間から結果発表まで🦊の面のまま（妖狸はたぬきマークの面。狐狼として呪殺された狐狼は狐狼の面）
+      if (!hideAny && isP && role) role = hackFace(g, k, role);   // ハッキング: 思い込み役職でめくれてから本当の役職へ（結果発表だけ）
       if (hideOthers && isP && role) rec[k] = { role, dead: !!flipped };
       const mkey = role === "mimic_wolf" || role === "trailblazer" ? mimicTarget(k) || "" : role === "clone" ? cloneTarget(k) || "" : role === "persona" ? personaTarget(k) || "" : "";   // 模倣先・思い込み先・仮面があとから届いたときも描き直す
       if (role && (s.dataset.role !== role || (s.dataset.mimic || "") !== mkey)) {
@@ -819,9 +852,10 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       s.classList.toggle("kingup", kingKeys.includes(k) || kingFlashKeys.includes(k));   // 人狼王公開中の赤い光と札
       s.classList.toggle("queenup", queenKeys.includes(k) || queenFlashKeys.includes(k));   // 女王公開中の紫の光と札
       s.classList.toggle("shinju", !!shin[k]);
-      s.classList.toggle("lov", !!lov[k]); s.classList.toggle("shuf", !!shuf[k]); s.classList.toggle("kp", !!kp[k]); s.classList.toggle("wf", !!wf[k]); s.classList.toggle("bd", !!bd[k]);   // 結果発表: シャッフラーつきのカードの左上に🔀
+      s.classList.toggle("hack-morph", Object.keys(hackMorph).some((x) => x.startsWith(k + ":") && (hackMorph[x].phase === "morph" || hackMorph[x].phase === "swap") && (hackMorph[x].fake === role || hackMorph[x].real === role)));   // ケミカルで裏返って別の面が出ている間は、きらめきを付けない
+      s.classList.toggle("lov", !!lov[k]); s.classList.toggle("shuf", !!shuf[k]); s.classList.toggle("kp", !!kp[k]); s.classList.toggle("wf", !!wf[k]); s.classList.toggle("bd", !!bd[k]); s.classList.toggle("am", !!am[k]); s.classList.toggle("hk", !!hkB[k]);   // 結果発表: シャッフラーつきのカードの左上に🔀
       { const lv = s.querySelector(".tb-lov"); const nos = Array.isArray(lov[k]) ? lov[k] : [lov[k]]; const nLov = lov[k] ? nos.length : 0;   // 結果発表: 恋人の丸(❤と番号)。恋人が2組以上なら組ごとに1つずつ縦に並べる
-        s.classList.toggle("mk2", nLov + (shuf[k] ? 1 : 0) + (kp[k] ? 1 : 0) + (wf[k] ? 1 : 0) + (bd[k] ? 1 : 0) >= 2);   // 丸が2つ以上同時に付くときは、全部を小さくして縦に並べる
+        s.classList.toggle("mk2", nLov + (shuf[k] ? 1 : 0) + (kp[k] ? 1 : 0) + (wf[k] ? 1 : 0) + (bd[k] ? 1 : 0) + (am[k] ? 1 : 0) + (hkB[k] ? 1 : 0) >= 2);   // 丸が2つ以上同時に付くときは、全部を小さくして縦に並べる
         if (lv) { const t = nos.map((n) => `<span class="tb-lv">${typeof n === "number" ? `<span>❤</span><span>${n}</span>` : "<span>❤</span>"}</span>`).join(""); if (lv.dataset.t !== t) { lv.dataset.t = t; lv.innerHTML = t; } } }
       { const bde = s.querySelector(".tb-bd"); if (bde) { const bt = bdCk[k] ? "🍸" : "🍺"; if (bde.textContent !== bt) bde.textContent = bt; } }   // バーテンダー: カクテルで酔った人の結果バッジは🍸
       s.classList.toggle("almost", !!alm[k]);
@@ -902,12 +936,12 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     const list = roster(g);
     if (!VISIBLE().includes(ph(g)) || !list.length) {
       smkN.group = null; smkN.perm = null; smkN.sig = "";
-      if (key !== null) { clearAll(); key = null; specShown = {}; specBusy = false; g.asnHold = null; up = {}; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } el.innerHTML = ""; if (ONW.sound) ONW.sound.resetFlips(); }
+      if (key !== null) { clearAll(); key = null; specShown = {}; specBusy = false; g.asnHold = null; up = {}; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } el.innerHTML = ""; if (ONW.sound) ONW.sound.resetFlips(); }
       el.classList.remove("on");
       return;
     }
     const k = `${g.dealStart || 0}|${list.map((p) => p.id).join(",")}|${graveN(g)}`;
-    if (k !== key) { clearAll(); key = k; specShown = {}; specBusy = false; g.asnHold = null; up = {}; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } build(g, list); if (ONW.sound) ONW.sound.resetFlips(); }
+    if (k !== key) { clearAll(); key = k; specShown = {}; specBusy = false; g.asnHold = null; up = {}; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } build(g, list); if (ONW.sound) ONW.sound.resetFlips(); }
     el.classList.add("on");
     smkNamesSync(g);   // 煙幕の名前隠し: 名前が ？？？ になる・席の並びがシャッフルされる（詳細設定がONのときだけ）
     // 観戦者（観戦ONのホスト含む）: 全員のカードを表にして見せる（結果の演出中は除く）
@@ -1458,8 +1492,10 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     const keepNo = {}; res.history.forEach((h) => { if (h.keep) keepNo[h.id] = true; });
     const drunkNo = {}; res.history.forEach((h) => { if (h.drunk) drunkNo[h.id] = true; });   // 酔っ払い: めくれたカードの丸い🍺
     const cocktailNo = {}; res.history.forEach((h) => { if (h.cocktail) cocktailNo[h.id] = true; });   // バーテンダー: カクテルで酔った人は🍺ではなく🍸のバッジ
+    const amnesiaNo = {}; res.history.forEach((h) => { if (h.amnesia) amnesiaNo[h.id] = true; });   // 記憶喪失: めくれたカードの丸い?バッジ（酔っ払いの🍺と同じ形。作者指示 2026-12-16）
+    const hackNo = {}; res.history.forEach((h) => { if (h.hackRole || h.chemHackRole) hackNo[h.id] = true; });   // ハッキング: めくれたカードの丸い⚠️バッジ（ケミカルのもう1枚がハッキングされていた場合も。作者指示 2026-12-16）
     const promNo = {}; res.history.forEach((h) => { if (h.prom) promNo[h.id] = true; });   // 昇格した狂人(最終段階に (+人狼) が付いた人): めくれたカードの右上に丸い🐺   // 悪女のキープ: めくれたカードの右上に丸い♡
-    const lovOn = (id) => { if (loverNo[id]) lov[P(id)] = loverNo[id]; if (shufNo[id]) shuf[P(id)] = true; if (keepNo[id]) kp[P(id)] = true; if (promNo[id]) wf[P(id)] = true; if (drunkNo[id]) bd[P(id)] = true; if (cocktailNo[id]) bdCk[P(id)] = true; };   // 結果でめくれる恋人のカードは、右上に丸いハート
+    const lovOn = (id) => { if (loverNo[id]) lov[P(id)] = loverNo[id]; if (shufNo[id]) shuf[P(id)] = true; if (keepNo[id]) kp[P(id)] = true; if (promNo[id]) wf[P(id)] = true; if (drunkNo[id]) bd[P(id)] = true; if (cocktailNo[id]) bdCk[P(id)] = true; if (amnesiaNo[id]) am[P(id)] = true; if (hackNo[id]) hkB[P(id)] = true; };   // 結果でめくれる恋人のカードは、右上に丸いハート
     const dayDead = res.history.filter((h) => h.day && !h.dead).sort((a, b) => (a.dayN ?? 99) - (b.dayN ?? 99));   // 昼中に死んでいる人（呪殺・後追い・死亡）: 生存者が一斉にめくれる前に、1人ずつめくれる
     const rest = [...res.history.filter((h) => !h.dead && !h.day).map((h) => [P(h.id), h.role, h.id]), ...res.grave.map((c, i) => [`g:${i}`, c.role])];
     // 役職ファイルに渡す道具箱(stage.kit に、この結果の情報を足したもの)
@@ -1696,7 +1732,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     clearAll(); Object.keys(gx).forEach((k) => { if (gx[k] === "bomb" || gx[k] === "boom") delete gx[k]; }); alm = {}; veil = {}; hk("clear").forEach((h) => h.fn(stage.kit));   // 身代わりの「めくれそう」演出・処刑人の演出も止める
     const skipIds = new Set(); hk("execExclude").forEach((h) => (h.fn(res) || []).forEach((id) => skipIds.add(id)));
     const skBmb = new Set(((res.bomber || {}).bombers || []).map((x) => x.id));   // 道化の爆弾魔: 演出なしの最終形でも、自爆した爆弾魔のバッジは「自爆」（結果シートの死因表示は変えていない）
-    res.history.forEach((h) => { up[`p:${h.id}`] = h.role; if (h.lover) lov[`p:${h.id}`] = h.loverNos && h.loverNos.length > 1 ? h.loverNos : h.loverNo || true; if (h.shuf) shuf[`p:${h.id}`] = true; if (h.keep) kp[`p:${h.id}`] = true; if (h.prom) wf[`p:${h.id}`] = true; if (h.drunk) bd[`p:${h.id}`] = true; if (h.cocktail) bdCk[`p:${h.id}`] = true; if (h.day) { delete curse[`p:${h.id}`]; dead[`p:${h.id}`] = true; badge[`p:${h.id}`] = h.dayLabel || "死亡"; } if (h.dead) { dead[`p:${h.id}`] = true; badge[`p:${h.id}`] = h.duke ? "魔界断罪" : skipIds.has(h.id) || h.sub || h.dukeDead ? "身代わり" : h.cause === "chain" ? (h.kind === "tomo" ? "道連れ" : h.kind === "lovers" ? "心中" : h.kind === "queen" ? "王国滅亡" : h.kind === "follow" || h.kind === "thread" ? "後追い" : h.kind === "bite" ? "噛殺" : h.kind === "bomb" ? "爆殺" : "無理心中") : h.runaway ? "暴走" : h.mental ? "メンタル崩壊" : h.shock ? "ショック死" : h.kogiVote ? "子狐の弱点" : h.reject ? "拒絶" : h.poisonKill ? "毒殺" : h.curseKill ? "呪殺" : h.oxMark === "push" ? "押し切り" : h.oxMark === "mutual" ? "相打ち" : h.execTg ? "処刑" : h.bounce ? "とばっちり" : h.dict ? (h.coup ? "クーデター" : "独裁処刑") : "追放"; if (skBmb.has(h.id) && !h.sub) badge[`p:${h.id}`] = "自爆"; if (h.cause === "chain") shin[`p:${h.id}`] = true; } });
+    res.history.forEach((h) => { up[`p:${h.id}`] = h.role; if (h.lover) lov[`p:${h.id}`] = h.loverNos && h.loverNos.length > 1 ? h.loverNos : h.loverNo || true; if (h.shuf) shuf[`p:${h.id}`] = true; if (h.keep) kp[`p:${h.id}`] = true; if (h.prom) wf[`p:${h.id}`] = true; if (h.drunk) bd[`p:${h.id}`] = true; if (h.cocktail) bdCk[`p:${h.id}`] = true; if (h.amnesia) am[`p:${h.id}`] = true; if (h.hackRole || h.chemHackRole) hkB[`p:${h.id}`] = true; if (h.day) { delete curse[`p:${h.id}`]; dead[`p:${h.id}`] = true; badge[`p:${h.id}`] = h.dayLabel || "死亡"; } if (h.dead) { dead[`p:${h.id}`] = true; badge[`p:${h.id}`] = h.duke ? "魔界断罪" : skipIds.has(h.id) || h.sub || h.dukeDead ? "身代わり" : h.cause === "chain" ? (h.kind === "tomo" ? "道連れ" : h.kind === "lovers" ? "心中" : h.kind === "queen" ? "王国滅亡" : h.kind === "follow" || h.kind === "thread" ? "後追い" : h.kind === "bite" ? "噛殺" : h.kind === "bomb" ? "爆殺" : "無理心中") : h.runaway ? "暴走" : h.mental ? "メンタル崩壊" : h.shock ? "ショック死" : h.kogiVote ? "子狐の弱点" : h.reject ? "拒絶" : h.poisonKill ? "毒殺" : h.curseKill ? "呪殺" : h.oxMark === "push" ? "押し切り" : h.oxMark === "mutual" ? "相打ち" : h.execTg ? "処刑" : h.bounce ? "とばっちり" : h.dict ? (h.coup ? "クーデター" : "独裁処刑") : "追放"; if (skBmb.has(h.id) && !h.sub) badge[`p:${h.id}`] = "自爆"; if (h.cause === "chain") shin[`p:${h.id}`] = true; } });
     res.grave.forEach((c, i) => { up[`g:${i}`] = c.role; });
     const R = Object.create(stage.kit); Object.assign(R, { res, g, P: (id) => `p:${id}` });   // startResult の R と同じ道具を持たせる（R.P / R.g を使う skip フックが例外で落ちて、スキップ自体が効かなくなっていた）
     libraTilt = libraTiltOf(res);   // 天秤: 演出なしの最終形（つられた皿が下がったまま）

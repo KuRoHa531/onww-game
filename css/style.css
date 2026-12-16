@@ -2203,22 +2203,39 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 /* 結果発表: カードの左上から下へ縦に増えていく丸いマーク（上から 🐺昇格した狂人 / ❤恋人(組ごと) / ♡キープ / 🔀シャッフラー）。
    札(.tb-badge)は右上なのでぶつからない。2つ以上同時に付くときは .mk2 で全部を小さくする */
 .tb-marks { display: none; position: absolute; top: -5px; left: -5px; z-index: 4; flex-direction: column; align-items: flex-start; gap: 2px; pointer-events: none; }
-.tb-seat.lov.up .tb-marks, .tb-seat.shuf.up .tb-marks, .tb-seat.kp.up .tb-marks, .tb-seat.wf.up .tb-marks, .tb-seat.bd.up .tb-marks { display: flex; animation: tb-marks-in .3s ease .45s both; }   /* めくり(.75s)開始と同時に出ると裏向きのカードの後ろに白い丸だけ浮いて見えるので、表が見えてから出す */
+.tb-seat.lov.up .tb-marks, .tb-seat.shuf.up .tb-marks, .tb-seat.kp.up .tb-marks, .tb-seat.wf.up .tb-marks, .tb-seat.bd.up .tb-marks, .tb-seat.am.up .tb-marks, .tb-seat.hk.up .tb-marks { display: flex; animation: tb-marks-in .3s ease .45s both; }   /* めくり(.75s)開始と同時に出ると裏向きのカードの後ろに白い丸だけ浮いて見えるので、表が見えてから出す */
 @keyframes tb-marks-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
 .tb-lov { display: none; flex-direction: column; align-items: flex-start; gap: 2px; }   /* 恋人の丸(.tb-lv)を組の数だけ縦に並べる入れ物 */
 .tb-seat.lov.up .tb-lov { display: flex; }
-.tb-lv, .tb-wf, .tb-kp, .tb-shuf, .tb-bd { box-sizing: border-box; width: calc(var(--cw) * .36); height: calc(var(--cw) * .36); min-width: 22px; min-height: 22px; border-radius: 50%; background: #fff; border: 2px solid; align-items: center; justify-content: center; line-height: 1; }
+.tb-lv, .tb-wf, .tb-kp, .tb-shuf, .tb-bd, .tb-am, .tb-hk { box-sizing: border-box; width: calc(var(--cw) * .36); height: calc(var(--cw) * .36); min-width: 22px; min-height: 22px; border-radius: 50%; background: #fff; border: 2px solid; align-items: center; justify-content: center; line-height: 1; }
 .tb-lv { display: flex; flex-direction: row; gap: 1px; border-color: #e0558f; color: #e0558f; font-size: max(calc(var(--cw) * .14), 9px); font-weight: 800; box-shadow: 0 0 6px rgba(224,85,143,.8); }
 .tb-wf { display: none; border-color: #c9463d; font-size: max(calc(var(--cw) * .2), 12px); box-shadow: 0 0 6px rgba(255,85,85,.85); }
 .tb-kp { display: none; border-color: #ff9ec9; color: #ff7eb6; font-size: max(calc(var(--cw) * .2), 12px); font-weight: 800; box-shadow: 0 0 6px rgba(255,158,201,.85); }
 .tb-shuf { display: none; border-color: #7a4fd1; font-size: max(calc(var(--cw) * .2), 12px); box-shadow: 0 1px 4px rgba(0,0,0,.45); }
 .tb-bd { display: none; border-color: #e0a100; font-size: max(calc(var(--cw) * .2), 12px); box-shadow: 0 0 6px rgba(255,170,0,.85); }   /* 酔っ払い: 結果発表の丸い🍺（金色） */
-.tb-seat.wf.up .tb-wf, .tb-seat.kp.up .tb-kp, .tb-seat.shuf.up .tb-shuf, .tb-seat.bd.up .tb-bd { display: flex; }
+.tb-am { display: none; border-color: #8fa3d9; color: #5b74b8; font-size: max(calc(var(--cw) * .24), 14px); font-weight: 900; box-shadow: 0 0 6px rgba(143,163,217,.85); }   /* 記憶喪失: 結果発表の丸い?（水色。酔っ払いの🍺と同じ形） */
+.tb-hk { display: none; border-color: #e8b400; font-size: max(calc(var(--cw) * .2), 12px); box-shadow: 0 0 6px rgba(232,180,0,.85); }   /* ハッキング: 結果発表の丸い⚠️（酔っ払いの🍺と同じ形） */
+.tb-seat.wf.up .tb-wf, .tb-seat.kp.up .tb-kp, .tb-seat.shuf.up .tb-shuf, .tb-seat.bd.up .tb-bd, .tb-seat.am.up .tb-am, .tb-seat.hk.up .tb-hk { display: flex; }
 /* 丸が2つ以上同時に付いたとき（恋人が2組 / 🐺+🔀 / ♡+🐺 など）: 小さくして縦に並べる */
 .tb-seat.mk2 .tb-marks { gap: 1px; }
-.tb-seat.mk2 .tb-lv, .tb-seat.mk2 .tb-wf, .tb-seat.mk2 .tb-kp, .tb-seat.mk2 .tb-shuf, .tb-seat.mk2 .tb-bd { width: calc(var(--cw) * .26); height: calc(var(--cw) * .26); min-width: 16px; min-height: 16px; border-width: 1.5px; font-size: max(calc(var(--cw) * .13), 9px); }
+.tb-seat.mk2 .tb-lv, .tb-seat.mk2 .tb-wf, .tb-seat.mk2 .tb-kp, .tb-seat.mk2 .tb-shuf, .tb-seat.mk2 .tb-bd, .tb-seat.mk2 .tb-am, .tb-seat.mk2 .tb-hk { width: calc(var(--cw) * .26); height: calc(var(--cw) * .26); min-width: 16px; min-height: 16px; border-width: 1.5px; font-size: max(calc(var(--cw) * .13), 9px); }
 .tb-seat.mk2 .tb-lv { font-size: max(calc(var(--cw) * .1), 7px); gap: 0; }
 .tb-seat.mk2 .tb-lov { gap: 1px; }
+/* ハッキング: 結果発表で思い込み役職から本当の役職へ「しゅわーん」と変わる（ぼやけて光って、真ん中で切り替わり、きらめきが散る。作者指示 2026-12-16） */
+.tb-seat.hack-morph { z-index: 7; }
+.tb-seat.hack-morph .tb-front { animation: tb-hack-morph .82s ease-in-out both; }
+.tb-seat.hack-morph .tb-card { animation: tb-hack-glow .82s ease-in-out both; }
+.tb-seat.hack-morph::before, .tb-seat.hack-morph::after { content: "✦"; position: absolute; z-index: 8; pointer-events: none; color: #ffe28a; text-shadow: 0 0 8px rgba(255,214,102,.95); line-height: 1; }
+.tb-seat.hack-morph::before { left: 6%; top: 2%; font-size: calc(var(--cw) * .34); animation: tb-hack-spark .82s ease-out both; }
+.tb-seat.hack-morph::after { right: 6%; top: 34%; font-size: calc(var(--cw) * .26); animation: tb-hack-spark .82s ease-out .12s both; }
+@keyframes tb-hack-morph {
+  0% { filter: blur(0) brightness(1); opacity: 1; transform: rotateY(180deg) scale(1); }
+  38% { filter: blur(3px) brightness(2.1) saturate(.4); opacity: .38; transform: rotateY(180deg) scale(.93) rotate(-1.6deg); }
+  55% { filter: blur(2px) brightness(1.9); opacity: .55; transform: rotateY(180deg) scale(.96) rotate(1.2deg); }
+  100% { filter: blur(0) brightness(1); opacity: 1; transform: rotateY(180deg) scale(1); }
+}
+@keyframes tb-hack-glow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(255,214,102,0)); } 45% { filter: drop-shadow(0 0 18px rgba(255,214,102,.95)); } }
+@keyframes tb-hack-spark { 0% { opacity: 0; transform: translateY(10px) scale(.3) rotate(0deg); } 45% { opacity: 1; transform: translateY(-4px) scale(1.25) rotate(50deg); } 100% { opacity: 0; transform: translateY(-18px) scale(.5) rotate(110deg); } }
 .result-sheet .t-lover { color: #ff7eb6; }
 /* 従者の身代わり: ご主人のカードがめくれそうになる（途中の70°前後まで回って揺れ、また裏のまま戻る。絶対に表にならない） */
 .tb-seat.almost .tb-inner { animation: tb-almost 1.8s ease-in-out both; }
