@@ -2970,6 +2970,10 @@ window.ONW = window.ONW || {};
           else if ((m = rest.match(/^(.+)に能力$/)) && byName(m[1]) >= 0) out.push({ type: "acted", target: j });   // 観測の人狼「使った人 → 相手に能力」
           else if ((m = rest.match(/^(変化あり|変化なし)・モーゼス$/))) out.push({ type: "role", target: j, role: "moses", exact: true });   // レン
           else if (FEEL_KIND[rest]) out.push({ type: rest === "第三陣営の気配" && src === "mitsuki_nanoka" ? "feel" : "feel", target: j, kind: rest === "第三陣営の気配" && src === "mitsuki_nanoka" ? "thirdTeam" : FEEL_KIND[rest] });
+          else if ((m = rest.match(/^(.+)＆(.+?)\(\+ケ(?:ミカル)?\)$/)) && (roleByName[m[1]] || { "光": "light_apostle", "闇": "dark_avatar", "銀": "silver_shadow" }[m[1]]) && (roleByName[m[2]] || { "光": "light_apostle", "闇": "dark_avatar", "銀": "silver_shadow" }[m[2]])) {
+            const short = { "光": "light_apostle", "闇": "dark_avatar", "銀": "silver_shadow" };
+            out.push({ type: "chemrole", target: j, roles: [roleByName[m[1]] || short[m[1]], roleByName[m[2]] || short[m[2]]] });   // 気まぐれな占い師のケミカル2枚開示（作者指示 2026-12-17）: どちらか一方と合えば対抗にしない
+          }
           else if (roleByName[rest]) {
             const role = roleByName[rest];
             if (src === "robber") { out.push({ type: "self", role, via: "robber" }); out.push({ type: "wasrole", target: j, role }); }   // 怪盗「B → パン屋」は自分がパン屋になった＋Bは元々パン屋
@@ -3000,6 +3004,15 @@ window.ONW = window.ONW || {};
           const slots = slotsOf(a.role) ?? 1;
           if (cs.length + 1 > slots) cs.forEach((j) => { if (!oppSets[i].has(j)) addOpp(i, j, "role:" + a.role); });
         }
+      }
+      else if (a.type === "chemrole" && a.target !== i) {
+        if (claimClash(rows[a.target], (c) => a.roles.some((r) => compatClaim(c, r)), (t) => a.roles.some((r) => t === teamOfRole(r)), a.target)) addOpp(i, a.target);
+        a.roles.forEach((role) => {
+          if (multiRole(role)) return;
+          const cs = claimantsOf(role, i).filter((j) => j !== a.target);
+          const slots = slotsOf(role) ?? 1;
+          if (cs.length + 1 > slots) cs.forEach((j) => { if (!oppSets[i].has(j)) addOpp(i, j, "role:" + role); });
+        });
       }
       else if (a.type === "wasrole" && a.target !== i) {   // 怪盗に奪われた相手は今は怪盗。元の役職や別の役職のCOとは食い違う
         const mains = mainsOf(rows[a.target]);
@@ -3037,7 +3050,10 @@ window.ONW = window.ONW || {};
       for (const a of asserts[i]) for (const b of asserts[j]) {
         const sameTarget = a.target != null && a.target === b.target;
         if (sameTarget) {
-          if (a.type === "role" && b.type === "role" && roleClash(a.role, b.role)) addOpp(i, j, "target:" + a.target);
+          if (a.type === "chemrole" && b.type === "role" && !a.roles.some((r) => !roleClash(r, b.role))) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "role" && b.type === "chemrole" && !b.roles.some((r) => !roleClash(a.role, r))) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "chemrole" && b.type === "chemrole" && !(a.roles.every((r) => b.roles.some((q) => !roleClash(r, q))) && b.roles.every((r) => a.roles.some((q) => !roleClash(r, q))))) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "role" && b.type === "role" && roleClash(a.role, b.role)) addOpp(i, j, "target:" + a.target);
           else if (a.type === "role" && b.type === "wolf" && !wolfCompat(a.role)) addOpp(i, j, "target:" + a.target);
           else if (a.type === "wolf" && b.type === "role" && !wolfCompat(b.role)) addOpp(i, j, "target:" + a.target);
           else if (a.type === "role" && b.type === "notwolf" && wolfKind(a.role) && a.role !== "white_wolf") addOpp(i, j, "target:" + a.target);
@@ -3097,7 +3113,11 @@ window.ONW = window.ONW || {};
         if (j === i || q.dead) return;
         const mains = mainsOf(q);
         if (!mains.length) return;
-        if (a.type === "role" && a.target === j) {
+        if (a.type === "chemrole" && a.target === j) {
+          if (mains.some((c) => a.roles.some((r) => compatClaim(c, r)))) claimGoodBy[j].set(i, a.type);
+          else claimBadBy[j].add(i);
+        } else if (a.type === "chemrole" && a.target !== j && a.roles.some((role) => !multiRole(role) && (slotsOf(role) ?? 1) <= 1 && mains.some((c) => compatClaim(c, role)))) claimBadBy[j].add(i);
+        else if (a.type === "role" && a.target === j) {
           if (clashRole(q, a.role, j, a.exact)) claimBadBy[j].add(i);
           else if (mains.some((c) => compatClaim(c, a.role))) claimGoodBy[j].set(i, a.type);
         } else if (a.type === "role" && a.target !== j && !multiRole(a.role) && (slotsOf(a.role) ?? 1) <= 1 && mains.some((c) => compatClaim(c, a.role))) claimBadBy[j].add(i);   // 唯一の役職は別の人が持っていると言われた

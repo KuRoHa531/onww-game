@@ -134,7 +134,7 @@
             if (ONW.foxInspectTrue) ONW.foxInspectTrue(g, t);
             g.nightLogsAll.push(`${label} ${p.name} は ${nameOf(t)} を占い、${(rs.map((r) => ONW.chemical ? ONW.chemical.shortName(r) : rn(r)).join("＆") + (rs.length > 1 ? ONW.chemical.tagForRoles(rs) : ""))} でした。`);
             hold(p.id, `${nameOf(t)} の役職は「${(rs.map((r) => ONW.chemical ? ONW.chemical.shortName(r) : rn(r)).join("＆") + (rs.length > 1 ? ONW.chemical.tagForRoles(rs) : ""))}」でした。`);
-            rev[p.id] = { kind: "peek", items: rs.map((r) => ({ k: `p:${t}`, role: r })) };
+            rev[p.id] = { kind: "peek", items: rs.map((r, i) => ({ k: `p:${t}`, role: r, ...(i === 0 && rs[1] ? { chemRole: rs[1] } : {}) })) };
           } else {
             markFailed(g, p.id);
             g.nightLogsAll.push(`${label} ${p.name} は ${nameOf(t)} の占いに失敗しました。`);
@@ -186,7 +186,7 @@
             if (ONW.foxInspectTrue) ONW.foxInspectTrue(g, t);
             lines = [`${nameOf(t)} の役職は「${(rs.map((r) => ONW.chemical ? ONW.chemical.shortName(r) : rn(r)).join("＆") + (rs.length > 1 ? ONW.chemical.tagForRoles(rs) : ""))}」でした。`];
             g.nightLogsAll.push(`${label} ${me.name} は ${nameOf(t)} を占い、${(rs.map((r) => ONW.chemical ? ONW.chemical.shortName(r) : rn(r)).join("＆") + (rs.length > 1 ? ONW.chemical.tagForRoles(rs) : ""))} でした。`);
-            reveal = { kind: "peek", items: rs.map((r) => ({ k: `p:${t}`, role: r })) };
+            reveal = { kind: "peek", items: rs.map((r, i) => ({ k: `p:${t}`, role: r, ...(i === 0 && rs[1] ? { chemRole: rs[1] } : {}) })) };
           } else {
             markFailed(g, me.id);
             lines = [`${nameOf(t)} の占いに失敗し、役職を確認できませんでした。`];

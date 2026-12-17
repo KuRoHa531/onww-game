@@ -40,8 +40,9 @@
     stageResult: {
       flipped: { order: 21, run(R, hs, at) {
         const ids = curIds(R.res), cs = hs.filter((h) => h.role === CUR && ids.has(h.id));
-        cs.forEach((h) => curFlip2(R, h.id, at + CUR_UP2 + 200, R.noFlip.has(h.id)));   // ギロチンで割れるカードは裏返さない（最初から赤色）
-        return cs.some((h) => !R.noFlip.has(h.id)) ? CUR_EXTRA : 0;
+        let hw = 0;
+        cs.forEach((h) => { const w = R.noFlip.has(h.id) ? 0 : (R.hackWait ? R.hackWait([h], CUR_UP2 + 200) : 0); hw = Math.max(hw, w); curFlip2(R, h.id, at + CUR_UP2 + 200 + w, R.noFlip.has(h.id)); });   // ギロチンで割れるカードは裏返さない（最初から赤色）。ハッキングされていたら本当の役職が出てから裏返す
+        return cs.some((h) => !R.noFlip.has(h.id)) ? CUR_EXTRA + hw : 0;
       } },
       skip(R) { (R.res.cursed || []).forEach((c) => { R.curv[`p:${c.id}`] = true; }); },   // 吊られて人狼陣営になった呪われし者は、2回目の面（赤色の名前）で見せる
     },

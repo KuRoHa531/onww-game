@@ -124,6 +124,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   const REN_BATSU_MARK = "__renbatsu";   // レン: 対象が初期役職から変化していなかったときに、対象のカードに出る「❌」の面（レン本人の画面でだけ。役職名は出さない）。どちらの面も、対象の最終役職がモーゼスのときは "@moses" が付き、印の下に「モーゼス」と出る（作者メモ）
   const MASTER_MARK = "__master";   // 従者に見えるご主人の「👑ご主人」の印（役職名は出さない）
   let lov = {}, shuf = {}, kp = {}, wf = {}, bd = {}, bdCk = {}, am = {}, hkB = {};
+  let chemFx = {}, chemHoldSeats = new Set(), chemHoldPend = new Set(), chemPend = new Set(), peekChem = new Set(), prevUpRes = null;   // peekChem: 気まぐれな占い師がケミカルを占ったとき、朝に2枚に分かれてめくれる席   // 結果発表: ケミカルは席が2枚分の幅に広がり、裏面のまま2枚に分かれてから同時にめくれる（作者指示 2026-12-17）
   let hackMorph = {};   // 結果発表: ハッキングの思い込み役職 → 本当の役職へ「しゅわーん」と変わる演出の状態（席:スロット → { fake, real, phase }。作者指示 2026-12-16）                       // 結果でめくれた恋人のカードに付ける、右上の丸いハート（夜は共有者・神のカードに付ける）。bdCk = カクテルで酔った人のバッジ（🍺ではなく🍸。バーテンダー）
   let loveMate = null;                // 夜: 自分の恋人の相方 { id, mode }
   const BNT = "__bnt";   // 賞金稼ぎに選ばれたカードの手配書（"__bnt@状態@役職" の形）
@@ -191,7 +192,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   // ---------------------------------------------------------
   const seatHtml = (k, label, cls) => `
     <div class="tb-seat ${cls || ""}" data-k="${k}">
-      <div class="tb-card"><div class="tb-ratears"><i class="l"></i><i class="r"></i></div><div class="tb-ratpeek"><span class="rt-face"><i class="rt-ear l"></i><i class="rt-ear r"></i><i class="rt-eye l"></i><i class="rt-eye r"></i><i class="rt-wh l"></i><i class="rt-wh r"></i><i class="rt-nose"></i></span></div><div class="tb-inner"><div class="tb-back"><div class="tb-shot"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="tb-crack"><path d="M50 50 L44 41 L46 33 L38 24 L40 14 L33 4 L34 -8"/><path d="M50 50 L58 43 L57 34 L66 28 L65 17 L73 9"/><path d="M50 50 L61 52 L68 47 L79 51 L85 44 L98 46"/><path d="M50 50 L58 60 L56 69 L66 76 L64 88 L72 98 L71 108"/><path d="M50 50 L42 59 L44 68 L35 74 L36 86 L27 94"/><path d="M50 50 L39 52 L33 58 L22 56 L15 63 L3 61"/><path d="M50 50 L41 45 L31 46 L24 38 L12 40"/><path d="M38 24 L28 25 L21 18"/><path d="M66 28 L76 31 L83 26"/><path d="M66 76 L76 73 L82 80"/><path d="M35 74 L26 70 L19 74"/></g><polygon class="tb-burst" points="50,40 55,43 61,41 59,47 64,51 58,54 60,60 53,57 49,62 46,56 39,58 42,52 37,48 44,47 43,41"/><circle class="tb-ring" cx="50" cy="50" r="5.6"/><circle class="tb-hole" cx="50" cy="50" r="4"/></svg></div></div><div class="tb-front"></div></div><div class="tb-bullet"><i></i></div><div class="tb-drunk"><span class="tb-beer">🍺</span><span class="tb-drunk-n"></span></div><div class="tb-coffee"><span class="tb-coffee-ico">☕</span><span class="tb-coffee-n"></span></div><div class="tb-marks"><div class="tb-wf">🐺</div><div class="tb-lov">❤</div><div class="tb-kp">♡</div><div class="tb-shuf">🔀</div><div class="tb-bd">🍺</div><div class="tb-am">?</div><div class="tb-hk">⚠️</div></div></div>
+      <div class="tb-cards"><div class="tb-card"><div class="tb-ratears"><i class="l"></i><i class="r"></i></div><div class="tb-ratpeek"><span class="rt-face"><i class="rt-ear l"></i><i class="rt-ear r"></i><i class="rt-eye l"></i><i class="rt-eye r"></i><i class="rt-wh l"></i><i class="rt-wh r"></i><i class="rt-nose"></i></span></div><div class="tb-inner"><div class="tb-back"><div class="tb-shot"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="tb-crack"><path d="M50 50 L44 41 L46 33 L38 24 L40 14 L33 4 L34 -8"/><path d="M50 50 L58 43 L57 34 L66 28 L65 17 L73 9"/><path d="M50 50 L61 52 L68 47 L79 51 L85 44 L98 46"/><path d="M50 50 L58 60 L56 69 L66 76 L64 88 L72 98 L71 108"/><path d="M50 50 L42 59 L44 68 L35 74 L36 86 L27 94"/><path d="M50 50 L39 52 L33 58 L22 56 L15 63 L3 61"/><path d="M50 50 L41 45 L31 46 L24 38 L12 40"/><path d="M38 24 L28 25 L21 18"/><path d="M66 28 L76 31 L83 26"/><path d="M66 76 L76 73 L82 80"/><path d="M35 74 L26 70 L19 74"/></g><polygon class="tb-burst" points="50,40 55,43 61,41 59,47 64,51 58,54 60,60 53,57 49,62 46,56 39,58 42,52 37,48 44,47 43,41"/><circle class="tb-ring" cx="50" cy="50" r="5.6"/><circle class="tb-hole" cx="50" cy="50" r="4"/></svg></div></div><div class="tb-front"></div></div><div class="tb-bullet"><i></i></div><div class="tb-drunk"><span class="tb-beer">🍺</span><span class="tb-drunk-n"></span></div><div class="tb-coffee"><span class="tb-coffee-ico">☕</span><span class="tb-coffee-n"></span></div><div class="tb-marks"><div class="tb-wf">🐺</div><div class="tb-lov">❤</div><div class="tb-kp">♡</div><div class="tb-shuf">🔀</div><div class="tb-bd">🍺</div><div class="tb-am">?</div><div class="tb-hk">⚠️</div></div></div><div class="tb-card tb-card2"><div class="tb-inner"><div class="tb-back"></div><div class="tb-front"></div></div></div></div>
       <div class="tb-name">${label}</div><div class="tb-badge"></div>
     </div>`;
   function build(g, list) {
@@ -749,16 +750,76 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   }
   stage.boarCharge = boarChargeFx;
 
-  /** 結果発表: ハッキングされていた人は、まず思い込んでいた役職でめくれ、少し置いてから「しゅわーん」と本当の役職に変わる（作者指示 2026-12-16）。
+  /** 結果発表: ハッキングされていた人は、思い込んでいた役職 → ⚠️ → 本当の役職の順に出る（作者指示 2026-12-16・12-17）。
    *  paint の中で表示役職を差し替えるので、追放・道連れ・昼の死亡・生存者・ケミカルの2枚目など、どのめくれ方でも同じ演出になる。
-   *  スキップして最終形にしたとき（resultStage === "sheet"）は出さない。思い込みと本当が同じ役職ならそのまま。 */
-  function hackFace(g, k, role) {
+   *  スキップして最終形にしたとき（resultStage === "sheet"）は出さない。思い込みと本当が同じ役職ならそのまま。
+   *  思い込み役職はめくり（0.75秒）が終わってからもしっかり読める長さ出し、⚠️が出て少し置いてから、ゆっくり「しゅわーん」と変わる。
+   *  本当の役職が出終わるまでは次の人のカードをめくらない（同時にめくれる組はそのまま同時）。各場面は hackWait で待ち時間を足す。 */
+  const HACK_WARN_MS = 1650;    // めくれ始め → ⚠️が出る（思い込み役職が読めるようになってから）
+  const HACK_MORPH_AT = 2400;   // めくれ始め → 変わり始める（⚠️を見せてから）
+  const HACK_MORPH_MS = 1600;   // 変わる速さ（css の tb-hack-morph と同じ長さ。真ん中あたりで本当の役職に切り替わる）
+  const HACK_NEXT_MS = 4600;    // めくれ始め → 次の人のカードがめくれてよい時刻（本当の役職が出終わって一呼吸）
+  const hackShown = (r) => (ONW.shownRole ? ONW.shownRole(r) : r);
+  /** 履歴 h の人が、思い込み → 本当の役職の演出になるか（slot 省略時はどちらかの面でも） */
+  function hackMorphable(h, slot) {
+    if (!h) return false;
+    const main = !!h.hackRole && !!ONW.ROLE_INFO[hackShown(h.hackRole)] && hackShown(h.hackRole) !== h.role;
+    const chem = !!h.chemHackRole && !!ONW.ROLE_INFO[hackShown(h.chemHackRole)] && hackShown(h.chemHackRole) !== h.chemRole;
+    return slot === "main" ? main : slot === "chem" ? chem : main || chem;
+  }
+  /** hs の中に演出になる人がいて、めくれてから次のめくりまで flipToNextMs しかないなら、足りない待ち時間を返す */
+  function hackWait(hs, flipToNextMs) {
+    return (hs || []).some((h) => hackMorphable(h)) ? Math.max(0, HACK_NEXT_MS - flipToNextMs) : 0;
+  }
+  /** 結果発表: ケミカルの人は、まず席が2枚分のカード幅に広がって他の人との間隔が開き、裏面のままカードが2枚に分かれてから、2枚同時にめくれる（作者指示 2026-12-17）。
+   *  普通の人と同時にめくれる組では、2枚に分かれ終わるまで組全員のめくりを待たせて、同時にめくれるようにする。 */
+  const CHEM_WIDE_MS = 620;    // 席が2枚分の幅に広がる
+  const CHEM_SPLIT_MS = 620;   // 裏面のまま2枚に分かれる
+  const CHEM_LEAD_MS = CHEM_WIDE_MS + CHEM_SPLIT_MS;   // めくり始めの何ms前から広がり始めるか
+  const chemHistOf = (g, k) => (g && g.result && k && k.startsWith("p:") ? (g.result.history || []).find((h) => h.id === k.slice(2) && h.chemRole) : null);
+  const chemLead = (hs) => ((hs || []).some((h) => h && h.chemRole) ? CHEM_LEAD_MS : 0);
+  function chemStart(k, chemRole) {
+    if (chemFx[k] && ["closeflip", "merge"].includes(chemFx[k].phase)) delete chemFx[k];   // 裏に戻す途中だったら、開く演出を最初からやり直す
+    if (chemFx[k]) return chemFx[k];
+    const fx = chemFx[k] = { chemRole, phase: "wide" };
+    later(() => { if (chemFx[k] !== fx) return; fx.phase = "split"; paint(G()); }, CHEM_WIDE_MS);
+    later(() => {
+      if (chemFx[k] !== fx) return;
+      fx.phase = "ready";
+      chemHoldPend.delete(k);
+      if (!chemHoldPend.size) chemHoldSeats.clear();   // 同時にめくれる組は、2枚に分かれ終わってから全員いっせいにめくれる
+      paint(G());
+    }, CHEM_LEAD_MS - 40);   // めくり時刻の直前に分かれ終わらせて、2枚が同じ描画でめくれるようにする
+    paint(G());
+    return fx;
+  }
+  /** 気まぐれな占い師のケミカル占いを裏に戻す: 2枚同時に裏に戻してから、裏面のまま1枚に戻るまでがセット（作者指示 2026-12-17）。
+   *  1枚に戻るときは、2枚目が主カードの後ろへ滑り込むのと席の幅が戻るのを同時に行い、元の場所で重なって終わる
+   *  （先に2枚目が消えて主カードが左に残る形にしない。作者指摘 2026-12-17）。
+   *  朝の占い・酔い覚め後の夜能力（昼に使う占い）どちらも同じ。 */
+  const CHEM_CLOSE_FLIP_MS = 780;   // 2枚同時に裏に戻る（css の .tb-inner .75s）
+  const CHEM_MERGE_MS = 700;        // 裏面のまま1枚に戻る＋席の幅も同時に戻る（css の .tb-card2 / .tb-cards .62s）
+  function chemClose(k) {
+    const fx = chemFx[k];
+    if (!fx || ["closeflip", "merge"].includes(fx.phase)) return;
+    fx.phase = "closeflip";
+    delete up[k]; delete glow[k]; if (badge[k] === "(+ケミカル)") delete badge[k];
+    paint(G());   // 主カードも2枚目も同じ描画で裏に戻り始める（chem-up が外れる）
+    later(() => { if (chemFx[k] !== fx) return; fx.phase = "merge"; paint(G()); }, CHEM_CLOSE_FLIP_MS);
+    later(() => { if (chemFx[k] !== fx) return; peekChem.delete(k); delete chemFx[k]; paint(G()); }, CHEM_CLOSE_FLIP_MS + CHEM_MERGE_MS);
+  }
+  /** hs の中のケミカルの人を、flipAt（結果演出の時刻ms）にめくれるのに合わせて広がり・分かれさせる */
+  function chemSchedule(hs, flipAt) {
+    (hs || []).filter((h) => h && h.chemRole).forEach((h) => later(() => chemStart(`p:${h.id}`, h.chemRole), Math.max(0, flipAt - CHEM_LEAD_MS)));
+  }
+  function hackFace(g, k, role, slotHint) {
     if (!role || !k.startsWith("p:") || ph(g) !== ONW.PHASE.ONLINE_RESULT || g.resultStage === "sheet" || !g.result || !ONW.ROLE_INFO[role]) return role;
     const h = (g.result.history || []).find((x) => x.id === k.slice(2));
     if (!h) return role;
-    const chemNow = typeof badge[k] === "string" && badge[k].startsWith("＆");   // ケミカルの2枚目をめくっている間は「＆役職(+ケミカル)」の札が付く
     let slot = null, fake = null;
-    if (role === h.chemRole && h.chemHackRole && (chemNow || role !== h.role || !h.hackRole)) { slot = "chem"; fake = h.chemHackRole; }
+    if (slotHint === "chem" && role === h.chemRole && h.chemHackRole) { slot = "chem"; fake = h.chemHackRole; }
+    else if (slotHint === "main" && role === h.role && h.hackRole) { slot = "main"; fake = h.hackRole; }
+    else if (role === h.chemRole && h.chemHackRole && (role !== h.role || !h.hackRole)) { slot = "chem"; fake = h.chemHackRole; }
     else if (role === h.role && h.hackRole) { slot = "main"; fake = h.hackRole; }
     else if (role === h.chemRole && h.chemHackRole) { slot = "chem"; fake = h.chemHackRole; }
     if (!slot) return role;
@@ -768,17 +829,24 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     let st = hackMorph[key2];
     if (!st) {
       st = hackMorph[key2] = { fake: fakeShown, real: role, phase: "hold" };
-      later(() => {   // 思い込み役職を見せてから、溶けるように変わり始める
+      later(() => {   // 思い込み役職をしっかり見せてから、まず⚠️が出る
         if (hackMorph[key2] !== st) return;
-        if (up[k] !== st.real || G().resultStage === "sheet") { st.phase = "done"; return; }   // すでに裏返っている（ケミカル等）なら静かに本当の役職へ
+        hkB[k] = true;   // ⚠️はここで初めて付く（思い込み役職の間は出さない）
+        if ((slot === "main" ? up[k] !== st.real : !chemFx[k] || chemFx[k].phase !== "ready" || !up[k]) || G().resultStage === "sheet") { st.phase = "done"; paint(G()); return; }   // すでに裏返っているなら静かに本当の役職へ
+        st.phase = "warn";
+        paint(G());
+      }, HACK_WARN_MS);
+      later(() => {   // ⚠️を見せてから、溶けるように変わり始める
+        if (hackMorph[key2] !== st) return;
+        if ((slot === "main" ? up[k] !== st.real : !chemFx[k] || chemFx[k].phase !== "ready" || !up[k]) || G().resultStage === "sheet") { st.phase = "done"; paint(G()); return; }
         st.phase = "morph";
         if (ONW.sound) ONW.sound.se("reveal_text");
         paint(G());
-        later(() => { if (hackMorph[key2] !== st) return; st.phase = "swap"; paint(G()); }, 380);   // ぼやけた真ん中で本当の役職に切り替わる
-        later(() => { if (hackMorph[key2] !== st) return; st.phase = "done"; paint(G()); }, 820);
-      }, 1000);
+        later(() => { if (hackMorph[key2] !== st) return; st.phase = "swap"; paint(G()); }, 720);   // ぼやけた真ん中で本当の役職に切り替わる
+        later(() => { if (hackMorph[key2] !== st) return; st.phase = "done"; paint(G()); }, HACK_MORPH_MS);
+      }, HACK_MORPH_AT);
     }
-    return st.phase === "hold" || st.phase === "morph" ? st.fake : role;
+    return st.phase === "hold" || st.phase === "warn" || st.phase === "morph" ? st.fake : role;
   }
   function paint(g) {
     cosRow(g);   // コスプレイヤーの3枚（あれば）を先に作る
@@ -788,6 +856,38 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     const hideAny = hideOthers || hideAll;
     const hold = !hideOthers ? g.asnHold : null;   // アサシンが選び終わったあとも、結果の演出でめくれるまでは、選んでいる間の見た目のまま（裏に戻さない）
     const rec = {};   // アサシンが暗殺先を選ぶまで、自分以外のカード（死亡者を含む）は表にしない（マーリンと見えてしまわないように）
+    // ケミカル: めくれる前に席が広がって2枚に分かれる。事前に段取りできていない場面（王国滅亡・アサシンなど）では、
+    //   めくれようとした瞬間に広がり・分かれを始めて、その組全員のめくりを分かれ終わるまで待たせる（同時にめくれる）
+    if (ph(g) === ONW.PHASE.ONLINE_RESULT && g.result) {
+      const curUp = new Set(Object.keys(up).filter((k) => up[k]));
+      if (g.resultStage === "sheet") {
+        (g.result.history || []).filter((h) => h.chemRole).forEach((h) => { chemFx[`p:${h.id}`] = { chemRole: h.chemRole, phase: "ready" }; });
+        chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear();
+      } else if (prevUpRes === null) {
+        // 結果発表に入った時点で既に表のケミカル（妖狐投票など）: 主カードはそのまま、2枚目が分かれてめくれる。「？」や灰色の面の人は、その面が終わってから
+        (g.result.history || []).filter((h) => h.chemRole && curUp.has(`p:${h.id}`)).forEach((h) => {
+          const k = `p:${h.id}`;
+          if (veil[k] || curse[k]) chemPend.add(k); else chemStart(k, h.chemRole);
+        });
+      } else {
+        const newly = [...curUp].filter((k) => !prevUpRes.has(k));
+        const chemNew = newly.map((k) => [k, chemHistOf(g, k)]).filter(([kk, h]) => h && (!chemFx[kk] || chemFx[kk].phase !== "ready"));
+        if (chemNew.length || (chemHoldPend.size && newly.length)) {
+          newly.forEach((k) => chemHoldSeats.add(k));
+          chemNew.forEach(([k, h]) => { chemHoldPend.add(k); chemStart(k, h.chemRole); });
+        }
+        [...chemPend].forEach((k) => {
+          if (veil[k] || curse[k]) return;
+          chemPend.delete(k);
+          const h = chemHistOf(g, k);
+          if (h && curUp.has(k) && !chemFx[k]) { chemHoldSeats.add(k); chemHoldPend.add(k); chemStart(k, h.chemRole); }
+        });
+      }
+      prevUpRes = curUp;
+    } else if (prevUpRes !== null || Object.keys(chemFx).some((k) => !peekChem.has(k))) {
+      Object.keys(chemFx).forEach((k) => { if (!peekChem.has(k)) delete chemFx[k]; });   // 朝のケミカル占い（peekChem）は結果発表以外でも残す
+      chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); prevUpRes = null;
+    }
     el.querySelectorAll(".tb-seat[data-k]").forEach((s) => {
       const k = s.dataset.k, isP = k.startsWith("p:");
       // アサシンが選んでいる間: すでにめくれた人（自分を含む）は全員同じ「？」のカードで表に、まだの人は裏のまま（役職もマーリンも見せない）
@@ -803,7 +903,10 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       if (role === CAT && catv[k]) role = `${CAT}@${catv[k].team}${catv[k].sfx ? "@" + catv[k].sfx : ""}`;   // 2回目の面（陣営の色）
       if (!hideOthers && role && bnt[k] && bnt[k] !== "by") { const br = String(role).startsWith(CAT + "@") ? CAT : String(role).startsWith(CUR + "@") ? CUR : role; if (ONW.roles.getInfo(br)) role = `${BNT}@${bnt[k]}@${br}`; }   // 賞金稼ぎに選ばれたカードは手配書の面
       if (!hideOthers && isP && curse[k]) role = curse[k] === true ? FOX_MARK : curse[k] === FOXX_MARK ? FOXX_MARK : curse[k] === TANUKI_MARK ? TANUKI_MARK : curse[k] === KW_MARK ? ONW.ROLE.KITSUNE_WOLF : curse[k] === BF_MARK ? "black_fox" : deadMark(curse[k]);   // 呪殺された妖狐のカードは、待機時間から結果発表まで🦊の面のまま（妖狸はたぬきマークの面。狐狼として呪殺された狐狼は狐狼の面）
-      if (!hideAny && isP && role) role = hackFace(g, k, role);   // ハッキング: 思い込み役職でめくれてから本当の役職へ（結果発表だけ）
+      const chemHeld = chemHoldSeats.has(k);   // ケミカルが2枚に分かれるまで、この組のめくりを待たせる（裏面のまま広がって分かれる）
+      if (chemHeld) role = undefined;
+      { const ch = chemFx[k] && chemHistOf(g, k); if (ch && role === ch.chemRole && ch.role !== role) role = ch.role; }   // 2枚目（猫・呪われし者・先代女王）の2回目のめくりで up が2枚目の役職になっても、主カードは主役職のまま
+      if (!hideAny && isP && role) role = hackFace(g, k, role, "main");   // ハッキング: 思い込み役職でめくれてから本当の役職へ（結果発表だけ）
       if (hideOthers && isP && role) rec[k] = { role, dead: !!flipped };
       const mkey = role === "mimic_wolf" || role === "trailblazer" ? mimicTarget(k) || "" : role === "clone" ? cloneTarget(k) || "" : role === "persona" ? personaTarget(k) || "" : "";   // 模倣先・思い込み先・仮面があとから届いたときも描き直す
       if (role && (s.dataset.role !== role || (s.dataset.mimic || "") !== mkey)) {
@@ -813,6 +916,31 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
         f.innerHTML = faceHtml(role, k);
         f.className = `tb-front tb-team-${String(role).startsWith(BNT + "@") ? "bounty" : String(role).startsWith(SENSE_PRE) ? ({ village: "village", wolf: "wolf", third: "third", lover: "love", mad: "sensemad" }[String(role).slice(SENSE_PRE.length)] || "village") : String(role).startsWith(CUR + "@") ? "wolf" : String(role).startsWith("wraith@") ? String(role).split("@")[1] : String(role).startsWith(TB + "@") ? "village" : String(role).startsWith("queen@") ? "village" : String(role).startsWith(CAT + "@") ? (["village", "wolf"].includes(String(role).split("@")[1]) ? String(role).split("@")[1] : "third") : role === UNK_MARK || String(role).startsWith(AMN_MARK) || role === FOXSEE_MARK ? "third" : role === WOLF_MARK || role === DUO_MARK ? "wolf" : role === FLAT_MARK || role === COFFIN_MARK || role === SHIELD_MARK || role === THREAD_MARK ? "third" : role === LOVE_MARK || role === CUPID_MARK || role === DAUGHTER_MARK || role === KEEP_MARK || role === BREAK_MARK ? "love" : role === BLANK_MARK ? "blank" : role === BLANKCARD_MARK ? "blankcard" : role === BLANKX_MARK ? "key" : role === SEAL_MARK ? "seal" : role === ELFRINDE_MARK ? "elfseal" : role === GRASS_MARK ? "village" : role === FAIL_MARK ? "village" : role === APPW_MARK ? "village" : role === AGIT_MARK ? "village" : role === TRAP_MARK ? "village" : role === TRAP_SPRUNG_MARK ? "village" : role === COUNSEL_MARK ? "village" : role === COUNSEL_FAIL_MARK ? "village" : role === PSY_MATCH_MARK ? "village" : role === PSY_MISMATCH_MARK ? "village" : String(role).startsWith("__ren") ? "village" : role === APPB_MARK ? "wolf" : role === MONKEY_MARK ? "wolf" : role === BOAR_MARK ? "wolf" : String(role).startsWith(COFFEE_PRE) ? "coffee" : role === DARKFALL_MARK ? "darkfall" : KEY_MARKS.includes(role) ? "key" : role === TARGET_MARK ? "target" : role === AVENGER_MARK ? "avenger" : role === JESTER_GHOST_MARK ? "jester" : role === MUTE_MARK ? "mute" : role === HACK_MARK ? "hack" : role === FOX_MARK || role === TANUKI_MARK ? "fox" : String(role).startsWith(DEAD_PRE) ? "third" : role === MASTER_MARK || role === SELF_LOVE || role === BONE_MARK ? "master" : role === "hotaru" ? "village" : ONW.roles.getInfo(role).team}`;
       }
+      const cfx = chemFx[k];
+      const chemUp = !!(cfx && cfx.phase === "ready" && role && !chemHeld);
+      let chemDisp = null;
+      if (cfx) {
+        chemDisp = cfx.chemRole;
+        if (chemDisp === "queen" && fqv[k]) chemDisp = "queen@" + (fqv[k] === true ? "先代女王" : fqv[k]);
+        if (chemDisp === TB && tbv[k] && ONW.trailblazer.fateOfView((G().mimicView || {})[k])) chemDisp = `${TB}@${ONW.trailblazer.fateOfView(G().mimicView[k])}`;
+        if (chemDisp === CUR && curv[k]) chemDisp = `${CUR}@wolf`;
+        if (chemDisp === "wraith" && wraithv[k]) chemDisp = `wraith@${wraithv[k]}`;
+        if (chemDisp === CAT && catv[k]) chemDisp = `${CAT}@${catv[k].team}${catv[k].sfx ? "@" + catv[k].sfx : ""}`;
+        if (chemUp && !hideAny) chemDisp = hackFace(g, k, chemDisp, "chem");   // 2枚目がハッキングされていたら、2枚目も思い込み → ⚠️ → 本当の順
+        if (chemUp && s.dataset.chemRole !== chemDisp) {
+          s.dataset.chemRole = chemDisp;
+          const f2 = s.querySelector(".tb-card2 .tb-front");
+          if (f2) {
+            f2.innerHTML = faceHtml(chemDisp, k);
+            const ct = String(chemDisp).startsWith(CUR + "@") ? "wolf" : String(chemDisp).startsWith("wraith@") ? String(chemDisp).split("@")[1] : String(chemDisp).startsWith(TB + "@") || String(chemDisp).startsWith("queen@") ? "village" : String(chemDisp).startsWith(CAT + "@") ? (["village", "wolf"].includes(String(chemDisp).split("@")[1]) ? String(chemDisp).split("@")[1] : "third") : (ONW.roles.getInfo(chemDisp) || {}).team || "third";
+            f2.className = `tb-front tb-team-${ct}`;
+          }
+        }
+      } else if (s.dataset.chemRole) delete s.dataset.chemRole;
+      s.classList.toggle("chem-wide", !!(cfx && cfx.phase !== "merge"));   // merge で2枚目が滑り込むのと同時に席の幅も戻り、元の場所で重なる
+      s.classList.toggle("chem-split", !!(cfx && ["split", "ready", "closeflip"].includes(cfx.phase)));   // merge で裏面のまま1枚に戻る
+      s.classList.toggle("chem-merge", !!(cfx && cfx.phase === "merge"));   // 滑り込む間、2枚目は消えずに不透明のまま（css）
+      s.classList.toggle("chem-up", chemUp);
       const sel = (k.startsWith("c:") && !!m && (m.type === "night" || m.type === "morning") && !!g.nightSel && g.nightSel.pick === +k.slice(2)) || (m && m.type === "vote" && g.voteSel === k.slice(2) && isP) || (m && (m.type === "night" || m.type === "morning" || m.type === "dictate" || m.type === "shoot" || m.type === "blackfox" || m.type === "steal" || m.type === "barrier" || m.type === "hide" || m.type === "sheep" || m.type === "medium" || m.type === "yomi" || m.type === "icarus" || m.type === "goranshin" || m.type === "agent" || m.type === "rejob" || m.type === "mind" || m.type === "exchange" || m.type === "libra" || m.type === "psy" || m.type === "counsel" || m.type === "ren" || m.type === "predict") && (isP ? (g.nightSel && g.nightSel.players || []).includes(k.slice(2)) : (g.nightSel && g.nightSel.graves || []).includes(+k.slice(2)))) || (g.voted && g.myVote && k === `p:${g.myVote}`);
       s.classList.toggle("up", !!role);
       if (ONW.sound) ONW.sound.noteFlip(k, !!role);   // SE: カードのめくれ（裏→表／表→裏の変化を検出）
@@ -852,7 +980,12 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       s.classList.toggle("kingup", kingKeys.includes(k) || kingFlashKeys.includes(k));   // 人狼王公開中の赤い光と札
       s.classList.toggle("queenup", queenKeys.includes(k) || queenFlashKeys.includes(k));   // 女王公開中の紫の光と札
       s.classList.toggle("shinju", !!shin[k]);
-      s.classList.toggle("hack-morph", Object.keys(hackMorph).some((x) => x.startsWith(k + ":") && (hackMorph[x].phase === "morph" || hackMorph[x].phase === "swap") && (hackMorph[x].fake === role || hackMorph[x].real === role)));   // ケミカルで裏返って別の面が出ている間は、きらめきを付けない
+      const hmMain = hackMorph[k + ":main"], hmChem = hackMorph[k + ":chem"];
+      const hmOn = (st, r) => !!(st && (st.phase === "morph" || st.phase === "swap") && (st.fake === r || st.real === r));
+      s.classList.toggle("hack-morph", hmOn(hmMain, role) || hmOn(hmChem, chemDisp));
+      s.classList.toggle("hack-morph-main", hmOn(hmMain, role));
+      s.classList.toggle("hack-morph-chem", hmOn(hmChem, chemDisp));
+      s.classList.toggle("hack-warn", !!((hmMain && hmMain.phase === "warn" && hmMain.fake === role) || (hmChem && hmChem.phase === "warn" && hmChem.fake === chemDisp)));   // ⚠️が出た瞬間: 丸い⚠️が弾けて出る
       s.classList.toggle("lov", !!lov[k]); s.classList.toggle("shuf", !!shuf[k]); s.classList.toggle("kp", !!kp[k]); s.classList.toggle("wf", !!wf[k]); s.classList.toggle("bd", !!bd[k]); s.classList.toggle("am", !!am[k]); s.classList.toggle("hk", !!hkB[k]);   // 結果発表: シャッフラーつきのカードの左上に🔀
       { const lv = s.querySelector(".tb-lov"); const nos = Array.isArray(lov[k]) ? lov[k] : [lov[k]]; const nLov = lov[k] ? nos.length : 0;   // 結果発表: 恋人の丸(❤と番号)。恋人が2組以上なら組ごとに1つずつ縦に並べる
         s.classList.toggle("mk2", nLov + (shuf[k] ? 1 : 0) + (kp[k] ? 1 : 0) + (wf[k] ? 1 : 0) + (bd[k] ? 1 : 0) + (am[k] ? 1 : 0) + (hkB[k] ? 1 : 0) >= 2);   // 丸が2つ以上同時に付くときは、全部を小さくして縦に並べる
@@ -936,12 +1069,12 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     const list = roster(g);
     if (!VISIBLE().includes(ph(g)) || !list.length) {
       smkN.group = null; smkN.perm = null; smkN.sig = "";
-      if (key !== null) { clearAll(); key = null; specShown = {}; specBusy = false; g.asnHold = null; up = {}; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } el.innerHTML = ""; if (ONW.sound) ONW.sound.resetFlips(); }
+      if (key !== null) { clearAll(); key = null; specShown = {}; specBusy = false; g.asnHold = null; up = {}; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; chemFx = {}; chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); peekChem.clear(); prevUpRes = null; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } el.innerHTML = ""; if (ONW.sound) ONW.sound.resetFlips(); }
       el.classList.remove("on");
       return;
     }
     const k = `${g.dealStart || 0}|${list.map((p) => p.id).join(",")}|${graveN(g)}`;
-    if (k !== key) { clearAll(); key = k; specShown = {}; specBusy = false; g.asnHold = null; up = {}; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } build(g, list); if (ONW.sound) ONW.sound.resetFlips(); }
+    if (k !== key) { clearAll(); key = k; specShown = {}; specBusy = false; g.asnHold = null; up = {}; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; chemFx = {}; chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); peekChem.clear(); prevUpRes = null; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } build(g, list); if (ONW.sound) ONW.sound.resetFlips(); }
     el.classList.add("on");
     smkNamesSync(g);   // 煙幕の名前隠し: 名前が ？？？ になる・席の並びがシャッフルされる（詳細設定がONのときだけ）
     // 観戦者（観戦ONのホスト含む）: 全員のカードを表にして見せる（結果の演出中は除く）
@@ -1069,7 +1202,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     flashes("late");   // 昼に酔いが覚めたスター / 昼に新しく女王が分かった村人陣営の人: カードがめくれ、しばらくして裏に戻る
     if (g.phase !== ONW.PHASE.ONLINE_MORNING) ONW.roleHooksIn("stageSettle", "end").forEach((h) => h.fn(stage.kit));   // 昼になったら、待機時間の札を外す（カードは下の行で伏せる）
     if (g.phase === ONW.PHASE.ONLINE_MORNING && g.settling) stage.morningEnd();   // 保険: 待機時間に入ってしまっていたら（ティックを受け取れなかった席）すぐ戻す
-    if (g.phase !== ONW.PHASE.ONLINE_MORNING && g.morningUp && g.morningUp.length) { g.morningUp.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; }); g.morningUp = []; paint(G()); }   // 占い結果などは朝時間の間ずっと表のまま。昼になったら伏せる
+    if (g.phase !== ONW.PHASE.ONLINE_MORNING && g.morningUp && g.morningUp.length) { g.morningUp.forEach((k) => { if (held[k]) return; if (peekChem.has(k)) chemClose(k); else { delete up[k]; delete glow[k]; } }); g.morningUp = []; paint(G()); }   // 占い結果などは朝時間の間ずっと表のまま。昼になったら伏せる
     if (g.phase !== ONW.PHASE.ONLINE_NIGHT && nightKeys.length) { nightKeys.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; delete lov[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; }); nightKeys = []; loveMate = null; paint(G()); }   // 神・大狼のカードは夜時間が終わったら伏せる   // 昼になったら伏せる
     if (g.loveReveal && g.phase === ONW.PHASE.ONLINE_NIGHT) { const r = g.loveReveal; g.loveReveal = null; loveMate = r; if (r.mode === "solo") later(() => lovePeek(r), 700); }   // 恋人: 夜の始まりに相方のカードが❤️でめくれる（人狼の🐺・共有者・神と重なるときは、それぞれの演出の中で出す）
     if (g.chemReveal && g.phase === ONW.PHASE.ONLINE_NIGHT) { const ids = g.chemReveal; g.chemReveal = null; if (!g.isSpectator && !hostWatching(g)) ids.forEach((id, i) => later(() => { const k = `p:${id}`; if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return; badge[k] = "(+ケミカル)"; if (!nightKeys.includes(k)) nightKeys.push(k); paint(G()); }, 700 + i * 380)); }   // 相方演出: ケミカル保持者に (+ケミカル) バッジ
@@ -1170,10 +1303,21 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   stage.ackDelay = function (r) { return r ? Math.max(0, morningTextDelay(r, null) - 700) : 0; };
   /** 朝が終わる直前(残り1秒): 朝のうちにめくれた面(占い・🦴・ハート・交換後の自分の役職・口封じ・共有者の相方など)を裏に戻す。
    *  めくり戻しの.75秒を待機時間の前に終わらせて、待機時間の演出(後覚者・スター・女王・破局師の💔など)と重ならないようにする */
+  /** 朝の残り3秒: ケミカル占いの2枚だけ先に裏に戻し始める（同時に裏に戻して1枚に戻るセットが待機時間の前に終わるように） */
+  stage.morningChemEnd = function () {
+    const g = G();
+    if (g.phase !== ONW.PHASE.ONLINE_MORNING || g.settling) return;
+    Object.keys(peekUp).forEach((k) => {
+      if (!peekChem.has(k) || held[k] || up[k] !== peekUp[k]) return;
+      delete peekUp[k];
+      if (g.morningUp) g.morningUp = g.morningUp.filter((x) => x !== k);
+      chemClose(k);
+    });
+  };
   stage.morningEnd = function () {
     const g = G();
     if (g.phase !== ONW.PHASE.ONLINE_MORNING || !Object.keys(peekUp).length) return;
-    Object.keys(peekUp).forEach((k) => { if (!held[k] && up[k] === peekUp[k]) { delete up[k]; delete glow[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; } if (g.morningUp) g.morningUp = g.morningUp.filter((x) => x !== k); });
+    Object.keys(peekUp).forEach((k) => { if (!held[k] && up[k] === peekUp[k]) { if (peekChem.has(k)) chemClose(k); else { delete up[k]; delete glow[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; } } if (g.morningUp) g.morningUp = g.morningUp.filter((x) => x !== k); });
     peekUp = {}; paint(g);
   };
   stage.onAck = function (d) {      // 朝に使った能力は、結果が返った瞬間に演出する
@@ -1185,7 +1329,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       playMorning(d.reveal);
       if (G().phase === ONW.PHASE.ONLINE_DAY) {
         const r = d.reveal;
-        later(() => { dayKeys.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; }); dayKeys = []; paint(G()); }, morningDur(r) + (r.items ? 0 : 0) + 3500);
+        later(() => { dayKeys.forEach((k) => { if (held[k]) return; if (peekChem.has(k)) chemClose(k); else { delete up[k]; delete glow[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; } }); dayKeys = []; paint(G()); }, morningDur(r) + (r.items ? 0 : 0) + 3500);   // 酔い覚め後の夜能力も、2枚同時に裏に戻して1枚に戻るまでがセット
       }
     }
   };
@@ -1198,7 +1342,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   const morningHook = (kind) => { for (const id of ONW.roleIds()) { const d = ONW.roleDef(id); if (d && d.stageMorning && d.stageMorning.kind === kind) return d.stageMorning; } return null; };   // 朝の演出を持つ役職(各役職ファイルの stageMorning)
   function morningDur(r) {   // 朝の演出（playMorning）が終わるまでのおおよその時間(ms)
     if (r.kind === "chemqueue") return r.items.reduce((n, x) => n + morningDur(x) + 500, 0);
-    if (r.kind === "peek") return (r.items.length - 1) * 450 + 1000;
+    if (r.kind === "peek") return (r.items.some((it) => it.chemRole) ? CHEM_LEAD_MS + 1000 : (r.items.length - 1) * 450 + 1000);   // ケミカル占いは広がって2枚に分かれてから同時にめくれる分、長く取る
     const h = morningHook(r.kind);
     return h ? h.dur(r) : 1000;
   }
@@ -1217,7 +1361,12 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   }
   function playMorning(r) {
     if (r.kind === "chemqueue") { let at = 0; r.items.forEach((x) => { later(() => playMorning(x), at); at += morningDur(x) + 500; }); return; }
-    if (r.kind === "peek") r.items.forEach((it, i) => later(() => show(it.k, it.role, false, it.chem), i * 450));
+    if (r.kind === "peek") r.items.forEach((it, i) => {
+      if (it.chemRole) {   // 気まぐれな占い師がケミカルを占った: 裏面のまま席が広がって2枚に分かれ、2枚同時にめくれる（作者指示 2026-12-17）
+        later(() => { peekChem.add(it.k); chemStart(it.k, it.chemRole); }, i * 450);
+        later(() => show(it.k, it.role), i * 450 + CHEM_LEAD_MS);
+      } else if (!(r.items[i - 1] && r.items[i - 1].chemRole && r.items[i - 1].k === it.k)) later(() => show(it.k, it.role, false, it.chem), i * 450);   // 2枚目は chemStart 側でめくれるので、単独では出さない
+    });
     if (r.thread) { later(() => threadShow(r.thread[0], r.thread[1]), r.items.length * 450 + 250); later(() => threadCutFx(), r.items.length * 450 + 250 + 3400); }   // 糸紡ぎ: ペアの2人が 🧵 でめくれたあと、白い糸でつなぐ（見えるのは選んだ人の画面だけ）
     else { const h = morningHook(r.kind); if (h) h.play(r, stage.kit); }
     // 墓荒らしで人狼系・狂信者・共有者を取ったとき: 交換の演出のあと、相方のカードが表になる（昼になるまで）
@@ -1495,20 +1644,21 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     const amnesiaNo = {}; res.history.forEach((h) => { if (h.amnesia) amnesiaNo[h.id] = true; });   // 記憶喪失: めくれたカードの丸い?バッジ（酔っ払いの🍺と同じ形。作者指示 2026-12-16）
     const hackNo = {}; res.history.forEach((h) => { if (h.hackRole || h.chemHackRole) hackNo[h.id] = true; });   // ハッキング: めくれたカードの丸い⚠️バッジ（ケミカルのもう1枚がハッキングされていた場合も。作者指示 2026-12-16）
     const promNo = {}; res.history.forEach((h) => { if (h.prom) promNo[h.id] = true; });   // 昇格した狂人(最終段階に (+人狼) が付いた人): めくれたカードの右上に丸い🐺   // 悪女のキープ: めくれたカードの右上に丸い♡
-    const lovOn = (id) => { if (loverNo[id]) lov[P(id)] = loverNo[id]; if (shufNo[id]) shuf[P(id)] = true; if (keepNo[id]) kp[P(id)] = true; if (promNo[id]) wf[P(id)] = true; if (drunkNo[id]) bd[P(id)] = true; if (cocktailNo[id]) bdCk[P(id)] = true; if (amnesiaNo[id]) am[P(id)] = true; if (hackNo[id]) hkB[P(id)] = true; };   // 結果でめくれる恋人のカードは、右上に丸いハート
+    const histOf = (id) => res.history.find((h) => h.id === id);
+    const lovOn = (id) => { if (loverNo[id]) lov[P(id)] = loverNo[id]; if (shufNo[id]) shuf[P(id)] = true; if (keepNo[id]) kp[P(id)] = true; if (promNo[id]) wf[P(id)] = true; if (drunkNo[id]) bd[P(id)] = true; if (cocktailNo[id]) bdCk[P(id)] = true; if (amnesiaNo[id]) am[P(id)] = true; if (hackNo[id] && !hackMorphable(histOf(id))) hkB[P(id)] = true; };   // 結果でめくれる恋人のカードは、右上に丸いハート。⚠️は思い込み→⚠️→本当の順に出すので、演出になる人は hackFace が付ける
     const dayDead = res.history.filter((h) => h.day && !h.dead).sort((a, b) => (a.dayN ?? 99) - (b.dayN ?? 99));   // 昼中に死んでいる人（呪殺・後追い・死亡）: 生存者が一斉にめくれる前に、1人ずつめくれる
     const rest = [...res.history.filter((h) => !h.dead && !h.day).map((h) => [P(h.id), h.role, h.id]), ...res.grave.map((c, i) => [`g:${i}`, c.role])];
     // 役職ファイルに渡す道具箱(stage.kit に、この結果の情報を足したもの)
     //   t = 演出の現在時刻 / subN = 身代わりの数 / noFlip = ほかの演出が重なるので2回目の裏返しをしない席(flipped フックが書く) / restEnd = 全員めくれ終わる時刻 / noBlow = 負けた人のカードを吹き飛ばさない
     const R = Object.create(stage.kit);
-    Object.assign(R, { g, res, P, exec, chain, lateDeaths, kingdom, rest, lovOn, t: 600, subN: 0, guardN: 0, noFlip: new Set(), restEnd: 0, noBlow: false });
+    Object.assign(R, { g, res, P, exec, chain, lateDeaths, kingdom, rest, lovOn, hackWait, hackMorphable, chemLead, chemSchedule, CHEM_LEAD_MS, t: 600, subN: 0, guardN: 0, noFlip: new Set(), restEnd: 0, restAt: [], noBlow: false });   // hackWait: ハッキング演出（思い込み→⚠️→本当）が終わるまで次のめくりを待たせる分
     // 同時にめくれた「別のアサシン・賞金稼ぎ」は、アサシン・賞金稼ぎ本人の画面で「？」のまま、その人の演出が始まるまで（または全部の演出が終わるまで）本当の役職を見せない（関係ない人の画面は選択待ちのときから本当の役職で見えているので、そのまま）
     //   （選んだ人の画面だけ「？」だと、反応でアサシン・賞金稼ぎ本人が分かり、マーリンや人狼に透けるため。観戦者は全員の役職が見えるので対象外）
     veil = {};
     { const me = ONW.net.myId(), SP = (r) => r === ONW.ROLE.ASSASSIN || r === ONW.ROLE.BOUNTY_HUNTER;
       const meH = res.history.find((h) => h.id === me), meSP = !!meH && SP(meH.role === "mimic_wolf" ? ((g.mimicView || {})[P(me)] || meH.role) : meH.role);   // 自分がアサシン・賞金稼ぎ（模倣含む）か。関係ない人の画面は、選択待ちのときと同じく、めくれたアサシン・賞金稼ぎを本当の役職のままにする（「アサシン」と出てから「？」に変わらない）
       if (meSP && !g.isSpectator && !hostWatching(g)) [...exec, ...chain, ...lateDeaths].forEach((h) => { if (h.id !== me && SP(h.role === "mimic_wolf" ? ((g.mimicView || {})[P(h.id)] || h.role) : h.role)) veil[P(h.id)] = true; }); }   // 模倣の人狼がアサシンを模倣していても、アサシンと同じ扱い（模倣先が分かっているときだけ。ホスト・観戦者は全員分見える）
-    const flipped = (hs, at, kind) => { R.noFlip = new Set(); return hk("flipped").reduce((n, h) => n + (h.fn(R, hs, at, kind) || 0), 0); };
+    const flipped = (hs, at, kind) => { R.noFlip = new Set(); const chemHs = hs.filter((h) => h.chemRole).map((h) => ({ ...h, role: h.chemRole })); return hk("flipped").reduce((n, h) => n + Math.max(h.fn(R, hs, at, kind) || 0, chemHs.length && [CAT, CUR, "queen"].includes(h.id) ? h.fn(R, chemHs, at, kind) || 0 : 0), 0); };   // ケミカルの2枚目（猫・呪われし者など）の2回目の面も、2枚同時にめくれたあとに出る
     R.flipped = flipped;   // 追放・道連れでめくれた人に重なる演出(処刑人のギロチン・猫の裏返し)。返り値 = 足す待ち時間
     const opened = hk("open").reduce((o, h) => h.fn(R) || o, false);   // 独裁処刑: 投票の結果の代わりに、独裁者のカードがめくれて独裁を宣言する演出（独裁者の役職ファイル）
     if (opened) { /* 投票の字幕・票数は出さない */ } else if (res.foxVote) {   // 妖狐投票の結果を先に見せる（マイクラ版と同じ順。カードは妖狐投票のときにめくれ済み）
@@ -1559,8 +1709,10 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       later(() => { all.forEach((x) => { gx[P(x.id)] = "boom"; }); if (ONW.sound) ONW.sound.se("bomb"); hs.forEach((x) => { badge[P(x.id)] = labOf(x); }); paint(G()); }, t0 + 1300);   // SE: 爆弾魔の爆発
       const vf = blastFlip(vics, t0 + 1300);
       later(() => { all.forEach((x) => { delete gx[P(x.id)]; }); paint(G()); }, t0 + 2900);
-      R.t = t0 + 3300 + vf;
+      R.t = t0 + 3300 + vf + hackWait(vics, 2000);   // 爆殺でめくれた人がハッキングされていたら、本当の役職が出るまで次を待つ
     };
+    const execLead = chemLead([...exec, ...bites]);   // ケミカルがいる組は、席が広がって2枚に分かれてから、普通の人と同時にめくれる
+    chemSchedule([...exec, ...bites], R.t + execLead);
     later(() => {
       if ((R.subN || R.guardN || stvRes) && !exec.length && !bites.length) return;   // 追放されたのが身代わりの従者だけなら、字幕はそのまま（「誰も追放されませんでした」にしない）
       exec.forEach((h) => { hk("flipUp").forEach((x) => x.fn(R, h)); up[P(h.id)] = h.role; lovOn(h.id); dead[P(h.id)] = true; badge[P(h.id)] = execLab(h); });   // 吊られた爆弾魔も、まず普通に「追放」でめくれる（自爆はそのあと）
@@ -1569,9 +1721,9 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       const coupN = exec.filter((h) => h.coup && !h.mental && !h.shock && !h.kogiVote), dictN = exec.filter((h) => h.dict && !h.coup && !h.mental && !h.shock && !h.kogiVote && !h.curseKill && !h.poisonKill), execN = exec.filter((h) => !h.mental && !h.shock && !h.kogiVote && !h.dict && !h.curseKill && !h.poisonKill && !h.oxMark && !h.reject), pushN = exec.filter((h) => h.oxMark === "push" && !h.mental && !h.shock && !h.kogiVote), mutualN = exec.filter((h) => h.oxMark === "mutual" && !h.mental && !h.shock && !h.kogiVote), mentalN = exec.filter((h) => h.mental), shockN = exec.filter((h) => h.shock), kogiN = exec.filter((h) => h.kogiVote), curseN = exec.filter((h) => h.curseKill), poisonN = exec.filter((h) => h.poisonKill), rejectN = exec.filter((h) => h.reject && !h.mental && !h.shock && !h.kogiVote);
       setCap(exec.length || bites.length ? `${coupN.length ? `<div class="res-cap__t t-wolf">クーデター</div><div>${coupN.map((h) => esc(h.name)).join("、")}</div>` : ""}${dictN.length ? `<div class="res-cap__t t-wolf">独裁処刑</div><div>${dictN.map((h) => esc(h.name)).join("、")}</div>` : ""}${execN.length ? `<div class="res-cap__t t-wolf">追放</div><div>${execN.map((h) => esc(h.name)).join("、")}</div>` : ""}${pushN.length ? `<div class="res-cap__t t-wolf">押し切り</div><div>${pushN.map((h) => esc(h.name)).join("、")}</div>` : ""}${mutualN.length ? `<div class="res-cap__t t-wolf">相打ち</div><div>${mutualN.map((h) => esc(h.name)).join("、")}</div>` : ""}${curseN.length ? `<div class="res-cap__t t-wolf">呪殺</div><div>${curseN.map((h) => `${h.curseBy ? `${esc(h.curseBy)} → ` : ""}${esc(h.name)}`).join("、")}</div>` : ""}${poisonN.length ? `<div class="res-cap__t t-wolf">毒殺</div><div>${poisonN.map((h) => `${h.poisonBy ? `${esc(h.poisonBy)} → ` : ""}${esc(h.name)}`).join("、")}</div>` : ""}${rejectN.length ? `<div class="res-cap__t t-wolf">拒絶</div><div>${rejectN.map((h) => esc(h.name)).join("、")}</div>` : ""}${mentalN.length ? `<div class="res-cap__t t-wolf">メンタル崩壊</div><div>${mentalN.map((h) => esc(h.name)).join("、")}</div>` : ""}${shockN.length ? `<div class="res-cap__t t-wolf">ショック死</div><div>${shockN.map((h) => esc(h.name)).join("、")}</div>` : ""}${kogiN.length ? `<div class="res-cap__t t-wolf">子狐の弱点</div><div>${kogiN.map((h) => esc(h.name)).join("、")}</div>` : ""}${biteCap}` : `<div class="res-cap__t">誰も追放されませんでした</div>`);
       paint(G());
-    }, R.t);
-    const exFx = flipped(exec, R.t, "exec"), biteFxT = bites.length ? flipped(bites, R.t, "chain") : 0;
-    R.t += (exec.length || bites.length ? 3200 : R.subN || R.guardN || stvRes ? 300 : 1500) + Math.max(exFx, biteFxT);
+    }, R.t + execLead);
+    const exFx = flipped(exec, R.t + execLead, "exec"), biteFxT = bites.length ? flipped(bites, R.t + execLead, "chain") : 0;
+    R.t += execLead + (exec.length || bites.length ? 3200 + hackWait([...exec, ...bites], 3200) : R.subN || R.guardN || stvRes ? 300 : 1500) + Math.max(exFx, biteFxT);   // 同時にめくれる組は同時のまま、本当の役職が出るまで次を待つ
     if (bombN.length) selfBlast(bombN, bombVicExec, `<div class="res-cap__t t-wolf">${bmbArrow(bombN[0].id, execLab(bombN[0]))}</div><div>${bombN.map((h) => esc(h.name)).join("、")}</div>${bombVicExec.length ? `<div class="res-cap__t t-wolf">爆殺</div><div>${bombVicExec.map((h) => esc(h.name)).join("、")}</div>` : ""}`, (h) => "自爆");   // バッジは「追放」→ 爆発の瞬間に「自爆」へ切り替わる（「[追放]→[自爆]」だと長くて他のバッジと重なるため。字幕の矢印はそのまま）
     // 一目惚れしてるてるが先にめくれ、そのあとで道連れにされた人が1人ずつ無理心中でめくれる
     // わら人形・猫又・黒猫・ネコカボチャが追放された場合も同じ演出で、めくれた順(連鎖の順)に1人ずつ「道連れ」でめくれる
@@ -1597,9 +1749,10 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       }, R.t);
       if (bmbSelf(h.id) || h.kind === "bomb") {   // 道化の爆弾魔: 爆殺されるカード。道連れ・心中で死んだ爆弾魔の自爆は、投票していた人と同時に爆発する（吊られた爆弾魔は上の自爆の演出）
         if (bmbSelf(h.id)) {   // 道連れ・心中で死んだ爆弾魔: 先に普通にめくれて、そのあと自爆（投票していて生きていた人が同時に爆発）
-          later(() => { hk("flipUp").forEach((x) => x.fn(R, h)); up[P(h.id)] = h.role; lovOn(h.id); paint(G()); }, R.t);
-          const fx0 = flipped([h], R.t, "chain");
-          R.t += 2200 + fx0;
+          const lead0 = chemLead([h]); chemSchedule([h], R.t + lead0);
+          later(() => { hk("flipUp").forEach((x) => x.fn(R, h)); up[P(h.id)] = h.role; lovOn(h.id); paint(G()); }, R.t + lead0);
+          const fx0 = flipped([h], R.t + lead0, "chain");
+          R.t += lead0 + 2200 + fx0 + hackWait([h], 2200);
           const vic = (bmbVic[h.id] || []).filter((x) => !bmbDone.has(x.id));
           selfBlast([h], vic, `<div class="res-cap__t t-wolf">${bmbArrow(h.id, lab0)}</div><div>${h.by && (h.kind === "tomo" || h.kind === "follow") ? `${byOf(h)} → ` : h.kind === "lovers" && h.by ? `${esc(h.by)} ❤ ` : ""}${esc(h.name)}</div>${vic.length ? `<div class="res-cap__t t-wolf">爆殺</div><div>${vic.map((x) => esc(x.name)).join("、")}</div>` : ""}`, (x) => "自爆");   // バッジは爆発の瞬間に「道連れ」などから「自爆」へ切り替わる
           return;
@@ -1609,13 +1762,14 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
         later(() => { all.forEach((x) => { gx[P(x.id)] = "boom"; }); if (ONW.sound) ONW.sound.se("bomb"); paint(G()); }, R.t + 1300);   // SE: 爆弾魔の爆発
         later(() => { all.forEach((x) => { delete gx[P(x.id)]; }); paint(G()); }, R.t + 2900);
       }
+      chemSchedule([h], R.t + 1300);   // ケミカルは、字幕・演出の間に席が広がって2枚に分かれ、めくれる時刻に2枚同時にめくれる
       later(() => { hk("flipUp").forEach((x) => x.fn(R, h)); up[P(h.id)] = h.role; lovOn(h.id); paint(G()); }, R.t + 1300);   // 演出のあとでカードが表に（神の祝福なら、めくれたときからキラキラ）
       const fx = flipped([h], R.t + 1300, "chain");   // 道連れ・心中で死んだターゲット(処刑人)・めくれた猫も、追放された人と同じ扱い
-      R.t += 3400 + fx + (h.ratFollow && h.ratFollow.direct ? 900 : 0);   // 鼠の後追い: 空白がめくれたあと、ねずみが戻って文字が復活する分だけ長く取る
+      R.t += 3400 + fx + hackWait([h], 2100) + (h.ratFollow && h.ratFollow.direct ? 900 : 0);   // 鼠の後追い: 空白がめくれたあと、ねずみが戻って文字が復活する分だけ長く取る。ハッキングは本当の役職が出るまで次を待つ
     };
     chainRest.filter((h) => !bmbVicIds.has(h.id)).forEach(flipChain);   // 噛殺は上で追放と同時にめくれた / 爆殺される人は爆弾魔の自爆と同時（blastFlip）
     if (kingdom.length && ONW.sound) later(() => ONW.sound.se("follow_death"), R.t);   // SE: 王国滅亡
-    hk("kingdom").forEach((h) => h.fn(R));   // 王国滅亡: 女王が追放・道連れで倒れたあと、他の村人陣営のカードが全員同時にめくれる
+    hk("kingdom").forEach((h) => h.fn(R));   // 王国滅亡: 女王が追放・道連れで倒れたあと、他の村人陣営のカードが全員同時にめくれる（ハッキングの待ちは queen.js 側）
     chain.filter((h) => bmbVicIds.has(h.id) && !bmbDone.has(h.id)).forEach(flipChain);   // 念のため: 爆弾魔の自爆の演出に入らなかった爆殺の人は、1人ずつ爆発してめくれる
     lateDeaths.forEach(flipChain);   // 王国滅亡で倒れた人の相方など、王国滅亡のあとで死んだ人（心中）
     hk("assassin").forEach((h) => h.fn(R));   // アサシン: 暗殺者のカードが光り、狙われた相手に照準 → 斬撃 → カードが表になってマーリンかどうかが分かる
@@ -1624,7 +1778,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       const ks = Object.keys(veil);
       later(() => { ks.forEach((k) => { if (veil[k]) veil[k] = "down"; }); paint(G()); }, R.t);
       later(() => { ks.forEach((k) => { delete veil[k]; }); paint(G()); }, R.t + 800);
-      R.t += 1600;
+      R.t += 1600 + hackWait(ks.map((k) => histOf(k.slice(2))), 800);
     }
     hk("bountyAfter").forEach((h) => h.fn(R));   // 賞金稼ぎが外れたあと: 賞金稼ぎがターゲットの処刑人のギロチン（処刑人勝利）
     dayDead.forEach((h) => {   // 昼中に死んでいる人が先にめくれる（呪殺された妖狐は🦊の灰色から本来の役職へ）
@@ -1636,9 +1790,10 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
         R.t += 2400;
       }
       const wasGray = !!curse[P(h.id)];   // 呪殺・後追いなどで、待機時間から🦊や灰色の面のまま残っているカード
-      later(() => { setCap(`<div class="res-cap__t t-wolf">${lab}</div><div>${h.dayKind === "fox" ? "" : h.dayBy ? `${esc(h.dayBy)} → ` : ""}${esc(h.name)}</div>`); delete curse[P(h.id)]; dead[P(h.id)] = true; badge[P(h.id)] = lab; if (wasGray) delete up[P(h.id)]; else up[P(h.id)] = h.role; lovOn(h.id); paint(G()); }, R.t);   // 灰色の面は、いったん裏返ってから…
-      if (wasGray) later(() => { up[P(h.id)] = h.role; paint(G()); }, R.t + 800);   // …役職名の面でもう一度めくれる（表のまま中身が切り替わる「点滅」にしない）
-      R.t += 2200;
+      const leadD = chemLead([h]); chemSchedule([h], R.t + leadD);   // ケミカルは広がって2枚に分かれてからめくれる
+      later(() => { setCap(`<div class="res-cap__t t-wolf">${lab}</div><div>${h.dayKind === "fox" ? "" : h.dayBy ? `${esc(h.dayBy)} → ` : ""}${esc(h.name)}</div>`); delete curse[P(h.id)]; dead[P(h.id)] = true; badge[P(h.id)] = lab; if (wasGray) delete up[P(h.id)]; else up[P(h.id)] = h.role; lovOn(h.id); paint(G()); }, R.t + leadD);   // 灰色の面は、いったん裏返ってから…
+      if (wasGray) later(() => { up[P(h.id)] = h.role; paint(G()); }, R.t + leadD + 800);   // …役職名の面でもう一度めくれる（表のまま中身が切り替わる「点滅」にしない）
+      R.t += leadD + 2200 + hackWait([h], wasGray ? 1400 : 2200);   // 本当の役職が出るまで次の人をめくらない
     });
     const stvDay = new Set(res.history.filter((h) => h.steve === "day").map((h) => h.id));   // 昼に復活したスティーブ（結果発表では、めくれたときに［復活］の札）
     res.history.filter((h) => h.steve === "result").forEach((h) => {   // スティーブ: 結果発表で死ぬはずだったのが、不死のトーテムで復活（死因でめくれる → トーテム → 復活の札）
@@ -1652,37 +1807,33 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
         later(() => { delete gx[k]; paint(G()); }, bt + 2400);
         R.t = bt + 1300;   // めくれるのは爆発の瞬間
       }
+      const hw = hackWait([h], 1300);   // ハッキングされていたら、本当の役職が出てからトーテム
       later(() => { setCap(`<div class="res-cap__t t-wolf">${esc(lab)}</div><div>${byTxt}${esc(h.name)}</div>`); dead[k] = true; badge[k] = lab; up[k] = h.role; lovOn(h.id); paint(G()); }, R.t);
-      later(() => { stage.totem({ name: h.name }); }, R.t + 1300);
-      later(() => { setCap(`<div class="res-cap__t">復活</div><div>${esc(h.name)}</div>`); delete dead[k]; delete up[k]; badge[k] = "復活"; paint(G()); }, R.t + 1300 + TOTEM_PEAK_MS);   // 復活したらカードはいったん裏面に戻る（生存者が一斉にめくれる rest で、他の生存者といっしょに表になる）
-      R.t += 1300 + TOTEM_MS + 300;
+      later(() => { stage.totem({ name: h.name }); }, R.t + 1300 + hw);
+      later(() => { setCap(`<div class="res-cap__t">復活</div><div>${esc(h.name)}</div>`); delete dead[k]; delete up[k]; badge[k] = "復活"; paint(G()); }, R.t + 1300 + hw + TOTEM_PEAK_MS);   // 復活したらカードはいったん裏面に戻る（生存者が一斉にめくれる rest で、他の生存者といっしょに表になる）
+      R.t += 1300 + hw + TOTEM_MS + 300;
     });
     hk("duke").forEach((h) => h.fn(R));   // 魔界公爵追放会議: 追放・連鎖・昼の死亡のあと、生存者が一斉にめくれる「結果発表」の前に。票数バッジ(黒) → 成功=カードがめくれて魔界公爵(魔界断罪) / 失敗=めくれそうになって、めくれない（res.duke）
     later(() => setCap(`<div class="res-cap__t">結果発表</div>`), R.t);
-    rest.forEach(([k, r, hid], i) => later(() => {
-      up[k] = r; if (hid) lovOn(hid);
-      if (hid && stvDay.has(hid)) badge[k] = "復活";   // 昼に復活したスティーブ
-      hk("restUp").forEach((x) => x.fn(R, k, hid));   // 生存している神がめくれると、ファーンと神が降臨する
-      paint(G());
-    }, R.t + 500 + i * 320));
-    R.restEnd = R.t + 500 + rest.length * 320 + 700;
+    { let at = R.t + 500, lastAdv = 320;   // 生存者は1人ずつめくれる。ハッキングされていた人は、本当の役職が出るまで次の人をめくらない
+      rest.forEach(([k, r, hid]) => {
+        const hh = hid ? histOf(hid) : null;
+        if (hh && hh.chemRole) { at += CHEM_LEAD_MS; chemSchedule([hh], at); }   // ケミカルの順番が来たら、席が広がって裏面のまま2枚に分かれてから同時にめくれる
+        const t = at; R.restAt.push(t);
+        later(() => {
+          up[k] = r; if (hid) lovOn(hid);
+          if (hid && stvDay.has(hid)) badge[k] = "復活";   // 昼に復活したスティーブ
+          hk("restUp").forEach((x) => x.fn(R, k, hid));   // 生存している神がめくれると、ファーンと神が降臨する
+          paint(G());
+        }, t);
+        const chemFxT = hh && hh.chemRole ? flipped([{ ...hh, role: hh.chemRole, chemRole: null }], t, "chem") : 0;   // 2枚目が猫・呪われし者なら、2回目の面も出す
+        lastAdv = Math.max(hid && hackMorphable(hh) ? HACK_NEXT_MS : 320, chemFxT ? chemFxT + 320 : 0);
+        at += lastAdv;
+      });
+      R.restEnd = rest.length ? Math.max(at - lastAdv + 1020, at) : R.t + 1200;
+    }
     hk("rest").forEach((h) => h.fn(R));   // めくられずに残っていた猫（追放されなかった猫）も、1票以上入っていれば、めくれたあとにもう一度裏返る
     R.t = R.restEnd;
-    { const chemHs = res.history.filter((h) => h.chemRole);
-      chemHs.forEach((h, i) => {
-        const k = P(h.id), at = R.t + i * 2600;
-        later(() => { const rnC = (r) => { const i = ONW.ROLE_INFO[r] || {}; return `<span class="t-${i.team || "third"}">${esc(ONW.chemical ? ONW.chemical.shortName(r) : i.name || r)}</span>`; }; const hkC = (r) => (r && ONW.ROLE_INFO[r] ? `<span class="t-${ONW.ROLE_INFO[r].team}">(+${esc(ONW.chemical ? ONW.chemical.shortName(r) : ONW.ROLE_INFO[r].name)})</span>` : ""); setCap(`<div class="res-cap__t">ケミカル</div><div>${esc(h.name)}: ${rnC(h.role)}${hkC(h.hackRole)}＆${rnC(h.chemRole)}${hkC(h.chemHackRole)}(+ケミカル)</div>`); delete up[k]; paint(G()); }, at);   // 簡易表示でも役職名は陣営色で（光の使徒は村人色・闇の化身は人狼色）
-        later(() => {
-          const savedBadge = badge[k], savedPersona = g.personaView && g.personaView[k];
-          if (h.chemRole !== "persona" && g.personaView) delete g.personaView[k];
-          up[k] = h.chemRole; badge[k] = "＆" + (ONW.chemical ? ONW.chemical.shortName(h.chemRole) : ((ONW.ROLE_INFO[h.chemRole] || {}).name || h.chemRole)) + "(+ケミカル)"; paint(G());
-          later(() => { delete up[k]; if (savedBadge) badge[k] = savedBadge; else delete badge[k]; if (savedPersona && g.personaView) g.personaView[k] = savedPersona; paint(G()); }, 1450);
-          later(() => { up[k] = h.role; lovOn(h.id); paint(G()); }, 1700);
-        }, at + 500);
-        flipped([{ ...h, role: h.chemRole }], at + 500, "chem");
-      });
-      if (chemHs.length) R.t += chemHs.length * 2600;
-    }
     hk("afterRest").forEach((h) => h.fn(R));   // 神降臨の余韻 / 神の祝福（全員めくれたあと、負けた人が吹き飛ばされ、残りの人が祝福で勝つ）
     const sndDetT0 = R.t; hk("detective").forEach((h) => h.fn(R));   // 名探偵: 全員がめくれ終わったあと、名探偵の盤面（推理した役職名の裏面のカード）を全員に見せ、列ごとにめくって答え合わせ（⭕/✖）。バランサーより優先度が上なので先に出す
     const sndBalT0 = R.t; hk("balancer").forEach((h) => h.fn(R));   // バランサー: 全員がめくれ終わったあと・最終結果の前に、シーソーの天秤（チキン・模倣チキンの逆転があるときは、バランサー勝利を出してから逆転するので、逆転演出の前に出す）
@@ -1717,7 +1868,9 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     armResultWatchdog(R.t + (losersN.length ? 3800 : 2800) + 30000);   // 演出の予定総時間＋猶予を過ぎてもシートに届いていなければ、最終形へ倒す
   }
   function toSheet() {
-    const g = G(); clearAll(); disarmResultWatchdog(); g.asnHold = null;
+    const g = G(); clearAll();
+    if (g.result) (g.result.history || []).filter((h) => h.chemRole).forEach((h) => { chemFx[`p:${h.id}`] = { chemRole: h.chemRole, phase: "ready" }; });
+    chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); disarmResultWatchdog(); g.asnHold = null;
     if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); }   // 鼠の耳は結果シート・次の試合に残さない
     if (ONW.sound) ONW.sound.release();   // BGM: 演出中の固定を解除（このあとの描画でリザルト画面の曲になる）
     g.resultStage = "sheet";
@@ -1734,6 +1887,8 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     const skBmb = new Set(((res.bomber || {}).bombers || []).map((x) => x.id));   // 道化の爆弾魔: 演出なしの最終形でも、自爆した爆弾魔のバッジは「自爆」（結果シートの死因表示は変えていない）
     res.history.forEach((h) => { up[`p:${h.id}`] = h.role; if (h.lover) lov[`p:${h.id}`] = h.loverNos && h.loverNos.length > 1 ? h.loverNos : h.loverNo || true; if (h.shuf) shuf[`p:${h.id}`] = true; if (h.keep) kp[`p:${h.id}`] = true; if (h.prom) wf[`p:${h.id}`] = true; if (h.drunk) bd[`p:${h.id}`] = true; if (h.cocktail) bdCk[`p:${h.id}`] = true; if (h.amnesia) am[`p:${h.id}`] = true; if (h.hackRole || h.chemHackRole) hkB[`p:${h.id}`] = true; if (h.day) { delete curse[`p:${h.id}`]; dead[`p:${h.id}`] = true; badge[`p:${h.id}`] = h.dayLabel || "死亡"; } if (h.dead) { dead[`p:${h.id}`] = true; badge[`p:${h.id}`] = h.duke ? "魔界断罪" : skipIds.has(h.id) || h.sub || h.dukeDead ? "身代わり" : h.cause === "chain" ? (h.kind === "tomo" ? "道連れ" : h.kind === "lovers" ? "心中" : h.kind === "queen" ? "王国滅亡" : h.kind === "follow" || h.kind === "thread" ? "後追い" : h.kind === "bite" ? "噛殺" : h.kind === "bomb" ? "爆殺" : "無理心中") : h.runaway ? "暴走" : h.mental ? "メンタル崩壊" : h.shock ? "ショック死" : h.kogiVote ? "子狐の弱点" : h.reject ? "拒絶" : h.poisonKill ? "毒殺" : h.curseKill ? "呪殺" : h.oxMark === "push" ? "押し切り" : h.oxMark === "mutual" ? "相打ち" : h.execTg ? "処刑" : h.bounce ? "とばっちり" : h.dict ? (h.coup ? "クーデター" : "独裁処刑") : "追放"; if (skBmb.has(h.id) && !h.sub) badge[`p:${h.id}`] = "自爆"; if (h.cause === "chain") shin[`p:${h.id}`] = true; } });
     res.grave.forEach((c, i) => { up[`g:${i}`] = c.role; });
+    res.history.filter((h) => h.chemRole).forEach((h) => { chemFx[`p:${h.id}`] = { chemRole: h.chemRole, phase: "ready" }; });   // スキップした最終形でもケミカルは2枚並ぶ
+    chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear();
     const R = Object.create(stage.kit); Object.assign(R, { res, g, P: (id) => `p:${id}` });   // startResult の R と同じ道具を持たせる（R.P / R.g を使う skip フックが例外で落ちて、スキップ自体が効かなくなっていた）
     libraTilt = libraTiltOf(res);   // 天秤: 演出なしの最終形（つられた皿が下がったまま）
     hk("skip").forEach((h) => h.fn(R));

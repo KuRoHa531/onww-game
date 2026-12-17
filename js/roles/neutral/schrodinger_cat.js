@@ -50,15 +50,17 @@
     stageResult: {
       flipped: { order: 20, run(R, hs, at) {
         const cats = hs.filter((h) => h.role === CAT && catFlips(R.res, h.id));
-        cats.forEach((h) => catFlip2(R, h.id, at + CAT_UP2 + 200, R.noFlip.has(h.id)));   // ギロチンで割れるカードは裏返さない（最初から陣営の色）。保安官に撃たれた猫・噛み殺された猫も、ふつうの猫と同じく2回目に裏返る
-        return cats.some((h) => !R.noFlip.has(h.id)) ? CAT_EXTRA : 0;
+        let hw = 0;
+        cats.forEach((h) => { const w = R.noFlip.has(h.id) ? 0 : (R.hackWait ? R.hackWait([h], CAT_UP2 + 200) : 0); hw = Math.max(hw, w); catFlip2(R, h.id, at + CAT_UP2 + 200 + w, R.noFlip.has(h.id)); });   // ギロチンで割れるカードは裏返さない（最初から陣営の色）。保安官に撃たれた猫・噛み殺された猫も、ふつうの猫と同じく2回目に裏返る。ハッキングされていたら本当の役職が出てから裏返す
+        return cats.some((h) => !R.noFlip.has(h.id)) ? CAT_EXTRA + hw : 0;
       } },
       rest(R) {
         R.rest.forEach(([k, r, hid], i) => {
           if (r !== CAT || !hid || !catFlips(R.res, hid)) return;
-          const at = R.t + 500 + i * 320;
-          catFlip2(R, hid, at + CAT_UP2 + 200, false);
-          R.restEnd = Math.max(R.restEnd, at + CAT_UP2 + 200 + CAT_EXTRA + 400);
+          const at = (R.restAt && R.restAt[i] != null) ? R.restAt[i] : R.t + 500 + i * 320;
+          const hw = R.hackWait ? R.hackWait([R.res.history.find((h) => h.id === hid)], CAT_UP2 + 200) : 0;
+          catFlip2(R, hid, at + CAT_UP2 + 200 + hw, false);
+          R.restEnd = Math.max(R.restEnd, at + CAT_UP2 + 200 + hw + CAT_EXTRA + 400);
         });
       },
       skip(R) { (R.res.cats || []).forEach((c) => { if ((c.votes >= 1 || c.fixed) && c.team !== "lover") R.catv[`p:${c.id}`] = catFace(c); }); },   // 1票以上入っていれば、2回目の面（陣営の色）で見せる

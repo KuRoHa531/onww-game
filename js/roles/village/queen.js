@@ -91,9 +91,10 @@
           const k = P(h.id);
           const lab = ((R.res.former || {}).labels || {})[h.id] || "先代女王";
           if (R.noFlip.has(h.id)) { R.fqv[k] = lab; return; }   // ギロチンなどで割れるカードは裏返さず、最初から先代女王で見せる
-          extra = 2300;
-          later(() => { setCap(CAP(h.name, "のカードが…")); delete R.up[k]; paint(G()); }, at + 1500);
-          later(() => { R.fqv[k] = lab; R.up[k] = "queen"; setCap(CAP(h.name, `は姫君に王位を継ぎ、${lab}になりました`)); paint(G()); }, at + 1500 + 1700);
+          const hw = R.hackWait ? R.hackWait([h], 1500) : 0;   // ハッキングされていたら本当の役職が出てから裏返す
+          extra = 2300 + hw;
+          later(() => { setCap(CAP(h.name, "のカードが…")); delete R.up[k]; paint(G()); }, at + 1500 + hw);
+          later(() => { R.fqv[k] = lab; R.up[k] = "queen"; setCap(CAP(h.name, `は姫君に王位を継ぎ、${lab}になりました`)); paint(G()); }, at + 1500 + hw + 1700);
         });
         return extra;
       } },
@@ -104,7 +105,7 @@
         const qn = ((res.kingdom || {}).queens || []).map(esc).join("、");
         later(() => { setCap(`<div class="res-cap__t t-wolf">王国滅亡</div><div>${qn ? `女王 ${qn} が倒れました…` : "女王が倒れました…"}</div>`); kingdom.forEach((h) => { shin[P(h.id)] = true; dead[P(h.id)] = true; badge[P(h.id)] = "王国滅亡"; }); paint(G()); }, R.t);
         later(() => { kingdom.forEach((h) => { up[P(h.id)] = h.role; lovOn(h.id); }); setCap(`<div class="res-cap__t t-wolf">王国滅亡</div><div>${kingdom.map((h) => esc(h.name)).join("、")}</div>`); paint(G()); }, R.t + 1300);
-        R.t += 3400;
+        R.t += 3400 + (R.hackWait ? R.hackWait(kingdom, 2100) : 0);   // 同時にめくれる組は同時のまま、本当の役職が出るまで次を待つ
       } },
     },
     // 朝の待機時間(stage.js が g.settleQueens を受け取って呼ぶ): 女王を知らされる人（最終盤面が村人陣営で、酔いが覚めている人）の画面で、女王のカードが表になる（人狼陣営・第三陣営の画面では何も起きない。昼になったら札を外して伏せる）

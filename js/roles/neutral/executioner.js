@@ -67,9 +67,10 @@
     stageResult: {
       flipped: { order: 10, run(R, hs, at) {
         const hit = glWin(R.res).filter((x) => !x.late && hs.some((h) => h.id === x.targetId));   // 賞金稼ぎのターゲット(late)は、めくれた直後ではなく、賞金稼ぎの外れが出たあと(bountyAfter)
-        hit.forEach((x) => glSeq(R, x, at));
+        let hw = 0;
+        hit.forEach((x) => { const w = R.hackWait ? R.hackWait([R.res.history.find((h) => h.id === x.targetId)], 2150) : 0; hw = Math.max(hw, w); glSeq(R, x, at + w); });   // ハッキングされていたら本当の役職が出てからギロチン
         hit.forEach((x) => R.noFlip.add(x.targetId));
-        return hit.length ? GL_DUR : 0;
+        return hit.length ? GL_DUR + hw : 0;
       } },
       // 賞金稼ぎがターゲットの処刑人: 賞金稼ぎが追放され、人狼判定を外したあと（バツマークの札が出て一呼吸おいてから）ギロチンが落ちて処刑人勝利。的中なら賞金稼ぎの勝利なので、ここには来ない（net.js の res.execs に入らない）
       bountyAfter: { order: 10, run(R) {

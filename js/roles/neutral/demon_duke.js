@@ -183,13 +183,13 @@
     else if (v.success && !subs.length) {
       later(() => { cap("魔界断罪", `${esc(v.picked)} は魔界公爵でした`); flip(pickedId, "魔界断罪"); }, t);
       const h = res.history.find((x) => x.id === pickedId), fx = h && R.flipped ? R.flipped([h], t, "exec") : 0;   // 処刑人のギロチン・猫の裏返しなど、追放でめくれた人に重なる演出
-      t += 3200 + fx;
+      t += 3200 + fx + (R.hackWait ? R.hackWait([h], 4100) : 0);   // ハッキングされていたら本当の役職が出るまで次を待つ
     } else if (v.success) {   // 従者の身代わり: ご主人のカードがめくれそうになる → （従者の従者もいれば順に）最後の従者のカードが表になる
       subs.forEach((x, i) => {
         const mk = P(x.masterId), last = i === subs.length - 1;
         later(() => { cap("従者の身代わり", `${esc(x.master)} が追放されそうになりました…`); R.alm[mk] = true; paint(G()); }, t);
         later(() => { delete R.alm[mk]; if (last) flip(x.servantId, "身代わり"); cap("従者の身代わり", `${esc(x.servant)} が ${esc(x.master)} の身代わりになりました`); paint(G()); }, t + 1900);
-        t += 3600;
+        t += 3600 + (last && R.hackWait ? R.hackWait([res.history.find((h) => h.id === x.servantId)], 2800) : 0);   // ハッキングされていたら本当の役職が出るまで次を待つ
       });
     } else {   // 失敗: めくれそうになって、めくれない
       later(() => { cap("追放失敗", `${esc(v.picked || "")} は魔界公爵ではありませんでした`); if (pk) R.alm[pk] = true; paint(G()); }, t);

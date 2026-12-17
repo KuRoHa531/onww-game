@@ -45,7 +45,7 @@
             setCap(`${head}<div class="${a.hit ? "t-wolf" : "rs-dim"}">${a.hit ? "マーリンでした！ 暗殺成功" : "マーリンではありませんでした（暗殺失敗）"}</div>`);
             paint(G());
           }, R.t + 3200);
-          R.t += 5200;
+          R.t += 5200 + (R.hackWait ? R.hackWait([res.history.find((h) => h.id === a.targetId)], 2000) : 0);   // ハッキングされていたら本当の役職が出るまで次を待つ
         });
       } },
       skip(R) { (R.res.assassin || []).forEach((x) => { R.badge[`p:${x.targetId}`] = x.hit ? "暗殺" : "無事"; }); },   // アサシンに選ばれた人（死なない）

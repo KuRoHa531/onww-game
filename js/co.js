@@ -14,6 +14,7 @@ window.ONW = window.ONW || {};
   const seerLike = (r) => r === "seer" || r === "fake_seer" || r === "mad_seer" || r === "whimsical_seer";
   const graveNeed = () => { const g = G(); return ONW.seerGraveMax(g, seerLike(g.myRole) ? g.myRole : seerLike(g.myCo) ? g.myCo : "seer"); };   // 結果開示で言う墓地の枚数: 自分の役職（占い師・偽・狂は別の設定。気まぐれな占い師は占い師と共通）
   const whimClaim = () => { const g = G(); return ["whimsical_seer", "kogitsune"].includes(g.myRole) || ["whimsical_seer", "kogitsune"].includes(g.myCo); };   // 気まぐれな占い師・子狐を名乗っている（本物・騙り・思い込み）→ 結果開示に「失敗」の選択肢を出す（マイクラ版の結果開示と同じ。子狐も占いが半分失敗するので同じ扱い）
+  const whimOnly = () => { const g = G(), pth = g.coPath || []; return g.myRole === "whimsical_seer" || g.myCo === "whimsical_seer" || pth[pth.length - 1] === "whimsical_seer"; };   // ケミカル2枚の結果開示は気まぐれな占い師だけ（作者指示 2026-12-17。子狐・他の占い師には出さない。連鎖で手にした場合も含む）
 
   // 役職COのあとに結果開示が必要な役職 → 結果開示の種類。各役職ファイルの coResult.kind(狂った占い師は like で占い師と同じ形)
   const coOf = (role) => { const d = ONW.roleDef(role); return d && d.coResult ? d.coResult : null; };
@@ -32,7 +33,7 @@ window.ONW = window.ONW || {};
     set({ step: "menu" });   // CO・開示が終わったらパネルは閉じずにCOメニューへ戻る（作者指示 2026-12-06: COボタンまで全部閉じるのは面倒で、続けて結果開示などがしにくい）。開示の画面そのものには戻らない（2026-11-29 作者指示）。閉じたいときは ✕ か COボタン
   }
 
-  co.open = () => { if (G().muzzled || G().isDead) { set(null); return; } set(G().co ? null : { step: "menu" }); };   // 口封じされている人・昼中に死亡した人（霊界チャットの人）はCOボタンが開けない（CO状況の詳細は開ける。作者指示 2026-12-15）
+  co.open = () => { if (G().muzzled || G().isDead) { set(null); return; } if (G().co) { releaseIfChain(); G().coPath = null; G().coCid = 0; } set(G().co ? null : { step: "menu" }); };   // 口封じされている人・昼中に死亡した人（霊界チャットの人）はCOボタンが開けない（CO状況の詳細は開ける。作者指示 2026-12-15）。連鎖結果開示の途中でCOボタンで閉じても、CPUを待たせるholdを必ず解除する（解除しないと最大25秒CPUの議論が止まる）
   const releaseIfChain = () => { const s = G().co; if (s && s.chain && ONW.net.releaseCoHold) ONW.net.releaseCoHold(); };   // 役職COのあと結果開示の途中で抜けたら、CPUを待たせない
   co.close = () => { releaseIfChain(); G().coPath = null; G().coCid = 0; set(null); };
   co.back = () => { releaseIfChain(); G().coPath = null; G().coCid = 0; set({ step: "menu" }); };
@@ -361,8 +362,16 @@ co.poetPick = function (id) {
   const seerAgain = () => set({ step: "target", kind: "seer", chain: true, again: true });
   const seerSend = (text, claim, setRole, short) => { if ((G().co || {}).chain) { const pth = G().coPath; ONW.net.sendCo(text, claim, setRole, "holddisclose", short, pth && pth.length >= 2 ? { path: pth.slice(), cid: G().coCid } : null); return seerAgain(); } return done(text, claim, setRole, "disclose", short); };
   co.seerDone = () => { if (ONW.net.releaseCoHold) ONW.net.releaseCoHold(); G().coPath = null; G().coCid = 0; set(null); };
-  co.pickRole = function (role) {            // role: 役職ID or "hide" or "fail"（気まぐれな占い師の失敗）
+  co.chemBack = () => { const s = G().co || {}; set({ ...s, chem: false, chemRoles: [] }); };   // ケミカル選択をやめて、通常の結果役職選択へ戻る
+  co.pickRole = function (role) {            // role: 役職ID or "hide" or "fail"（気まぐれな占い師の失敗）or "chemical"（気まぐれな占い師だけ: 先にケミカルを選ぶと2役職選べる。作者指示 2026-12-17）
     const s = G().co, who = nameOf(s.target);
+    if (role === "chemical" && s.kind === "seer" && whimOnly() && !s.chem) return set({ ...s, chem: true, chemRoles: [] });
+    if (s.chem && s.kind === "seer" && whimOnly() && role !== "hide" && role !== "fail" && role !== "chemical") {
+      const roles = [...(s.chemRoles || []), role];
+      if (roles.length < 2) return set({ ...s, chemRoles: roles });
+      const label = ONW.chemical && ONW.chemical.pairLabel ? ONW.chemical.pairLabel(roles) : roles.map(rn).join("＆") + "(+ケミカル)";   // 夜の結果文と同じ表記（変化役は光＆銀(+ケ)など）
+      return seerSend(`${who} を占って ${label} でした。`, { kind: "seer", target: s.target, role: roles[0], roles, chemical: true }, null, `${who} → ${label}`);
+    }
     if (role === "fail") {   // 気まぐれな占い師の結果開示: 失敗（マイクラ版の文面と同じ）
       if (s.kind === "seer") { return seerSend(`${who} を占いましたが失敗しました。`, null, null, `${who} → 失敗`); }
       return done(`${who} を占いましたが失敗しました。`, null, null, "disclose", `${who} → 失敗`);
@@ -533,9 +542,13 @@ co.poetPick = function (id) {
     } else if (s.step === "gfail") {
       title = "結果開示";
       body = `<p class="night-step__hint">墓地の占いは成功しましたか？</p>` + btn("成功", "ONW.co.graveOk()") + btn("失敗", "ONW.co.graveFail()") + back;   // 気まぐれな占い師の墓地開示だけ、役職の前に成功/失敗を聞く
+    } else if (s.step === "prole" && s.chem) {
+      title = "結果開示";
+      const picked = s.chemRoles || [];
+      body = `<p class="night-step__hint">${picked.length ? "2つ目の役職" : "1つ目の役職"}</p>` + roleBtns("pickRole") + candBtns("pickRole") + btn("戻る", "ONW.co.chemBack()");
     } else if (s.step === "prole") {
       title = "結果開示";
-      body = `<p class="night-step__hint">${pn(nameOf(s.target))} ${(hookOfKind(s.kind) || {}).roleHint || "の結果役職"}を選んでください。</p>` + (((hookOfKind(s.kind) || {}).optionList) ? hookOfKind(s.kind).optionList().map((o) => btn(`<span class="t-${o.team}">${esc(o.label)}</span>`, `ONW.co.pickRole('${o.id}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : ((hookOfKind(s.kind) || {}).roleList) ? hookOfKind(s.kind).roleList().map((r) => btn(rc(r), `ONW.co.pickRole('${r}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : roleBtns("pickRole", btn("伏せる", "ONW.co.pickRole('hide')"))) + (whimClaim() ? btn("失敗", "ONW.co.pickRole('fail')") : "") + (s.kind === "shuffler" ? "" : candBtns("pickRole")) + back;   // roleList: 配役ではなく、その役職固有の一覧から選ぶ結果開示（シャッフラーの山札）。気まぐれな占い師を名乗っているときは「失敗」も選べる。シャッフラーは候補プール自体が結果の一覧なので候補ボタンは付けない（コスプレ候補＝シャッフルできない役職が混ざるため。2026-11-29 作者報告）
+      body = `<p class="night-step__hint">${pn(nameOf(s.target))} ${(hookOfKind(s.kind) || {}).roleHint || "の結果役職"}を選んでください。</p>` + (((hookOfKind(s.kind) || {}).optionList) ? hookOfKind(s.kind).optionList().map((o) => btn(`<span class="t-${o.team}">${esc(o.label)}</span>`, `ONW.co.pickRole('${o.id}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : ((hookOfKind(s.kind) || {}).roleList) ? hookOfKind(s.kind).roleList().map((r) => btn(rc(r), `ONW.co.pickRole('${r}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : roleBtns("pickRole", (s.kind === "seer" && whimOnly() ? btn(rc("chemical"), "ONW.co.pickRole('chemical')") : "") + btn("伏せる", "ONW.co.pickRole('hide')"))) + (whimClaim() ? btn("失敗", "ONW.co.pickRole('fail')") : "") + (s.kind === "shuffler" ? "" : candBtns("pickRole")) + back;   // roleList: 配役ではなく、その役職固有の一覧から選ぶ結果開示（シャッフラーの山札）。気まぐれな占い師を名乗っているときは「失敗」も選べる。ケミカルは気まぐれな占い師だけ（選んでから2役職選べる。作者指示 2026-12-17）。シャッフラーは候補プール自体が結果の一覧なので候補ボタンは付けない（コスプレ候補＝シャッフルできない役職が混ざるため。2026-11-29 作者報告）
     } else if (s.step === "grole") {
       title = "結果開示";
       body = `<p class="night-step__hint">墓地${s.sel[s.k] + 1} の役職を選んでください。</p>` + roleBtns("graveRole") + candBtns("graveRole") + back;

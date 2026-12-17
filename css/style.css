@@ -784,8 +784,8 @@ body.is-title .credits-link {
 .cb-open { cursor: pointer; }
 .cb-open:focus-visible { outline: 2px solid var(--gold-dim); outline-offset: 2px; border-radius: 8px; }
 .cb-detail-hint { color: var(--ink-dim); font-size: calc(11px * var(--cb-s, 1)); white-space: nowrap; }
-#coboard-overlay { position: fixed; inset: 0; z-index: 920; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .78); overscroll-behavior: contain; }
-#coboard-overlay .cbd-box { width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #22253a; box-shadow: 0 10px 40px rgba(0,0,0,.6); text-align: left; }
+#coboard-overlay { position: fixed; inset: 0; z-index: 920; display: flex; align-items: center; justify-content: center; padding: 14px; background: transparent; pointer-events: none; overscroll-behavior: contain; }   /* 箱の外は触れる: 全画面の暗幕がタイマーのダブルタップ（スキップ）を奪い、議論も見えなくしていた（作者報告 2026-12-17） */
+#coboard-overlay .cbd-box { pointer-events: auto; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #22253a; box-shadow: 0 10px 40px rgba(0,0,0,.6); text-align: left; }
 #coboard-overlay .cbd-title { display: flex; align-items: center; gap: 6px; color: var(--gold); font-size: 15px; font-weight: 700; white-space: nowrap; }
 #coboard-overlay .cbd-sum { margin-left: auto; color: var(--ink-dim); font-size: 11px; font-weight: 400; white-space: nowrap; }
 #coboard-overlay .cbd-grid { display: grid; grid-template-columns: 1fr; gap: 5px; align-items: start; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
@@ -1253,9 +1253,9 @@ body.chat-mode:not(.kb-chat) .onw-app > .panel { min-height: auto; }
 /* =========================================================
    カードのテーブル（js/stage.js）— 夜〜結果までずっと表示
    ========================================================= */
-.tb-wrap { --cw: 52px; --ch: 74px; position: relative; z-index: 1; flex: 0 0 auto; width: 100%; max-width: 720px; margin: 0 auto; padding: 10px 8px 0; }
+.tb-wrap { --cw: 52px; --ch: 74px; --chem-gap: 6px; position: relative; z-index: 1; flex: 0 0 auto; width: 100%; max-width: 720px; margin: 0 auto; padding: 10px 8px 0; }
 .tb-wrap:not(.on) { display: none; }
-body.chat-mode .tb-wrap { --cw: 34px; --ch: 48px; padding: 4px 6px 0; }
+body.chat-mode .tb-wrap { --cw: 34px; --ch: 48px; --chem-gap: 4px; padding: 4px 6px 0; }
 .tb-table { border: 1px solid var(--line); border-radius: 14px; padding: 12px 8px 8px; background: radial-gradient(ellipse at 50% 35%, #272b47, #151726 75%); box-shadow: inset 0 0 30px rgba(0,0,0,.45); }
 body.chat-mode .tb-table { padding: 6px 6px 4px; border-radius: 10px; }
 .tb-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 14px; }
@@ -1265,15 +1265,26 @@ body.chat-mode .tb-center { margin-bottom: 6px; gap: 6px 10px; }
 body.chat-mode .tb-players { gap: 6px 8px; }
 
 .tb-seat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+/* ケミカル: めくれる前に席が2枚分のカード幅に広がり（他の人との間隔が開く）、裏面のまま2枚に分かれてから同時にめくれる（作者指示 2026-12-17） */
+.tb-cards { position: relative; width: var(--cw); height: var(--ch); transition: width .62s ease; }
+.tb-cards > .tb-card { position: absolute; top: 0; left: 0; }
+.tb-cards > .tb-card:not(.tb-card2) { z-index: 2; }
+.tb-seat.chem-wide .tb-cards { width: calc(var(--cw) * 2 + var(--chem-gap)); }
+.tb-seat.chem-wide .tb-name { width: calc(var(--cw) * 2 + var(--chem-gap)); max-width: calc(var(--cw) * 2 + var(--chem-gap)); }
 .tb-card { position: relative; width: var(--cw); height: var(--ch); perspective: 700px; transition: transform .2s ease; }
+/* 2枚目は2枚目の席位置（左から cw+gap）に置き、普段は主カードの真後ろへずらして隠す。席の幅が変わっても位置がずれないので、
+   1枚に戻るときは席が縮むのと同時に主カードの後ろへ滑り込み、元の場所で重なって終わる */
+.tb-seat .tb-card2 { left: calc(var(--cw) + var(--chem-gap)); z-index: 1; opacity: 0; transform: translateX(calc(-1 * (var(--cw) + var(--chem-gap)))); transition: transform .62s ease, opacity .25s ease; pointer-events: none; }
+.tb-seat.chem-split .tb-card2 { opacity: 1; transform: translateX(0); }
+.tb-seat.chem-merge .tb-card2 { opacity: 1; }   /* 滑り込む間は消えない（重なり終わってから主カードの後ろで見えなくなる） */
 .tb-inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .75s cubic-bezier(.3,.7,.3,1); }
-.tb-seat.up .tb-inner { transform: rotateY(180deg); }
+.tb-seat.up .tb-card:not(.tb-card2) .tb-inner, .tb-seat.chem-up .tb-card2 .tb-inner { transform: rotateY(180deg); }
 /* めくれている途中、裏面には絶対に役職名を出さない（ブラウザの backface-visibility に頼らず、真横(90°)を通る瞬間に面を切り替える。
    .75s の cubic-bezier(.3,.7,.3,1) で角度が90°になるのは約 .154s 後） */
 .tb-back  { visibility: visible; transition: visibility 0s linear .154s; }
 .tb-front { visibility: hidden;  transition: visibility 0s linear .154s; }
-.tb-seat.up .tb-back  { visibility: hidden; }
-.tb-seat.up .tb-front { visibility: visible; }
+.tb-seat.up .tb-card:not(.tb-card2) .tb-back, .tb-seat.chem-up .tb-card2 .tb-back  { visibility: hidden; }
+.tb-seat.up .tb-card:not(.tb-card2) .tb-front, .tb-seat.chem-up .tb-card2 .tb-front { visibility: visible; }
 .tb-back, .tb-front { position: absolute; inset: 0; border-radius: 6px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .tb-back > *, .tb-front > * { backface-visibility: hidden; -webkit-backface-visibility: hidden; }   /* 面の子要素(役職アイコン・仮面・印)にも裏面非表示を効かせる(配布カードと同じ。端末によって表の要素が裏向きのカードの後ろに透けるのを防ぐ) */
 .tb-back { border: 1px solid var(--gold-dim); background: var(--card-back); display: flex; align-items: center; justify-content: center; color: var(--gold-dim); }
@@ -1293,7 +1304,7 @@ body.chat-mode .tb-players { gap: 6px 8px; }
 .tb-front.tb-team-wolf    { border-color: #ff5555; } .tb-front.tb-team-wolf b    { color: #ff5555; }
 .tb-front.tb-team-third   { border-color: #d7d7dc; } .tb-front.tb-team-third b   { color: #cfcfd6; }
 
-.tb-name { display: inline-flex; align-items: center; justify-content: center; width: calc(var(--cw) + 22px); max-width: calc(var(--cw) + 22px); font-size: 11px; color: var(--ink-dim); overflow: hidden; white-space: nowrap; }
+.tb-name { display: inline-flex; align-items: center; justify-content: center; width: calc(var(--cw) + 22px); max-width: calc(var(--cw) + 22px); font-size: 11px; color: var(--ink-dim); overflow: hidden; white-space: nowrap; transition: width .62s ease, max-width .62s ease; }   /* ケミカルで席が広がる／戻るとき、名前の幅もカードと一緒に滑らかに変わる（急に切り替わらない） */
 .tb-name .av { flex: 0 0 auto; }
 .tb-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.chat-mode .tb-name { font-size: 9px; max-width: calc(var(--cw) + 14px); }
@@ -2223,11 +2234,11 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .tb-seat.mk2 .tb-lov { gap: 1px; }
 /* ハッキング: 結果発表で思い込み役職から本当の役職へ「しゅわーん」と変わる（ぼやけて光って、真ん中で切り替わり、きらめきが散る。作者指示 2026-12-16） */
 .tb-seat.hack-morph { z-index: 7; }
-.tb-seat.hack-morph .tb-front { animation: tb-hack-morph .82s ease-in-out both; }
-.tb-seat.hack-morph .tb-card { animation: tb-hack-glow .82s ease-in-out both; }
+.tb-seat.hack-morph-main .tb-card:not(.tb-card2) .tb-front, .tb-seat.hack-morph-chem .tb-card2 .tb-front { animation: tb-hack-morph 1.6s ease-in-out both; }
+.tb-seat.hack-morph .tb-card { animation: tb-hack-glow 1.6s ease-in-out both; }
 .tb-seat.hack-morph::before, .tb-seat.hack-morph::after { content: "✦"; position: absolute; z-index: 8; pointer-events: none; color: #ffe28a; text-shadow: 0 0 8px rgba(255,214,102,.95); line-height: 1; }
-.tb-seat.hack-morph::before { left: 6%; top: 2%; font-size: calc(var(--cw) * .34); animation: tb-hack-spark .82s ease-out both; }
-.tb-seat.hack-morph::after { right: 6%; top: 34%; font-size: calc(var(--cw) * .26); animation: tb-hack-spark .82s ease-out .12s both; }
+.tb-seat.hack-morph::before { left: 6%; top: 2%; font-size: calc(var(--cw) * .34); animation: tb-hack-spark 1.6s ease-out both; }
+.tb-seat.hack-morph::after { right: 6%; top: 34%; font-size: calc(var(--cw) * .26); animation: tb-hack-spark 1.6s ease-out .25s both; }
 @keyframes tb-hack-morph {
   0% { filter: blur(0) brightness(1); opacity: 1; transform: rotateY(180deg) scale(1); }
   38% { filter: blur(3px) brightness(2.1) saturate(.4); opacity: .38; transform: rotateY(180deg) scale(.93) rotate(-1.6deg); }
@@ -2236,6 +2247,12 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 }
 @keyframes tb-hack-glow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(255,214,102,0)); } 45% { filter: drop-shadow(0 0 18px rgba(255,214,102,.95)); } }
 @keyframes tb-hack-spark { 0% { opacity: 0; transform: translateY(10px) scale(.3) rotate(0deg); } 45% { opacity: 1; transform: translateY(-4px) scale(1.25) rotate(50deg); } 100% { opacity: 0; transform: translateY(-18px) scale(.5) rotate(110deg); } }
+/* ハッキング: 思い込み役職のあと、⚠️が弾けて出てから本当の役職に変わる（作者指示 2026-12-17） */
+.tb-seat.hack-warn .tb-marks { animation: none; }   /* めくり待ちの遅延(.45s)を付け直さない。⚠️は出る瞬間に見える */
+.tb-seat.hack-warn .tb-hk { animation: tb-hack-warn .55s cubic-bezier(.2,1.6,.4,1) both; }
+.tb-seat.hack-warn .tb-card { animation: tb-hack-warn-glow .75s ease-in-out both; }
+@keyframes tb-hack-warn { 0% { transform: scale(.2) rotate(-24deg); } 55% { transform: scale(1.55) rotate(8deg); } 100% { transform: scale(1) rotate(0deg); } }
+@keyframes tb-hack-warn-glow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(232,180,0,0)); } 40% { filter: drop-shadow(0 0 14px rgba(232,180,0,.95)); } }
 .result-sheet .t-lover { color: #ff7eb6; }
 /* 従者の身代わり: ご主人のカードがめくれそうになる（途中の70°前後まで回って揺れ、また裏のまま戻る。絶対に表にならない） */
 .tb-seat.almost .tb-inner { animation: tb-almost 1.8s ease-in-out both; }
@@ -2354,6 +2371,7 @@ body:has(.gx-blow) { overflow-x: hidden; }   /* 画面の外へ飛ぶあいだ�
 .tb-seat.gx-blow:nth-child(even) .tb-card { animation-name: gx-blow2; }
 /* カードがあった場所には、点々でカードの形だけ残す（プレイヤー名・札はそのまま） */
 .tb-seat.gx-blow::before { content: attr(data-ghost); position: absolute; top: 0; left: 50%; width: var(--cw); height: var(--ch); transform: translateX(-50%); box-sizing: border-box; border: 2px dotted rgba(217,196,143,.75); border-radius: 6px; pointer-events: none; display: flex; align-items: center; justify-content: center; text-align: center; white-space: pre; padding: 3px; font-size: calc(var(--cw) * .2); line-height: 1.2; color: rgba(217,196,143,.8); }   /* カードの真下に最初から置き、カードが飛んだらそのまま見える（一度何もない状態にならない） */
+.tb-seat.gx-blow.chem-wide::before { width: calc(var(--cw) * 2 + var(--chem-gap)); }
 .tb-seat.gx-blow[data-gn="5"]::before { font-size: max(6px, calc(var(--cw) * .165)); }
 .tb-seat.gx-blow[data-gn="6"]::before { font-size: max(6px, calc(var(--cw) * .135)); }   /* 点線カードの役職名も、通常のカードと同じ改行・文字サイズの決まり */
 @keyframes gx-blow { 0% { transform: none; opacity: 1; } 100% { transform: translate(90vw, -130vh) rotate(520deg) scale(.4); opacity: 1; } }   /* 透明にはならず、画面の外まで飛んでいく */
@@ -3250,7 +3268,7 @@ body.duke-meeting::before, body.dk-result::before { content: ""; position: fixed
 
 /* 反転者: 反転された人のカードは裏面のまま180度回転（--rot = 180deg × 反転の回数）。めくれたときも回ったまま */
 .tb-seat.rev .tb-inner { transform: rotate(var(--rot, 180deg)); }
-.tb-seat.up.rev .tb-inner { transform: rotateY(180deg) rotate(var(--rot, 180deg)); }
+.tb-seat.up.rev .tb-card:not(.tb-card2) .tb-inner, .tb-seat.chem-up.rev .tb-card2 .tb-inner { transform: rotateY(180deg) rotate(var(--rot, 180deg)); }
 /* 反転者: カードの外にあるマーク（.tb-marks: 昇格した狂人🐺・恋人❤・キープ♡・シャッフラー🔀・酔っ払い🍺）も、カードと同じ角度で回す。昼の酔っ払いタイマー（.tb-drunk: 🍺と残り秒数）は回さない（反転しても正位置のまま）。
    奇数回の反転（.rev-odd）は、左上 → 右下で上下逆（先に付いたマークほど右下の端）。偶数回は正位置のまま */
 .tb-seat.rev .tb-marks { transform: rotate(var(--rot, 180deg)); }

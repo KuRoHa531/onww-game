@@ -139,7 +139,7 @@
             setCap(`<div class="res-cap__t t-wolf">${x.major ? "少佐" : "従者"}の身代わり</div><div>${esc(x.servant)} が ${esc(x.major ? x.target : x.master)} の身代わりになりました</div>`);
             paint(G());
           }, R.t + 1900);
-          R.t += 4300;
+          R.t += 4300 + (R.hackWait ? R.hackWait([sh], 2400) : 0);   // ハッキングされていたら本当の役職が出るまで次を待つ
         });
         if (subs.length && !R.exec.length) R.t -= 600;   // 通常の追放がなければ、すぐ次へ
       } },
