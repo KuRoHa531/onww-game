@@ -2704,6 +2704,21 @@ body:has(.dbg-sheet) .snd-btn, body:has(.dbg-sheet) .snd-panel { visibility: hid
 /* ---- 背徳者: 夜に見える妖狐の気配（🦊の印。役職名は出さない） ---- */
 .tb-front .tb-wolfmark.tb-foxsee { filter: drop-shadow(0 0 7px rgba(255,160,70,.9)); }
 
+/* ---- ねずみ娘: 上書き・盗みが守られて失敗した面（ねずみ耳の女の子＋「失敗」。SVGで耳・髪・顔を一体に描き、小さいカードでも潰れない形） ---- */
+.tb-front .tb-wolfmark.tb-nezumi { flex-direction: column; justify-content: center; gap: calc(var(--cw) * .02); filter: drop-shadow(0 0 7px rgba(255,170,200,.9)); }
+.tb-nezumi-art { display: block; width: calc(var(--cw) * .92); height: auto; overflow: visible; animation: tb-nezumi-face .5s ease-in-out both; transform-origin: 50% 72%; }
+.tb-nezumi-art .nz-ear { fill: #9a9aa6; stroke: #55555f; stroke-width: 3; }
+.tb-nezumi-art .nz-inner { fill: #f6b8c8; }
+.tb-nezumi-art .nz-face { fill: #fff1e6; stroke: #8a6a58; stroke-width: 2.4; }
+.tb-nezumi-art .nz-hair { fill: #7a5238; }
+.tb-nezumi-art .nz-eye { fill: #33261f; }
+.tb-nezumi-art .nz-cheek { fill: rgba(246,140,170,.55); }
+.tb-nezumi-art .nz-nose { fill: #e56b8c; }
+.tb-nezumi-art .nz-mouth { fill: none; stroke: #8a4a3a; stroke-width: 2.4; stroke-linecap: round; }
+.tb-nezumi-art .nz-whisker { fill: none; stroke: rgba(240,240,245,.85); stroke-width: 2; stroke-linecap: round; }
+.tb-front .tb-wolfmark.tb-nezumi small { font-size: max(9px, calc(var(--cw) * .22)); color: #ffd0dc; font-weight: 800; line-height: 1.05; letter-spacing: .08em; white-space: nowrap; }
+@keyframes tb-nezumi-face { 0% { transform: translateY(14%) scale(.72) rotate(-4deg); opacity: 0; } 55% { transform: translateY(-3%) scale(1.04) rotate(2deg); opacity: 1; } 100% { transform: translateY(0) scale(1) rotate(0); opacity: 1; } }
+
 /* 背徳者: 妖狐の呪殺で連鎖して死ぬ人のカード（役職名のところが「心中」「後追い」の文字）。灰色になる */
 .tb-front .tb-wolfmark.tb-follow { font-size: calc(var(--cw) * .3); font-weight: 800; color: #ffd0d8; letter-spacing: -.02em; text-align: center; filter: drop-shadow(0 0 6px rgba(255,126,182,.85)); }
 .tb-seat.cursed .tb-front .tb-wolfmark.tb-follow { color: #b9b9c4; filter: grayscale(1) drop-shadow(0 0 4px rgba(150,150,160,.8)); }

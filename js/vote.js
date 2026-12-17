@@ -1361,6 +1361,12 @@ window.ONW = window.ONW || {};
         if (am.length && !teams.includes("天邪鬼")) teams.push("天邪鬼");
       }
       // 処刑人: ターゲットが追放されたときの勝利は、各分岐（処刑人単独勝利 / てるてる系と同時 / 神の祝福）で勝者に入れてある。ここでは足さない
+      // ねずみ娘（js/roles/beta/neutral/nezumi_girl.js・追加勝利）: 勝者の中に単独第三陣営（天啓者の単独勝利リスト）の最終役職の人がいれば、最終盤面のねずみ娘も追加で勝利する。勝てなかった恋人は除く（他の追加勝利と同じ）。フリーター・従者の連鎖より前に足すので、ねずみ娘を就職先・ご主人にしている人も続けて勝てる
+      if (ONW.nezumiGirl && [...w].some((id) => ONW.nezumiGirl.isSoloSeat(game, id))) {
+        const nzWin = ids.filter((id) => (ONW.chemical ? ONW.chemical.hasRole(game, id, "nezumi_girl") : role(id) === "nezumi_girl") && !w.has(id) && !lostLover(id));
+        nzWin.forEach((id) => w.add(id));
+        if (nzWin.length && !teams.includes("ねずみ娘")) teams.push("ねずみ娘");
+      }
       // フリーター・従者: 就職先 / ご主人が勝利していれば追加で勝利（追加勝利した人でもよい。勝者が増えなくなるまで繰り返すので、従者→フリーター→従者の連鎖も同じループ）。
       //   就職先・ご主人は「役職の持ち主」に記録されている。従者は追放（身代わり）・死亡していても勝てる。勝てなかった恋人は追加勝利しない
       const freeters = ids.filter((id) => role(id) === R.FREETER);

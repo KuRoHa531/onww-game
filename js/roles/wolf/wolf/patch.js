@@ -100,6 +100,7 @@
     idx = ONW.watcher.shiftGrave(g, idx);   // 静観者の札の墓地に当たったら、静観者でない別の墓地と交換する（墓荒らしと同じ）
     const got = g.center[idx];
     if (got === "proxy_agent") { g.patchFailReason[id] = "proxy_agent"; g.patchGraveIdx[id] = idx; return { type: "proxy", idx }; }   // エージェントはパッチで盗めない（作者仕様）
+    if (ONW.nezumiGirl && ONW.nezumiGirl.graveBlocked(g, idx)) { g.patchFailReason[id] = "nezumi"; g.patchGraveIdx[id] = idx; return { type: "nezumi", idx }; }   // ねずみ娘: 現世に単独第三がいないとき、墓地のねずみ娘は盗めない（作者仕様 2026-12-17）
     if (ONW.twins && ONW.twins.graveBlocked(g, idx)) { g.patchFailReason[id] = "blocked"; g.patchGraveIdx[id] = idx; return { type: "blocked", idx }; }   // 双子（双子を模倣した模倣の人狼含む）はパッチで盗めない（結果情報でも役職名を出さない）
     if (ONW.hack && ONW.hack.blocks(got)) { g.patchFailReason[id] = "silver_wolf"; g.patchGraveIdx[id] = idx; return { type: "silver", idx }; }   // 銀狼は奪えない
     ONW.swapGrave(g, id, idx);
@@ -122,6 +123,7 @@
       if (f === "locked") out.push(`パッチ${name} は相方がいなかったため能力を発動しようとしましたが、自身の役職がロックされていたため交換できませんでした。`);
       else if (f === "silver_wolf") out.push(`パッチ${name} は相方がいなかったため能力を発動しましたが、墓地の銀狼を盗めませんでした。`);
       else if (f === "proxy_agent") out.push(`パッチ${name} は相方がいなかったため能力を発動しましたが、墓地のエージェントを盗めませんでした。`);
+      else if (f === "nezumi") out.push(`パッチ${name} は相方がいなかったため能力を発動しましたが、墓地のねずみ娘を盗めませんでした。`);
       else if (f === "blocked") out.push(`パッチ${name} は相方がいなかったため能力を発動しましたが、墓地のカードを盗めませんでした。`);
       else if (f !== "no_center" && ONW.seal && ONW.seal.is(g, p.id)) out.push(`パッチ${name} は相方がいなかったため能力を発動しようとしましたが、封印されていたため失敗しました。`);
     });
@@ -152,6 +154,8 @@
     if (out.type === "no_center") return;
     if (out.type === "silver") { i.keyFail = { kind: "hack" }; n.hold(p.id, ONW.hack.fail(g, "relic", `${label} ${p.name}`, `墓地${out.idx + 1}`)); return; }
     if (out.type === "proxy") { i.keyFail = { kind: "proxy" }; n.hold(p.id, `墓地${out.idx + 1}のカードは盗めませんでした。`); return; }
+    if (out.type === "nezumi") { i.keyFail = { kind: "nezumi" }; n.hold(p.id, ONW.nezumiGirl.FAIL_TEXT); return; }
+    if (out.type === "blocked") { i.keyFail = { kind: "proxy" }; n.hold(p.id, `墓地${out.idx + 1}のカードは盗めませんでした。`); return; }
     const { idx, got } = out, seen = ONW.shownRole(got);
     i.relic = { graveIdx: idx, newRole: seen }; i.known[p.id] = seen;   // 墓荒らしと state を共有（マイクラ版も relicTargetIndex / relicSeen を共有。CO・連鎖結果の仕組みをそのまま使う）
     n.hold(p.id, `あなたは能力を発動し、墓地${idx + 1}の${n.rn(got)}を奪いました。`);
@@ -169,6 +173,7 @@
     c.co = ID;
     if (i.keyFail && i.keyFail.kind === "hack") { c.result = { short: "ハッキングで失敗", text: ONW.hack.failLine("relic"), claim: null }; return; }   // 銀狼に阻まれて失敗した: 正直に言う
     if (i.keyFail && i.keyFail.kind === "proxy") { c.result = { short: "盗みに失敗", text: "墓地のカードは盗めませんでした。", claim: null }; return; }
+    if (i.keyFail && i.keyFail.kind === "nezumi") { c.result = { short: "ねずみ娘に守られて失敗", text: ONW.nezumiGirl.FAIL_TEXT, claim: null }; return; }
     if (i.keyFail) { c.result = { short: "ロックで失敗", text: "自身の役職がロックされていたため交換に失敗しました。", claim: null }; return; }   // ロックされて交換に失敗した: 正直に言う
     const st = (g.patchStolenRole || {})[p.id];
     if (!st) return;   // 相方がいた（交換情報なし）: COだけする（マイクラ版も結果は言わない）
@@ -227,6 +232,8 @@
         if (out.type === "no_center") { hold(p.id, "墓地カードがありません。"); return; }
         if (out.type === "silver") { hold(p.id, ONW.hack.fail(g, "relic", label, `墓地${out.idx + 1}`)); rev[p.id] = ONW.hack.failRev("g:" + out.idx); return; }
         if (out.type === "proxy") { hold(p.id, `墓地${out.idx + 1}のカードは盗めませんでした。`); return; }   // 銀狼は奪えない。墓地は動かず、新聞・観測にも載らない
+        if (out.type === "nezumi") { hold(p.id, ONW.nezumiGirl.FAIL_TEXT); rev[p.id] = ONW.nezumiGirl.failRev(`g:${out.idx}`); return; }   // ねずみ娘: 墓地のカードがねずみ耳の女の子でめくれて失敗
+        if (out.type === "blocked") { hold(p.id, `墓地${out.idx + 1}のカードは盗めませんでした。`); return; }
         const { idx, got } = out;
         hold(p.id, `あなたは能力を発動し、墓地${idx + 1}の${rn(got)}を奪いました。`);
         const ga = ONW.mimic.gotAct(g, p.id, got);   // 模倣の人狼を引いたら、模倣先の能力を朝のうちに使える
@@ -247,6 +254,8 @@
         if (out.type === "no_center") return { lines: ["墓地カードがありません。"], reveal: null, nextChain: null };
         if (out.type === "silver") return { lines: [ONW.hack.fail(g, "relic", label, `墓地${out.idx + 1}`)], reveal: ONW.hack.failRev("g:" + out.idx), nextChain: null, failed: true };
         if (out.type === "proxy") return { lines: [`墓地${out.idx + 1}のカードは盗めませんでした。`], nextChain: null, failed: true };   // 銀狼は奪えない（経由でも同じ）
+        if (out.type === "nezumi") return { lines: [ONW.nezumiGirl.FAIL_TEXT], reveal: ONW.nezumiGirl.failRev(`g:${out.idx}`), nextChain: null, failed: true };   // ねずみ娘: 墓地のカードがねずみ耳の女の子でめくれて失敗
+        if (out.type === "blocked") return { lines: [`墓地${out.idx + 1}のカードは盗めませんでした。`], nextChain: null, failed: true };
         const got = out.got;
         const lines = [`あなたは能力を発動し、墓地${out.idx + 1}の${rn(got)}を奪いました。`];
         lines.push(...c.soberInfoLines(g, id, got));   // 手にした役職の情報（模倣の人狼を引いたら「〜を模倣しています。」もここに入る）

@@ -92,6 +92,7 @@
     return g.players.map((p) => p.id).filter((id) =>
       dead.has(id) && !winners.has(id) &&
       !(ONW.keymaster && ONW.keymaster.locked(g, id)) &&
+      !(ONW.nezumiGirl && ONW.nezumiGirl.protects(g, id, WRAITH)) &&   // ねずみ娘: 死んだ単独第三の死霊化（上書き）は守られて起きない（作者仕様 2026-12-17。ランダム抽選なので候補から外す）
       g.currentRoles[id] !== WRAITH);
   }
 

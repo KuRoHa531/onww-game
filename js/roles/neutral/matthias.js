@@ -86,6 +86,7 @@
    */
   function makeDaughter(g, holder, target) {
     if (!target || target === holder || !(g.players || []).some((p) => p.id === target)) return false;
+    if (ONW.nezumiGirl && ONW.nezumiGirl.protects(g, target, DID)) { (g.matthiasFailed = g.matthiasFailed || {})[holder] = "nezumi"; return false; }   // ねずみ娘: 単独第三の娘ちゃん化（上書き）は守られて失敗する（作者仕様 2026-12-17）
     if (ONW.keymaster && ONW.keymaster.blocks(g, target)) { (g.matthiasFailed = g.matthiasFailed || {})[holder] = "target_locked"; (g.keyFails = g.keyFails || {})[ONW.cardAt ? ONW.cardAt(g, holder) : "P:" + holder] = { kind: "target", verb: "娘ちゃんに", targets: [target], locked: [target] }; (g.keyBlockedActors = g.keyBlockedActors || {})[holder] = true; return false; }   // 鍵師の失敗記録も残す（keymaster.fail と同じ形）。これが無いと failRev が null になり、朝の「🔒に弾かれる」演出が出なかった（作者報告 2026-12-07）
     ONW.setRoleBound(g, "matthiasDaughters", holder, []);   // 前の娘との関係だけ切る（前の娘は娘ちゃんのまま。マイクラ版 rememberMatthiasDaughter）
     if ((g.currentRoles || {})[target] !== DID) {
@@ -235,7 +236,7 @@
     const t = n.validPlayer(p, f.player) ? g.players.find((q) => q.id === f.player) : n.pick(g.players.filter((q) => q.id !== p.id));
     if (!t) return;
     if (ONW.dragonMadman && !(ONW.keymaster && ONW.keymaster.blocks(g, t.id))) ONW.dragonMadman.before(g, p.id, [t.id], [t.id]);   // 龍の狂人: 役職が変わる前に、実際に効く席で逆鱗を判定する
-    if (!act(g, p.id, t.id)) { n.hold(p.id, "対象の役職がロックされていたため、娘ちゃんにできませんでした。"); n.nn(rid); return; }
+    if (!act(g, p.id, t.id)) { n.hold(p.id, (g.matthiasFailed || {})[p.id] === "nezumi" ? ONW.nezumiGirl.FAIL_TEXT : "対象の役職がロックされていたため、娘ちゃんにできませんでした。"); n.nn(rid); return; }
     g.nightLogsAll.push(`${label} ${p.name} は ${t.name} を娘ちゃんにしました。`);
     n.hold(p.id, `${t.name} を娘ちゃんにしました。`);
     n.ob(p.id, [t.id]);
@@ -266,7 +267,7 @@
         const real = ONW.watcher && ONW.watcher.shift ? ONW.watcher.shift(g, p.id, t, g.players.map((q) => q.id).filter((x) => x !== p.id)) : t;   // 静観者を選んだら、実際に娘ちゃんになる席は別の人（選んだ本人には静観者を選んだように見える）
         if (!real || real === p.id) { c.hold(p.id, ONW.watcher ? ONW.watcher.noneLine("娘ちゃんにする") : "娘ちゃんにできる人がいませんでした。"); return; }
         if (ONW.dragonMadman && !(ONW.keymaster && ONW.keymaster.blocks(g, real))) ONW.dragonMadman.before(g, p.id, [real], [t]);   // 龍の狂人: 役職が変わる前に、実際に効く席で逆鱗を判定する
-        if (!act(g, p.id, real)) { c.hold(p.id, "対象の役職がロックされていたため、娘ちゃんにできませんでした。"); c.rev[p.id] = ONW.keymaster ? ONW.keymaster.failRev(g, p.id, p.id) : undefined; return; }   // 鍵師のロック: 失敗（能力は消費される）
+        if (!act(g, p.id, real)) { const nz = (g.matthiasFailed || {})[p.id] === "nezumi"; c.hold(p.id, nz ? ONW.nezumiGirl.FAIL_TEXT : "対象の役職がロックされていたため、娘ちゃんにできませんでした。"); c.rev[p.id] = nz ? ONW.nezumiGirl.failRev(`p:${t}`) : (ONW.keymaster ? ONW.keymaster.failRev(g, p.id, p.id) : undefined); return; }   // 鍵師のロック／ねずみ娘の守り: 失敗（能力は消費される）
         ONW.observeNote(g, p.id, [t], null, "matthias");
         ONW.newsNote(g, "matthias");
         g.nightLogsAll.push(`${c.rn(c.eff(p))} ${p.name} は ${nameOf(real)} を娘ちゃんにしました。`);
@@ -281,7 +282,7 @@
         const t = (c.players || [])[0];
         if (!t || t === id) return null;
         if (ONW.dragonMadman && !(ONW.keymaster && ONW.keymaster.blocks(g, t))) ONW.dragonMadman.before(g, id, [t], [t]);   // 龍の狂人: 役職が変わる前に、実際に効く席で逆鱗を判定する
-        if (!act(g, id, t)) return { lines: ["対象の役職がロックされていたため、娘ちゃんにできませんでした。"], reveal: ONW.keymaster ? ONW.keymaster.failRev(g, id, id) : null, nextChain: null, failed: true };
+        if (!act(g, id, t)) { const nz = (g.matthiasFailed || {})[id] === "nezumi"; return { lines: [nz ? ONW.nezumiGirl.FAIL_TEXT : "対象の役職がロックされていたため、娘ちゃんにできませんでした。"], reveal: nz ? ONW.nezumiGirl.failRev(`p:${t}`) : (ONW.keymaster ? ONW.keymaster.failRev(g, id, id) : null), nextChain: null, failed: true }; }
         g.nightLogsAll.push(`${c.label} ${c.me.name} は ${nameOf(t)} を娘ちゃんにしました。`);
         return { lines: [`${nameOf(t)} を娘ちゃんにしました。`], reveal: { kind: "peek", items: [{ k: `p:${t}`, role: "__daughter" }] }, nextChain: null };
       },

@@ -105,6 +105,7 @@
     if (!voteMode && ONW.keymaster && ONW.keymaster.aaBlocks(g, target)) return fail("aa_blocked", target);
     const lockedT = ONW.keymaster ? (voteMode ? ONW.keymaster.locked(g, target) : ONW.keymaster.lockBlocked(g, target)) : false;
     if (lockedT) return fail("target_locked", target);
+    if (ONW.nezumiGirl && ONW.nezumiGirl.protects(g, target, R().VILLAGER)) return fail("nezumi", target);   // ねずみ娘: 死んだ単独第三の役職をいただく（対象を村人に上書きする）のは守られて失敗する（作者仕様 2026-12-17）
     return doSwap(g, beggarId, target, when);
   }
 
@@ -196,6 +197,7 @@
     if (e.failed === "self_locked") return "自身の役職がロックされていたため失敗しました。";
     if (e.failed === "aa_blocked") return "対象の特殊な力により役職交換に失敗しました。";
     if (e.failed === "target_locked") return "対象の役職がロックされていたため失敗しました。";
+    if (e.failed === "nezumi") return "ねずみ娘に守られていて、失敗しました。";
     if (e.failed === "no_target") return "交換できる死亡者がいなかったため失敗しました。";
     if (e.failed) return "";
     return `あなたは${roleName(e.role)}になりました。`;

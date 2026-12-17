@@ -152,6 +152,9 @@
     } else if (outcome === "fanatic") {
       if (ONW.keymaster && ONW.keymaster.locked && ONW.keymaster.locked(g, target)) {
         plan.lines = [`黒魔術で ${nm(g, target)} を背徳者に変えようとしましたが、ロックされていたため変化しませんでした。`];
+      } else if (ONW.nezumiGirl && ONW.nezumiGirl.protects(g, target, ONW.ROLE.FANATIC)) {   // ねずみ娘: 単独第三の背徳者化（上書き）は守られて失敗する（作者仕様 2026-12-17）
+        plan.lines = [ONW.nezumiGirl.FAIL_TEXT];
+        plan.reveal = ONW.nezumiGirl.failRev(`p:${target}`);
       } else {
         ONW.promoteRole(g, target, ONW.ROLE.FANATIC);
         plan.lines = [`黒魔術で ${nm(g, target)} を背徳者に変化させました。`];

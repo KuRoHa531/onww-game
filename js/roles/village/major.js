@@ -90,6 +90,8 @@
       if (ONW.keymaster && ONW.keymaster.blocks(g, t)) { g.majorFailed[h] = "target_locked"; g.nightLogsAll.push(`少佐 ${nm(g, h)} は ${nm(g, t)} の役職がロックされていたため、救済に失敗しました。`); return; }
       const beforeRole = g.currentRoles[t];
       const madman = isMimicActor(g, h);
+      // ねずみ娘: 単独第三の救済（上書き）は守られて失敗する。少佐は成功したかどうか分からない役なので通知なし（作者仕様 2026-12-17。重複役職の消去もしない・救済先の身代わりも付かない）
+      if (ONW.nezumiGirl && ONW.nezumiGirl.protects(g, t, madman ? R().MADMAN : R().VILLAGER) && (madman ? beforeRole !== R().MADMAN : (ONW.ROLE_INFO[beforeRole] && ONW.ROLE_INFO[beforeRole].team !== ONW.TEAM.VILLAGE))) { g.majorFailed[h] = "nezumi"; return; }
       const hadLover = clearOverlaps(g, t);
       let after = beforeRole;
       if (madman) { if (beforeRole !== R().MADMAN) after = R().MADMAN; }

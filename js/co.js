@@ -100,25 +100,37 @@ window.ONW = window.ONW || {};
   // 配役にない役職（シャッフラーが変化させた・コスプレした結果として出た役職）も選べるようにする。
   const initialHas = (role) => (G().deck || []).some((x) => (typeof x === "string" ? x : x.r) === role && !(typeof x === "object" && x.cand));   // フォールバック用: 配役の素の1枚にいるか（変化候補としてだけ載っている場合は数えない）
   const candOn = (role, key) => { const cb = G().candBtn; return cb ? !!cb[key] : initialHas(role); };   // ボタンを出す条件はホストが配布時に決める（配役にいるか、光の使徒・銀色の影から出たときだけ。作者決定）
-  const candPools = () => {
+  // 候補プール全部（force: 入れ子候補用に、配役にいなくても出す。ラッキーブロックからコスプレイヤー・シャッフラーが、
+  // シャッフラーからラッキーブロックが出るため、候補の中の下にもう一段候補ボタンを入れる。作者指示 2026-12-17）
+  const allCandPools = (force) => {
     const pools = [];
-    if (candOn("shuffler", "sh") && ONW.shuffler) pools.push({ key: "shuffle", label: "シャッフル候補", note: "シャッフラーが山札から引いて変化させた役職は、配役にない役職でも選べます。", roles: ONW.shuffler.pool() });
-    if (candOn("cosplayer", "co") && ONW.cosplayer) pools.push({ key: "cosplay", label: "コスプレ候補", note: "コスプレイヤーがコスプレした役職は、配役にない役職でも選べます。", roles: ONW.cosplayer.pool() });
+    if ((force || candOn("shuffler", "sh")) && ONW.shuffler) pools.push({ key: "shuffle", label: "シャッフル候補", note: "シャッフラーが山札から引いて変化させた役職は、配役にない役職でも選べます。", roles: ONW.shuffler.pool() });
+    if ((force || candOn("cosplayer", "co")) && ONW.cosplayer) pools.push({ key: "cosplay", label: "コスプレ候補", note: "コスプレイヤーがコスプレした役職は、配役にない役職でも選べます。", roles: ONW.cosplayer.pool() });
+    if ((force || candOn("lucky_block", "lb")) && ONW.luckyBlock) pools.push({ key: "lucky", label: "ラッキーブロック候補", note: "ラッキーブロックが変化した役職は、配役にない役職でも選べます。", roles: ONW.luckyBlock.pool(G()) });
     return pools;
   };
+  const candPools = () => allCandPools(false);
+  // 入れ子候補: ラッキーブロック候補の中の下にコスプレ候補とシャッフル候補、シャッフル候補の中の下にラッキーブロック候補
+  const NESTED_CAND = { lucky: ["cosplay", "shuffle"], shuffle: ["lucky"] };
+  const nestedCandBtns = (poolKey, apply) => (NESTED_CAND[poolKey] || [])
+    .map((k) => allCandPools(true).find((x) => x.key === k))
+    .filter(Boolean)
+    .map((p) => btn(p.label, `ONW.co.openCand('${p.key}', '${apply}', 1)`)).join("");
   // 詩人・龍の狂人の候補は、夜に対象を選ぶ能力を持つ役職だけに絞る（マイクラ版 shuffleCosplayNarrowFilter と同じ。墓荒らしと自分自身は除く）
   const candNarrow = (roles, caller) => roles.filter((r) => r !== "relic_robber" && r !== caller && ONW.isPoetCandRole(r));   // 詩人・龍の候補絞り込みは isPoetCandRole（観測ログに載る自動能力も含む）
   const candBtns = (apply) => candPools().map((p) => btn(p.label, `ONW.co.openCand('${p.key}', '${apply}')`)).join("");
-  co.openCand = function (key, apply) {
-    const p = candPools().find((x) => x.key === key);
+  co.openCand = function (key, apply, force) {
+    const p = allCandPools(!!force).find((x) => x.key === key);
     if (!p) return;
+    const cur = G().co || {};
+    const inCand = ["candteam", "candkind", "candlist"].includes(cur.step);   // 入れ子で開いたときは、元の候補画面へ戻れるよう積んでおく（選んだときは一番元の開示画面へ戻る）
     const narrow = apply === "poetRole" ? "poet" : apply === "dragonRole" ? "dragon_madman" : null;
-    const base = { pool: key, label: p.label, note: p.note, roles: narrow ? candNarrow(p.roles, narrow) : p.roles, apply, backState: G().co, query: "" };
+    const base = { pool: key, label: p.label, note: p.note, roles: narrow ? candNarrow(p.roles, narrow) : p.roles, apply, backState: inCand ? cur.backState : cur, candStack: inCand ? [...(cur.candStack || []), cur] : [], query: "" };
     set({ ...base, step: key === "shuffle" ? "candteam" : "candlist" });   // シャッフル候補は陣営ごとに分かれる（マイクラ版と同じ: 陣営 → 人狼陣営は人狼系/狂人系 → 役職）
   };
   co.candTeam = function (team) { const s = G().co || {}; if (team === "wolf") return set({ ...s, step: "candkind", query: "" }); return set({ ...s, step: "candlist", team, kind: null, query: "" }); };
   co.candKind = function (kind) { const s = G().co || {}; return set({ ...s, step: "candlist", team: "wolf", kind, query: "" }); };
-  co.candBack = () => { const s = G().co || {}; if (s.backState) set(s.backState); };
+  co.candBack = () => { const s = G().co || {}; const st = s.candStack || []; if (st.length) return set(st[st.length - 1]); if (s.backState) set(s.backState); };   // 入れ子候補からは1段戻る
   co.candListBack = function () { const s = G().co || {}; if (s.pool === "shuffle") return set({ ...s, step: s.kind ? "candkind" : "candteam", query: "" }); return co.candBack(); };   // シャッフル候補の一覧からは陣営選択へ戻る
   co.candSearch = function (q) {   // 検索は再描画せず、その場でボタンを絞り込む（入力のフォーカスを保つため）
     const s = G().co; if (s) s.query = q || "";
@@ -237,6 +249,20 @@ co.poetPick = function (id) {
   // スクリューガムの結果開示（マイクラ版のスクリューガムCOフォーム: 銀狼がいます / 銀狼がいません）
   co.pickScrew = function (has) { done(has ? "銀狼がいます。" : "銀狼がいません。", { kind: "screw", has }, null, "disclose", has ? "銀狼がいる" : "銀狼がいない"); };
   // 天啓者の結果開示（知った陣営名を選ぶ。「いない」も言える）
+  /**
+   * 天啓者の結果開示の選択肢（作者指示 2026-12-17）: 通常は配役されているか変化公開で出た役職の陣営名と
+   * 「いなかった」だけ。シャッフラー・ラッキーブロックが配役されているか変化公開にいるときだけ全部出る
+   * （その2役から配役にない単独第三が出うるため）。変化候補（cand）としてだけ載っている役職は数えない。
+   */
+  const oracleNames = () => {
+    const O = ONW.oracle; if (!O) return [];
+    const g = G(), deckRoles = new Set();
+    (g.deck || []).forEach((x) => { const r = typeof x === "string" ? x : x.r; if (r && !(typeof x === "object" && x.cand)) deckRoles.add(r); });
+    ((g.tfView && g.tfView.pairs) || []).forEach((pr) => { if (pr && pr.b) deckRoles.add(pr.b); if (pr && pr.a) deckRoles.add(pr.a); });   // 変化公開で出た役職
+    const cb = g.candBtn || {};
+    if (deckRoles.has("shuffler") || deckRoles.has("lucky_block") || cb.sh || cb.lb) return O.NAMES.slice();
+    return O.NAMES.filter((n) => [...deckRoles].some((r) => O.factionOf(r) === n));
+  };
   co.pickOracle = function (name) { const t = ONW.oracle ? ONW.oracle.textOf(name || null) : (name ? `現世に${name}がいるようです。` : "現世に単独勝利の可能性がある第三陣営はいないようです。"); done(t, { kind: "oracle", name: name || null }, null, "disclose", name || "単独第三なし"); };
   co.pickMp = function (mad) { done(mad ? "今の人格は狂人です。" : "今の人格は村人です。", { kind: "mp", mad: !!mad }, null, "disclose", mad ? "人格は狂人" : "人格は村人"); };   // 多重人格: 今の人格を選ぶ
   // ---- 汎用の結果開示（2026-12-15 全役職洗い出しで追加）----
@@ -548,7 +574,7 @@ co.poetPick = function (id) {
       body = `<p class="night-step__hint">${picked.length ? "2つ目の役職" : "1つ目の役職"}</p>` + roleBtns("pickRole") + candBtns("pickRole") + btn("戻る", "ONW.co.chemBack()");
     } else if (s.step === "prole") {
       title = "結果開示";
-      body = `<p class="night-step__hint">${pn(nameOf(s.target))} ${(hookOfKind(s.kind) || {}).roleHint || "の結果役職"}を選んでください。</p>` + (((hookOfKind(s.kind) || {}).optionList) ? hookOfKind(s.kind).optionList().map((o) => btn(`<span class="t-${o.team}">${esc(o.label)}</span>`, `ONW.co.pickRole('${o.id}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : ((hookOfKind(s.kind) || {}).roleList) ? hookOfKind(s.kind).roleList().map((r) => btn(rc(r), `ONW.co.pickRole('${r}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : roleBtns("pickRole", (s.kind === "seer" && whimOnly() ? btn(rc("chemical"), "ONW.co.pickRole('chemical')") : "") + btn("伏せる", "ONW.co.pickRole('hide')"))) + (whimClaim() ? btn("失敗", "ONW.co.pickRole('fail')") : "") + (s.kind === "shuffler" ? "" : candBtns("pickRole")) + back;   // roleList: 配役ではなく、その役職固有の一覧から選ぶ結果開示（シャッフラーの山札）。気まぐれな占い師を名乗っているときは「失敗」も選べる。ケミカルは気まぐれな占い師だけ（選んでから2役職選べる。作者指示 2026-12-17）。シャッフラーは候補プール自体が結果の一覧なので候補ボタンは付けない（コスプレ候補＝シャッフルできない役職が混ざるため。2026-11-29 作者報告）
+      body = `<p class="night-step__hint">${pn(nameOf(s.target))} ${(hookOfKind(s.kind) || {}).roleHint || "の結果役職"}を選んでください。</p>` + (((hookOfKind(s.kind) || {}).optionList) ? hookOfKind(s.kind).optionList().map((o) => btn(`<span class="t-${o.team}">${esc(o.label)}</span>`, `ONW.co.pickRole('${o.id}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : ((hookOfKind(s.kind) || {}).roleList) ? hookOfKind(s.kind).roleList().map((r) => btn(rc(r), `ONW.co.pickRole('${r}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : roleBtns("pickRole", (s.kind === "seer" && whimOnly() ? btn(rc("chemical"), "ONW.co.pickRole('chemical')") : "") + btn("伏せる", "ONW.co.pickRole('hide')"))) + (whimClaim() ? btn("失敗", "ONW.co.pickRole('fail')") : "") + (s.kind === "shuffler" ? nestedCandBtns("shuffle", "pickRole") : candBtns("pickRole")) + back;   // roleList: 配役ではなく、その役職固有の一覧から選ぶ結果開示（シャッフラーの山札）。気まぐれな占い師を名乗っているときは「失敗」も選べる。ケミカルは気まぐれな占い師だけ（選んでから2役職選べる。作者指示 2026-12-17）。シャッフラーは候補プール自体が結果の一覧なので候補ボタンは付けない（コスプレ候補＝シャッフルできない役職が混ざるため。2026-11-29 作者報告）
     } else if (s.step === "grole") {
       title = "結果開示";
       body = `<p class="night-step__hint">墓地${s.sel[s.k] + 1} の役職を選んでください。</p>` + roleBtns("graveRole") + candBtns("graveRole") + back;
@@ -593,7 +619,7 @@ co.poetPick = function (id) {
       body = `<p class="night-step__hint">銀狼がいるか選んでください。</p>` + btn("銀狼がいます", "ONW.co.pickScrew(true)") + btn("銀狼がいません", "ONW.co.pickScrew(false)") + back;
     } else if (s.step === "oracle") {
       title = "結果開示";
-      body = `<p class="night-step__hint">現世にいる単独勝利の可能性がある第三陣営を選んでください。</p>` + ((ONW.oracle && ONW.oracle.NAMES) || []).map((n) => btn(`現世に${n}がいるようです`, `ONW.co.pickOracle('${n}')`)).join("") + btn("現世にいないようです", "ONW.co.pickOracle(null)") + back;
+      body = `<p class="night-step__hint">現世にいる単独勝利の可能性がある第三陣営を選んでください。</p>` + oracleNames().map((n) => btn(`現世に${n}がいるようです`, `ONW.co.pickOracle('${n}')`)).join("") + btn("現世にいないようです", "ONW.co.pickOracle(null)") + back;
     } else if (s.step === "mp") {
       title = "結果開示";
       body = `<p class="night-step__hint">今の人格を選んでください。</p>` + btn("今の人格は村人です", "ONW.co.pickMp(false)") + btn("今の人格は狂人です", "ONW.co.pickMp(true)") + back;
@@ -656,7 +682,7 @@ co.poetPick = function (id) {
     } else if (s.step === "luckyrole") {
       title = "結果開示";
       const hl = hookOfKind("lucky") || {};
-      body = `<p class="night-step__hint">変化した役職を選んでください。</p>` + (hl.roleList ? hl.roleList().map((r) => btn(rc(r), `ONW.co.luckyRole('${r}')`)).join("") : "") + btn("伏せる", "ONW.co.luckyRole('hide')") + btn("結果を選び直す", "ONW.co.luckyBack()") + back;   // 一覧は配役ではなく候補プール（本体プールと同じ絞り）
+      body = `<p class="night-step__hint">変化した役職を選んでください。</p>` + (hl.roleList ? hl.roleList().map((r) => btn(rc(r), `ONW.co.luckyRole('${r}')`)).join("") : "") + nestedCandBtns("lucky", "luckyRole") + btn("伏せる", "ONW.co.luckyRole('hide')") + btn("結果を選び直す", "ONW.co.luckyBack()") + back;   // 一覧は配役ではなく候補プール（本体プールと同じ絞り）
     } else if (s.step === "agentcmd") {
       title = "結果開示";
       body = `<p class="night-step__hint">受けた指令を選んでください。</p>` + ((hookOfKind("agent") || {}).commands || []).map((c) => btn(c.title, `ONW.co.pickAgentCmd('${c.key}')`)).join("") + back;
@@ -782,7 +808,7 @@ co.poetPick = function (id) {
       body = `<p class="night-step__hint">変化していた役職を選んでください。</p>` + roleBtns("insomChanged", "", ["insomniac"]) + candBtns("insomChanged") + back;
     } else if (s.step === "candteam") {
       title = s.label || "候補";
-      body = `<p class="night-step__hint">${esc(s.note || "")}まず陣営を選んでください。</p>` + btn("村人陣営", "ONW.co.candTeam('village')") + btn("人狼陣営", "ONW.co.candTeam('wolf')") + btn("第三陣営", "ONW.co.candTeam('third')") + btn("戻る", "ONW.co.candBack()");
+      body = `<p class="night-step__hint">${esc(s.note || "")}まず陣営を選んでください。</p>` + btn("村人陣営", "ONW.co.candTeam('village')") + btn("人狼陣営", "ONW.co.candTeam('wolf')") + btn("第三陣営", "ONW.co.candTeam('third')") + nestedCandBtns(s.pool, s.apply) + btn("戻る", "ONW.co.candBack()");
     } else if (s.step === "candkind") {
       title = s.label || "候補";
       body = `<p class="night-step__hint">人狼系か狂人系を選んでください。</p>` + btn("人狼系", "ONW.co.candKind('wolf')") + btn("狂人系", "ONW.co.candKind('mad')") + btn("陣営を選び直す", "ONW.co.candListBack()");
@@ -801,7 +827,7 @@ co.poetPick = function (id) {
       body = `<p class="night-step__hint">${esc(s.note || "")}</p>` +
         `<input class="onw-input co-search" type="text" placeholder="役職名で検索" value="${esc(s.query || "")}" oninput="ONW.co.candSearch(this.value)">` +
         `<div id="co-cand-roles" style="display:contents">${list}</div>` +
-        (rs.length ? "" : `<p class="night-step__hint">候補となる役職がありません。</p>`) + btn("戻る", "ONW.co.candListBack()");
+        (rs.length ? "" : `<p class="night-step__hint">候補となる役職がありません。</p>`) + nestedCandBtns(s.pool, s.apply) + btn("戻る", "ONW.co.candListBack()");
     } else if (s.step === "cancelpick") {
       title = "CO取り消し";
       const labelOf = (co) => String(co).startsWith("team:")

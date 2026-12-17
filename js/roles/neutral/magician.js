@@ -70,6 +70,7 @@
   function trySteal(g, changedId, changedRole, source, when) {
     if (!g || !g.players || !changedId || !changedRole || changedRole === ID) return false;
     if ((g.currentRoles || {})[changedId] !== changedRole) return false;   // すでに別の変化が入っている（二重盗みの防止）
+    if (ONW.nezumiGirl && ONW.nezumiGirl.protects(g, changedId, "villager")) return false;   // ねずみ娘: 変化後の単独第三を盗んで村人に上書きするのは守られて起きない（作者仕様 2026-12-17。魔法使いへの通知はなし＝案）
     const ms = activeMagicians(g, changedId);
     if (!ms.length) return false;
     const w = (!when || when === "auto") ? autoWhen(g) : when;

@@ -322,6 +322,14 @@
       if (fake === "watchdog") return a ? { text: `${A} を飼い主にしました。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: "__bone" }] } } : t(null);   // 本物と同じ: 飼い主のカードが🦴でめくれる
       if (fake === "dog_madman") return a ? { text: `${A} を飼い主にしました。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: "__bone" }] } } : t(null);   // 本物と同じ: 飼い主のカードが🦴でめくれる
       if (fake === "boar_madman") return a ? { text: `あなたは${A}にしか投票できません。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: "__boar" }] } } : t(null);   // 猪の狂人と思い込んだ人（文はマイクラ版の偽の夜結果文と同じ。本物と同じく対象のカードが🐗でめくれる。本物の記録・投票の強制には影響しない）
+      if (fake === "nezumi_girl") {   // ねずみ娘と思い込んだ人: 偽の単独第三（ランダムな相手がランダムな単独第三の役職でめくれる。本物の盤面には影響しない）
+        const others = (g.players || []).filter((q) => q.id !== id);
+        if (!others.length) return t("単独第三陣営はいません。");
+        const q = others[Math.floor(Math.random() * others.length)];
+        const solo = (ONW.nezumiGirl && ONW.nezumiGirl.SOLO_ROLES) || ["fox"];
+        const r = solo[Math.floor(Math.random() * solo.length)];
+        return { text: `単独第三陣営: ${q.name}（${rn(r)}）`, rev: { kind: "peek", items: [{ k: "p:" + q.id, role: r }] } };
+      }
       if (fake === "blasphemer") {   // 冒涜者と思い込んだ人: 偽の狐憑き化の文＋対象のカードが狐憑きでめくれる（本物の盤面・呪殺には影響しない。使わなければその文）
         if (a) return { text: `${A} を狐憑きにしました。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: "fox_marked" }] } };
         return t("能力を使いませんでした。");

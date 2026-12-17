@@ -75,6 +75,12 @@
       if (ONW.watcher) ONW.watcher.touch(g, actor, [target]);
       return { line: `${nm(g, target)} を狐憑きにしようとしましたが、呪殺してしまいました。`, reveal: { kind: "peek", items: [{ k: `p:${target}`, role: "__foxsee" }] }, outcome: "curse" };
     }
+    if (ONW.nezumiGirl && ONW.nezumiGirl.protects(g, target, "fox_marked")) {   // ねずみ娘: 単独第三の狐憑き化（上書き）は守られて失敗する（作者仕様 2026-12-17。封印・鍵師の失敗と違い発狂死はしない＝案）
+      log("nezumi");
+      g.nightLogsAll.push(`${label} は ${nm(g, target)} を狐憑きにしようとしましたが、ねずみ娘に守られていて失敗しました。`);
+      if (ONW.watcher) ONW.watcher.touch(g, actor, [target]);
+      return { line: ONW.nezumiGirl.FAIL_TEXT, reveal: ONW.nezumiGirl.failRev(`p:${target}`), outcome: "nezumi" };
+    }
     log("mark");
     ONW.promoteRole(g, target, "fox_marked");   // 狐憑き化（ケミカルは優先カードが書き換わる。本人への通知なし）
     g.nightLogsAll.push(`${label} は ${nm(g, target)} を狐憑きにしました。`);

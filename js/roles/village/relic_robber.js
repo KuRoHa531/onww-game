@@ -18,6 +18,11 @@
       n.hold(p.id, `墓地${idx + 1}のカードとは交換できませんでした。`);
       return;
     }
+    if (ONW.nezumiGirl && ONW.nezumiGirl.graveBlocked(g, idx)) {   // ねずみ娘: 現世に単独第三がいないとき、墓地のねずみ娘は盗めない（作者仕様 2026-12-17）
+      i.mode = "relic"; i.keyFail = { kind: "nezumi" };
+      n.hold(p.id, ONW.nezumiGirl.FAIL_TEXT);
+      return;
+    }
     if (ONW.hack && ONW.hack.blocks(got)) {   // 銀狼のハッキングに阻まれて交換できない（墓地も自分の役職も動かない。docs/silver-wolf.md）
       i.mode = "relic"; i.keyFail = { kind: "hack" };
       n.hold(p.id, ONW.hack.fail(g, "relic", `${label} ${p.name}`, `墓地${idx + 1}`));
@@ -46,6 +51,7 @@
     c.co = "relic_robber";
     if (i.keyFail && i.keyFail.kind === "hack") { c.result = { short: "ハッキングで失敗", text: ONW.hack.failLine("relic"), claim: null }; return; }   // 銀狼に阻まれて失敗した: 正直に言う
     if (i.keyFail && i.keyFail.kind === "proxy") { c.result = { short: "交換に失敗", text: "墓地のカードとは交換できませんでした。", claim: null }; return; }
+    if (i.keyFail && i.keyFail.kind === "nezumi") { c.result = { short: "ねずみ娘に守られて失敗", text: ONW.nezumiGirl.FAIL_TEXT, claim: null }; return; }
     if (i.keyFail) { c.result = { short: "ロックで失敗", text: "自身の役職がロックされていたため交換に失敗しました。", claim: null }; return; }   // ロックされて交換に失敗した: 正直に言う
     if (!i.relic) return;   // 墓荒らし（交換情報なし）: COだけする
     if (isNonVillage(i.relic.newRole) && !ONW.cpu.relicDoppelHonest(i)) { const lie = nonVillageLie(g, p, "relic_robber", i, i.relic.newRole); c.co = lie.co; c.result = lie.result; }
@@ -140,6 +146,7 @@
         if (ONW.keymaster.gate(g, p.id, [])) { c.hold(p.id, ONW.keymaster.fail(g, p.id, "self", "交換", [], `${rn(c.eff(p))} ${p.name}`)); c.rev[p.id] = ONW.keymaster.failRev(g, p.id, p.id); return; }   // 鍵師のロック: 自分の席がロック中なら失敗。墓地は動かず、新聞・観測にも載らない
         const got = g.center[i];
         if (got === "proxy_agent" || (ONW.twins && ONW.twins.graveBlocked(g, i))) { c.hold(p.id, `墓地${i + 1}のカードとは交換できませんでした。`); return; }   // エージェント・双子は盗めない（役職名は出さない）
+        if (ONW.nezumiGirl && ONW.nezumiGirl.graveBlocked(g, i)) { c.hold(p.id, ONW.nezumiGirl.FAIL_TEXT); c.rev[p.id] = ONW.nezumiGirl.failRev(`g:${i}`); return; }   // ねずみ娘: 墓地のカードがねずみ耳の女の子でめくれて失敗（作者仕様 2026-12-17）
         if (ONW.hack && ONW.hack.blocks(got)) { c.hold(p.id, ONW.hack.fail(g, "relic", `${rn(c.eff(p))} ${p.name}`, `墓地${i + 1}`)); c.rev[p.id] = ONW.hack.failRev("g:" + i); return; }   // 銀狼のハッキングに阻まれて交換できない。墓地は動かず、新聞・観測にも載らない
         ONW.swapGrave(g, p.id, i);
         (g.relicSeen = g.relicSeen || {})[p.id] = got; (g.relicTargetIndex = g.relicTargetIndex || {})[p.id] = i;   // 実績用（追加記録のみ）
@@ -161,6 +168,7 @@
         const g = c.g, rn = c.rn, id = c.id, idx0 = c.graves[0], idx = ONW.watcher.shiftGrave(c.g, idx0);   // 静観者の札の墓地を選んだら別の墓地（ドッペル経由・酔い覚めでも同じ）
         if (ONW.keymaster.gate(g, id, [])) return { lines: [ONW.keymaster.fail(g, id, "self", "交換", [], `${c.label} ${c.me.name}`)], reveal: ONW.keymaster.failRev(g, id, id), nextChain: null, failed: true };   // 朝のうち・酔い覚めにもロックは効く
         if (g.center[idx] === "proxy_agent" || (ONW.twins && ONW.twins.graveBlocked(g, idx))) return { lines: [`墓地${idx + 1}のカードとは交換できませんでした。`], nextChain: null, failed: true };   // エージェント・双子は盗めない（役職名は出さない）
+        if (ONW.nezumiGirl && ONW.nezumiGirl.graveBlocked(g, idx)) return { lines: [ONW.nezumiGirl.FAIL_TEXT], reveal: ONW.nezumiGirl.failRev(`g:${idx}`), nextChain: null, failed: true };   // ねずみ娘: 墓地のカードがねずみ耳の女の子でめくれて失敗
         if (ONW.hack && ONW.hack.blocks(g.center[idx])) return { lines: [ONW.hack.fail(g, "relic", `${c.label} ${c.me.name}`, `墓地${idx + 1}`)], reveal: ONW.hack.failRev("g:" + idx), nextChain: null, failed: true };   // 銀狼のハッキングに阻まれて交換できない（ドッペル経由・酔い覚めでも同じ）
         ONW.swapGrave(g, id, idx);
         if (ONW.moses) ONW.moses.drewFromGrave(g, id);   // モーゼスを引いたら票数は1票

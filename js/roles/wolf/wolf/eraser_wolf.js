@@ -108,6 +108,11 @@
         return;
       }
       const beforeRole = g.currentRoles[t], after = (ONW.chemical && ONW.chemical.is(g, t)) ? ONW.ROLE.VILLAGER : afterRole(beforeRole);   // ケミカルが抹消されたら村人1枚になる（作者仕様 2026-12-13）
+      if (ONW.nezumiGirl && ONW.nezumiGirl.protects(g, t, after)) {   // ねずみ娘: 単独第三の抹消（上書き）は守られて失敗する（作者仕様 2026-12-17。恋人関係も壊さない）
+        g.eraserWolfFailed[actorId] = "nezumi";
+        g.nightLogsAll.push(`抹消の人狼 ${nm(g, actorId)} は ${nm(g, t)} を抹消しようとしましたが、ねずみ娘に守られていて失敗しました。`);
+        return;
+      }
       const hadLover = breakLovers(g, t) > 0;
       const { hadAmnesia, hadDrunk } = overwrite(g, t, after);
       if (ONW.threadSpinner) ONW.threadSpinner.removeByPlayer(g, t, "eraser");   // 抹消された人が糸紡ぎのペアのメンバーなら、そのペアは消える（糸紡ぎは敗北。マイクラ版 removeThreadPairsByPlayer "eraser"）
@@ -116,7 +121,7 @@
     });
     return done;
   }
-  const FAIL_TEXT = { target_locked: "対象の役職がロックされていたため抹消に失敗しました。" };
+  const FAIL_TEXT = { target_locked: "対象の役職がロックされていたため抹消に失敗しました。", nezumi: "ねずみ娘に守られていて、失敗しました。" };   // nezumi: 作者確定文言（2026-12-17）
   /** 失敗の通知文（失敗していなければ null） */
   const failText = (g, id) => FAIL_TEXT[(g.eraserWolfFailed || {})[id]] || null;
   /** 本人への抹消の結果: { ok, logs }。成功は logs なし（演出だけ）、失敗はロックの通知、対象が昼になる前に死亡したときは null（何も出さない） */
@@ -228,7 +233,7 @@
       run: { order: 52, run(list, SK) {
         list.forEach((x, i) => {
           const k = `p:${x.id}`, at = 500 + i * 450;
-          SK.later(() => { SK.up[k] = x.ok ? SK.BLANK_MARK : SK.BLANKX_MARK; SK.badge[k] = x.ok ? "抹消" : "失敗"; SK.paint(SK.G()); }, at);
+          SK.later(() => { SK.up[k] = x.ok ? SK.BLANK_MARK : x.nezumi ? SK.NEZUMI_MARK : SK.BLANKX_MARK; SK.badge[k] = x.ok ? "抹消" : "失敗"; SK.paint(SK.G()); }, at);   // ねずみ娘に守られた失敗は、ねずみ耳の女の子の面でめくれる
           SK.later(() => { if (!SK.held[k]) delete SK.up[k]; delete SK.badge[k]; SK.paint(SK.G()); }, at + 3600);
         });
       } },
@@ -242,7 +247,7 @@
       if (p.isCpu || !t) return wake || {};
       const res = ONW.eraserWolf.resultFor(g, id);
       if (!res) return wake || {};
-      return { erase: [{ id: t, ok: res.ok }], logs: [...res.logs, ...(wake ? wake.logs : [])], ...(wake ? { amnWake: wake.amnWake } : {}) };
+      return { erase: [{ id: t, ok: res.ok, nezumi: (g.eraserWolfFailed || {})[id] === "nezumi" }], logs: [...res.logs, ...(wake ? wake.logs : [])], ...(wake ? { amnWake: wake.amnWake } : {}) };
     } },
     // 墓荒らし・ドッペルゲンガーで手にしたときの、朝のうちの能力（net.js の mchain が呼ぶ）: 選んだ相手を記録するだけ。抹消の実行は待機時間のはじめの settlePre（夜に選んだ分と同じ）。
     // 昼に入ってから（昼のドッペルのコピーなどで連鎖が出た場合）は、昼になる前に済む能力なので発動しない（マイクラ版 resolveEraserWolfAtDayStart は昼の開始時だけ）
