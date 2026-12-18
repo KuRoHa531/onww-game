@@ -63,7 +63,7 @@ window.ONW = window.ONW || {};
     const tabs = v.canWolfChat ? `<div class="tp-toggle"><div class="chat-tabs"><button class="btn${wolf ? "" : " btn--on"}" onclick="ONW.ww.setChannel('main')">全体チャット</button><button class="btn${wolf ? " btn--on" : ""}" onclick="ONW.ww.setChannel('wolf')">狼チャット</button></div>${wolf ? `<p class="tp-note">狼チャット中： 人狼にだけ届きます</p>` : ""}</div>` : "";
     return `${tabs}
       <div id="chat-log" class="chat-log"></div>
-      ${canSend ? `<div class="chat-input${wolf ? " tp-on" : ""}"><input id="chat-in" class="onw-input" maxlength="300"${placeholder ? ` placeholder="${esc(placeholder)}"` : ""} onkeydown="if(event.key==='Enter')ONW.co.sendChat()"><button class="btn" onclick="ONW.co.sendChat()">送信</button></div>`
+      ${canSend ? `<div class="chat-input${wolf ? " tp-on" : ""}"><input id="chat-in" class="onw-input" maxlength="300"${placeholder ? ` placeholder="${esc(placeholder)}"` : ""} onkeydown="ONW.co.chatEnter(event)"><button class="btn" onclick="ONW.co.sendChat()">送信</button></div>`
         : (v.stage === "night" && v.canWolfChat && !wolf ? `<p class="night-step__hint">夜の全体チャットは使えません。狼チャットに切り替えると、人狼同士で相談できます。</p>` : "")}`;
   }
 

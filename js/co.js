@@ -41,11 +41,35 @@ window.ONW = window.ONW || {};
   co.sendChat = function () {
     const el = document.getElementById("chat-in-big") || document.getElementById("chat-in");   // 大きいチャットが開いていればそちらを優先
     if (!el) return;
+    const id = el.id, hadFocus = document.activeElement === el;
     ONW.net.sendChat(el.value);
     if (ONW.ui && ONW.ui.setChatDraft) ONW.ui.setChatDraft(""); else el.value = "";   // 下書きは全画面と簡易表示で共有: どちらから送っても両方の入力欄と下書き置き場をクリアする
     if (ONW.ui && ONW.ui.chatStickBottom) ONW.ui.chatStickBottom();   // 自分の発言は最新で見る（遡り読み中でも、送信したら一番下へ戻る）
-    if (el.id === "chat-in-big") el.focus({ preventScroll: true });   // 送信してもキーボードを閉じない（画面がずれない）
+    // 送信してもフォーカスはチャット欄に残す（再描画で入力欄が作り直されても戻す）。
+    // フォーカスが外れると、次のEnterがCOパネルのボタン（CO取り消し等）に当たって事故になる（2026-12-18 Manus報告）
+    const ni = document.getElementById(id);
+    if (ni && (hadFocus || id === "chat-in-big")) ni.focus({ preventScroll: true });
   };
+  // チャット欄のEnterは送信だけ（既定動作・伝播を止める。日本語入力の変換確定Enterでは送らない）
+  co.chatEnter = function (ev) {
+    if (!ev || ev.key !== "Enter" || ev.isComposing || ev.keyCode === 229) return;
+    ev.preventDefault(); ev.stopPropagation();
+    co.sendChat();
+  };
+  // COパネルのボタンはクリック（タップ）だけ: Enter／スペースで押せないようにし、押したあとはフォーカスを外す。
+  // パネルを開いたままチャットへ入力してEnterを押したとき、フォーカスの残った「CO取り消し」等に当たって
+  // COと結果開示が消える事故を防ぐ（2026-12-18 Manus報告）。候補検索の入力欄は対象外（文字入力を邪魔しない）
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    const t = ev.target, btnEl = t && t.closest ? t.closest("#co-panel button") : null;
+    if (!btnEl) return;
+    ev.preventDefault(); ev.stopPropagation();
+  }, true);
+  document.addEventListener("click", (ev) => {
+    const t = ev.target, btnEl = t && t.closest ? t.closest("#co-panel button") : null;
+    if (!btnEl) return;
+    setTimeout(() => { if (document.activeElement === btnEl) btnEl.blur(); }, 0);   // クリックで残ったフォーカスを外す（次のEnterが当たらないように）
+  }, true);
 
   // ---- 役職CO ----
   co.roleMenu = () => set({ step: "role" });
@@ -512,7 +536,7 @@ co.poetPick = function (id) {
   const lockBtn = (kind) => (LOCKABLE.includes(kind) ? btn("ロックされて失敗", "ONW.co.lockFailed()") : "");
   const btn = (label, fn) => {   // 結果開示の選択肢と、候補・伏せる・戻る・確定を見た目で分ける（2026-12-15 作者指摘「結果開示分かりづらくない？」）
     const cls = /openCand/.test(fn) ? " co-btn--cand" : /Done\(\)|seerDone/.test(fn) ? " co-btn--confirm" : /\.back\(\)|Back\(\)/.test(fn) || label === "戻る" ? " co-btn--back" : /lockFailed|'hide'|'fail'/.test(fn) ? " co-btn--sub" : "";
-    return `<button class="btn co-btn${cls}" onclick="${fn}">${label}</button>`;
+    return `<button class="btn co-btn${cls}" tabindex="-1" onclick="${fn}">${label}</button>`;
   };
   // deck は [{r, cand}]（古い形式の文字列も受け付ける）。変化先の候補には「(変化候補)」を付ける
   const TEAM_ORDER = { village: 0, wolf: 1, third: 2 };   // COボタンの並び: 村人陣営 → 人狼陣営 → 第三陣営（同じ陣営の中は、基準の並び ONW.ROLE_ORDER=wikiの順。同じ役職どうしはもとの並び）
@@ -535,7 +559,8 @@ co.poetPick = function (id) {
       if (/(hidden|auto|scroll|clip)/.test(o.overflowY)) { top = Math.max(top, n.getBoundingClientRect().top); }
     }
     const hd = document.querySelector(".onw-header"); if (hd) top = Math.max(top, hd.getBoundingClientRect().bottom);   // ヘッダーの下まで
-    const room = Math.floor(dock.getBoundingClientRect().top - top - 8);
+    const off = host.getBoundingClientRect().bottom - dock.getBoundingClientRect().top;   // チャット入力欄を覆わないよう浮かせた分（css: bottom: calc(100% + 62px)）は負になる
+    const room = Math.floor(dock.getBoundingClientRect().top - top - 8 + Math.min(0, off));
     if (room > 120 && panel.getBoundingClientRect().height > room) panel.style.maxHeight = room + "px";
     else if (room <= 120 && room > 0) panel.style.maxHeight = Math.max(room, 80) + "px";
   }
@@ -549,7 +574,7 @@ co.poetPick = function (id) {
     if (!s) { el.innerHTML = ""; return; }
     const back = btn("戻る", "ONW.co.back()");
     let title = "COボタン", body = "";
-    if (s.step === "menu") { const mb = (label, desc, fn) => `<button class="btn co-btn" onclick="${fn}">${label}<span class="co-btn__d">${desc}</span></button>`; body = mb("役職CO", "自分の役職を名乗る", "ONW.co.roleMenu()") + mb("結果開示", G().myCo && !String(G().myCo).startsWith("team:") ? `${rn(G().myCo)}の能力の結果を言う` : "能力の結果を言う", "ONW.co.result()") + mb("情報開示", "自分が受けたことを伝える", "ONW.co.info()") + mb("CO取り消し", "COと結果開示を消す", "ONW.co.cancel()"); }
+    if (s.step === "menu") { const mb = (label, desc, fn) => `<button class="btn co-btn" tabindex="-1" onclick="${fn}">${label}<span class="co-btn__d">${desc}</span></button>`; body = mb("役職CO", "自分の役職を名乗る", "ONW.co.roleMenu()") + mb("結果開示", G().myCo && !String(G().myCo).startsWith("team:") ? `${rn(G().myCo)}の能力の結果を言う` : "能力の結果を言う", "ONW.co.result()") + mb("情報開示", "自分が受けたことを伝える", "ONW.co.info()") + mb("CO取り消し", "COと結果開示を消す", "ONW.co.cancel()"); }
     else if (s.step === "role") {
       title = "役職CO";
       body = roleBtns("roleCo") + ["village", "wolf", "third"].map((t) => btn(`<span class="t-${t}">${{ village: "村人陣営CO", wolf: "人狼陣営CO", third: "第三陣営CO" }[t]}</span>`, `ONW.co.teamCo('${t}')`)).join("") + back;
@@ -820,7 +845,7 @@ co.poetPick = function (id) {
         if (s.team === "wolf") rs = rs.filter((r) => (s.kind === "mad") === (ONW.MAD_KIND || []).includes(r));
         rs.sort((a, b) => ONW.roleRank(a) - ONW.roleRank(b));
       } else rs.sort((a, b) => teamRank(a) - teamRank(b) || ONW.roleRank(a) - ONW.roleRank(b));
-      const rbtn = (r) => `<button class="btn co-btn" data-rname="${esc(rn(r))}" data-team="${(ONW.roles.getInfo(r) || {}).team}" onclick="ONW.co.candPick('${r}')">${rc(r)}</button>`;
+      const rbtn = (r) => `<button class="btn co-btn" tabindex="-1" data-rname="${esc(rn(r))}" data-team="${(ONW.roles.getInfo(r) || {}).team}" onclick="ONW.co.candPick('${r}')">${rc(r)}</button>`;
       const list = s.pool === "shuffle"
         ? rs.map(rbtn).join("")
         : [["village", "村人陣営"], ["wolf", "人狼陣営"], ["third", "第三陣営"]].map(([t, tn]) => { const gr = rs.filter((r) => (ONW.roles.getInfo(r) || {}).team === t); return gr.length ? `<div class="co-sub" data-teamhead="${t}">${tn}</div>` + gr.map(rbtn).join("") : ""; }).join("");
@@ -843,8 +868,8 @@ co.poetPick = function (id) {
       const role = pth.length ? pth : [roleIdOfKind(s.kind) || G().myCo].filter((r) => r && ONW.ROLE_INFO[r]);
       if (role.length) title = `${role.map((r) => esc(rn(r))).join("→")}の結果開示`;
     }
-    const backBtn = isInfo ? `<button class="co-back" type="button" onclick="${infoBackFn(s.step)}">← 戻る</button>` : "";
-    el.innerHTML = `<div class="co-panel${isInfo ? " co-panel--info" : ""}${isResult ? " co-panel--result" : ""}"><div class="co-title">${backBtn}<span class="co-title__t">${title}</span><button class="x-close" type="button" aria-label="閉じる" title="閉じる" onclick="ONW.co.close()">✕</button></div><div class="co-grid${isInfo || isResult ? " co-grid--2" : ""}${isResult ? " co-grid--result" : ""}">${body}</div></div>`;
+    const backBtn = isInfo ? `<button class="co-back" type="button" tabindex="-1" onclick="${infoBackFn(s.step)}">← 戻る</button>` : "";
+    el.innerHTML = `<div class="co-panel${isInfo ? " co-panel--info" : ""}${isResult ? " co-panel--result" : ""}"><div class="co-title">${backBtn}<span class="co-title__t">${title}</span><button class="x-close" type="button" tabindex="-1" aria-label="閉じる" title="閉じる" onclick="ONW.co.close()">✕</button></div><div class="co-grid${isInfo || isResult ? " co-grid--2" : ""}${isResult ? " co-grid--result" : ""}">${body}</div></div>`;
     try { fitPanel(); } catch (e) { /* 高さ合わせに失敗してもパネルは出す */ }
   };
 

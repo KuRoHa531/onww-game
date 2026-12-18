@@ -872,6 +872,10 @@ button.tf-card__head { cursor: pointer; }
 .co-dock { position: sticky; bottom: 0; z-index: 10; margin-top: 12px; background: rgba(18,19,28,.97); }
 .co-dock { position: sticky; }
 #co-panel { position: absolute; left: 0; right: 0; bottom: 100%; z-index: 30; }   /* ボタンの上に重ねる。レイアウトは動かさない */
+/* 議論画面ではチャット入力欄（ドックのすぐ上）をパネルで覆わない: 入力欄の高さぶん浮かせて、パネルを開いたまま
+   チャット欄をクリック・入力できるようにする（覆っていると入力欄を押したつもりで「CO取り消し」に当たる。2026-12-18 Manus報告）。
+   キーボード表示中（kb-chat）はドック自体がチャット欄の上へ回るので浮かせない */
+body.chat-mode:not(.kb-chat) #co-panel { bottom: calc(100% + 62px); }
 .co-dock .co-panel { margin: 0 4px; border-radius: 10px; max-height: 60vh; overflow-y: auto; background: #22253a; box-shadow: 0 -6px 24px rgba(0,0,0,.55); }
 .co-bar { padding: 6px 10px; border-top: 1px solid var(--line); text-align: center; }
 

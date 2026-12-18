@@ -1101,7 +1101,7 @@ window.ONW = window.ONW || {};
   /** 観戦者・死亡者向けの入力欄（送信すると自動で霊界チャットになる） */
   ui.ghostInput = function (game) {
     if (!ui.canGhost()) return "";
-    return `<div class="chat-input"><input id="chat-in" class="onw-input" maxlength="300" placeholder="発言（霊界チャット: 観戦者と死亡者にだけ届きます）" onkeydown="if(event.key==='Enter')ONW.co.sendChat()"><button class="btn" onclick="ONW.co.sendChat()">送信</button></div>`;
+    return `<div class="chat-input"><input id="chat-in" class="onw-input" maxlength="300" placeholder="発言（霊界チャット: 観戦者と死亡者にだけ届きます）" onkeydown="ONW.co.chatEnter(event)"><button class="btn" onclick="ONW.co.sendChat()">送信</button></div>`;
   };
   ui.renderSpectate = function renderSpectate(game) {
     return `
@@ -3411,7 +3411,7 @@ window.ONW = window.ONW || {};
       <div id="lobby-typing" class="lobby-typing"></div>
       <div id="lobby-chat-err" class="lobby-chat-err"></div>
       <div class="chat-input">
-        <input id="lobby-chat-in" class="onw-input" maxlength="300" placeholder="メッセージを入力" oninput="ONW.ui.lobbyChatInput()" onkeydown="if(event.key==='Enter')ONW.ui.sendLobbyChat()">
+        <input id="lobby-chat-in" class="onw-input" maxlength="300" placeholder="メッセージを入力" oninput="ONW.ui.lobbyChatInput()" onkeydown="ONW.ui.lobbyChatEnter(event)">
         <button class="btn" onclick="ONW.ui.sendLobbyChat()">送信</button>
       </div>
       <p class="night-step__hint">試合が始まるとチャットの履歴は消えます。</p>
@@ -3442,6 +3442,12 @@ window.ONW = window.ONW || {};
   };
   let lobbyChatErrTimer = null;
   let lobbyChatSending = false;   // ホストの受信確認（ack）待ちの間は二重送信しない
+  // ロビーチャット欄のEnterは送信だけ（既定動作・伝播を止める。日本語入力の変換確定Enterでは送らない）
+  ui.lobbyChatEnter = function (ev) {
+    if (!ev || ev.key !== "Enter" || ev.isComposing || ev.keyCode === 229) return;
+    ev.preventDefault(); ev.stopPropagation();
+    ui.sendLobbyChat();
+  };
   ui.sendLobbyChat = function () {
     const el = document.getElementById("lobby-chat-in");
     if (!el) return;
@@ -3554,7 +3560,7 @@ window.ONW = window.ONW || {};
     wrap.id = "chat-overlay";
     wrap.innerHTML = `<div class="co-head"><span>チャット</span><span id="chat-timer" class="chat-timer"></span><button class="btn" onclick="ONW.ui.closeChat()">閉じる</button></div>
       <div id="chat-log-big" class="chat-log chat-log--big"></div>
-      ${canSend ? `${ui.tpToggle(g)}<div class="chat-input${ui.tpActive(g) || ui.whisperActive(g) ? " tp-on" : ""}"><input id="chat-in-big" class="onw-input" maxlength="300"${ui.whisperActive(g) ? ` placeholder="囁きで送信（見える人にだけ匿名で届きます）"` : ui.tpActive(g) ? ` placeholder="${esc(ui.tpPlaceholder(g))}"` : ""} onkeydown="if(event.key==='Enter')ONW.co.sendChat()"><button class="btn" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" ontouchend="event.preventDefault();ONW.co.sendChat()" onclick="ONW.co.sendChat()">送信</button></div>` : ""}`;
+      ${canSend ? `${ui.tpToggle(g)}<div class="chat-input${ui.tpActive(g) || ui.whisperActive(g) ? " tp-on" : ""}"><input id="chat-in-big" class="onw-input" maxlength="300"${ui.whisperActive(g) ? ` placeholder="囁きで送信（見える人にだけ匿名で届きます）"` : ui.tpActive(g) ? ` placeholder="${esc(ui.tpPlaceholder(g))}"` : ""} onkeydown="ONW.co.chatEnter(event)"><button class="btn" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" ontouchend="event.preventDefault();ONW.co.sendChat()" onclick="ONW.co.sendChat()">送信</button></div>` : ""}`;
     document.body.appendChild(wrap);
     ui.lockPage(true);                 // 開いている間、ページ本体は動かさない
     ui.fitChat();
@@ -3837,7 +3843,7 @@ window.ONW = window.ONW || {};
         ${ui.chatTabs(game)}
         <div id="chat-log" class="chat-log" onclick="ONW.ui.openChat()"></div>
         ${game.isDead ? ui.ghostInput(game) : `${ui.tpToggle(game)}<div class="chat-input${ui.tpActive(game) || ui.whisperActive(game) ? " tp-on" : ""}">
-          <input id="chat-in" class="onw-input" maxlength="300" ${game.muzzled && !game.tpMode && !game.whisperMode ? `disabled placeholder="🤐 あなたは口封じされています"` : `${ui.whisperActive(game) ? ` placeholder="囁きで送信（見える人にだけ匿名で届きます）"` : ui.tpActive(game) ? ` placeholder="${esc(ui.tpPlaceholder(game))}"` : ""}`} onkeydown="if(event.key==='Enter')ONW.co.sendChat()">
+          <input id="chat-in" class="onw-input" maxlength="300" ${game.muzzled && !game.tpMode && !game.whisperMode ? `disabled placeholder="🤐 あなたは口封じされています"` : `${ui.whisperActive(game) ? ` placeholder="囁きで送信（見える人にだけ匿名で届きます）"` : ui.tpActive(game) ? ` placeholder="${esc(ui.tpPlaceholder(game))}"` : ""}`} onkeydown="ONW.co.chatEnter(event)">
           <button class="btn" onclick="ONW.co.sendChat()"${game.muzzled && !game.tpMode && !game.whisperMode ? " disabled" : ""}>送信</button>
         </div>`}
       </section>`;
