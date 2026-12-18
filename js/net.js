@@ -176,9 +176,9 @@ window.ONW = window.ONW || {};
     }, 1000);
   }
   // ---- 行動完了ボタン（システム設定 actionDoneBtn。作者指示 2026-12-18）----
-  // ONのとき夜・朝・待機時間・夕(投票)はタイマーではなく、生きている人間全員が「行動完了」を押したら次へ進む。
+  // ONのとき夜・朝・夕(投票)はタイマーではなく、生きている人間全員が「行動完了」を押したら次へ進む。
   // CPUはすぐ完了扱い（数えない）。死亡した人・観戦者は押さなくてよい。誰が完了したかは本人以外へ送らない
-  // （各人へ送るのは自分の完了状態だけ）。昼の議論と役職配布の待ちは今までどおりタイマー。
+  // （各人へ送るのは自分の完了状態だけ）。昼の議論・待機時間・役職配布の待ちは今までどおりタイマー（待機時間にボタンは付けない。作者訂正 2026-12-18）。
   let actWait = null;   // ホストだけが持つ待ち状態 { kind, done: {席ID:true}, onEnd }。引き継ぎ用に g.actWaitSnap {kind,done} へ写す
   const actRequiredIds = (g, kind) => (g.players || []).filter((p) => !p.isCpu && !isDead(p.id) && (kind !== "duke" || (g.dukeMeeting && g.dukeMeeting.ids.includes(p.id)))).map((p) => p.id);
   function actWaitMsgFor(id) {
@@ -200,11 +200,12 @@ window.ONW = window.ONW || {};
     clearActWait(true);
     try { onEnd(); } catch (e) { if (typeof console !== "undefined" && console.error) console.error("[actwait] onEnd で例外:", e); if (onEnd === finishVoting && G() === g) forceFinalize("行動完了時の例外", e); }
   }
-  /** 夜・朝・待機時間・投票の進み方: 行動完了ボタンONなら無限時間で全員の完了を待ち、OFF（と人狼モード）なら今までどおりタイマー。
+  /** 夜・朝・投票の進み方: 行動完了ボタンONなら無限時間で全員の完了を待ち、OFF（と人狼モード）なら今までどおりタイマー。
+   *  待機時間（settle）はONでもタイマーのまま（ボタンなし）。
    *  keepDone: 朝の連鎖が終わって朝の待ちを仕掛け直すとき・ホスト引き継ぎのときは、押済みの人をそのままにする */
   function phaseTimer(kind, sec, onEnd, keepDone) {
     const g = G();
-    if (!g.actionDoneBtn || g.gameMode === "ww") { clearActWait(true); startTimer(sec, onEnd); return; }
+    if (!g.actionDoneBtn || g.gameMode === "ww" || kind === "settle") { clearActWait(true); startTimer(sec, onEnd); return; }
     const done = keepDone && actWait && actWait.kind === kind ? actWait.done
       : keepDone && g.actWaitSnap && g.actWaitSnap.kind === kind ? { ...(g.actWaitSnap.done || {}) } : {};
     stopTimer();
@@ -3313,7 +3314,7 @@ window.ONW = window.ONW || {};
   }
   function toDay() {
     const g = G();
-    clearActWait(true);   // 待機時間の行動完了待ちはここで終わり（昼の議論はタイマー）
+    clearActWait(true);   // 朝の行動完了待ちの名残を消す（待機時間と昼の議論はタイマー）
     // 前のフェーズのタイマーが動いたままだと（ホストの「次へ」のスキップなど）、変化公開を待っている間も残り時間が減り、
     // 昼が始まった瞬間に満タンへ戻ってしまう。昼のタイマーは beginDay で始めるまで必ず止めておく
     stopTimer();

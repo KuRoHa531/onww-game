@@ -17,6 +17,38 @@ window.ONW = window.ONW || {};
   const nmv = (id, name) => (ONW.stage && ONW.stage.nameHidden && ONW.stage.nameHidden(id) ? "？？？" : name);
   const $app = () => document.getElementById("app");
 
+  // ---- ルームコードの伏せ字（＊＊＊＊）: 米印の部分を3連タップするとコードが表示され、もう一度3連タップすると伏せ直す（作者指示 2026-12-18）。
+  //      対象はロビーの部屋コードと、タイトル画面の再入室・前回ルーム再開のコード。表示したまま再描画されても表示は保ち、
+  //      試合が始まるなどタイトル・ロビー以外へ移ったら伏せ直す（配信などで見えないようにするのが伏せ字の目的のため）。
+  //      1〜2回目のタップでは何も起きない（見た目も変えない）。タップの間隔が空いたら数え直す。
+  let roomCodeTapKey = "", roomCodeTapN = 0, roomCodeTapAt = 0, roomCodeShownKey = "";
+  const roomCodeOf = (kind) => {
+    const net = ONW.net || {};
+    if (kind === "rejoin") return String((net.rejoinInfo && net.rejoinInfo.code) || "");
+    if (kind === "host") return String((net.hostResume && net.hostResume.code) || "");
+    return String(net.code || "");
+  };
+  const roomCodeHtml = (kind, cls) => {
+    const code = roomCodeOf(kind), shown = !!code && roomCodeShownKey === kind + ":" + code;
+    return `<span class="${cls ? cls + " " : ""}room-code-mask${shown ? " is-shown" : ""}" data-room-code="${kind}" role="button" tabindex="0" aria-label="ルームコード" onclick="ONW.ui.tapRoomCode(this,'${kind}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ONW.ui.tapRoomCode(this,'${kind}')}">${shown ? esc(code) : "＊＊＊＊"}</span>`;
+  };
+  ui.tapRoomCode = function tapRoomCode(el, kind) {
+    const code = roomCodeOf(kind);
+    if (!code) return;
+    const key = kind + ":" + code, now = Date.now();
+    if (roomCodeTapKey !== key || now - roomCodeTapAt > 800) roomCodeTapN = 0;
+    roomCodeTapKey = key; roomCodeTapAt = now; roomCodeTapN++;
+    if (roomCodeTapN < 3) return;
+    roomCodeTapN = 0;
+    roomCodeShownKey = roomCodeShownKey === key ? "" : key;
+    const shown = roomCodeShownKey === key;
+    document.querySelectorAll("[data-room-code]").forEach((n) => {
+      if (n.getAttribute("data-room-code") !== kind) return;
+      n.textContent = shown ? code : "＊＊＊＊";
+      n.classList.toggle("is-shown", shown);
+    });
+  };
+
   const PHASE_LABEL = {
     title: "",
     lobby: "ルーム待機",
@@ -39,6 +71,7 @@ window.ONW = window.ONW || {};
   const phaseName = (g) => (g.phase === ONW.PHASE.ONLINE_MORNING && g.settling ? "待機時間" : PHASE_LABEL[g.phase] ?? "―");
 
   ui.render = function render(game) {
+    if (game.phase !== ONW.PHASE.TITLE && game.phase !== ONW.PHASE.LOBBY) { roomCodeShownKey = ""; roomCodeTapN = 0; }   // ルームコードの表示はタイトル・ロビーの間だけ（試合が始まったら伏せ直す）
     if (game.phase !== ONW.PHASE.ONLINE_DAY) ui.closeChat();   // 投票が始まったらチャットは強制的に閉じる（作者要望 2026-11-26）
     if (game.phase !== ONW.PHASE.ONLINE_DAY) ui.closeInfo();   // 昼以外では情報確認を閉じる   // 昼・投票以外ではチャットの拡大を閉じる
     if (game.phase !== ONW.PHASE.LOBBY) game.viewResult = false;   // ルームに戻ったあとの「前回の結果を見る」は、ロビーにいる間だけ
@@ -197,8 +230,8 @@ window.ONW = window.ONW || {};
     const ri = ONW.net && ONW.net.rejoinInfo;
     const hr = ONW.net && ONW.net.hostResume;
     // 自分がホストだった部屋は、再入室（参加者として入ってロビーになる）よりホスト復元（試合へ戻る）を優先する
-    const rejoinBox = ri ? `<div class="rejoin-box"><p class="lede">参加中のルームがあります（コード ＊＊＊＊）</p><button class="btn btn--primary btn--wide" onclick="ONW.main.rejoin()">ルームに戻る</button></div>` : "";
-    const hostBox = hr && !ri ? `<div class="rejoin-box"><p class="lede">前回のルームを再開できます（コード ＊＊＊＊）。CPU・固定役・進行を引き継ぎます。</p><button class="btn btn--primary btn--wide" onclick="ONW.main.resumeHost()">前回のルームを再開</button></div>` : "";
+    const rejoinBox = ri ? `<div class="rejoin-box"><p class="lede">参加中のルームがあります（コード ${roomCodeHtml("rejoin")}）</p><button class="btn btn--primary btn--wide" onclick="ONW.main.rejoin()">ルームに戻る</button></div>` : "";
+    const hostBox = hr && !ri ? `<div class="rejoin-box"><p class="lede">前回のルームを再開できます（コード ${roomCodeHtml("host")}）。CPU・固定役・進行を引き継ぎます。</p><button class="btn btn--primary btn--wide" onclick="ONW.main.resumeHost()">前回のルームを再開</button></div>` : "";
     return `
       ${ONW.accountUi ? ONW.accountUi.bar() : ""}
       <section class="panel title-menu">
@@ -936,7 +969,7 @@ window.ONW = window.ONW || {};
           ${canInvite ? `<button type="button" class="lobby-corner" onclick="ONW.ui.toggleInvite()"><span class="lobby-corner__ic">👥</span><span class="lobby-corner__tx">招待</span></button>` : ""}
         </div>
         <p class="lede">部屋コード（友達に教えてください）</p>
-        <div class="room-code-row"><span class="night-step__role room-code-mask">＊＊＊＊</span><button class="btn tf-chip room-code-copy" onclick="ONW.ui.copyRoomCode(this)">コピー</button></div>
+        <div class="room-code-row">${roomCodeHtml("lobby", "night-step__role")}<button class="btn tf-chip room-code-copy" onclick="ONW.ui.copyRoomCode(this)">コピー</button></div>
         <h2>参加者 ${total}/${size}</h2>
         <div class="lobby-scroll">
         <div class="lobby-list">${players.map((p) => `<div class="result-role">${lobbyName(p)}<span>${badge(p.status)}</span></div>`).join("")}
@@ -1620,9 +1653,9 @@ window.ONW = window.ONW || {};
     document.addEventListener("fullscreenchange", () => setTimeout(refit, 150));
   }
 
-  /** 行動完了ボタン（システム設定ONの夜・朝・待機時間・投票）。自分の完了状態だけ出す（誰が完了したかは見せない）。死亡・観戦・押さなくてよい人には出さない */
+  /** 行動完了ボタン（システム設定ONの夜・朝・投票。待機時間には付けない）。自分の完了状態だけ出す（誰が完了したかは見せない）。死亡・観戦・押さなくてよい人には出さない */
   ui.actDoneBlock = function (game) {
-    if (!game.actionDoneBtn || !game.actWaitKind || game.isSpectator || game.isDead || game.actWaitNeed === false) return "";
+    if (!game.actionDoneBtn || !game.actWaitKind || game.settling || game.isSpectator || game.isDead || game.actWaitNeed === false) return "";
     return `<div class="act-done-box"><button class="btn btn--primary act-done-btn" ${game.actDoneMine ? "disabled" : ""} onclick="ONW.net.actDone()">${game.actDoneMine ? "行動完了しました" : "行動完了"}</button><p class="night-step__hint">${game.actDoneMine ? "全員の行動完了を待っています。" : "行動が終わったら押してください。何もする行動がなくても押してください。"}</p></div>`;
   };
   ui.renderOnlineNight = function renderOnlineNight(game) {
@@ -2593,7 +2626,7 @@ window.ONW = window.ONW || {};
     const t = g.phase === ONW.PHASE.ONLINE_RESULT ? null : g.remain;   // 結果発表ではタイマーを出さない
     document.body.classList.toggle("res-phase", g.phase === ONW.PHASE.ONLINE_RESULT);
     // スマホ: 残り時間を大きく見せるため、フェーズ名・「残り」・時間を別の span にする（textContent は従来と同じ「フェーズ名 残り mm:ss」。css .ph-time）。残り10秒以下は赤くして脈打たせる（PC版の大きなタイマーと同じ）
-    const inf = !!g.actWaitKind && t == null;   // 行動完了ボタンONの夜・朝・待機時間・投票は無限時間（∞と出す）
+    const inf = !!g.actWaitKind && !g.settling && t == null;   // 行動完了ボタンONの夜・朝・投票は無限時間（∞と出す。待機時間はタイマー）
     const has0 = inf || !(t == null || t < 0), clock = inf ? "∞" : has0 ? ONW.utils.formatClock(t) : "";
     if (!has0) { if (el.textContent !== base || el.querySelector(".ph-time")) el.textContent = base; }
     else {
@@ -3666,7 +3699,7 @@ window.ONW = window.ONW || {};
         <p class="lede">夜の結果</p>
         ${held ? `<p class="night-step__hint">…</p>` : logs || `<p class="night-step__hint">あなたに夜の情報はありません。</p>`}
         ${chain}
-        <p class="night-step__hint">${game.actWaitKind ? "全員が「行動完了」を押すと、次のフェーズへ進みます。" : ar && !game.morningChainDone && !game.settleShown ? "能力を使い終えると、昼の議論が始まります。" : "まもなく昼の議論が始まります。"}</p>
+        <p class="night-step__hint">${game.actWaitKind && !game.settling ? "全員が「行動完了」を押すと、次のフェーズへ進みます。" : ar && !game.morningChainDone && !game.settleShown ? "能力を使い終えると、昼の議論が始まります。" : "まもなく昼の議論が始まります。"}</p>
         ${ui.actDoneBlock(game)}
       </section>`;
   };

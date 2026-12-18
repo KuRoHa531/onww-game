@@ -2018,6 +2018,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 #net-banner .btn { padding: 4px 10px; font-size: 12px; }
 .rejoin-box { margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--gold-dim); border-radius: 10px; text-align: center; }
 .rejoin-box .lede { margin: 0 0 8px; }
+.rejoin-box .room-code-mask { display: inline-block; letter-spacing: .18em; padding: .2em .3em; margin: -.2em -.3em; }
 
 /* ---- PC版: 右上の📖ガイドボタンとデバッグボタンを大きく ----
    スマホの「PC版サイト」表示は画面幅が約980pxになるため、1000pxだと当たらない。900pxから効かせる。
@@ -3605,9 +3606,12 @@ body.chat-mode .em-line--bg { stroke-width: 4.2; }
 .rbd-name .gd-name.t-village { color: #55ff55; } .rbd-name .gd-name.t-wolf { color: #ff5555; } .rbd-name .gd-name.t-third { color: #bdbdc6; }
 .rbd-card .gd-desc { margin: 4px 0 8px; padding: 6px 8px; font-size: .93em; line-height: 1.7; color: var(--ink); text-align: left; white-space: pre-wrap; }
 .rbd-card .btn-row { display: flex; justify-content: center; }
-/* ロビーの部屋コード: 伏せ字（＊＊＊＊）の右に「コピー」だけのボタンを横並びで置く */
+/* ロビーの部屋コード: 伏せ字（＊＊＊＊）の右に「コピー」だけのボタンを横並びで置く。
+   米印の部分を3連タップするとコードが表示され、もう一度3連タップすると伏せ直す（タイトル画面の再入室・再開のコードも同じ） */
+.room-code-mask { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; border-radius: 6px; }
+.room-code-mask:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .room-code-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 4px 0 10px; }
-.room-code-row .room-code-mask { letter-spacing: .3em; margin: 0; }
+.room-code-row .room-code-mask { letter-spacing: .3em; margin: 0; padding: 4px 2px 4px 10px; }
 .room-code-row .room-code-copy { min-width: 6.5em; white-space: nowrap; }   /* 「コピーしました」に変わっても幅が動かない */
 
 /* 開拓者: 運命の枠（模倣の人狼の模倣先の枠と同じ形。村人陣営の色） */
