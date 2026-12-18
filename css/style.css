@@ -2313,7 +2313,8 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .result-sheet .rs-rolebg--third { background: rgba(170, 170, 170, .16); }
 .result-sheet .rs-rolebg--dup { background: rgba(245, 197, 24, .16); }
 .result-sheet .rs-rolebg + .rs-rolebg { margin-left: -.28em; }   /* シャッフラー・反転の札で背景色が切り替わっても、隙間なく続いて見えるように */
-.result-sheet .rs-tag-twins { color: #55ff55; }   /* 双子系: 「(+三つ子)」等は重複役ではないので村人陣営の色 */
+.result-sheet .rs-tag-twins { color: #55ff55; }
+.result-sheet .rs-tag-copylist { color: #aaaaaa; }   /* コピリスト: 双子をコピーした全員の「三つ子(+コピリスト)」 */   /* 双子系: 「(+三つ子)」等は重複役ではないので村人陣営の色 */
 .result-sheet .rs-dupbg { margin-left: .3em; }
 .result-sheet .rs-dupbg--drunk { background: rgba(255, 170, 0, .18); }
 .result-sheet .rs-dupbg--love { background: rgba(255, 119, 221, .18); }

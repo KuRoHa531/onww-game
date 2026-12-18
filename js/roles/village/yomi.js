@@ -104,7 +104,7 @@
     // 記憶喪失: 断ち切ると記憶が戻る（作者決定 2026-12-11）。本人の役職・相方・能力の後処理は net.js の soberUp(wake, true) が酔い覚めと同じ形で行う
     if (ONW.amnesia && ONW.amnesia.clear(g, target)) cuts.push("amnesia");
     // 役職についた「対象」の記録（持ち主・相手のどちらが target でも消す）
-    if (dropPair(g.execTargets, target)) cuts.push("exec");
+    if (dropPair(g.execTargets, target)) cuts.push("exec");   // 処刑人のターゲットは双子で共有しない
     if (dropPair(g.avengerTargets, target)) cuts.push("avenger");
     // テレパシストの接続: 接続のどちらかが切られると接続が消え、テレパシストは追加勝利できなくなる（マイクラ版 yomiCutStates の telepathist 分岐）。両者に「接続が切断されました。」
     if (ONW.telepathist && g.telepathistTarget) {
@@ -133,8 +133,8 @@
     if (dropPair(g.gremlinPicks, target)) cuts.push("gremlin");
     if (dropPair(g.muzzleTargets, target)) cuts.push("muzzle");
     if (dropPair(g.mercenaryTarget, target)) cuts.push("mercenary");   // 傭兵の護衛対象: 守りは「対象が死ぬとき」に発動するので、昼に断ち切れば投票の追放などでも守られなくなる（作者決定 2026-12-08）。守れた記録（mercenaryProtected）は消さない
-    if (dropPair(g.nanokaLoveTarget, target)) cuts.push("nanoka_love");   // 羅刹の愛する人（マイクラ版 yomiCutStates の nanoka_love）
-    if (dropPair(g.nanokaLongNightTarget, target)) cuts.push("long_night");   // 長夜月の長夜（マイクラ版 yomiCutStates の long_night）
+    if (dropPair(g.nanokaLoveTarget, target)) cuts.push("nanoka_love");   // 羅刹の愛する人
+    if (dropPair(g.nanokaLongNightTarget, target)) cuts.push("long_night");   // 長夜月の長夜
     // 糸紡ぎのペア: target がメンバーならそのペアを、target が糸紡ぎ（持ち主）ならそのペアを断ち切る（マイクラ版 yomiCutStates の thread_pair / thread_pair_owner。消された糸紡ぎは敗北する）
     if (ONW.threadSpinner) ONW.threadSpinner.yomiCut(g, target).forEach((x) => cuts.push(x));
     // 交換者・狂人の交換者: 使った人が target、または交換の2人のどちらかが target の交換を消す（マイクラ版 voteSwapPairs）
@@ -151,7 +151,7 @@
     // 封印の狂人の封印: 封印された側でも封印した側でも解除する（封印の記録 g.sealedBy[封印された席] = 封印した人・g.sealTargets[封印した人] = 封印された席）
     {
       const free = [];
-      if (g.sealedBy && g.sealedBy[target]) free.push(target);
+      if (g.sealedBy && g.sealedBy[target]) { free.push(target); if (ONW.twins && ONW.twins.isMember(g, target)) ONW.twins.mates(g, target).forEach((m) => { if (g.sealedBy[m] && !free.includes(m)) free.push(m); }); }   // 双子はどちらも封印されているので、解除も両方（作者決定 2026-12-19）
       Object.keys(g.sealedBy || {}).forEach((x) => { if (g.sealedBy[x] === target && !free.includes(x)) free.push(x); });
       if (free.length) {
         free.forEach((x) => { delete g.sealedBy[x]; note(x, SEAL_TEXT); });

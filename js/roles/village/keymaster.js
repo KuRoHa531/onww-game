@@ -41,8 +41,10 @@
   const lockBlocked = (g, id) => !isAA(g, id) && locked(g, id);
   /** 鍵をかける（もう一度かけると解除）。holderId = 鍵師のカードの持ち主、t = 対象の席。戻り値 = "lock" | "unlock"（鍵師から見えるかけたあとの状態）。
    *  A.A.の席は見せ方が反転する（鍵の状態は同じ。1回目 = ロック状態になるが「ロック解除」、2回目 = 解除状態になるが「ロック」。マイクラ版 keymasterEffectiveActionForTarget） */
+  /** ロックが付く席すべて: 双子なら相方全員もロックされる（作者決定 2026-12-19） */
+  const targetsOf = (g, t) => (ONW.twins && ONW.twins.isMember && ONW.twins.isMember(g, t)) ? ONW.twins.group(g) : [t];
   function toggle(g, holderId, t) {
-    (g.keyLocks = g.keyLocks || {})[t] = ((g.keyLocks || {})[t] || 0) + 1;
+    targetsOf(g, t).forEach((x) => { (g.keyLocks = g.keyLocks || {})[x] = ((g.keyLocks || {})[x] || 0) + 1; });   // 双子は全員分を切り替える（解除も全員）
     const act = (isAA(g, t) ? !locked(g, t) : locked(g, t)) ? "lock" : "unlock";
     ONW.setRoleBound(g, "keyTargets", holderId, t);
     (g.keyActs = g.keyActs || {})[ONW.cardAt(g, holderId)] = { target: t, action: act };   // カード単位（朝の演出・結果開示用）
@@ -105,7 +107,7 @@
   }
   const verb = (act) => (act === "unlock" ? "のロックを解除" : "の役職をロック");
   const lineOf = (g, t, act) => `${nm(g, t)} ${verb(act)}しました。`;
-  ONW.keymaster = { locked, lockedIds, toggle, picks, lineOf, verb, nm, gate, failLine, fail, failRev, isAA, blocks, lockBlocked, aaBlocks, kindOf };
+  ONW.keymaster = { locked, lockedIds, toggle, picks, lineOf, verb, nm, gate, failLine, fail, failRev, isAA, blocks, lockBlocked, aaBlocks, kindOf, targetsOf };
 
   // ---- CPUの夜の行動: 自分を含む全員からランダムに1人（デバッグの指定があればそれ。自分も指定できる） ----
   function cpuRun(n, p, label, cur, rid) {
@@ -236,7 +238,7 @@
         ONW.observeNote(g, p.id, [t], null, "keymaster");
         ONW.newsNote(g, "keymaster");
         void nameOf;
-        c.rev[p.id] = { kind: "key", mode: act, ids: [t] };   // 朝: 選んだ人のカードが 🔓→🔑→🔒（解除は 🔒→🔑→🔓）でめくれる
+        c.rev[p.id] = { kind: "key", mode: act, ids: targetsOf(g, t) };   // 朝: 選んだ人（双子なら相方全員）のカードが 🔓→🔑→🔒 でめくれる
       },
     },
     /** 墓荒らし・ドッペルゲンガーで鍵師を手にしたとき（朝のうち）/ 酔いが覚めた鍵師が昼に使うとき: 自分を含む1人を選べる。朝の時点の盤面で鍵をかける
@@ -247,7 +249,7 @@
         const g = c.g, t = c.players[0];
         const act = toggle(g, c.id, t);
         g.nightLogsAll.push(`${c.label} ${c.me.name} は ${lineOf(g, t, act)}`);
-        return { lines: [lineOf(g, t, act)], reveal: { kind: "key", mode: act, ids: [t] }, nextChain: null };
+        return { lines: [lineOf(g, t, act)], reveal: { kind: "key", mode: act, ids: targetsOf(g, t) }, nextChain: null };
       },
     },
   });

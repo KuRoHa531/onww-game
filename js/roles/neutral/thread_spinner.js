@@ -15,6 +15,9 @@
  *   g.threadFollowDeaths      = [メンバーID]（ペアの後追いで死んだメンバー。実績 thread_pair_follow_victim 用。糸紡ぎ自身の後追いは含めない。マイクラ版 threadPairFollowDeathIds）
  *   g.threadEvents            = [{ dead, follower, a, b, no, owner, member }]（後追いが起きた記録。結果発表の白い糸の演出用）
  *   g.threadSeen              = { 持ち主ID: "A>B" }（持ち主にペアを知らせた記録。酔い覚め・昼の知らせの重複防止）
+ * 双子の状態共有は糸紡ぎのペアだけ（作者決定 2026-12-19）: 双子片方がペアのメンバーなら相方全員もメンバーになる
+ *   （g.twinThreadExtra に複製記録。twins.js の threadExtra / stateSync。愛する人・長夜も共有するが、処刑人のターゲットは共有しない。持ち主目線では共有は分からない。
+ *   シャッフラーは双子の上書き連動で元々全員に付く）。メンバー全員が生存して単独勝利、誰か死ねば残り全員が1/2で後追い判定。
  * 演出（作者メモ）:
  *   ・夜の接続: 糸紡ぎ本人の画面でだけ、朝に選んだ2人のカードが 🧵 の印（stage.js の THREAD_MARK 面 "__thread"）で
  *     めくれ、2人を白い糸（SVG の線。stage.threadShow）がつなぐ。選ばれた2人には知らせない（マイクラ版どおり）。
@@ -64,14 +67,28 @@
     },
     /** その持ち主のペア番号（無ければ null） */
     pairNoOf(g, holderId) { const n = ONW.getRoleBound(g, "threadPairNo", holderId); return Number.isFinite(+n) && +n > 0 ? +n : null; },
-    /** 成立しているペアすべて [{ holder, a, b, no, card }]（最終盤面の持ち主ごと。ペアを消された持ち主は含めない） */
+    /** ペアのメンバー全員: 選んだ2人＋双子共有で増えた相方（g.twinThreadExtra の複製記録＋現在の双子グループ）。
+     *  双子関係が消えても複製記録のメンバーは残る（恋人の複製と同じ扱い） */
+    membersOf(g, holderId, base) {
+      const out = [];
+      const add = (id) => { if (id && id !== holderId && has(g, id) && !out.includes(id)) out.push(id); };
+      (base || []).forEach(add);
+      const card = ONW.cardAt ? ONW.cardAt(g, holderId) : holderId;
+      (g.twinThreadExtra || []).forEach((e) => { if (e.card === card) add(e.target); });
+      const G = (ONW.twins && ONW.twins.group) ? ONW.twins.group(g) : [];
+      if (G.length >= 2 && out.some((m) => G.includes(m))) G.forEach(add);
+      return out;
+    },
+    /** その持ち主のペアのメンバー全員（無ければ []） */
+    members(g, holderId) { const pr = T.pairOf(g, holderId); return pr ? T.membersOf(g, holderId, pr) : []; },
+    /** 成立しているペアすべて [{ holder, a, b, members, no, card }]（a/b は選んだ2人、members は双子共有込みの全員。最終盤面の持ち主ごと） */
     pairs(g) {
       const out = [];
       (g.players || []).forEach((p) => {
         if ((g.currentRoles || {})[p.id] !== ID) return;
         const pr = T.pairOf(g, p.id);
         if (!pr) return;
-        out.push({ holder: p.id, a: pr[0], b: pr[1], no: T.pairNoOf(g, p.id) || 0, card: ONW.cardAt(g, p.id) });
+        out.push({ holder: p.id, a: pr[0], b: pr[1], members: T.membersOf(g, p.id, pr), no: T.pairNoOf(g, p.id) || 0, card: ONW.cardAt(g, p.id) });
       });
       return out;
     },
@@ -83,6 +100,8 @@
       g.threadPairNext = no + 1;
       ONW.setRoleBound(g, "threadPair", holderId, [a, b]);
       ONW.setRoleBound(g, "threadPairNo", holderId, no);
+      // 双子共有: 選んだ相手が双子なら相方全員もメンバーとして記録する（作者決定 2026-12-19）
+      if (ONW.twins && ONW.twins.threadExtra) [a, b].forEach((m) => ONW.twins.threadExtra(g, holderId, m));
       return true;
     },
     /** 1/2の抽選（ペアのカード＋メンバーごとに1回だけ。マイクラ版 rollThreadPairFollow）。true = 後追いする */
@@ -104,9 +123,11 @@
       const dead = isDeadFn || ((id) => isDead(g, id));
       const out = [];
       T.pairs(g).forEach((pr) => {
-        if (pr.a !== deadId && pr.b !== deadId) return;
-        const other = pr.a === deadId ? pr.b : pr.a;
-        if (other !== deadId && !dead(other) && T.roll(g, pr, other)) out.push({ id: other, kind: "thread", dead: deadId, a: pr.a, b: pr.b, no: pr.no, owner: pr.holder, member: true });
+        if (!pr.members.includes(deadId)) return;
+        // 双子共有でメンバーが増えた場合も、残りのメンバー全員がそれぞれ1/2で後追い判定（双子相方は双子の後追いで先に死ぬ）
+        pr.members.filter((m) => m !== deadId).forEach((other) => {
+          if (!dead(other) && T.roll(g, pr, other)) out.push({ id: other, kind: "thread", dead: deadId, a: deadId, b: other, no: pr.no, owner: pr.holder, member: true });
+        });
         if (pr.holder !== deadId && !dead(pr.holder)) out.push({ id: pr.holder, kind: "thread", dead: deadId, a: pr.a, b: pr.b, no: pr.no, owner: pr.holder, member: false });
       });
       return out;
@@ -125,6 +146,8 @@
       if (!T.pairOf(g, holderId)) return false;
       if (g.threadPair) delete g.threadPair[holderId];
       if (g.threadPairNo) delete g.threadPairNo[holderId];
+      const card = ONW.cardAt ? ONW.cardAt(g, holderId) : holderId;   // 双子共有の複製記録も一緒に消す（ペア消滅で追加メンバーも消える）
+      if (g.twinThreadExtra) g.twinThreadExtra = g.twinThreadExtra.filter((e) => e.card !== card);
       const r = (g.threadRemovedOwners = g.threadRemovedOwners || []);
       if (!r.includes(holderId)) r.push(holderId);
       return true;
@@ -132,7 +155,7 @@
     /** メンバーとして target を含むペアをすべて消す（黄泉・抹消の人狼。マイクラ版 removeThreadPairsByPlayer） */
     removeByPlayer(g, targetId, reason) {
       let n = 0;
-      T.pairs(g).filter((pr) => pr.a === targetId || pr.b === targetId).forEach((pr) => { if (T.removePair(g, pr.holder, reason)) n++; });
+      T.pairs(g).filter((pr) => pr.members.includes(targetId)).forEach((pr) => { if (T.removePair(g, pr.holder, reason)) n++; });
       return n;
     },
     /** 持ち主のペアを消す（黄泉で糸紡ぎ自身が対象になったとき。マイクラ版 removeThreadPairsByOwner） */
@@ -153,6 +176,12 @@
       g.threadPairNext = no + 1;
       ONW.setRoleBound(g, "threadPair", dstId, [pr[0], pr[1]]);
       ONW.setRoleBound(g, "threadPairNo", dstId, no);
+      // 双子共有の追加メンバーも新しいペアへ引き継ぐ
+      const srcCard = ONW.cardAt ? ONW.cardAt(g, srcId) : srcId, dstCard = ONW.cardAt ? ONW.cardAt(g, dstId) : dstId;
+      (g.twinThreadExtra || []).filter((e) => e.card === srcCard).forEach((e) => {
+        if (e.target !== dstId && !(g.twinThreadExtra || []).some((x) => x.card === dstCard && x.target === e.target)) g.twinThreadExtra.push({ card: dstCard, target: e.target });
+      });
+      if (ONW.twins && ONW.twins.threadExtra) pr.forEach((m) => ONW.twins.threadExtra(g, dstId, m));
     },
     /** 黄泉で断ち切る（yomi.js の cut から呼ぶ）。戻り値: 断ち切った状態のID（"thread_pair" = メンバーとして / "thread_pair_owner" = 持ち主として） */
     yomiCut(g, target) {
@@ -167,7 +196,7 @@
       const d = dead instanceof Set ? dead : new Set(dead || []);
       return T.pairs(g)
         .filter((pr) => !(g.threadRemovedOwners || []).includes(pr.holder))
-        .filter((pr) => !d.has(pr.a) && !d.has(pr.b))
+        .filter((pr) => pr.members.every((m) => !d.has(m)))   // 双子共有の追加メンバーも全員生存が条件
         .filter((pr) => !(ONW.isLover && ONW.isLover(g, pr.holder)))
         .map((pr) => pr.holder);
     },
@@ -175,8 +204,8 @@
     lines(g, nameOf) {
       const n = nameOf || ((id) => nm(g, id)), out = [];
       T.pairs(g).forEach((pr) => {
-        out.push({ by: n(pr.holder), text: `${n(pr.holder)} は ${n(pr.a)} と ${n(pr.b)} をペアにしていました。` });
-        [pr.a, pr.b].forEach((m) => {
+        out.push({ by: n(pr.holder), text: `${n(pr.holder)} は ${pr.members.map((m) => n(m)).join(" と ")} をペアにしていました。` });
+        pr.members.forEach((m) => {
           const key = pr.card + ":" + m, rolls = g.threadRolls || {};
           if (key in rolls) out.push({ by: n(pr.holder), text: `ペア${pr.no}の${n(m)}は1/2の確率で${rolls[key] ? "後追いしました" : "生き残りました"}。` });
         });
@@ -213,8 +242,9 @@
     n.nn(rid);
   }
 
-  /** 朝の演出: 糸紡ぎ本人の画面で、選んだ2人のカードが 🧵 でめくれ、白い糸でつながる（選ばれた人には出ない） */
-  const pairReveal = (a, b) => ({ kind: "peek", items: [{ k: `p:${a}`, role: MARK }, { k: `p:${b}`, role: MARK }], thread: [a, b] });
+  /** 朝の演出: 糸紡ぎ本人の画面で、選んだ2人のカードが 🧵 でめくれ、白い糸でつながる（選ばれた人には出ない）。
+   *  双子共有で増えた相方は本人目線では分からないので、めくりには出さない（作者補足 2026-12-19） */
+  const pairReveal = (a, b) => ({ kind: "peek", items: [a, b].map((m) => ({ k: `p:${m}`, role: MARK })), thread: [a, b] });
   /** ペアを記録する共通処理（夜の解決・朝の連鎖）。戻り値: 朝の演出（作れなければ null） */
   function doAct(g, holderId, a, b) {
     if (!T.act(g, holderId, a, b)) return null;
@@ -281,7 +311,7 @@
       const pr = (g.currentRoles || {})[id] === ID ? T.pairOf(g, id) : null;
       if (pr && (g.threadSeen || {})[id] !== pr[0] + ">" + pr[1]) {
         (g.threadSeen = g.threadSeen || {})[id] = pr[0] + ">" + pr[1];
-        lines.push(`あなたのペアは ${nm(g, pr[0])} と ${nm(g, pr[1])} です。`);
+        lines.push(`あなたのペアは ${pr.map((m) => nm(g, m)).join(" と ")} です。`);   // 双子共有分は本人目線では分からない
         peek.threadMates = pr.slice();
       }
       return { lines, peek: peek.threadMates ? peek : {} };
@@ -299,9 +329,9 @@
         if (!pr || !hp || hp.isCpu || c.isDead(hold)) return;
         if ((g.threadSeen || {})[hold] === pr[0] + ">" + pr[1]) return;
         (g.threadSeen = g.threadSeen || {})[hold] = pr[0] + ">" + pr[1];
-        const text = `あなたのペアは ${nm(g, pr[0])} と ${nm(g, pr[1])} です。`;
+        const text = `あなたのペアは ${pr.map((m) => nm(g, m)).join(" と ")} です。`;   // 双子共有分は本人目線では分からない
         c.hold(hold, text);
-        c.send(hold, { t: "jobday", id: pr[0], text, role: MARK, items: [{ id: pr[0], role: MARK }, { id: pr[1], role: MARK }] });
+        c.send(hold, { t: "jobday", id: pr[0], text, role: MARK, items: pr.map((m) => ({ id: m, role: MARK })) });
       });
     },
     // 結果発表の演出（stage.js の startResult / skipResult が引く）: 白い糸の場面は stage.js の flipChain / dayDead が

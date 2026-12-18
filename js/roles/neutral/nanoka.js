@@ -92,8 +92,8 @@ ONW.cosplayPlace(g, id, form);
 if (g.nanokaPhotoSeen) delete g.nanokaPhotoSeen[id];
 ONW.setRoleBound(g, "nanokaMode", id, form);
 let target = null;
-if (form === LONGNIGHT) { target = randomOther(g, id); if (target) ONW.setRoleBound(g, "nanokaLongNightTarget", id, target);}
-if (form === RASETSU) { target = randomOther(g, id); if (target) ONW.setRoleBound(g, "nanokaLoveTarget", id, target);}
+if (form === LONGNIGHT) { target = randomOther(g, id); if (target) ONW.setRoleBound(g, "nanokaLongNightTarget", id, target); }
+if (form === RASETSU) { target = randomOther(g, id); if (target) ONW.setRoleBound(g, "nanokaLoveTarget", id, target); }
 if (ONW.magician) ONW.magician.trySteal(g, id, form, "nanoka", "auto"); // 魔法使い: 形態への変化も「自分の役職を変えた」ので奪われる（形態の記録は魔法使いへコピーされ、長夜・愛する人の対象も付いて動く。奪われた人は村人になる。docs/magician.md）
 return { form, target};
 }
@@ -105,8 +105,8 @@ function assignDerived(g, id) {
 const role = g.currentRoles && g.currentRoles[id];
 if (!isForm(role)) return;
 if (!modeOf(g, id)) ONW.setRoleBound(g, "nanokaMode", id, role);
-if (role === LONGNIGHT &&!(g.nanokaLongNightTarget || {})[id]) { const t = randomOther(g, id); if (t) ONW.setRoleBound(g, "nanokaLongNightTarget", id, t);}
-if (role === RASETSU &&!(g.nanokaLoveTarget || {})[id]) { const t = randomOther(g, id); if (t) ONW.setRoleBound(g, "nanokaLoveTarget", id, t);}
+if (role === LONGNIGHT &&!(g.nanokaLongNightTarget || {})[id]) { const t = randomOther(g, id); if (t) ONW.setRoleBound(g, "nanokaLongNightTarget", id, t); }
+if (role === RASETSU &&!(g.nanokaLoveTarget || {})[id]) { const t = randomOther(g, id); if (t) ONW.setRoleBound(g, "nanokaLoveTarget", id, t); }
 }
 
 // ---------------------------------------------------------
@@ -154,17 +154,21 @@ const photo = { canUse: photoCanUse, targets: photoTargets, apply: photoApply};
 // ---------------------------------------------------------
 function extraWins(g, dead) {
 const votes = g.votes || {};
-const longNight = holdersOf(g, LONGNIGHT).filter((id) => { const t = (g.nanokaLongNightTarget || {})[id]; return!!t && votes[t] === id && dead.has(id);}); // 長夜の相手が自分に投票していて、自分が死亡
+const longNight = holdersOf(g, LONGNIGHT).filter((id) => { const t = (g.nanokaLongNightTarget || {})[id]; return dead.has(id) && t && votes[t] === id;}); // 長夜の相手が自分に投票していて、自分が死亡（愛する人・長夜は双子で共有しない。作者決定 2026-12-19）
 const mitsuki = holdersOf(g, MITSUKI).filter((id) => { const t = (g.nanokaPhotoTarget || {})[id]; return!!t && finalTeamKey(g, t) === "village";}); // 撮影した相手の最終役職が村人陣営
-const rasetsu = holdersOf(g, RASETSU).filter((id) => { const b = (g.nanokaLoveTarget || {})[id]; return!!b && dead.has(b);}); // 愛する人が死亡
-const rasetsuBeloved = [...new Set(rasetsu.map((id) => g.nanokaLoveTarget[id]))];
+const rasetsu = holdersOf(g, RASETSU).filter((id) => { const b = (g.nanokaLoveTarget || {})[id]; return b && dead.has(b);}); // 愛する人が死亡
+const rasetsuBeloved = [...new Set(rasetsu.map((id) => (g.nanokaLoveTarget || {})[id]).filter((b) => dead.has(b)))];
 return { longNight, mitsuki, rasetsu, rasetsuBeloved};
 }
 /** 結果発表の役職情報（長夜・愛する人の対応。最終盤面で形態を持っている人だけ） */
 function pairs(g) {
+const expand = (role, key) => holdersOf(g, role).flatMap((id) => {
+const t = (g[key] || {})[id];
+return t ? [{ by: nm(g, id), target: nm(g, t)}] : [];
+});
 return {
-longNight: holdersOf(g, LONGNIGHT).filter((id) => (g.nanokaLongNightTarget || {})[id]).map((id) => ({ by: nm(g, id), target: nm(g, g.nanokaLongNightTarget[id])})),
-rasetsu: holdersOf(g, RASETSU).filter((id) => (g.nanokaLoveTarget || {})[id]).map((id) => ({ by: nm(g, id), target: nm(g, g.nanokaLoveTarget[id])})),
+longNight: expand(LONGNIGHT, "nanokaLongNightTarget"),
+rasetsu: expand(RASETSU, "nanokaLoveTarget"),
 };
 }
 

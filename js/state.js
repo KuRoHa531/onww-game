@@ -316,6 +316,7 @@ window.ONW.WW_LOCKED = true;
     if (ONW.pureLover) ONW.pureLover.note(g, [dstId]);
     if (ONW.chemical) ONW.chemical.normalize(g, dstId);
     if (ONW.twins) ONW.twins.sync(g);   // 双子: コピーで増えた/上書きされた分を連動させる
+    if (ONW.twins && ONW.twins.isFamily(role) && ONW.twins.isFamily(g.currentRoles[dstId])) role = g.currentRoles[dstId];   // 双子をコピーしたら双子を経由せず直接三つ子等になる（作者補足 2026-12-19）
     return role;
   };
   /** 持ち主AとBの「役職に紐づく状態」を入れ替える（キーはプレイヤーID、または墓地の "g:番号"） */
@@ -436,6 +437,7 @@ window.ONW.WW_LOCKED = true;
     if (ONW.chemical) ONW.chemical.normalize(g, toId);
     if (ONW.proxyAgent) ONW.proxyAgent.fix(g);
     if (ONW.twins) ONW.twins.sync(g);   // 双子: 上書き・コピーの連動
+    if (ONW.twins && ONW.twins.isFamily(role) && ONW.twins.isFamily(g.currentRoles[toId])) role = g.currentRoles[toId];   // 双子をコピーしたら双子を経由せず直接三つ子等になる（作者補足 2026-12-19）
     return role;
   };
   /** 役職の昇格（姫君→女王）: そのカードの上で役職だけが書き換わる（カードは動かない。copyRole と同じ履歴の積み方）。役職に紐づく記録は役職が変わるだけなので消さない。戻り値: 新しい役職 */

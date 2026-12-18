@@ -21,6 +21,7 @@
 
   /** カード持ち主の鍵（墓地なら "g:番号"）。夜に配られた役職(人間 id が最初に持っていたカード)を、いま持っている人 */
   function holderOfCard(g, cardId) {
+    if (!String(cardId).includes(":")) return cardId;   // 旧記録: 双子の反転複製が席IDで入っていた分（2026-12-19以前）
     if (!g.cards) return String(cardId).slice(2);
     const k = Object.keys(g.cards.at).find((x) => g.cards.at[x] === cardId);
     return k || String(cardId).slice(2);

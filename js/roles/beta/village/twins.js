@@ -4,7 +4,7 @@
   const NAMES = { 2: "双子", 3: "三つ子", 4: "四つ子", 5: "五つ子", 6: "六つ子", 7: "七つ子", 8: "八つ子", 9: "九つ子", 10: "十つ子", 11: "十一つ子", 12: "十二つ子" };
   const IDS = { 2: "twins", 3: "twins3", 4: "twins4", 5: "twins5", 6: "twins6", 7: "twins7", 8: "twins8", 9: "twins9", 10: "twins10", 11: "twins11", 12: "twins12" };
   const FAMILY = new Set(Object.values(IDS));
-  const DESC = "必ず2人1組で存在し、お互いが分かります。\n現世にいるときは2人とも現世、墓地にいるときは2人とも墓地にいます。\n片方が死亡すると、もう片方も後追いします。\n片方が別の役職に上書きされると、もう片方も同じ役職に変化します。\n墓荒らしとパッチでは盗めません。\nコピーされると三つ子・四つ子のように増え、全員お互いが分かります。\n片方が酔っ払うともう片方も酔っ払います。\n片方が恋人になると、もう片方も同じ恋人になります。";
+  const DESC = "必ず2人1組で存在し、お互いが分かります。\n現世にいるときは2人とも現世、墓地にいるときは2人とも墓地にいます。\n片方が死亡すると、もう片方も後追いします。\n片方が別の役職に上書きされると、もう片方も同じ役職に変化します。\n墓荒らしとパッチでは盗めません。\nコピーされると三つ子・四つ子のように増え、全員お互いが分かります。\n双子同士はお互いの重複役職などの(+〇〇)、封印、ロックの状態を共有します。";
   const T = {};
   ONW.twins = T;
   T.FAMILY = FAMILY;
@@ -27,7 +27,7 @@
   T.mates = (g, id) => T.group(g).filter((x) => x !== id);
   T.isMember = (g, id) => T.group(g).includes(id);
   /** 後追い対象（死亡した人の双子相方） */
-  T.followersOf = (g, id) => (T.isMember(g, id) ? T.mates(g, id) : []);
+  T.followersOf = (g, id) => (T.isMember(g, id) ? T.mates(g, id).filter((m) => !(ONW.seal && ONW.seal.of && ONW.seal.of(g, m))) : []);   // 封印されている双子は後追いしない（どちらも封印される。作者決定 2026-12-19）
   /** 墓地のそのカードを墓荒らし・パッチで盗めないか（双子本人・双子を模倣した模倣の人狼） */
   T.graveBlocked = (g, idx) => {
     const r = ((g && g.center) || [])[idx];
@@ -42,7 +42,7 @@
 
   /** 双子カードの枚数に合わせて役職IDを改名する（2枚=双子、3枚=三つ子…）。initial=true は配役直後（初期役職自体を書き換え、履歴の段階を積まない）。
    *  countOverride は配役直後に模倣・クローン等を含めた人数で改名するとき（最初から三つ子として出す。作者仕様 2026-12-13） */
-  function renameCards(g, initial, countOverride) {
+  function renameCards(g, initial, countOverride, directIds) {
     const seats = (g.players || []).filter((p) => FAMILY.has(g.currentRoles[p.id]));
     const graves = (g.center || []).map((r, i) => (FAMILY.has(r) ? i : -1)).filter((i) => i >= 0);
     const count = Math.max(seats.length + graves.length, countOverride || 0);
@@ -52,7 +52,12 @@
       if (g.currentRoles[p.id] === target) return;
       g.currentRoles[p.id] = target;
       if (initial) { if (FAMILY.has(g.initialRoles[p.id])) g.initialRoles[p.id] = target; }
-      else { (g.roleTrail = g.roleTrail || {}); (g.roleTrail[p.id] = g.roleTrail[p.id] || []).push(target); }
+      else {
+        (g.roleTrail = g.roleTrail || {}); const tr = (g.roleTrail[p.id] = g.roleTrail[p.id] || []);
+        // コピーで新しく入った人は双子を経由せず直接三つ子等になる（ドッペル目線。作者補足 2026-12-19）
+        if ((directIds || []).includes(p.id) && FAMILY.has(tr[tr.length - 1])) tr[tr.length - 1] = target;
+        else tr.push(target);
+      }
     });
     graves.forEach((i) => {
       g.center[i] = target;
@@ -132,6 +137,44 @@
         });
       }
     }
+    // 重複の共有（作者決定 2026-12-19）: 反転・キープ・コピリストも双子全員で共有する。
+    // 既存メンバーの重複は新しく入った人へ、新しく入った人の重複は相方へ広げる
+    if (ONW.reverser && ONW.reverser.pairs) {
+      ONW.reverser.pairs(g).slice().forEach(([h, t]) => { if (G.includes(t)) T.reverserExtra(g, h, t); });
+    }
+    if (ONW.evilWoman && ONW.evilWoman.picks) {
+      ONW.evilWoman.picks(g).forEach(([h, , k]) => { if (k && G.includes(k)) T.keepExtra(g, h, k); });
+      T.keepExtras(g).forEach((e) => { if (G.includes(e.target)) T.keepExtra(g, e.holder, e.target); });
+    }
+    // コピリスト: 誰か1人が (+コピリスト) なら全員 (+コピリスト)（コピリストが双子をコピーしたときのカオス。作者決定 2026-12-19）
+    if (g.copylistTarget) {
+      const src = G.find((id) => g.copylistTarget[id]);
+      if (src) {
+        const cur = g.copylistTarget[src];
+        const tgt = FAMILY.has(cur) ? T.idForCount(G.length) : cur;   // 双子→三つ子等の改名に合わせて記録も追従させる
+        G.forEach((id) => { g.copylistTarget[id] = tgt; });
+      }
+    }
+    // 封印・鍵師のロックも双子全員で共有する（作者決定 2026-12-19）: 片方が封印/ロックされたら相方全員も。
+    // 後から三つ子に入った人・封印/ロックされた人が双子に入った場合も全員に広げる
+    if (g.sealedBy) {
+      const src = G.find((id) => g.sealedBy[id]);
+      if (src) G.forEach((id) => {
+        if (id === g.sealedBy[src] || g.sealedBy[id]) return;
+        g.sealedBy[id] = g.sealedBy[src];
+        if ((g.sealByRole || {})[src]) (g.sealByRole = g.sealByRole || {})[id] = g.sealByRole[src];
+      });
+    }
+    if (g.keyLocks && G.some((id) => ((g.keyLocks || {})[id] || 0) % 2 === 1)) {
+      G.forEach((id) => { if (((g.keyLocks || {})[id] || 0) % 2 === 0) g.keyLocks[id] = ((g.keyLocks || {})[id] || 0) + 1; });
+    }
+    // 糸紡ぎのペアも状態共有する（作者決定 2026-12-19）: 双子片方がペアのメンバーなら相方全員もメンバー。
+    // シャッフラーは上書き連動で元々全員に付く（applyRole）
+    if (ONW.threadSpinner && ONW.threadSpinner.pairs) {
+      ONW.threadSpinner.pairs(g).slice().forEach((pr) => {
+        if (pr.members.some((m) => G.includes(m))) G.forEach((m) => T.threadExtra(g, pr.holder, m));
+      });
+    }
   }
   T.stateSync = stateSync;
 
@@ -160,16 +203,53 @@
     return stored.map((e) => e.pair.slice());
   };
 
-  /** 反転の複製記録（reverser.assign から呼ばれる）: 双子片方が反転されたら相方分も記録し、reverser.pairs が展開する */
+  /** 反転の複製記録（reverser.assign から呼ばれる）: 双子片方が反転されたら相方分も記録し、reverser.pairs が展開する。
+   *  card には反転者のカードID（"P:p3" 等）を入れる。席IDを入れると reverser.pairs が保持者を引けず相方に反転が付かなかった（2026-12-19修正） */
   T.reverserExtra = function (g, holder, target) {
     const G = T.group(g);
     if (G.length < 2 || !G.includes(target)) return;
+    const card = ONW.cardAt ? ONW.cardAt(g, holder) : holder;
     g.twinReverserExtra = g.twinReverserExtra || [];
     G.filter((m) => m !== target).forEach((m) => {
-      if (!g.twinReverserExtra.some((e) => e.card === holder && e.target === m)) g.twinReverserExtra.push({ card: holder, target: m });
+      if (g.twinReverserExtra.some((e) => e.card === card && e.target === m)) return;
+      g.twinReverserExtra.push({ card, target: m });
       // 結果履歴の (+反転N) 用の段階も相方分を積む
       const hist = (g.reverserHist = g.reverserHist || {});
       (hist[m] = hist[m] || []).push(((g.roleTrail || {})[m] || []).length);
+    });
+  };
+
+  /** キープの複製記録: 悪女のキープが双子片方なら相方分も記録し、evil_woman / pure_lover が展開する（作者決定 2026-12-19）。
+   *  card には悪女のカードIDを入れる（悪女のカードが動いたら保持者も追従する） */
+  T.keepExtra = function (g, holder, target) {
+    const G = T.group(g);
+    if (G.length < 2 || !G.includes(target)) return;
+    const card = ONW.cardAt ? ONW.cardAt(g, holder) : holder;
+    g.twinKeepExtra = g.twinKeepExtra || [];
+    G.filter((m) => m !== target).forEach((m) => {
+      if (!g.twinKeepExtra.some((e) => e.card === card && e.target === m)) g.twinKeepExtra.push({ card, target: m });
+    });
+  };
+  /** キープ複製の展開 [{ holder, target }]: 悪女のカードを今持っている人が保持者。悪女でなくなっていたら無効 */
+  T.keepExtras = function (g) {
+    const out = [];
+    (g.twinKeepExtra || []).forEach((e) => {
+      const key = g.cards && g.cards.at ? Object.keys(g.cards.at).find((k) => g.cards.at[k] === e.card) : null;
+      const holder = key && !String(key).startsWith("g:") && !String(key).endsWith("#chemical") ? key : null;
+      if (holder && g.currentRoles[holder] === "evil_woman" && holder !== e.target) out.push({ holder, target: e.target });
+    });
+    return out;
+  };
+
+  /** 糸紡ぎペアの複製記録: 双子片方がペアのメンバーなら相方分も記録し、thread_spinner がメンバーに展開する（作者決定 2026-12-19）。
+   *  card には糸紡ぎのカードIDを入れる（カードが動いたら持ち主も追従する。双子関係が消えても追加メンバーは残る） */
+  T.threadExtra = function (g, holder, target) {
+    const G = T.group(g);
+    if (G.length < 2 || !G.includes(target) || holder === target) return;
+    const card = ONW.cardAt ? ONW.cardAt(g, holder) : holder;
+    g.twinThreadExtra = g.twinThreadExtra || [];
+    G.forEach((m) => {   // 選ばれた本人だけでなく相方全員分を記録する（双子関係が消えても残るように）
+      if (m !== holder && !g.twinThreadExtra.some((e) => e.card === card && e.target === m)) g.twinThreadExtra.push({ card, target: m });
     });
   };
 
@@ -187,6 +267,7 @@
       }
       const N = H.filter((id) => !G.includes(id));
       const L = G.filter((id) => !H.includes(id));
+      if (L.length && g.twinPending) L.forEach((id) => delete g.twinPending[id]);   // 離脱者に残った知らせ待ちは消す（相方でなくなった人に三つ子化の知らせを出さない）
       if (N.length && L.length) {
         // 入れ替わり: 離脱者の枠を新規保持者に置き換える（余った新規は増えた分、余った離脱は上書きとして扱う）
         const pairs = Math.min(N.length, L.length);
@@ -194,10 +275,10 @@
         const restN = N.slice(pairs), restL = L.slice(pairs);
         g.twinGroup = G.filter((id) => !restL.includes(id)).concat(restN);
         if (restL.length) overwrite(g, restL);
-        else { renameCards(g); if (restN.length) queueNotice(g); stateSync(g); }
+        else { renameCards(g, false, 0, N); queueNotice(g, true); stateSync(g); }   // 人数が同じ入れ替わり（ドッペルの三つ子を魔法使いが盗む等）でも、元の双子は待機時間に新しい相方を知る（作者指摘 2026-12-19）
       } else if (N.length) {
         g.twinGroup = G.concat(N);
-        renameCards(g);
+        renameCards(g, false, 0, N);
         queueNotice(g);
         stateSync(g);
       } else if (L.length) {
@@ -208,6 +289,7 @@
     } finally { g.twinMax = Math.max(g.twinMax || 0, T.group(g).length); g._twinSync = false; }   // リザルト札 (+三つ子) 用に最大人数を残す
   };
   function overwrite(g, leavers) {
+    stateSync(g);   // 解散前に状態共有の複製記録を確定する（双子関係が消えても共有分は残る）
     const G = T.group(g).filter((id) => !leavers.includes(id));
     // 離脱者の新しい実効役職（複数離脱して食い違う場合は先頭を採用）
     let X = null;
@@ -231,15 +313,16 @@
       g.twinGroup = G;
     }
   }
-  function queueNotice(g) {
+  function queueNotice(g, force) {
     const n = T.group(g).length;
     g.twinPending = g.twinPending || {};
-    T.group(g).forEach((id) => { if (((g.twinTold || {})[id] || 0) < n) g.twinPending[id] = n; });
+    // force: 人数が変わらなくても相方の顔ぶれが変わったとき（入れ替わり）は全員に知らせ直す
+    T.group(g).forEach((id) => { if (force || ((g.twinTold || {})[id] || 0) < n) g.twinPending[id] = n; });
   }
   /** 三つ子化などの知らせ文（まだ知らされていないメンバー分） */
   function noticeFor(g, id) {
     const n = (g.twinPending || {})[id];
-    if (!n || !T.isMember(g, id) || ONW.hiddenDrunk(g, id) || (ONW.hack && ONW.hack.isFakeUi(g, id))) return null;   // ハッキング中は本物の相方を漏らさない
+    if (!n || !T.isMember(g, id) || ONW.hiddenDrunk(g, id) || (ONW.seal && ONW.seal.of && ONW.seal.of(g, id)) || (ONW.hack && ONW.hack.isFakeUi(g, id))) return null;   // ハッキング中は本物の相方を漏らさない。封印中は三つ子化に気づけない（作者決定 2026-12-19）
     const mates = T.mates(g, id).map((m) => nm(g, m)).join("、");
     return { n, text: `あなたは${T.nameFor(n)}になりました。相方は${mates}です。`, mates: T.mates(g, id) };
   }
@@ -249,7 +332,7 @@
   }
   /** 恋人になった知らせ（双子由来の追加恋人分。純愛者等の通常通知とは別に、相方へ出す） */
   function loverNotices(g, id) {
-    if (ONW.hiddenDrunk(g, id) || (ONW.hack && ONW.hack.isFakeUi(g, id))) return [];   // ハッキング中は本物の恋人関係を漏らさない
+    if (ONW.hiddenDrunk(g, id) || (ONW.seal && ONW.seal.of && ONW.seal.of(g, id)) || (ONW.hack && ONW.hack.isFakeUi(g, id))) return [];   // ハッキング中は本物の恋人関係を漏らさない。封印中も通知しない
     const mates = ONW.loverMates ? ONW.loverMates(g, id) : [];
     const told = (g.twinLoverTold = g.twinLoverTold || {});
     const seen = told[id] || [];
@@ -400,7 +483,7 @@
    *  ケミカル2枚目）が現世にいてカードが墓地にある場合だけ寄せ直す */
   T.setup = function (g) {
     if (!g || !g.players || !g.currentRoles) return;
-    g.twinGroup = []; g.twinMax = 0; g.twinTold = {}; g.twinPending = {}; g.twinLoverExtra = []; g.twinReverserExtra = []; g.twinLoverTold = {}; g.twinMadGroup = [];
+    g.twinGroup = []; g.twinMax = 0; g.twinTold = {}; g.twinPending = {}; g.twinLoverExtra = []; g.twinReverserExtra = []; g.twinKeepExtra = []; g.twinThreadExtra = []; g.twinLoverTold = {}; g.twinMadGroup = [];
     const total = g.players.filter((p) => FAMILY.has(g.currentRoles[p.id])).length + (g.center || []).filter((r) => FAMILY.has(r)).length;
     if (!total && !holders(g).length) return;
     gatherCards(g, {});

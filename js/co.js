@@ -100,6 +100,7 @@ window.ONW = window.ONW || {};
   const chainKindOf = (role, via) => {
     if (!role || role === "hide") return null;
     const c = coOf(role);
+    if (via === "magician") return c && c.kind === "twins" ? c.kind : null;   // 魔法使いが双子を奪ったときは、相方の結果開示へ続く（相方は魔法使いにも分かる。作者報告 2026-12-19）
     if (via === "robber") return c && hasDayAbility(role) && !c.noChain ? c.kind : null;   // 怪盗で盗んだ昼能力持ちだけ続く。noChain（保安官・交換者など使う前に開示しない役職）は覚えるだけにして、昼能力を使ったあと「結果開示」で開く
     if (!c || c.noChain) return null;
     if (c.kind === "relic") return ["doppel", "cosplay", "mimic_wolf", "clone", "nanoka"].includes(via) ? c.kind : null;   // コスプレイヤーが墓荒らしにコスプレしたときも、墓地の交換結果 → 手にした役職の結果へ続く
@@ -347,7 +348,7 @@ co.poetPick = function (id) {
   co.luckyRole = function (role) { const h = hookOfKind("lucky"); if (h && h.pickRole) return done(...h.pickRole(role, K)); };
   co.luckyBack = () => set({ step: "lucky", kind: "lucky", chain: (G().co || {}).chain });
   co.pickSam = function () { const h = hookOfKind("sam"); if (h && h.fixedText) return done(h.fixedText, { kind: "sam" }, null, "disclose", h.fixedShort); };   // サムの結果開示: 固定文（マイクラ版のサムCO結果）をそのまま言う
-  co.magicRole = function (role) { const h = hookOfKind("magician"); if (h && h.pickRole) return done(...h.pickRole(role, K)); };   // 魔法使いの結果開示: 奪った役職を選ぶ（マイクラ版「○○を奪いました。」）
+  co.magicRole = function (role) { const h = hookOfKind("magician"); if (!h || !h.pickRole) return; if (role !== "hide" && ONW.twins && ONW.twins.isFamily(role)) return doneChain(h.pickRole(role, K), role, "magician"); return done(...h.pickRole(role, K)); };   // 魔法使いの結果開示: 奪った役職を選ぶ（マイクラ版「○○を奪いました。」）。双子を奪ったときは相方の開示へ続く
   // エージェントの結果開示: 「私は○○の代行依頼を受けています。」＋その役職の結果開示（作者仕様）
   co.proxyRole = function (role) {
     if (role === "hide") return done("私は代行依頼を受けています。", { kind: "proxyagent", hide: true }, null, "disclose", "代行依頼（役職は伏せる）");

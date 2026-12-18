@@ -836,7 +836,7 @@ window.ONW = window.ONW || {};
       wave.forEach((id) => { [...new Set(ES(game, id))].forEach((role) => {
         if (loveDead(id, role) || sealedAct(id, role)) return;
         if (role === R.LOVE_TANNER) {
-          const t = (game.loveTargets || {})[id];
+          const t = (game.loveTargets || {})[id];   // 愛する人は双子で共有しない（作者決定 2026-12-19）
           if (t && !done.has(t) && game.players.some((p) => p.id === t)) take(t, id, "love");
         } else if (role === R.CAT_SIDHE || role === R.BLACK_CAT || role === R.CAT_PUMPKIN) {
           const c = pool(id);
@@ -1213,7 +1213,7 @@ window.ONW = window.ONW || {};
     // シャッフラーで処刑人になった人が、シャッフラーの失敗条件（変化させた人・変化後の本人が死亡など）に当たったときは、処刑人の勝利にしない（あとで勝者から外すと、勝者が空の「処刑人勝利」になってしまう）。本来勝てる陣営（村人・人狼など）の結果になる
     const shFailPre = ONW.shuffler && ONW.shuffler.failed ? new Set(ONW.shuffler.failed(game, new Set(ids), dead)) : new Set();
     const execWinIds = execAll.filter(([e, tg]) => voted.has(tg) && !subbed.has(tg) && !bounced.has(tg) && !lostLover(e) && !shFailPre.has(e)).map(([e]) => e);
-    const execLoseIds = execAll.filter(([, tg]) => (!voted.has(tg) || subbed.has(tg) || bounced.has(tg)) && dead.has(tg)).map(([e]) => e);
+    const execLoseIds = execAll.filter(([e, tg]) => !execWinIds.includes(e) && (!voted.has(tg) || subbed.has(tg) || bounced.has(tg)) && dead.has(tg)).map(([e]) => e);
     // 神の祝福が起きるのは、神が「追放」か「道連れ」で死んだときだけ。心中・無理心中・処刑（処刑人のターゲットとして追放）で死んだ神は、祝福なし
     const godBless = gods.filter((id) => {
       if ((game.curseKillIds || []).includes(id)) return false;   // 呪術の人狼に呪殺された神は祝福しない（マイクラ版の godExecuted 判定の curse_kill 除外）

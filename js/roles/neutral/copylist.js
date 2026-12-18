@@ -95,9 +95,10 @@
   function holdsCard(g, key) {
     const t = (g.copylistTarget || {})[key];
     if (!t) return false;
-    if (String(key).startsWith("g:")) { const c = (g.center || [])[+String(key).slice(2)]; return c === ID || c === t; }
+    const fam = (r) => !!(ONW.twins && ONW.twins.isFamily && ONW.twins.isFamily(r));   // 双子系は人数で改名される（双子→三つ子）ので、系が同じなら同じ役職として扱う
+    if (String(key).startsWith("g:")) { const c = (g.center || [])[+String(key).slice(2)]; return c === ID || c === t || (fam(c) && fam(t)); }
     const cur = (g.currentRoles || {})[key];
-    if (cur === ID || cur === t) return true;
+    if (cur === ID || cur === t || (fam(cur) && fam(t))) return true;
     if (cur === "villager") return true;   // 魔法使いに奪われた人・カウンセラーに更生された人は村人になるが、記録は残る（マイクラ版は明示削除が無い）
     if (cur === "queen" && t === "princess") return true;   // 姫君→女王の昇格では記録は残る（マイクラ版の昇格はコピリスト状態に触らない）
     return false;
@@ -126,6 +127,7 @@
     if (role === "persona" && ONW.persona) ONW.persona.ensure(g, id);   // ペルソナをコピーしたら仮面を決める（マイクラ版の配置と同じ）
     if (role === "clone" && ONW.clone) ONW.clone.ensure(g, id);   // クローンをコピーしたら思い込み役職を決める
     setTarget(g, id, role);
+    if (ONW.twins) ONW.twins.sync(g);   // 双子をコピーしたら (+コピリスト) も双子全員で共有する（作者決定 2026-12-19）
     const stolen = ONW.magician ? ONW.magician.trySteal(g, id, role, "copylist", "auto") : false;
     if (stolen) {
       // 魔法使いに変化後の役職を奪われても、コピーの記録はコピリストに残る（マイクラ版）。
@@ -168,7 +170,8 @@
       if (g.shufflerTake && (g.shufflerTake.pairs || []).some((pr) => pr.sh === id)) return;   // シャッフラーの乗っ取りの本人（マイクラ版 shufflerSourceOwner）
       let holderAlive = false, holderDead = false;
       (g.players || []).forEach((q) => {
-        if ((g.currentRoles || {})[q.id] !== target) return;
+        const qr = (g.currentRoles || {})[q.id];
+        if (qr !== target && !(ONW.twins && ONW.twins.isFamily(qr) && ONW.twins.isFamily(target))) return;   // 双子系の改名（双子→三つ子）でも持ち主として数える
         if (dead.has(q.id)) holderDead = true; else holderAlive = true;
       });
       const inGraveyard = (g.center || []).includes(target);
@@ -196,7 +199,7 @@
     if (won && cur === ID) out.push("win_copyist");   // 勝利系は最終役職のみで判定する（初期役職・コピー先では付けない。マイクラ版 finalRole === COPYIST）
     if (!won && target) {   // 二番煎じ: コピーして敗北し、コピーした役職の持ち主が最後まで生きていて、墓地にも無かった（マイクラ版は finalRole===COPYIST で判定するが、マイクラ版ではコピー後も最終役職の記録はコピリストのまま。Web版は現在役職がコピー先に変わるため、コピー記録の有無で判定する）
       const dead = ONW.vote && ONW.vote.deadSet ? ONW.vote.deadSet(g) : new Set();
-      const holderAlive = (g.players || []).some((q) => (g.currentRoles || {})[q.id] === target && !dead.has(q.id));
+      const holderAlive = (g.players || []).some((q) => { const qr = (g.currentRoles || {})[q.id]; return (qr === target || (ONW.twins && ONW.twins.isFamily(qr) && ONW.twins.isFamily(target))) && !dead.has(q.id); });
       if (holderAlive && !(g.center || []).includes(target)) out.push("copyist_second_fiddle");
     }
     return out;

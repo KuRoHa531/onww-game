@@ -63,14 +63,23 @@
   function intend(g, holder, target) {
     (g.sealIntent = g.sealIntent || {})[holder] = target;
   }
+  /** 封印が付く席すべて: 双子なら相方全員も封印される（作者決定 2026-12-19。封印した本人は除く） */
+  const targetsOf = (g, holder, target) => {
+    const G = (ONW.twins && ONW.twins.isMember && ONW.twins.isMember(g, target)) ? ONW.twins.group(g) : [target];
+    return G.filter((id) => id !== holder);
+  };
   /** 封印を確定する（封印された席に目印を付ける）。すでに封印されている相手には、最初の封印元を残す。戻り値: 新しく封印された席なら true */
   function commit(g, holder, target) {
     g.sealedBy = g.sealedBy || {};
     ONW.setRoleBound(g, "sealTargets", holder, target);
-    if (g.sealedBy[target]) return false;
-    g.sealedBy[target] = holder;
-    (g.sealByRole = g.sealByRole || {})[target] = actRoleOf(g, holder);   // 封印した役職（文面・演出の印・黄泉の判定に使う。最初の封印元だけ）
-    return true;
+    let fresh = false;
+    targetsOf(g, holder, target).forEach((t) => {
+      if (g.sealedBy[t]) return;
+      g.sealedBy[t] = holder;
+      (g.sealByRole = g.sealByRole || {})[t] = actRoleOf(g, holder);   // 封印した役職（文面・演出の印・黄泉の判定に使う。最初の封印元だけ）
+      fresh = true;
+    });
+    return fresh;
   }
   /** エルフリンデの封印が成功したら、固有の記録（相手の陣営・侵食）を残す（elfrinde.js の recordSeal） */
   const noteElfrinde = (g, holder, target) => { if (actRoleOf(g, holder) === "elfrinde" && ONW.elfrinde) ONW.elfrinde.recordSeal(g, holder, target); };
@@ -120,7 +129,7 @@
         noteElfrinde(g, h, t);
         g.nightLogsAll.push(`${label} ${nm(g, h)} は ${nm(g, t)} を封印しました。`);
         hold(h, sealLine(g, t));
-        if (rv) rv(h, ONW.seal.revealPut(t, markOf(g, h)));       // 3of4d: 封印に成功した人は、封印した相手のカードに封印（自分の見た目）が貼られる
+        if (rv) rv(h, ONW.seal.revealPut(targetsOf(g, h, t), markOf(g, h)));       // 3of4d: 封印に成功した人は、封印した相手（双子なら相方全員）のカードに封印が貼られる
         ONW.newsNote(g, roleOfNews(g, h));          // 新聞・観測は、封印に成功した分だけ
         ONW.observeNote(g, h, [t], null, roleOfNews(g, h));
         done.push({ holder: h, target: t, ok: true });
@@ -237,7 +246,7 @@
     if (!seat) { if (ONW.proxyAgent && ONW.proxyAgent.isClient(g, target)) return; seat = target; }
     c.send(seat, { t: "sealnews", text: noticeText(g, target), mark: byRole(g, target) === "elfrinde" ? "elfrinde" : "seal_madman" });
   }
-  ONW.seal = { cpuSealResult, cpuVoteSee, cpuVoteScore, SEALED_CLAIM, specLines, noticeable, revealFail, revealPut, of, is, sealedIds, dayBlocked, ignoringSeal, DAY_TEXT, intend, commit, apply, settle, failIfSealed, FAIL_TEXT, NOTICE_TEXT, sealLine, labelOf, byRole, failText, noticeText, dayText, actRoleOf, notify };
+  ONW.seal = { cpuSealResult, cpuVoteSee, cpuVoteScore, SEALED_CLAIM, specLines, noticeable, revealFail, revealPut, of, is, sealedIds, dayBlocked, ignoringSeal, DAY_TEXT, intend, commit, apply, settle, failIfSealed, FAIL_TEXT, NOTICE_TEXT, sealLine, labelOf, byRole, failText, noticeText, dayText, actRoleOf, notify, targetsOf };
 
   // ---- CPUの夜の行動: 自分以外の1人をランダムに選ぶ（デバッグの指定があればそれ）。夜は選んだ相手を控えるだけ（決着は段階の終わり）。朝のうち(墓荒らし・ドッペル・酔い覚め)はその場で封印 ----
   function cpuRun(n, p, label, cur, rid) {
@@ -388,7 +397,7 @@
         const r = ONW.seal.apply(g, id, t, { hold: () => {} });
         if (r === "failed") return { lines: [ONW.seal.failText(g, id)], reveal: ONW.seal.revealFail(id, ONW.seal.byRole(g, id)), nextChain: null, failed: true };   // 3of4e: 封印されていて失敗: 自分のカードに封印（封印した側の見た目）が貼られて揺れる
         if (g.phase === ONW.PHASE.ONLINE_DAY) (g.sealDayPending = g.sealDayPending || []).push({ holder: id, target: t });   // 昼連鎖: 対象への通知（dayNotify / dayCheck で届ける）
-        return { lines: [sealLine(g, t)], reveal: ONW.seal.revealPut(t), nextChain: null };                                            // 3of4e: その場で封印: 封印した相手のカードにお札が貼られる
+        return { lines: [sealLine(g, t)], reveal: ONW.seal.revealPut(ONW.seal.targetsOf(g, id, t)), nextChain: null };                                            // 3of4e: その場で封印: 封印した相手のカードにお札が貼られる
       },
       dayNotify(c) { if (c.players.length) ONW.seal.notify(c, c.players[0], c.id); },   // 昼連鎖で封印: 対象へ通知＋マーク（失敗・すでに封印済みなら notify 側で止まる）
     },

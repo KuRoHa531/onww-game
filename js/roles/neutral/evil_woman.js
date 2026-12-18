@@ -17,6 +17,16 @@
   function setPicks(g, holderId, honmei, keep) {
     ONW.setRoleBound(g, "akujoHonmei", holderId, honmei);
     ONW.setRoleBound(g, "akujoKeep", holderId, keep);
+    if (ONW.twins) ONW.twins.sync(g);   // 双子: キープが双子なら相方分も共有する（作者決定 2026-12-19）
+  }
+  /** キープ全員（双子の相方分を含む）: 選んだキープ＋複製記録（twins.keepExtras）。本命・自分自身は除く */
+  function keepList(g, hold, h, k) {
+    const out = [];
+    if (k && k !== h && k !== hold) out.push(k);
+    if (ONW.twins && ONW.twins.keepExtras) ONW.twins.keepExtras(g).forEach((e) => {
+      if (e.holder === hold && e.target !== h && e.target !== hold && !out.includes(e.target) && g.players.some((q) => q.id === e.target)) out.push(e.target);
+    });
+    return out;
   }
   /** 最終盤面で悪女を持っている人の [持ち主, 本命, キープ]。自分自身・存在しない相手・本命と同じ人は無効（その項目だけ null。本命もキープも無効なら載せない）。
    *  墓地を経由して、自分が選ばれていた悪女を引いた場合なども、無効の項目だけが外れる */
@@ -35,15 +45,18 @@
   function pairs(g) { return picks(g).filter(([h, t]) => t && !ONW.hiddenDrunk(g, h)).map(([h, t]) => [h, t]); }
   /** 持ち主が自分の選んだ本命・キープを「知らされている」ことの記録（自分で選んだとき。怪盗などで受け取った人は知らされていない）: g.akujoSeen[持ち主] = "本命>キープ" */
   const sig = (h, k) => (h || "") + ">" + (k || "");
+  const sigX = (g, hold, h, k) => (h || "") + ">" + keepList(g, hold, h, k).join(",");   // 双子でキープが増えた分も含めた署名（増えたら持ち主に知らせ直す）
   const seen = (g, id, h, k) => { (g.akujoSeen = g.akujoSeen || {})[id] = sig(h, k); };
+  const seenX = (g, hold, h, k) => { (g.akujoSeen = g.akujoSeen || {})[hold] = sigX(g, hold, h, k); };
+  const keepNames = (g, hold, h, k) => { const ks = keepList(g, hold, h, k); return ks.length ? ks.map((t) => nm(g, t)).join("、") : "なし"; };
   /** 選ばれた人(本命/キープ)に、悪女のことをもう知らせた記録: g.akujoTold["持ち主>相手"] = "honmei" | "keep" */
   const tkey = (hold, t) => hold + ">" + t;
   const told = (g, hold, t, kind) => !!((g.akujoTold || {})[tkey(hold, t)]);   // 本命もキープも同じ文(「選ばれ、恋人になりました」)なので、どちらか一方でも知らせていれば、種類が変わっても同じ通知は出さない
   const setTold = (g, hold, t, kind) => { (g.akujoTold = g.akujoTold || {})[tkey(hold, t)] = kind; };
-  ONW.evilWoman = { nm, setPicks, picks, pairs, seen, told, setTold };
+  ONW.evilWoman = { nm, setPicks, picks, pairs, seen, told, setTold, keepList };
   const KEEP = "__keep", HEART = "__love";
-  /** 朝: 悪女目線で、本命のカードは❤、キープのカードは♡でめくれる */
-  const peekReveal = (h, k) => ({ kind: "peek", items: [{ k: `p:${h}`, role: HEART }, { k: `p:${k}`, role: KEEP }] });
+  /** 朝: 悪女目線で、本命のカードは❤、キープのカードは♡でめくれる（双子なら相方分も♡） */
+  const peekReveal = (g, hold, h, k) => ({ kind: "peek", items: [{ k: `p:${h}`, role: HEART }, ...keepList(g, hold, h, k).map((t) => ({ k: `p:${t}`, role: KEEP }))] });
   // ---- CPUの夜の行動: 自分以外の2人をランダムに選ぶ（1人目=本命・2人目=キープ。デバッグの指定があればそれ） ----
   function cpuRun(n, p, label, cur, rid) {
     const g = n.g, f = n.forced(p), i = n.infoOf(p.id), others = g.players.filter((q) => q.id !== p.id);
@@ -74,9 +87,10 @@
     const voteTeam = () => { const t = (g.votes || {})[id]; return t ? teamOfP(t) : null; };
     const chainTargets = (pid) => Object.keys(g.chainBy || {}).filter((v) => (g.chainBy || {})[v] === pid && (g.chainKind || {})[v] === "tomo");
     if (fin === "evil_woman") {
-      const keep = (g.akujoKeep || {})[id], honmei = (g.akujoHonmei || {})[id];
-      if (keep && (g.votes || {})[id] === keep) out.push("evil_keep_vote");
-      if (keep && (g.votes || {})[keep] === id) out.push("evil_voted_by_keep");
+      const honmei = (g.akujoHonmei || {})[id];
+      const keeps = keepList(g, id, honmei, (g.akujoKeep || {})[id]);   // 双子で増えたキープ分も対象
+      if (keeps.includes((g.votes || {})[id])) out.push("evil_keep_vote");
+      if (keeps.some((t) => (g.votes || {})[t] === id)) out.push("evil_voted_by_keep");
       if (honmei && (g.votes || {})[honmei] === id) out.push("evil_voted_by_main");
     }
     return out;
@@ -106,11 +120,11 @@
         const [h, k] = c.selOf(p).players; if (!h || !k || h === k) return;
         setPicks(g, p.id, h, k);
         g.nightLogsAll.push(`${c.rn(c.eff(p))} ${p.name} は 本命に ${nameOf(h)}、キープに ${nameOf(k)} を選びました。`);
-        c.hold(p.id, `本命は ${nameOf(h)}、キープは ${nameOf(k)} です。`);
+        c.hold(p.id, `本命は ${nameOf(h)}、キープは ${keepNames(g, p.id, h, k)} です。`);
         ONW.observeNote(g, p.id, [h, k], null, "evil_woman");
         ONW.newsNote(g, "evil_woman");
         seen(g, p.id, h, k);
-        c.rev[p.id] = peekReveal(h, k);   // 朝、本命のカードが❤・キープのカードが♡でめくれる
+        c.rev[p.id] = peekReveal(g, p.id, h, k);   // 朝、本命のカードが❤・キープのカードが♡でめくれる
       },
     },
     // 結果開示(COボタン)の流れ(co.js が kind で引く): 本命→キープの順に2人を選ぶ
@@ -133,15 +147,16 @@
       ONW.evilWoman.picks(g).forEach(([hold, h, k]) => {
         if (ONW.hiddenDrunk(g, hold)) return;
         const hn = nm(g, hold);
+        const ks = keepList(g, hold, h, k);   // 双子: キープは相方全員分（作者決定 2026-12-19）
         if (h) { add(h, [`あなたは悪女の ${hn} に選ばれ、恋人になりました。`], { id: hold, face: "role", love: true }); if (!ONW.drunkHidden(g, h)) setTold(g, hold, h, "honmei"); }
-        if (k) { add(k, [`あなたは悪女の ${hn} に選ばれ、恋人になりました。`], { id: hold, face: "role", love: false }); if (!ONW.drunkHidden(g, k)) setTold(g, hold, k, "keep"); }
-        if ((g.akujoSeen || {})[hold] !== sig(h, k)) {
-          const logs = [`あなたの本命は ${h ? nm(g, h) : "なし"}、キープは ${k ? nm(g, k) : "なし"} です。`], items = [];
-          if (h) items.push({ id: h, face: "heart" }); if (k) items.push({ id: k, face: "keep" });
+        ks.forEach((t) => { add(t, [`あなたは悪女の ${hn} に選ばれ、恋人になりました。`], { id: hold, face: "role", love: false }); if (!ONW.drunkHidden(g, t)) setTold(g, hold, t, "keep"); });
+        if ((g.akujoSeen || {})[hold] !== sigX(g, hold, h, k)) {
+          const logs = [`あなたの本命は ${h ? nm(g, h) : "なし"}、キープは ${keepNames(g, hold, h, k)} です。`], items = [];
+          if (h) items.push({ id: h, face: "heart" }); ks.forEach((t) => items.push({ id: t, face: "keep" }));
           items.forEach((it, i) => add(hold, i === 0 ? logs : [], it)); if (!items.length) add(hold, logs, null);
         }
-        seen(g, hold, h, k);
-        [[h, false], [k, true]].forEach(([id, isKeep]) => { const tp = id && g.players.find((q) => q.id === id); if (tp && tp.isCpu && !ONW.drunkHidden(g, id) && ONW.cpu.noticeEvilWomen) ONW.cpu.noticeEvilWomen(g, id, [hold], isKeep); });   // 選ばれたCPUも、悪女が誰か知る
+        seenX(g, hold, h, k);
+        [[h, false], ...ks.map((t) => [t, true])].forEach(([id, isKeep]) => { const tp = id && g.players.find((q) => q.id === id); if (tp && tp.isCpu && !ONW.drunkHidden(g, id) && ONW.cpu.noticeEvilWomen) ONW.cpu.noticeEvilWomen(g, id, [hold], isKeep); });   // 選ばれたCPUも、悪女が誰か知る
       });
       Object.keys(set).forEach((id) => { set[id].items = set[id].items.filter(Boolean); });
     } },
@@ -179,7 +194,7 @@
       picks(g).forEach(([hold, h, k]) => {
         if (ONW.hiddenDrunk(g, hold)) return;   // 酔いが覚めていない持ち主の選択は、覚めたあとに出す
         const hn = nm(g, hold), hp = g.players.find((q) => q.id === hold);
-        [[h, "honmei"], [k, "keep"]].forEach(([t, kind]) => {
+        [[h, "honmei"], ...keepList(g, hold, h, k).map((t) => [t, "keep"])].forEach(([t, kind]) => {
           const tp = t && g.players.find((q) => q.id === t);
           if (!tp || told(g, hold, t, kind) || ONW.drunkHidden(g, t) || c.isDead(t)) return;
           setTold(g, hold, t, kind);
@@ -188,12 +203,12 @@
           g.nightLogsAll.push(`${c.rn(R_())} ${hn} が ${tp.name} を${kind === "honmei" ? "本命" : "キープ"}にしました。`);
           c.hold(t, text); c.send(t, { t: "jobday", id: hold, text, role: R_() });
         });
-        if (hp && !hp.isCpu && !c.isDead(hold) && (g.akujoSeen || {})[hold] !== sig(h, k)) {   // 持ち主がまだ知らされていない（怪盗などでカードを受け取った）: 本命❤・キープ♡
-          seen(g, hold, h, k);
-          const items = []; if (h) items.push({ id: h, role: HEART }); if (k) items.push({ id: k, role: KEEP });
-          const text = `あなたの本命は ${h ? nm(g, h) : "なし"}、キープは ${k ? nm(g, k) : "なし"} です。`;
+        if (hp && !hp.isCpu && !c.isDead(hold) && (g.akujoSeen || {})[hold] !== sigX(g, hold, h, k)) {   // 持ち主がまだ知らされていない（怪盗などでカードを受け取った）: 本命❤・キープ♡
+          seenX(g, hold, h, k);
+          const items = []; if (h) items.push({ id: h, role: HEART }); keepList(g, hold, h, k).forEach((t) => items.push({ id: t, role: KEEP }));
+          const text = `あなたの本命は ${h ? nm(g, h) : "なし"}、キープは ${keepNames(g, hold, h, k)} です。`;
           c.hold(hold, text); c.send(hold, { t: "jobday", id: (items[0] || {}).id, text, role: (items[0] || {}).role, items });
-        } else if (hp && hp.isCpu) seen(g, hold, h, k);
+        } else if (hp && hp.isCpu) seenX(g, hold, h, k);
       });
     },
     daySober(c) { ONW.roleDef(R_()).dayCheck(c); },
@@ -205,13 +220,13 @@
       ONW.pureLover.sync(g);   // 覚めた人を含めて恋人の組を作り直す
       picks(g).forEach(([hold, h, k]) => {
         if (ONW.hiddenDrunk(g, hold)) return;
-        if (hold === id && (g.akujoSeen || {})[hold] !== sig(h, k)) {
-          lines.push(`あなたの本命は ${h ? nm(g, h) : "なし"}、キープは ${k ? nm(g, k) : "なし"} です。`);
-          if (h) peek.evilHonmei.push(h); if (k) peek.evilKeep.push(k);
-          seen(g, hold, h, k);
+        if (hold === id && (g.akujoSeen || {})[hold] !== sigX(g, hold, h, k)) {
+          lines.push(`あなたの本命は ${h ? nm(g, h) : "なし"}、キープは ${keepNames(g, hold, h, k)} です。`);
+          if (h) peek.evilHonmei.push(h); keepList(g, hold, h, k).forEach((t) => peek.evilKeep.push(t));
+          seenX(g, hold, h, k);
         }
         if (h === id && !told(g, hold, h, "honmei")) { lines.push(`あなたは悪女の ${nm(g, hold)} に選ばれ、恋人になりました。`); peek.evilBy.push(hold); setTold(g, hold, h, "honmei"); }
-        if (k === id && !told(g, hold, k, "keep")) { lines.push(`あなたは悪女の ${nm(g, hold)} に選ばれ、恋人になりました。`); peek.evilKeepBy.push(hold); setTold(g, hold, k, "keep"); }
+        if (keepList(g, hold, h, k).includes(id) && !told(g, hold, id, "keep")) { lines.push(`あなたは悪女の ${nm(g, hold)} に選ばれ、恋人になりました。`); peek.evilKeepBy.push(hold); setTold(g, hold, id, "keep"); }
       });
       const any = peek.evilHonmei.length || peek.evilKeep.length || peek.evilBy.length || peek.evilKeepBy.length;
       return { lines, peek: any ? peek : {} };
@@ -229,7 +244,7 @@
         setPicks(g, id, h, k);
         g.nightLogsAll.push(`${c.label} ${c.me.name} は 本命に ${c.nameOf(h)}、キープに ${c.nameOf(k)} を選びました。`);
         seen(g, id, h, k);
-        return { lines: [`本命は ${c.nameOf(h)}、キープは ${c.nameOf(k)} です。`], reveal: peekReveal(h, k), nextChain: null };
+        return { lines: [`本命は ${c.nameOf(h)}、キープは ${keepNames(g, id, h, k)} です。`], reveal: peekReveal(g, id, h, k), nextChain: null };
       },
     },
   });

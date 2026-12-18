@@ -36,7 +36,7 @@
   /** 結果画面: 人ごとの役職の段階(segs)に「(+恋人N)」を付ける。配布時の恋人は全段階、純愛者の恋人は loveHist の成立していた段階だけ。
    *  純愛者が選んだ段階・組が変わった段階は、役職が同じでも段階として足す（純愛者→純愛者(+恋人1)）。最後の段階は最終盤面の恋人。hasFrom = 先頭の段階が変化前の役職 */
   /** 悪女のキープになっている人の集合（酔いが覚めていない持ち主のキープは含めない。キープは恋人ではないので恋人の番号とは別に「(+キープ)」として履歴に残す） */
-  function keepSet(g) { const s = new Set(); (ONW.evilWoman ? ONW.evilWoman.picks(g) : []).forEach(([h, , k]) => { if (k && !ONW.hiddenDrunk(g, h)) s.add(k); }); return s; }
+  function keepSet(g) { const s = new Set(); (ONW.evilWoman ? ONW.evilWoman.picks(g) : []).forEach(([h, hn, k]) => { if (!ONW.hiddenDrunk(g, h)) ONW.evilWoman.keepList(g, h, hn, k).forEach((t) => s.add(t)); }); return s; }   // 双子: キープは相方全員分（(+キープ) も全員に付く）
   function applyMarks(g, id, segs, hasFrom) {
     const dealtTags = [];
     ONW.dealtPairs(g).forEach(([a, b], k) => { if (a === id || b === id) dealtTags.push({ t: `(+恋人${k + 1})`, k: "love", dk: k }); });

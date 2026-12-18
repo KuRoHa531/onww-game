@@ -1,5 +1,12 @@
 /** ドッペルゲンガー: 夜に1人を選び、朝の処理でその人の「その時点の役職」をコピーする(選ばれた人は変化しない) */
 (function (ONW) {
+  /** 双子の重複を共有する特殊ルール（作者決定 2026-12-19）: 酔っ払い・記憶喪失の双子をコピーしたら、
+   *  コピーしたとき酔っ払い／「？？？」と出て、実際に酔っ払い・記憶喪失になる（相方は知らされない。
+   *  選んだ人のカードは双子でめくれるので「あ、この人双子だ」とは気付ける） */
+  const dupOf = (g, id) => (g.drunkOverlay && g.drunkOverlay[id] && !(g.drunkRevealed && g.drunkRevealed[id]) ? "drunk"
+    : ONW.amnesia && ONW.amnesia.is(g, id) ? "amnesia" : null);
+  const dupName = (dup) => dup === "drunk" ? "酔っ払い" : "？？？";
+  const dupCard = (dup) => dup === "drunk" ? "drunk" : "__amn";   // 自分のカードのめくれ（記憶喪失は「？？？」）
 
   // ---- CPUの夜の行動(もとは cpu.js の runNight にあったもの。中身は変更なし) ----
   // ドッペルゲンガー: 選んだ人のその時点の役職をコピーする（選ばれた人は動かない）。コピーした役職の夜の情報も、その場で知る（朝に分かる）。能力は朝に使う
@@ -39,13 +46,14 @@
     const seen = g.currentRoles[ta], got = ONW.copyRole(g, ta, p.id), shown = ONW.shownRole(got);
     (g.doppelCopy = g.doppelCopy || {})[p.id] = seen;   // 実績用: コピーしようとした役職（追加記録のみ）
     const stolen = ONW.magician ? ONW.magician.trySteal(g, p.id, got, "doppelganger", "night") : false;   // 魔法使い: 変化後の役職を奪われる（奪われたら連鎖能力は使えない。見た役職はコピーした役職のまま。docs/magician.md）
-    i.mode = "doppel"; i.target = t.id; i.newRole = shown; i.known[p.id] = shown; i.known[t.id] = ONW.shownRole(seen);
-    i.doppel = { target: t.id, newRole: shown };
+    const dup = stolen ? null : dupOf(g, p.id);   // 酔っ払い・記憶喪失の双子をコピーした: 自認は酔っ払い／？？？（相方は知らない）
+    i.mode = "doppel"; i.target = t.id; i.newRole = dup || shown; i.known[p.id] = dup || shown; i.known[t.id] = ONW.shownRole(seen);
+    i.doppel = { target: t.id, newRole: dup || shown };
     g.nightLogsAll.push(ONW.watcher.hopLine(ch, `${n.rn("doppelganger")} ${p.name}`, (id) => (g.players.find((q) => q.id === id) || {}).name || "?", (x) => `${x} をコピーしよう`, (x) => `${x} の役職をコピーしよう`, (x) => `${x} の役職をコピーし、${n.rn(got)} になりました。`) || `${n.rn("doppelganger")} ${p.name} は ${t.name} をコピーし、${n.rn(got)} になりました。`);   // 静観者にずれたときは「〇〇をコピーしようとしましたが、静観者だったため△△の役職をコピーし、…になりました。」
-    n.hold(p.id, `${t.name} をコピーしました。あなたの新しい役職は「${n.rn(shown)}」です。${seen === "doppelganger" ? "（ドッペルゲンガーをコピーしたので村人になります）" : ""}`);
-    if (!stolen) ONW.cpu.learnInfo(g, p.id, got);   // 魔法使いに奪われたときは村人なので、コピー先の情報は知らない
+    n.hold(p.id, `${t.name} をコピーしました。あなたの新しい役職は「${dup ? dupName(dup) : n.rn(shown)}」です。${seen === "doppelganger" ? "（ドッペルゲンガーをコピーしたので村人になります）" : ""}`);
+    if (!stolen && !dup) ONW.cpu.learnInfo(g, p.id, got);   // 魔法使いに奪われたときは村人なので、コピー先の情報は知らない。酔っ払い・記憶喪失になったときも相方等の情報は知らない
     const ga = ONW.mimic.gotAct(g, p.id, got);   // 模倣の人狼をコピーしたら、模倣先の能力を使う
-    i.pendingChain = !stolen && ONW.cpu.chainRoles("doppelganger").includes(ga) ? ga : null;
+    i.pendingChain = !stolen && !dup && ONW.cpu.chainRoles("doppelganger").includes(ga) ? ga : null;
     n.ob(p.id, [t.id]);
     n.nn("doppelganger");
   }
@@ -176,11 +184,12 @@
         ONW.observeNote(g, p.id, [t], null, "doppelganger");
         ONW.newsNote(g, "doppelganger");
         g.nightLogsAll.push(ONW.watcher.hopLine(ch, `${rn(c.eff(p))} ${p.name}`, nameOf, (x) => `${x} をコピーしよう`, (x) => `${x} の役職をコピーしよう`, (x) => `${x} の役職をコピーし、${rn(got)} になりました。`) || `${rn(c.eff(p))} ${p.name} は ${nameOf(t)} をコピーし、${rn(got)} になりました。`);
-        c.hold(p.id, `${nameOf(t)} をコピーしました。あなたの新しい役職は「${rn(ONW.shownRole(got))}」です。${seen === "doppelganger" ? "（ドッペルゲンガーをコピーしたので村人になります）" : ""}`);
+        const dup = stolen ? null : dupOf(g, p.id);   // 酔っ払い・記憶喪失の双子をコピーした: 酔っ払い／「？？？」と出て実際にそうなる（相方は知らされない）
+        c.hold(p.id, `${nameOf(t)} をコピーしました。あなたの新しい役職は「${dup ? dupName(dup) : rn(ONW.shownRole(got))}」です。${seen === "doppelganger" ? "（ドッペルゲンガーをコピーしたので村人になります）" : ""}`);
         const ga = ONW.mimic.gotAct(g, p.id, got);   // 模倣の人狼をコピーしたら、模倣先の能力を朝のうちに使える（「〜を模倣しました」の文は下の gotInfo → mimic_wolf.got が出す）
-        if (!stolen && ONW.roleIsActive(ga)) { g.morningAct[p.id] = ga; }
-        rev[p.id] = ONW.mimic.tag(g, p.id, got, { kind: "doppel", target: t, seen: ONW.shownRole(seen), role: ONW.shownRole(got) });   // 選ばれた人のカードがめくれ、自分のところにコピーされていく
-        if (!stolen) c.gotInfo(g, p, got, rev, { skipGrave: null, both: false, via: "コピーした従者" });   // 奪われたときは村人なので、変化後の役職の知らせは出さない
+        if (!stolen && !dup && ONW.roleIsActive(ga)) { g.morningAct[p.id] = ga; }
+        rev[p.id] = ONW.mimic.tag(g, p.id, got, { kind: "doppel", target: t, seen: ONW.shownRole(seen), role: dup ? dupCard(dup) : ONW.shownRole(got), dup });   // 選ばれた人のカードが双子でめくれ（気付ける）、自分のカードは酔っ払い／？？？で表になる
+        if (!stolen && !dup) c.gotInfo(g, p, got, rev, { skipGrave: null, both: false, via: "コピーした従者" });   // 奪われたときは村人なので、変化後の役職の知らせは出さない。酔っ払い・記憶喪失になったときも相方の知らせは出さない
       },
     },
     morning: {
@@ -198,13 +207,14 @@
         const seen = g.currentRoles[ta], got = ONW.copyRole(g, ta, id);
         (g.doppelCopy = g.doppelCopy || {})[id] = seen;   // 実績用: コピーしようとした役職（追加記録のみ）
         const stolen = ONW.magician ? ONW.magician.trySteal(g, id, got, "doppelganger", "auto") : false;   // 魔法使い: 変化後の役職を奪われる（奪われたら連鎖能力は使えない。docs/magician.md）
-        const lines = [`${c.nameOf(t)} をコピーしました。あなたの新しい役職は「${rn(ONW.shownRole(got))}」です。${seen === "doppelganger" ? "（ドッペルゲンガーをコピーしたので村人になります）" : ""}`];
+        const dup = stolen ? null : dupOf(g, id);   // 酔っ払い・記憶喪失の双子をコピーした: 酔っ払い／「？？？」と出て実際にそうなる
+        const lines = [`${c.nameOf(t)} をコピーしました。あなたの新しい役職は「${dup ? dupName(dup) : rn(ONW.shownRole(got))}」です。${seen === "doppelganger" ? "（ドッペルゲンガーをコピーしたので村人になります）" : ""}`];
         g.nightLogsAll.push(ONW.watcher.hopLine(ch, `${c.label} ${c.me.name}`, c.nameOf, (x) => `${x} をコピーしよう`, (x) => `${x} の役職をコピーしよう`, (x) => `${x} の役職をコピーし、${rn(got)} になりました。`) || `${c.label} ${c.me.name} は ${c.nameOf(t)} をコピーし、${rn(got)} になりました。`);
-        lines.push(...c.soberInfoLines(g, id, got, { via: "chain" }));   // 模倣の人狼をコピーしたら「〜を模倣しています。」もここに入る（mimic_wolf.soberLines）。バーテンダーをコピーしてもカクテルは渡らない
-        const reveal = ONW.mimic.tag(g, id, got, { kind: "doppel", target: t, seen: ONW.shownRole(seen), role: ONW.shownRole(got) });   // コピー演出（朝も、昼に酔いが覚めたときも出す）
+        if (!dup) lines.push(...c.soberInfoLines(g, id, got, { via: "chain" }));   // 模倣の人狼をコピーしたら「〜を模倣しています。」もここに入る（mimic_wolf.soberLines）。バーテンダーをコピーしてもカクテルは渡らない。酔っ払い・記憶喪失になったときは相方の文を出さない
+        const reveal = ONW.mimic.tag(g, id, got, { kind: "doppel", target: t, seen: ONW.shownRole(seen), role: dup ? dupCard(dup) : ONW.shownRole(got), dup });   // コピー演出（朝も、昼に酔いが覚めたときも出す）
         if (got === "persona" && ONW.persona) reveal.persona = ONW.persona.maskOf(g, id);   // ペルソナをコピーしたら、自分のカードに仮面が見えるように
         const ga = ONW.mimic.gotAct(g, id, got);   // 模倣の人狼をコピーしたら、模倣先の能力を使える
-        return { lines, reveal, nextChain: !stolen && ONW.roleIsActive(ga) ? ga : null };
+        return { lines, reveal, nextChain: !stolen && !dup && ONW.roleIsActive(ga) ? ga : null };
       },
       peek: (c) => c.soberPeek(c.g, c.id, c.g.currentRoles[c.id]),   // 昼に使った(墓荒らしが引いたドッペルを昼にコピーした)とき: コピーして手にした役職の演出（口封じの狂人なら対象のカードにミュートマーク など）
       after(c, res) {

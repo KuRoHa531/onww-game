@@ -69,7 +69,12 @@
    */
   function trySteal(g, changedId, changedRole, source, when) {
     if (!g || !g.players || !changedId || !changedRole || changedRole === ID) return false;
-    if ((g.currentRoles || {})[changedId] !== changedRole) return false;   // すでに別の変化が入っている（二重盗みの防止）
+    // 双子はコピーで増えると人数に合わせて三つ子等へ改名される（copyRole 内の twins.sync）。
+    // 呼び出し側が渡す「双子」と現在の「三つ子」は同じ変化なので、現在の名前にそろえて盗む
+    // （そろえないと下の二重盗み防止に弾かれて、ドッペルが双子を取ったときに盗みが起きなかった。作者報告 2026-12-19）
+    const curRole = (g.currentRoles || {})[changedId];
+    if (curRole !== changedRole && ONW.twins && ONW.twins.isFamily(curRole) && ONW.twins.isFamily(changedRole)) changedRole = curRole;
+    if (curRole !== changedRole) return false;   // すでに別の変化が入っている（二重盗みの防止）
     if (ONW.nezumiGirl && ONW.nezumiGirl.protects(g, changedId, "villager")) return false;   // ねずみ娘: 変化後の単独第三を盗んで村人に上書きするのは守られて起きない（作者仕様 2026-12-17。魔法使いへの通知はなし＝案）
     const ms = activeMagicians(g, changedId);
     if (!ms.length) return false;
@@ -108,8 +113,17 @@
   }
   /** 結果発表の演出用: 投票で盗んだ分 [{ byId, targetId, role }]（targetId = 盗まれた乞食） */
   const voteSteals = (g) => (g.magicianStealLog || []).filter((e) => e.when === "vote").map((e) => (e.magicians || []).map((m) => ({ byId: m, targetId: e.target, role: e.role }))).flat();
-  /** 本人への通知文（マイクラ版の「魔法使い通知」の文面） */
-  const noticeText = (g, e) => (e ? `あなたは${rn(e.role)}になりました。` : "");
+  /** 本人への通知文（マイクラ版の「魔法使い通知」の文面）。双子を奪ったときは相方も分かる（魔法使いはなった役職が分かる。作者指示 2026-12-19） */
+  const noticeText = (g, e, id) => {
+    if (!e) return "";
+    let text = `あなたは${rn(e.role)}になりました。`;
+    if (ONW.twins && ONW.twins.isFamily(e.role)) {
+      const me = id || (e.magicians || [])[0];
+      const mates = me ? ONW.twins.mates(g, me) : [];
+      if (mates.length) text += `相方は${mates.map((m) => nm(g, m)).join("、")}です。`;
+    }
+    return text;
+  };
   /** 実績（wiki-data.js の「魔法使い」に定義済みの3つ）。won: その人が勝ったか */
   function achievements(g, id, won) {
     const out = [];
@@ -204,7 +218,7 @@
         e.toldIds = e.toldIds || [];
         if (e.toldIds.includes(p.id)) return;   // 再入室では文章を二重に出さない（演出材料だけ戻す）
         e.toldIds.push(p.id);
-        logs.push(noticeText(g, e));
+        logs.push(noticeText(g, e, p.id));
       });
       if (logs.length) out.logs = logs;
       return out;
@@ -222,7 +236,7 @@
           if (p && !p.isCpu && !seat) return;   // 届け先が無い間は未通知のまま（再入室の settleMsg で届く）
           mine.forEach((e) => {
             (e.toldIds = e.toldIds || []).push(holder);
-            if (seat) c.send(seat, { t: "magiciannews", text: noticeText(g, e), role: e.role, from: e.target });
+            if (seat) c.send(seat, { t: "magiciannews", text: noticeText(g, e, holder), role: e.role, from: e.target });
           });
         });
       });
@@ -252,6 +266,11 @@
       if (!stolen) return false;
       c.co = ID;
       c.result = { text: `${k.rn(stolen)}を奪っていました`, short: `${k.rn(stolen)} を奪った`, claim: { kind: "magician", role: stolen } };
+      // 双子を奪ったときは相方も続けて開示する（人間の魔法使い→双子の連鎖開示と同じ）
+      if (ONW.twins && ONW.twins.isFamily(stolen)) {
+        const mates = ONW.twins.mates(g, p.id).map((m) => nm(g, m));
+        if (mates.length) c.extra = { text: `${k.rn(stolen)}は 私と ${mates.join("、")} でした。`, short: `相方: ${mates.join("、")}`, claim: { kind: "twins" } };
+      }
     },
     // 結果発表の演出（stage.js の startResult が引く）: 投票で乞食から盗んだ分。乞食のカード移動（beggar.js の afterRest）の直後に出す
     // （読み込み順が乞食→魔法使いなので、R.t は乞食の場面のあとを引き継ぐ）。汎用の結果めくりでは魔法使いの席は魔法使いのまま、

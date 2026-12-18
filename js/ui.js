@@ -4054,7 +4054,7 @@ window.ONW = window.ONW || {};
       // 札は付いている役のすぐ後ろに置く（作者指摘 2026-12-13: 魔法少女(+村人)＆双子。双子の後ろに (+村人) を置くと双子に付いて見える）。
       // 役につく札（仮面・思い込み・魔法少女の (+村人)・シャッフラー等）は優先カードの直後、もう1枚の札はもう1枚の直後、
       // プレイヤーにつく札（酔っ払い・恋人・記憶喪失・ケミカル・クライアント・キープ・ペア・反転）は2枚の後ろに並べる
-      const isPlayerTag = (t) => DUP_TAGS[t.k] || t.k === "reverse";   // 反転は「人」につく（背景は第三陣営の色のまま）
+      const isPlayerTag = (t) => DUP_TAGS[t.k] || t.k === "reverse" || t.k === "copylist";   // 反転は「人」につく（背景は第三陣営の色のまま）
       const cardTags = (s.tags || []).filter((t) => !isPlayerTag(t));
       const playerTags = [...(s.tags || [])].filter(isPlayerTag).sort((a, b) => (DUP_TAGS[a.k] ? 1 : 0) - (DUP_TAGS[b.k] ? 1 : 0));
       rolePart(mainTeam, `<span class="t-${s.team}">${esc(s.name)}</span>`);
