@@ -224,9 +224,21 @@
     },
     // 結果発表の演出（stage.js の startResult が引く。使うデータは res.goranshin（net.js が ONW.goranshin.resultData で作る））
     //   counts : 「N票」が全員ぶん出たあと（カードをめくる前）に呼ばれる。ペンギン(order 5)より前（order 2。処理順は御乱心→ペンギン→交換者→妖精さん）。stage.js が最初に出す票数は書き換え前の元の得票数（res.goranshin.steps[0]）
-    //   skip   : なし（スキップ時の最終形は stage.js が res.counts（御乱心のあとの票数）で出す） / clear: 演出の部品を片付ける
+    //   skip   : スキップ時の最終形（票数は御乱心のあと） / clear: 演出の部品を片付ける
     stageResult: {
       counts: { order: 2, run(R) { runGoranshin(R, R.res.goranshin, true); } },
+      skip: { order: 2, run(R) {   // スキップ: 御乱心のあとの票数を最終形として出す（途中の古いバッジ・🍄つきバッジを残さない。妖精さんの skip と同じ形）
+        const F = R.res.goranshin;
+        if (!F || !F.list.length || F.steps.length < 2) return;
+        const fin = F.steps[F.steps.length - 1] || [], ids = new Set();
+        F.steps.forEach((st) => st.forEach((c) => ids.add(c.id)));
+        ids.forEach((id) => {
+          const k = `p:${id}`, cur = R.badge[k];
+          if (cur !== undefined && !/^(?:🍄|🐏)?\d+票$/.test(cur) && cur !== "🍄" && cur !== "🐏") return;   // 「追放」などの札はそのまま
+          const c = (fin.find((x) => x.id === id) || { c: 0 }).c;
+          if (c > 0) R.badge[k] = `${c}票`; else delete R.badge[k];
+        });
+      } },
       clear(R) { if (typeof document !== "undefined" && document.querySelectorAll) document.querySelectorAll(".gr-fly").forEach((e) => e.remove()); if (R && R.gx) Object.keys(R.gx).forEach((k) => { if (R.gx[k] === "goransel") delete R.gx[k]; }); },
     },
     groups: { "transform:light_apostle": 46 },   // 光の使徒の変化先（村人系）。並びは ROLE_ORDER（wiki の order 44）で決まる（番号は所属を表すだけ）

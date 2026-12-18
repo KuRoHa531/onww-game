@@ -124,16 +124,29 @@
   function runSheep(R2, F, cap) {
     if (!F || !F.list || !F.list.length) return 0;
     const seat = (id) => R2.P(id), nm = (id) => R2.nm(id);
-    const shown = (step) => { const o = {}; (step || []).forEach((c) => { if (c.c > 0) o[c.id] = c.c; }); return o; };
+    const val = (step, id) => ((step || []).find((c) => c.id === id) || { c: 0 }).c;
+    const has = (step, id) => (step || []).some((c) => c.id === id);
     const txt = (c) => R2.disp ? R2.disp(c) : c;
+    // 票数バッジを step の値にする（番犬の飼い主など途中経過に出ない人の札には触らない。ペンギンと同じ守り）
+    const setBadge = (id, pre, post) => {
+      if (!has(pre, id) && !has(post, id)) return;
+      const c = val(post, id), k = seat(id);
+      if (c > 0) R2.badge[k] = `${c}票`; else delete R2.badge[k];
+    };
+    const markBadge = (id, pre, post) => {   // 変わる票数のところに 🐏 を出す（御乱心の 🍄 と同じ形）
+      if (!has(pre, id) && !has(post, id)) return;
+      const c = val(pre, id);
+      R2.badge[seat(id)] = `🐏${c > 0 ? `${c}票` : ""}`;
+    };
     let t = R2.t;
     F.list.forEach((x, i) => {
-      const step = F.steps[i + 1]; if (!step) return;
+      const pre = F.steps[i], step = F.steps[i + 1]; if (!step) return;
       const fromId = x.fromId, toId = x.toId, w = x.w, voterId = x.voterId;
       if (x.ok) {   // 実際に票が動いたときだけ飛ばす
-        R2.later(() => { R2.setCap(cap ? `<div class="res-cap__t t-wolf">羊の狂人</div><div>${R2.esc(nm(voterId))} の投票先が 🐏 で変わります…</div>` : R2.CAP_FX_SUB); R2.gx[seat(voterId)] = "sheepsel"; R2.paint(R2.G()); }, t);
+        R2.later(() => { R2.setCap(cap ? `<div class="res-cap__t t-wolf">羊の狂人</div><div>${R2.esc(nm(voterId))} の投票先が 🐏 で変わります…</div>` : R2.CAP_FX_SUB); R2.gx[seat(voterId)] = "sheepsel"; markBadge(fromId, pre, step); if (toId !== fromId) markBadge(toId, pre, step); R2.paint(R2.G()); }, t);
         R2.later(() => {
-          const a = R2.els[seat(fromId)], b = R2.els[seat(toId)], host = R2.els[seat(voterId)];
+          const badgeEl = (id) => { const t = R2.$t && R2.$t(); return t && t.querySelector(`.tb-seat[data-k="${seat(id)}"] .tb-badge`); };
+          const a = badgeEl(fromId), b = badgeEl(toId), host = badgeEl(voterId);
           if (a && b && host) {
             const hr = host.getBoundingClientRect(), ar = a.getBoundingClientRect(), br = b.getBoundingClientRect();
             const mk = (r1, r2, delay) => { const el = document.createElement("div"); el.className = "gr-fly"; el.textContent = `🐏${txt(w)}`; el.style.left = (r1.left + r1.width / 2) + "px"; el.style.top = (r1.top + r1.height / 2) + "px"; document.body.appendChild(el); requestAnimationFrame(() => { el.style.transform = `translate(${r2.left + r2.width / 2 - (r1.left + r1.width / 2)}px, ${r2.top + r2.height / 2 - (r1.top + r1.height / 2)}px)`; el.style.opacity = "0.25"; }); setTimeout(() => el.remove(), 950 + delay); };
@@ -141,13 +154,17 @@
           }
           if (ONW.sound) ONW.sound.se("vote_move");
         }, t + 350);
-        R2.later(() => { R2.counts = shown(step); delete R2.gx[seat(voterId)]; R2.paint(R2.G()); }, t + 1100);
+        R2.later(() => { setBadge(fromId, pre, step); if (toId !== fromId) setBadge(toId, pre, step); delete R2.gx[seat(voterId)]; R2.paint(R2.G()); }, t + 1100);
         t += 1600;
-      } else { R2.later(() => { R2.counts = shown(step); R2.paint(R2.G()); }, t); t += 150; }
+      } else {   // ランダムでも投票先が変わらなかった（元々自投票で自投票のまま等）: 🐏 を出して、票数はそのまま戻す
+        R2.later(() => { R2.setCap(cap ? `<div class="res-cap__t t-wolf">羊の狂人</div><div>${R2.esc(nm(voterId))} の投票先は 🐏 でも${fromId === toId ? "変わりませんでした" : "票数は変わりませんでした"}</div>` : R2.CAP_FX_SUB); R2.gx[seat(voterId)] = "sheepsel"; markBadge(fromId, pre, step); R2.paint(R2.G()); }, t);
+        R2.later(() => { setBadge(fromId, pre, step); delete R2.gx[seat(voterId)]; R2.paint(R2.G()); }, t + 700);
+        t += 900;
+      }
     });
     const used = t - R2.t; R2.t = t; return used;
   }
-  const countsMs = (F) => (F && F.list ? F.list.reduce((n, x) => n + (x.ok ? 1600 : 150), 0) : 0);
+  const countsMs = (F) => (F && F.list ? F.list.reduce((n, x) => n + (x.ok ? 1600 : 900), 0) : 0);
 
   /** 実績（wiki/js/wiki-data.js の羊の狂人の実績。first_ は履歴系なので返さない＝他の役職と同じ） */
   function achievements(g, id, won) {
@@ -172,6 +189,18 @@
     cpuSpeak: (g, id, nm) => { const t = targetOf(g, id); return t ? { text: `${nm(t)}を迷える子羊にしていました。`, short: `${nm(t)}を迷える子羊にした`, claim: { kind: ID, target: t } } : null; },
     stageResult: {
       counts: { order: 3, run(R2) { runSheep(R2, R2.res.sheep, true); } },   // 御乱心(order 2)の直後・ペンギン(order 5)より前
+      skip: { order: 3, run(R2) {   // スキップ: 羊のあとの票数を最終形として出す（途中の古いバッジ・🐏つきバッジを残さない。妖精さんの skip と同じ形）
+        const F = R2.res.sheep;
+        if (!F || !F.list.length || F.steps.length < 2) return;
+        const fin = F.steps[F.steps.length - 1] || [], ids = new Set();
+        F.steps.forEach((st) => st.forEach((c) => ids.add(c.id)));
+        ids.forEach((id) => {
+          const k = `p:${id}`, cur = R2.badge[k];
+          if (cur !== undefined && !/^(?:🐏|🍄)?\d+票$/.test(cur) && cur !== "🐏" && cur !== "🍄") return;   // 「追放」などの札はそのまま
+          const c = (fin.find((x) => x.id === id) || { c: 0 }).c;
+          if (c > 0) R2.badge[k] = `${c}票`; else delete R2.badge[k];
+        });
+      } },
       clear(R2) { document.querySelectorAll(".gr-fly").forEach((e) => e.remove()); Object.keys(R2.gx).forEach((k) => { if (R2.gx[k] === "sheepsel") delete R2.gx[k]; }); },
     },
   });

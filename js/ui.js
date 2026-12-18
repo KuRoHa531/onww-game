@@ -869,7 +869,11 @@ window.ONW = window.ONW || {};
           <div class="field-row"><label>吹き出しチャット</label>
             ${isHost ? `<button class="btn" onclick="ONW.net.toggleOpt('bubbleChat')">${game.bubbleChat === true ? "ON" : "OFF"}</button>` : `<span>${game.bubbleChat === true ? "ON" : "OFF"}</span>`}
           </div>
-          <p class="night-step__hint">ON: チャットの発言を、アイコンと名前つきの吹き出しで表示します（自分の発言は右側）。OFF: 今までの「名前: 発言」の表示です。</p>`}
+          <p class="night-step__hint">ON: チャットの発言を、アイコンと名前つきの吹き出しで表示します（自分の発言は右側）。OFF: 今までの「名前: 発言」の表示です。</p>
+          <div class="field-row"><label>行動完了ボタン</label>
+            ${isHost ? `<button class="btn" onclick="ONW.net.toggleOpt('actionDoneBtn')">${game.actionDoneBtn ? "ON" : "OFF"}</button>` : `<span>${game.actionDoneBtn ? "ON" : "OFF"}</span>`}
+          </div>
+          <p class="night-step__hint">ON: 夜・朝・夕（投票）が無限時間になり、生きている全員が「行動完了」を押したら次のフェーズへ進みます（昼の議論は今までどおりタイマー。何もする行動がなくても押してください。死亡した人は押さなくてよく、CPUはすぐ完了扱いです。誰が完了したかは他の人に見えません）。OFF: 今までどおりタイマーで進みます。</p>`}
           <div class="field-row"><label>中継サーバー</label>
             ${isHost ? `<button class="btn" onclick="ONW.net.toggleTurnRelay()">${game.turnRelay === "metered" ? "Metered" : "Cloudflare"}</button>` : `<span>${game.turnRelay === "metered" ? "Metered" : "Cloudflare"}</span>`}
           </div>
@@ -1616,6 +1620,11 @@ window.ONW = window.ONW || {};
     document.addEventListener("fullscreenchange", () => setTimeout(refit, 150));
   }
 
+  /** 行動完了ボタン（システム設定ONの夜・朝・待機時間・投票）。自分の完了状態だけ出す（誰が完了したかは見せない）。死亡・観戦・押さなくてよい人には出さない */
+  ui.actDoneBlock = function (game) {
+    if (!game.actionDoneBtn || !game.actWaitKind || game.isSpectator || game.isDead || game.actWaitNeed === false) return "";
+    return `<div class="act-done-box"><button class="btn btn--primary act-done-btn" ${game.actDoneMine ? "disabled" : ""} onclick="ONW.net.actDone()">${game.actDoneMine ? "行動完了しました" : "行動完了"}</button><p class="night-step__hint">${game.actDoneMine ? "全員の行動完了を待っています。" : "行動が終わったら押してください。何もする行動がなくても押してください。"}</p></div>`;
+  };
   ui.renderOnlineNight = function renderOnlineNight(game) {
     const info = ONW.roles.getInfo(game.myRole);
     const held = ui.logsHeld(game);   // 夜の始まりのカードがめくれ終わるまで、文章は出さない
@@ -1650,6 +1659,7 @@ window.ONW = window.ONW || {};
         <p class="lede">${game.myRole === "drunk" ? "夜 — あなたは <strong>酔っ払い</strong>です" : game.myRole === "amnesia" ? (held ? "夜" : "夜 — あなたは <strong>記憶喪失</strong>です（自分の役職は分かりません）") : game.myChem ? `夜 — あなたは <strong>${game.myChem.map((c) => `<span class="t-${ONW.roles.getInfo(c.role).team}">${esc(ONW.chemical ? ONW.chemical.shortName(c.role) : ONW.roles.getInfo(c.role).name)}</span>`).join("＆")}${ONW.chemical ? ONW.chemical.tagForRoles(game.myChem.map((c) => c.from || c.role)) : "(+ケミカル)"}</strong>` : `夜 — あなたは <strong>${info.name}</strong>（配られた役職）`}</p>
         ${game.chemSlots && game.chemSlots.filter((c) => c.act).length >= 2 ? `<div class="chem-switch">${game.chemSlots.map((c) => `<button class="${game.chemSlot === c.slot ? "on" : ""}" onclick="ONW.net.chemSwitch('${c.slot}')">${esc(c.label || ONW.roles.getInfo(c.role).name)}${c.act ? "" : "（夜の行動なし）"}</button>`).join("")}</div>` : ""}
         ${logs}${action}
+        ${ui.actDoneBlock(game)}
       </section>`;
   };
 
@@ -2583,7 +2593,8 @@ window.ONW = window.ONW || {};
     const t = g.phase === ONW.PHASE.ONLINE_RESULT ? null : g.remain;   // 結果発表ではタイマーを出さない
     document.body.classList.toggle("res-phase", g.phase === ONW.PHASE.ONLINE_RESULT);
     // スマホ: 残り時間を大きく見せるため、フェーズ名・「残り」・時間を別の span にする（textContent は従来と同じ「フェーズ名 残り mm:ss」。css .ph-time）。残り10秒以下は赤くして脈打たせる（PC版の大きなタイマーと同じ）
-    const has0 = !(t == null || t < 0), clock = has0 ? ONW.utils.formatClock(t) : "";
+    const inf = !!g.actWaitKind && t == null;   // 行動完了ボタンONの夜・朝・待機時間・投票は無限時間（∞と出す）
+    const has0 = inf || !(t == null || t < 0), clock = inf ? "∞" : has0 ? ONW.utils.formatClock(t) : "";
     if (!has0) { if (el.textContent !== base || el.querySelector(".ph-time")) el.textContent = base; }
     else {
       let nm = el.querySelector(".ph-name"), tm = el.querySelector(".ph-time");
@@ -2591,15 +2602,15 @@ window.ONW = window.ONW || {};
       if (nm.textContent !== base) nm.textContent = base;
       if (tm.textContent !== clock) tm.textContent = clock;
     }
-    el.classList.toggle("low", has0 && t <= 10);
+    el.classList.toggle("low", has0 && !inf && t <= 10);
     const dc = document.getElementById("day-clock"); if (dc) dc.classList.add("ph-off");   // オンラインでは「――」しか出ない2つ目の枠は出さない（小さい画面の縦を食うため）
     // PC版: 左の大きなタイマー（残り10秒以下で赤くする）
     const bt = document.getElementById("big-timer");
     if (bt) {
-      const has = !(t == null || t < 0);
+      const has = inf || !(t == null || t < 0);
       bt.querySelector(".big-timer__phase").textContent = base;
-      bt.querySelector(".big-timer__time").textContent = has ? ONW.utils.formatClock(t) : "――";
-      bt.classList.toggle("low", has && t <= 10);
+      bt.querySelector(".big-timer__time").textContent = inf ? "∞" : has ? ONW.utils.formatClock(t) : "――";
+      bt.classList.toggle("low", has && !inf && t <= 10);
       bt.classList.toggle("idle", !has);
     }
     // 全画面チャットを開いているときも、上の空きスペースで残り時間が分かるようにする（作者要望 2026-11-26: チャット中は本画面のタイマーが隠れて投票時間に気づけない）
@@ -2612,7 +2623,7 @@ window.ONW = window.ONW || {};
         if (nm.textContent !== base) nm.textContent = base;
         if (tm.textContent !== clock) tm.textContent = clock;
       }
-      ct.classList.toggle("low", has0 && t <= 10);
+      ct.classList.toggle("low", has0 && !inf && t <= 10);
     }
   };
 
@@ -3655,7 +3666,8 @@ window.ONW = window.ONW || {};
         <p class="lede">夜の結果</p>
         ${held ? `<p class="night-step__hint">…</p>` : logs || `<p class="night-step__hint">あなたに夜の情報はありません。</p>`}
         ${chain}
-        <p class="night-step__hint">${ar && !game.morningChainDone && !game.settleShown ? "能力を使い終えると、昼の議論が始まります。" : "まもなく昼の議論が始まります。"}</p>
+        <p class="night-step__hint">${game.actWaitKind ? "全員が「行動完了」を押すと、次のフェーズへ進みます。" : ar && !game.morningChainDone && !game.settleShown ? "能力を使い終えると、昼の議論が始まります。" : "まもなく昼の議論が始まります。"}</p>
+        ${ui.actDoneBlock(game)}
       </section>`;
   };
 
@@ -3821,14 +3833,15 @@ window.ONW = window.ONW || {};
     if (game.dictDeclared) return `<section class="panel night-step"><p class="lede">独裁者が独裁を宣言しました。議論を打ち切って、結果を待っています…</p>${log}</section>`;
     if (game.dukeIds && !game.dukeIds.includes(ONW.net.myId())) return `<section class="panel night-step"><p class="lede">魔界公爵追放会議です。あなたは参加できません（生存者のみ）。結果を待っています…</p>${log}</section>`;
     if (game.isDead) return `<section class="panel night-step"><p class="lede">${game.foxVoteOn ? "妖狐投票です。" : ""}あなたは死亡しているため、投票できません。結果を待っています…</p>${libraNote}${log}</section>`;   // 死亡中・投票固定中も、今が妖狐投票かどうかは分かるようにする（見出しのある通常画面だけだと、この2画面では妖狐投票中だと分からなかった）
-    if (game.voted) return `<section class="panel night-step"><p class="lede">${game.foxVoteOn ? "妖狐投票です。" : ""}あなたの投票先は固定されています。結果を待っています…</p>${libraNote}${log}</section>`;
+    if (game.voted) return `<section class="panel night-step"><p class="lede">${game.foxVoteOn ? "妖狐投票です。" : ""}あなたの投票先は固定されています。結果を待っています…</p>${libraNote}${ui.actDoneBlock(game)}${log}</section>`;
     const sel = (game.others || []).find((p) => p.id === game.voteSel);
     return `
       <section class="panel">
         <h2>${game.dukeIds ? "魔界公爵追放会議" : game.foxVoteOn ? "妖狐投票" : "投票"}</h2>
-        <p class="lede">上のテーブルで、追放したい人の<strong>カードを押して</strong>ください。もう一度押すと未投票に戻ります。タイマーが終わった時に、選んでいる人に投票されます。</p>
+        <p class="lede">上のテーブルで、追放したい人の<strong>カードを押して</strong>ください。もう一度押すと未投票に戻ります。${game.actWaitKind ? "全員が「行動完了」を押した時に" : "タイマーが終わった時に"}、選んでいる人に投票されます。</p>
         ${game.dukeIds ? `<p class="night-step__hint">魔界公爵追放会議です。<strong>魔界公爵だと思う人</strong>のカードを押してください（生存者のみ・1人1票。妖狐投票で狐系を当てたキツネ狩りは2票です。自分にも投票できます。投票しなくてもかまいません）。最多得票の人が魔界公爵なら処刑され、そうでなければ魔界公爵の勝利です。</p>` : ""}${libraNote}
         <p class="night-step__hint vote-now">${sel ? `現在の投票先: <strong>${esc(nmv(sel.id, sel.name))}</strong>` : "現在: 未投票"}</p>
+        ${ui.actDoneBlock(game)}
         ${log}
       </section>`;
   };
@@ -4099,7 +4112,7 @@ window.ONW = window.ONW || {};
     const res = game.result;
     if (!review && game.resultStage !== "sheet" && ONW.stage && ONW.stage.hasTable(game)) {
       return `<section class="panel night-step res-intro"><div id="res-cap" class="res-cap">${game.resultCap || ""}</div>
-        <div class="btn-row" style="justify-content:center;"><button class="btn" onclick="ONW.stage.skipResult()">スキップ</button></div></section>`;
+        ${ONW.net && ONW.net.isHost ? `<div class="btn-row" style="justify-content:center;"><button class="btn" onclick="ONW.net.skipResult()">スキップ</button></div>` : ""}</section>`;   // 結果発表のスキップはホストだけ（作者指示 2026-12-18。ホストが押すと全員ぶん飛ぶ）
     }
     if (ONW.achievements && ONW.achievements.flushUnlockQueue) ONW.achievements.flushUnlockQueue();   // 実績の獲得通知はリザルト画面が出てから（結果発表中のネタバレ防止。作者要望 2026-11-28）
     return ui.resultSheetHtml(game, res) + `

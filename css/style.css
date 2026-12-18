@@ -591,6 +591,11 @@ body.is-title .credits-link {
   margin-bottom: 30px;
 }
 
+/* 行動完了ボタン（システム設定ONの夜・朝・待機時間・投票） */
+.act-done-box { text-align: center; margin: 14px 0 4px; }
+.act-done-btn { min-width: 180px; padding: 12px 28px; font-size: 17px; }
+.act-done-box .night-step__hint { margin: 8px 0 0; }
+
 .timer-display {
   font-family: var(--font-display);
   font-size: 48px;
