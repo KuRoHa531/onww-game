@@ -137,7 +137,7 @@
       if (!rows.length) return false;
       c.co = ID;
       const text = rows.map((e) => `${rn(e.role)}の${nm(g, e.actor)}`).join("、") + "が逆鱗に触れていました。";
-      c.result = { short: `逆鱗: ${rn(rows[0].role)}`, text, claim: { kind: "dragon", role: rows[0].role, target: rows[0].actor } };
+      c.result = { short: rows.map((e) => `${rn(e.role)} → ${nm(g, e.actor)}`).join("、"), text, claim: { kind: "dragon", role: rows[0].role, target: rows[0].actor } };
     },
   });
 })(window.ONW);

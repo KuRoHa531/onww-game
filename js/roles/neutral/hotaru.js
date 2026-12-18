@@ -356,7 +356,7 @@
       c.co = ID;
       c.result = {
         text: tb.length ? `変身せずに夜を明かしました。開拓者は${tb.map((x) => nm(g, x)).join("、")}でした` : "変身せずに夜を明かしました。開拓者はいませんでした",
-        short: "変身せず",
+        short: tb.length ? tb.map((x) => `開拓者は${nm(g, x)}`).join("、") : "開拓者はいない",
         claim: tb.length ? { kind: "hotaru", target: tb[0] } : { kind: "hotaru" },
       };
     },
@@ -389,9 +389,10 @@
       const inSetup = (g.roleCounts || {}).trailblazer > 0 || (g.players || []).some((q) => (g.initialRoles || {})[q.id] === "trailblazer") || (g.center0 || g.center || []).includes("trailblazer");
       const others = (g.players || []).filter((q) => q.id !== p.id);
       c.co = ID;
+      const lie = inSetup && others.length ? others[Math.floor(Math.random() * others.length)] : null;
       c.result = {
-        text: inSetup && others.length ? `変身せずに夜を明かしました。開拓者は${nm(g, others[Math.floor(Math.random() * others.length)].id)}でした` : "変身せずに夜を明かしました。開拓者はいませんでした",
-        short: "変身せず",
+        text: lie ? `変身せずに夜を明かしました。開拓者は${nm(g, lie.id)}でした` : "変身せずに夜を明かしました。開拓者はいませんでした",
+        short: lie ? `開拓者は${nm(g, lie.id)}` : "開拓者はいない",
         claim: { kind: "hotaru" },
       };
     },

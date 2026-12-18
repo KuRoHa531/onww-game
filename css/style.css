@@ -2376,9 +2376,12 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 @keyframes gx-star { 0% { opacity: 0; transform: translateY(8px) scale(0) rotate(0deg); } 45% { opacity: 1; transform: translateY(-6px) scale(1.15) rotate(calc(var(--r) * .5)); } 100% { opacity: 0; transform: translateY(-22px) scale(.2) rotate(var(--r)); } }
 /* 吹き飛ばされるカード（死んだオポチュニスト・天邪鬼・負け組） */
 .tb-seat.gx-blow { z-index: 8; pointer-events: none; }
-.tb-seat.gx-blow .tb-card { animation: gx-blow 1.8s cubic-bezier(.4,0,.8,.5) forwards; }
+/* .tb-table を足して詳細度を上げる: shot-fire（保安官に撃たれた瞬間）や bnt-by（賞金稼ぎ）など、
+   後ろに書かれた同詳細度の animation に上書きされると、偶数席では名前だけ吹っ飛びになって
+   時間・遅延・fill が元の演出のものになり、飛んだあとカードが戻ってきていた（作者報告 2026-12-18） */
+.tb-table .tb-seat.gx-blow .tb-card { animation: gx-blow 1.8s cubic-bezier(.4,0,.8,.5) forwards; }
 body:has(.gx-blow) { overflow-x: hidden; }   /* 画面の外へ飛ぶあいだ横スクロールを出さない */
-.tb-seat.gx-blow:nth-child(even) .tb-card { animation-name: gx-blow2; }
+.tb-table .tb-seat.gx-blow:nth-child(even) .tb-card { animation-name: gx-blow2; }
 /* カードがあった場所には、点々でカードの形だけ残す（プレイヤー名・札はそのまま） */
 .tb-seat.gx-blow::before { content: attr(data-ghost); position: absolute; top: 0; left: 50%; width: var(--cw); height: var(--ch); transform: translateX(-50%); box-sizing: border-box; border: 2px dotted rgba(217,196,143,.75); border-radius: 6px; pointer-events: none; display: flex; align-items: center; justify-content: center; text-align: center; white-space: pre; padding: 3px; font-size: calc(var(--cw) * .2); line-height: 1.2; color: rgba(217,196,143,.8); }   /* カードの真下に最初から置き、カードが飛んだらそのまま見える（一度何もない状態にならない） */
 .tb-seat.gx-blow.chem-wide::before { width: calc(var(--cw) * 2 + var(--chem-gap)); }

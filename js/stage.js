@@ -142,6 +142,11 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   const CHAIN_STEP_MS = 1700;   // 連鎖の1段ぶんの間（撃たれた瞬間の演出 約1秒 + 余韻）
   const later = (fn, ms) => { const h = setTimeout(fn, ms); timers.push(h); return h; };
   const clearAll = () => { timers.forEach(clearTimeout); timers = []; document.querySelectorAll(".gx-screen").forEach((n) => n.remove()); };
+  // 撃たれた瞬間の演出（shot-fire）は約1秒で終わるので、終わったら外す。付けっぱなしだと
+  // 結果発表で負けた人のカードが吹っ飛ぶ演出（gx-blow）と重なったとき、shot-jolt の
+  // 時間・遅延・fill が残って、飛んだあとカードが戻ってきていた（作者報告 2026-12-18）。
+  // 銃痕とひび（shot）はそのまま残る
+  const shotFire = (k) => { shotAnim[k] = true; setTimeout(() => { if (!shotAnim[k]) return; delete shotAnim[k]; const g = G(); if (g && $t()) paint(g); }, 1200); };
   // 結果演出のウォッチドッグ: 演出タイマー（timers）は clearAll で消えたり、タブの凍結・スロットリングで届かなかったりしうる。
   //   素の setTimeout（clearAll の対象外）で別に張り、制限時間を過ぎても最終結果（シート）に届いていなければ最終形（skipResult）へ倒す。
   let resultWatchdog = null;
@@ -1082,7 +1087,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     // 観戦者（観戦ONのホスト含む）: 全員のカードを表にして見せる（結果の演出中は除く）
     if ((g.isSpectator || hostWatching(g)) && g.specInfo && g.phase !== ONW.PHASE.ONLINE_RESULT) specSync(g);
     // 保安官に撃たれた席: カードに銃痕とひび（結果発表でめくれたあとも残る）。撃たれた瞬間に見ていた画面だけ演出つき（最初の同期＝再入室・観戦の途中参加は演出なし）
-    (g.boardView || []).filter((p) => p.shot).forEach((p) => { const k = `p:${p.id}`; if (!shot[k]) { shot[k] = true; if (shotBooted) { shotAnim[k] = true; if (ONW.sound) ONW.sound.seKey("gunshot", (g.dealStart || 0) + ":shot:" + p.id, 60000); } } });   // SE: 発砲（保安官・ヴァニティ等。撃たれた席が初めて見えた瞬間に全員の画面で鳴る）
+    (g.boardView || []).filter((p) => p.shot).forEach((p) => { const k = `p:${p.id}`; if (!shot[k]) { shot[k] = true; if (shotBooted) { shotFire(k); if (ONW.sound) ONW.sound.seKey("gunshot", (g.dealStart || 0) + ":shot:" + p.id, 60000); } } });   // SE: 発砲（保安官・ヴァニティ等。撃たれた席が初めて見えた瞬間に全員の画面で鳴る）
     const booted = shotBooted;   // 2回目以降の同期（最初の同期 = 再入室・観戦の途中参加は、連鎖の時間差なしですぐ出す）
     shotBooted = true;
     // スティーブの復活（昼）: 生き返った席は、灰色・「死亡」の札・銃痕を消す（トーテムのピークまでは残す = totemHold）
@@ -1884,7 +1889,10 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (!res) return;
     const hk = (key) => ONW.roleHooksIn("stageResult", key).map((h) => ({ ...h, fn: (...a) => { try { return h.fn(...a); } catch (e) { console.error("[onww] skipResult hook error:", key, e); return undefined; } } }));   // フックは1つずつ隔離: 1役職の例外でスキップ自体を失敗させない
     g.revRes = {}; res.history.forEach((h) => { if (h.rev > 0) g.revRes[`p:${h.id}`] = h.rev; });
-    clearAll(); Object.keys(gx).forEach((k) => { if (gx[k] === "bomb" || gx[k] === "boom") delete gx[k]; }); alm = {}; veil = {}; hk("clear").forEach((h) => h.fn(stage.kit));   // 身代わりの「めくれそう」演出・処刑人の演出も止める
+    clearAll(); Object.keys(gx).forEach((k) => { if (["bomb", "boom", "spark", "chicken", "rooster"].includes(gx[k])) delete gx[k]; }); alm = {}; veil = {}; shotAnim = {};   // 身代わりの「めくれそう」演出・処刑人の演出も止める。途中のキラキラ・チキン・撃たれた瞬間の演出も最終形に残さない
+    Object.keys(asn).forEach((k) => { if (asn[k] !== "hit" && asn[k] !== "miss") delete asn[k]; });   // アサシン演出の途中（by の無限の脈打ち・aim の震え）でスキップしても、最終形で動き続けない
+    Object.keys(bnt).forEach((k) => { if (bnt[k] !== "hit" && bnt[k] !== "miss") delete bnt[k]; });   // 賞金稼ぎも同じ（by の無限の脈打ち。hit/miss は skip フックが付け直す）
+    hk("clear").forEach((h) => h.fn(stage.kit));
     const skipIds = new Set(); hk("execExclude").forEach((h) => (h.fn(res) || []).forEach((id) => skipIds.add(id)));
     const skBmb = new Set(((res.bomber || {}).bombers || []).map((x) => x.id));   // 道化の爆弾魔: 演出なしの最終形でも、自爆した爆弾魔のバッジは「自爆」（結果シートの死因表示は変えていない）
     res.history.forEach((h) => { up[`p:${h.id}`] = h.role; if (h.lover) lov[`p:${h.id}`] = h.loverNos && h.loverNos.length > 1 ? h.loverNos : h.loverNo || true; if (h.shuf) shuf[`p:${h.id}`] = true; if (h.keep) kp[`p:${h.id}`] = true; if (h.prom) wf[`p:${h.id}`] = true; if (h.drunk) bd[`p:${h.id}`] = true; if (h.cocktail) bdCk[`p:${h.id}`] = true; if (h.amnesia) am[`p:${h.id}`] = true; if (h.hackRole || h.chemHackRole) hkB[`p:${h.id}`] = true; if (h.day) { delete curse[`p:${h.id}`]; dead[`p:${h.id}`] = true; badge[`p:${h.id}`] = h.dayLabel || "死亡"; } if (h.dead) { dead[`p:${h.id}`] = true; badge[`p:${h.id}`] = h.duke ? "魔界断罪" : skipIds.has(h.id) || h.sub || h.dukeDead ? "身代わり" : h.cause === "chain" ? (h.kind === "tomo" ? "道連れ" : h.kind === "lovers" ? "心中" : h.kind === "queen" ? "王国滅亡" : h.kind === "follow" || h.kind === "thread" ? "後追い" : h.kind === "bite" ? "噛殺" : h.kind === "bomb" ? "爆殺" : "無理心中") : h.runaway ? "暴走" : h.mental ? "メンタル崩壊" : h.shock ? "ショック死" : h.kogiVote ? "子狐の弱点" : h.reject ? "拒絶" : h.poisonKill ? "毒殺" : h.curseKill ? "呪殺" : h.oxMark === "push" ? "押し切り" : h.oxMark === "mutual" ? "相打ち" : h.execTg ? "処刑" : h.bounce ? "とばっちり" : h.dict ? (h.coup ? "クーデター" : "独裁処刑") : "追放"; if (skBmb.has(h.id) && !h.sub) badge[`p:${h.id}`] = "自爆"; if (h.cause === "chain") shin[`p:${h.id}`] = true; } });
@@ -2527,7 +2535,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     const k = `p:${d.id}`;
     totemHold[k] = true;   // 死亡の見た目を、トーテムのピークまで sync で消さない
     if (!dead[k]) dead[k] = true;
-    if (!shot[k]) { shot[k] = true; shotAnim[k] = true; }   // 撃たれた演出（銃弾 → 閃光 → 銃痕 → ひび）。死亡の盤面が先に届いて演出済みなら、やり直さない
+    if (!shot[k]) { shot[k] = true; shotFire(k); }   // 撃たれた演出（銃弾 → 閃光 → 銃痕 → ひび）。死亡の盤面が先に届いて演出済みなら、やり直さない
     const g0 = G(); if (g0 && $t()) paint(g0);   // 盤面がまだ作られていない（観戦の途中参加・テスト）ときは何もしない
     setTimeout(() => { stage.totem({ name: d.name }); }, TOTEM_DEATH_MS);
     setTimeout(() => { delete totemHold[k]; const g = G(); if (g) stage.sync(g); }, TOTEM_DEATH_MS + TOTEM_PEAK_MS);

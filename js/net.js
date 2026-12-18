@@ -2473,6 +2473,8 @@ window.ONW = window.ONW || {};
     // 酔っ払いCO: 実際に酔った人がいる試合はもちろん、配役設定で1枠でも1%以上あれば（出なかった試合でも）出せる。バーテンダーがいる可能性がある試合もカクテルで酔うことがあるので出す（2026-11-29 作者指示。前は実際に酔った人がいる試合だけだった）
     if (Object.keys(g.drunkOverlay).length || (g.drunkCount || 0) >= 1 && Array.from({ length: g.drunkCount }, (_, i) => ONW.assign.dupChance(g, "drunk", i)).some((c) => c >= 1) || g.coDeck.some((d) => d.r === "bartender")) g.coDeck.push({ r: "drunk" });
     if (Object.keys(g.loverOf).length) g.coDeck.push({ r: "lover" });
+    // ケミカルCO: 配役してる時（枠が1つ以上。アドオンON＋人数1以上、デバッグ強制含む）だけ。確率は問わない（0%でも、抽選で付かなかった試合でもCOできる。作者指示 2026-12-18）
+    if (ONW.chemical && ONW.chemical.slots(g) > 0) g.coDeck.push({ r: "chemical" });
     g.votes = {};
     g.nightSels = {}; g.morningReveals = {};
     if (g.allDeadSkip) clearTimeout(g.allDeadSkip);
@@ -4163,7 +4165,7 @@ window.ONW = window.ONW || {};
         coRecent[id] = { key, at: now }; }
       if (d.hold) g.holdUntil = Date.now() + 25000;      // CO→結果開示の途中はCPUの発言を待たせる
       if (d.disclose && !d.hold) g.holdUntil = 0;   // holddisclose(結果を残しつつ、次の結果開示へ続ける)のときは待たせ続ける
-      if (d.setRole && d.setRole !== "merlin" && (d.setRole === "chemical" || g.coDeck.some((x) => x.r === d.setRole) || String(d.setRole).startsWith("team:"))) { g.coState[id] = d.setRole; boardCo(id, d.setRole); }   // ケミカルCOは配役に出てるか出てないかに関わらず受け付ける（作者指示 2026-12-15）
+      if (d.setRole && d.setRole !== "merlin" && (g.coDeck.some((x) => x.r === d.setRole) || String(d.setRole).startsWith("team:"))) { g.coState[id] = d.setRole; boardCo(id, d.setRole); }   // ケミカルCOも配役してる時だけ（coDeck に入るのはその時だけ。作者指示 2026-12-18）
       if (d.disclose || d.info) { const txt = String(d.short || text).slice(0, 80); const ch = Array.isArray(d.chain) && d.chain.length >= 2 ? d.chain.filter((r) => typeof r === "string").slice(0, 6) : null; boardResult(id, ch ? { t: txt, chain: ch, cid: d.cid || 0 } : txt); }   // 結果開示も情報開示もCOボードに載せる（今のCOのまとまりに入るので、取り消すと一緒に消える）。連鎖COは経路つきで積み、表示側で「A→B→C＋最後の結果」にまとめる
       const c = d.claim;
       if (c && ["seer", "robber", "doppel", "freeter", "servant", "sheriff", "mind", "sense", "seal_madman", "elfrinde"].includes(c.kind) && byId(c.target) && g.initialRoles[id] !== undefined) g.cpuClaims.push({ from: id, _seg: boardSegId(id), kind: c.kind, target: c.target, role: c.role, roles: Array.isArray(c.roles) ? c.roles.filter((r) => typeof r === "string").slice(0, 2) : undefined, chemical: !!c.chemical || undefined, key: c.key });   // roles/chemical: 気まぐれな占い師のケミカル2枚開示（作者指示 2026-12-17）   // フリーター・従者は、名指しされたCPUが騙りで話を合わせるために記録する / 保安官は、撃ったという申告をCPUの投票判断（保安官 cpuVoteSee）が見る

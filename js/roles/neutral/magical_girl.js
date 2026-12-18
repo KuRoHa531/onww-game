@@ -163,7 +163,7 @@
     cpuClaim(k, g, p, r, i, c) {
       if (!isDark(g, p.id) || Math.random() < 0.5) {
         c.co = ID;
-        c.result = { text: "闇落ちしていません。", short: "闇落ちしていません", claim: { kind: "magical_girl", dark: false } };
+        c.result = { text: "闇落ちしていません。", short: "闇落ちしていない", claim: { kind: "magical_girl", dark: false } };
         return;
       }
       return false;

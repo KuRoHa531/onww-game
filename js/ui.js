@@ -179,7 +179,7 @@ window.ONW = window.ONW || {};
     if (game.phase === ONW.PHASE.LOBBY && window.requestAnimationFrame && !ui._lobbyRefitRaf) {
       ui._lobbyRefitRaf = requestAnimationFrame(() => requestAnimationFrame(() => {
         ui._lobbyRefitRaf = 0;
-        if (ONW.game && ONW.game.phase === ONW.PHASE.LOBBY) { ui.fitMenu(); ui.fitLobbyScroll(); }
+        if (ONW.game && ONW.game.phase === ONW.PHASE.LOBBY) { ui.fitLobbyScroll(true); ui.fitMenu(); ui.fitLobbyScroll(); }
       }));
     }
     if (ONW.accountUi && ONW.accountUi.updateFixed) ONW.accountUi.updateFixed();
@@ -1521,7 +1521,7 @@ window.ONW = window.ONW || {};
     document.addEventListener("fullscreenchange", () => setTimeout(refit, 150));
   }
 
-  /** ロビーの参加者リストの高さは「6人ぶん」（1行の実寸×6。2列表示のときは3行ぶん）を土台に、
+  /** ロビーの参加者リストの高さは実際の人数ぶん（上限6行。2列表示のときは上限3行）を土台に、
    *  中身がそれより大きいときは中身の高さまで広げておく。このあと fitMenu がパネル全体を画面に
    *  収める縮小（zoom）を決め、本調整で画面からはみ出す分だけを切り戻すので、「画面に収まる
    *  （zoomの下限まで含む）」かぎりはスクロールなしで全員見える。収まらない分だけリストの中が
@@ -1537,11 +1537,23 @@ window.ONW = window.ONW || {};
     if (!rows.length) return;
     const list = sc && sc.querySelector(".lobby-list");
     const grid = list && window.getComputedStyle(list).display === "grid";
-    // 参加者・観戦者の両方の行の中で一番高い行にそろえる（実績ラベル付きの行は高い）。両方の箱を同じ行高から決めるので、誰かが観戦を付け外ししても箱の高さ＝画面の大きさが変わらない（2026-11-29 作者要望）
+    // 参加者・観戦者の両方の行の中で一番高い行にそろえる（実績ラベル付きの行は高い）
     const maxH = Math.max.apply(null, rows.map((r) => r.offsetHeight || 0));
     if (!maxH) return;
-    if (sc) sc.style.height = (maxH * (grid ? 3 : 6) + 2) + "px";
-    if (sp) sp.style.height = (maxH * 2 + 2) + "px";   // 観戦者は2行ぶんの高さで固定し、中でスクロールする（0人でも高さは同じ）
+    // 高さは実際の人数ぶんにする（作者報告 2026-12-18: 常時6行・観戦2行ぶん取ると、非全画面で
+    // 高さが足りないときに参加者リストが切れてスクロールになる。「人数で調整」）。
+    // 上限は従来どおり参加者6行（2列時は3行）・観戦者2行で、それを超えた分は中でスクロールする。
+    // 観戦者0人のときは見出しごと高さを取らない（以前はボタン位置固定のため箱を残していたが、
+    // 人数で調整する形に変えたので、観戦の付け外しで下のボタン位置は人数ぶん動く）
+    const scRows = sc ? sc.querySelectorAll(".result-role").length : 0;
+    const spRows = sp ? sp.querySelectorAll(".result-role").length : 0;
+    if (sc) sc.style.height = (maxH * Math.max(1, Math.min(scRows, grid ? 3 : 6)) + 2) + "px";
+    if (sp) {
+      sp.style.height = spRows ? (maxH * Math.min(spRows, 2) + 2) + "px" : "0px";
+      sp.style.display = spRows ? "" : "none";
+      const head = sp.previousElementSibling;
+      if (head && head.tagName === "H2") head.style.display = spRows ? "" : "none";
+    }
     // 中身が箱より大きいときは、箱を中身の高さまで広げておく（土台）。fitMenu がこの高さで測って
     // 縮小（zoom）を決めるので、人数が多いときも「収まるかぎり全員見える」ようになる。
     // （以前は6人以下だけが対象で、7人以上は常に6行ぶんに固定されていた）
@@ -1553,11 +1565,6 @@ window.ONW = window.ONW || {};
       }
     }
     if (baseOnly) return;   // ここから先は画面への合わせ込み。fitMenu の後に本調整として呼ぶ
-    // PCでは文字・ボタンの大きさを変えない代わりに、ウィンドウが低くてはみ出すときだけリストの高さを縮める（全画面/ウィンドウで大きさを統一するため。作者要望）
-    if (sc && window.matchMedia && window.matchMedia("(min-width: 1000px)").matches && document.body.classList.contains("menu-fit")) {
-      const avail = window.innerHeight - sc.getBoundingClientRect().top - 200 - (sp ? maxH * 2 + 44 : 0);   // 下のヒント＋ボタン行＋余白ぶんと、観戦者ブロック（見出し＋2行）のぶんを残す
-      if (avail > 120 && parseFloat(sc.style.height) > avail) sc.style.height = avail + "px";
-    }
     // 最後に実物で確かめて落ち着かせる: パネルが画面（#app）の下端からはみ出していたら、その分だけ参加者リストを
     // 縮めて必ず収める。逆に、画面に余裕が残っているのに中身がはみ出している場合は、余裕のぶんだけ広げ直す。
     // はみ出し・余裕はパネルと #app の実寸（getBoundingClientRect の下端どうしの差）で測る:
@@ -1573,9 +1580,16 @@ window.ONW = window.ONW || {};
           const overV = panel.getBoundingClientRect().bottom - app.getBoundingClientRect().bottom;   // はみ出し量（見た目の寸法。負なら余裕）
           if (overV > 0.5) {
             const cur = parseFloat(sc.style.height) || sc.clientHeight || 0;
-            if (!cur || cur <= 90) break;   // リストを潰しすぎない下限
-            sc.style.height = Math.max(90, cur - Math.ceil(overV / mk) - 1) + "px";
-            continue;
+            if (cur > 90) {   // リストを潰しすぎない下限
+              sc.style.height = Math.max(90, cur - Math.ceil(overV / mk) - 1) + "px";
+              continue;
+            }
+            const spCur = sp && spRows ? (parseFloat(sp.style.height) || sp.clientHeight || 0) : 0;
+            if (spCur > 45) {   // 参加者側が下限まで来たら、観戦者側も縮めて収める（観戦者がいるときの圧迫対策）
+              sp.style.height = Math.max(45, spCur - Math.ceil(overV / mk) - 1) + "px";
+              continue;
+            }
+            break;
           }
           const need = sc.scrollHeight - sc.clientHeight;
           if (need <= 0) break;
@@ -1600,8 +1614,10 @@ window.ONW = window.ONW || {};
     if (!b.classList.contains("menu-fit")) { b.classList.remove("menu-tight"); setK(1); return; }
     const over = () => app.scrollHeight > app.clientHeight + 1 || app.scrollWidth > app.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1;
     b.classList.remove("menu-tight"); setK(1);
-    if (!over()) return;                       // 1) そのままで収まる
-    if (window.matchMedia && window.matchMedia("(min-width: 1000px)").matches) return;   // PCでは小さくも縮めもしない: 全画面でもウィンドウでも全く同じ大きさに統一する（作者要望。はみ出す場合は fitLobbyScroll がリストの高さだけを調整する）
+    if (!over()) return;                       // 1) そのままで収まる（PCの全画面など、収まる画面では今までと同じ大きさ）
+    // PCでも、非全画面で高さが足りないときは小さく・縮めて収める（作者報告 2026-12-18:
+    // 「全画面じゃないとロビーのプレイヤースクロールになる」。以前はPCでは大きさを統一するため
+    // 縮めずリストの高さだけ削っていたので、人数が少なくてもスクロールになっていた）
     b.classList.add("menu-tight");
     if (!over() || app.querySelector(".settings-modal")) return;   // 2) 小さくすれば収まる（設定ウィンドウが出ているときは縮めない）
     let lo = 0.45, hi = 1;                     // 3) 収まる最大の縮め方を測る
@@ -1611,7 +1627,7 @@ window.ONW = window.ONW || {};
   };
   if (!ui._menuResizeBound) {
     ui._menuResizeBound = true;
-    const refit = () => { if (ONW.game && document.body.classList.contains("menu-fit")) { ui.fitMenu(); if (ONW.game.phase === ONW.PHASE.LOBBY) ui.fitLobbyScroll(); } };
+    const refit = () => { if (ONW.game && document.body.classList.contains("menu-fit")) { if (ONW.game.phase === ONW.PHASE.LOBBY) ui.fitLobbyScroll(true); ui.fitMenu(); if (ONW.game.phase === ONW.PHASE.LOBBY) ui.fitLobbyScroll(); } };
     window.addEventListener("resize", refit);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { refit(); });   // Webフォントの読み込み完了で行の高さが変わったら測り直す
     window.addEventListener("orientationchange", () => setTimeout(refit, 250));
@@ -2840,14 +2856,25 @@ window.ONW = window.ONW || {};
     };
     const MULTI_CO = ["villager", "werewolf", "drunk", "lover", "amnesia", "client", "chemical"];
     // 配役にある枚数（枠）。占い師が2人いる盤面では占い師CO2人は対抗にならず、3人目が対抗になる（作者の例 2026-12-15）
-    const slotCounts = {};
-    Object.entries(g.deckCnt || g.roleCounts || {}).forEach(([r, n]) => { if (n > 0) slotCounts[r] = n; });
+    let slotCounts = {};
+    Object.entries(g.deckCnt || (g.specInfo && g.specInfo.dcnt) || g.roleCounts || {}).forEach(([r, n]) => { if (n > 0) slotCounts[r] = n; });   // 観戦者は specInfo.dcnt（抽選後の枚数）を見る
+    if (g.revealTransforms && g.revealManualRoles) {   // 手動配役の公開行は変化役へ畳んでから組で数え直す（wikiview deckCounts と同じ。畳まないと枠が二重になる）
+      const BASE = { village: "light_apostle", wolf: "dark_avatar", third: "silver_shadow" }, folded = {};
+      Object.entries(slotCounts).forEach(([r, n]) => { const k = ONW.TRANSFORM_GROUPS && ONW.TRANSFORM_GROUPS[r] ? r : (BASE[(ONW.ROLE_INFO[r] || {}).team] || BASE.village); folded[k] = (folded[k] || 0) + n; });
+      slotCounts = folded;
+    }
     ((g.tfView && g.tfView.pairs) || []).forEach(({ b, a }) => { if (slotCounts[b] > 0) slotCounts[b] -= 1; slotCounts[a] = (slotCounts[a] || 0) + 1; });   // 変化公開の組で数え直す
-    ((g.tfView && g.tfView.deck) || []).forEach((gr) => (gr.items || []).forEach((it) => { slotCounts[it.r] = Math.max(slotCounts[it.r] || 0, it.n || 0); }));
-    const slotsOf = (r) => slotCounts[r] > 0 ? slotCounts[r] : null;   // 0枚は変化で出た可能性を残して不明扱い
+    const deckPaper = (g.tfView && g.tfView.deck) || [];
+    if (deckPaper.length) { slotCounts = {}; deckPaper.forEach((gr) => (gr.items || []).forEach((it) => { slotCounts[it.r] = it.n || 0; })); }   // 「今回の配役」の紙は配られた札そのもの（双子保証の置き換え等も反映済み）なので、そのまま枠にする
+    const slotsOf = (r) => {
+      if (slotCounts[r] > 0) return slotCounts[r];
+      if (r === "daughter") return slotCounts.matthias > 0 ? slotCounts.matthias : null;   // 内部専用役職は源役職の枚数が枠
+      if (["mitsuki_nanoka", "long_night_moon", "rasetsu"].includes(r)) { const n = (slotCounts.nanoka || 0) + (slotCounts.shuffler || 0); return n > 0 ? n : null; }
+      return null;
+    };   // 0枚は変化で出た可能性を残して不明扱い
     const coCounts = {};
     const cosOf0 = (p) => (p.cos && p.cos.length ? p.cos : (p.co ? [p.co] : []));
-    rows.forEach((p) => { if (!p.dead) cosOf0(p).forEach((co) => { coCounts[co] = (coCounts[co] || 0) + 1; }); });   // 複数CO（ケミカルの2役職など）は全部数える（全役職洗い出し 2026-12-15）
+    rows.forEach((p) => { if (p.dead) return; const cos = cosOf0(p), per = {}; cos.forEach((co) => { per[co] = (per[co] || 0) + 1; }); Object.entries(per).forEach(([co, n]) => { coCounts[co] = (coCounts[co] || 0) + Math.min(n, cos.includes("chemical") ? 2 : 1); }); });   // 複数CO（ケミカルの2役職など）は全部数える。同じ人が同じ役職を2回COしても1人（ケミカルの同じ役職2枚だけ2と数える）
     const removeOpp = (i, j, key) => {
       [[i, j], [j, i]].forEach(([a, b]) => {
         const s = oppKeys[a].get(b);
@@ -2866,7 +2893,7 @@ window.ONW = window.ONW || {};
           const clash = !!((a && !a.has(q.name)) || (b && !b.has(p.name)) || (a && b && (a.size !== b.size || [...a].some((x) => !b.has(x)))));
           if (!clash) return;   // 相方の開示が一致・未開示・伏せる場合は対抗にしない
         } else if (slotsOf(co) != null && coCounts[co] <= slotsOf(co)) return;   // 枠に収まる人数のCOは対抗にならない
-        addOpp(i, j, "co:" + co);
+        addOpp(i, j, "co:" + (partnerCo(co) ? "twins" : co));
       });
     }));
     // 情報対抗の材料: 役職名→ID、COの内訳（重複役は元の役職と両立するので除く。ケミカルは未開示のもう1枚がありうる）
@@ -2886,14 +2913,15 @@ window.ONW = window.ONW || {};
     // 自認違いの役職（狼憑き・狐憑き・忘却の人狼・呪われし者・姫君・偽占い師・狼夢人・ヴァニティ）
     const SELF_AS = [...(ONW.SELF_AS_VILLAGER || []), ...(ONW.SELF_AS_WOLF || []), ...(ONW.SELF_AS_SEER || []), ...(ONW.SELF_AS_SHERIFF || [])];
     // COとの両立は自認違いまで見る: 村人COでも狼憑きなら占い結果は人狼・狐憑きなら妖狐に出るので、どちらも村人陣営のまま両立する（作者相談 2026-12-15）
-    const compatClaim = (claimed, asserted) => compatRole(claimed, asserted) || COULD_BE.includes(claimed) || (claimed === "hotaru" && ["trailblazer", "sam"].includes(asserted))
+    const TRAIL_FATE_ROLES = ["sheriff", "knight", "carmen", "fairy", "troublemaker"];   // 開拓者の運命の能力役職。カード・占い結果は開拓者のままなので、運命の役職と言われた場合だけ両立する（2026-12-18。開拓者を COULD_BE に入れると「Bが開拓者」と開拓者COが対抗にならなかった）
+    const compatClaim = (claimed, asserted) => compatRole(claimed, asserted) || COULD_BE.includes(claimed) || (claimed === "hotaru" && ["trailblazer", "sam"].includes(asserted)) || (claimed === "sam" && asserted === "hotaru")
       || SELF_AS.some((r) => ONW.shownRole && ONW.shownRole(r) === claimed && ONW.seerSees && ONW.seerSees(r) === asserted);
     const wolfKind = (r) => (ONW.WOLF_KIND || []).includes(r);
     const madKind = (r) => (ONW.MAD_KIND || []).includes(r);
     // 見える姿・最終役職が名乗りとずれうる役職（ペルソナの仮面・クローンの思い込み・模倣・コピー／変化系）。
     // これらのCOは、仮面／思い込み／変化先を開示していない間は他人の占い結果・気配と確定対抗にしない（開示したらその役職で照合する。全役職洗い出し 2026-12-15）
     // 蜃気狼は入れない: 占い等がランダム表示でも対抗にはなりうるので対抗表示する（作者指示 2026-12-15）
-    const COULD_BE = ["persona", "clone", "mimic_wolf", "copylist", "doppelganger", "beggar", "magician", "lawyer", "nanoka", "mitsuki_nanoka", "long_night_moon", "rasetsu", "lucky_block", "cosplayer", "insomniac", "proxy_agent", "trailblazer", "magical_girl", "multi_personality", "schrodinger_cat", "fanatic", "dark_avatar", "light_apostle", "silver_shadow"];
+    const COULD_BE = ["persona", "clone", "mimic_wolf", "copylist", "doppelganger", "beggar", "magician", "lawyer", "nanoka", "mitsuki_nanoka", "long_night_moon", "rasetsu", "lucky_block", "cosplayer", "insomniac", "proxy_agent", "magical_girl", "multi_personality", "schrodinger_cat", "fanatic", "dark_avatar", "light_apostle", "silver_shadow"];
     const couldBe = (c) => COULD_BE.includes(c);
     // 「人狼である」という情報と両立する名乗りか（白狼は人狼と出ない。昇格した狂人・闇落ち魔法少女・闇の化身・妖狸／スパイ＝人狼に見える役職も両立。全役職洗い出し 2026-12-15）
     const wolfCompat = (c) => couldBe(c) || compatRole(c, "werewolf") || (wolfKind(c) && c !== "white_wolf")
@@ -2914,8 +2942,8 @@ window.ONW = window.ONW || {};
     const claimClash = (p, compat, teamOk, idx) => {
       const mains = mainsOf(p);
       // 仮面／思い込み／コピー先などを開示している人は、その役職で照合する（開示と食い違う情報は確定対抗）
-      const shown = idx != null && typeof asserts !== "undefined" ? asserts[idx].filter((a) => a.type === "disguise" || a.type === "selfdup") : [];
-      if (shown.length && mains.some(couldBe)) return !shown.some((a) => compat(a.role));
+      const shown = idx != null && typeof asserts !== "undefined" ? asserts[idx].filter((a) => a.type === "disguise" || a.type === "selfdup" || a.type === "self") : [];
+      if (shown.length && mains.some((c) => couldBe(c) || ["shuffler", "robber", "relic_robber", "patch"].includes(c))) return !shown.some((a) => compat(a.role));   // 変化先・最終役職を開示したらその役職で照合する（シャッフラー・怪盗・墓荒らし・パッチも）
       if (mains.some(compat)) return false;
       if (cosOf(p).includes("chemical") && mains.length < 2) return false;
       if (mains.length) return true;
@@ -2926,10 +2954,10 @@ window.ONW = window.ONW || {};
     // ただし忘却の人狼（人狼陣営）の人狼の気配と村人COは対抗のままにする
     const feelClaimCompat = (c, kind) => feelCompat(c, kind)
       || SELF_AS.some((r) => teamOfRole(r) !== "wolf" && ONW.shownRole && ONW.shownRole(r) === c && feelCompat(r, kind));
-    const clashRole = (p, r, idx, exact) => claimClash(p, (c) => exact ? (c === r || (ONW.shownRole && ONW.shownRole(r) === c) || couldBe(c)) : compatClaim(c, r), (t) => t === teamOfRole(r) || (t === "village" && SELF_AS.some((x) => teamOfRole(x) === "village" && ONW.seerSees && ONW.seerSees(x) === r)), idx);
+    const clashRole = (p, r, idx, exact, ability) => claimClash(p, (c) => exact ? (c === r || (ONW.shownRole && ONW.shownRole(r) === c) || couldBe(c) || (ability && c === "trailblazer" && TRAIL_FATE_ROLES.includes(r))) : compatClaim(c, r), (t) => t === teamOfRole(r) || (t === "village" && SELF_AS.some((x) => teamOfRole(x) === "village" && ONW.seerSees && ONW.seerSees(x) === r)), idx);
     // 村人CO・村人陣営COでも狼憑きなら人狼と出るので対抗にしない
-    const clashWolf = (p, idx) => claimClash(p, (c) => wolfCompat(c) || c === "villager", (t) => t === "wolf" || t === "village", idx);
-    const clashNotWolf = (p, idx) => claimClash(p, (c) => couldBe(c) || c === "wolf_dreamer" || c === "white_wolf" || !(wolfKind(c) && c !== "white_wolf"), () => true, idx);   // 狼夢人は人狼COでも見習い判定は「人狼ではない」
+    const clashWolf = (p, idx, src) => claimClash(p, (c) => (wolfCompat(c) && c !== "wolf_dreamer") || c === "villager" || (src === "partner" && c === "white_wolf"), (t) => t === "wolf" || t === "village", idx);   // 狼夢人は占い・見習い・相方のどれでも「人狼」と出ない。白狼は相方には人狼として見える
+    const clashNotWolf = (p, idx) => claimClash(p, (c) => couldBe(c) || c === "wolf_dreamer" || c === "werewolf" || c === "white_wolf" || !(wolfKind(c) && c !== "white_wolf"), () => true, idx);   // 狼夢人は人狼CO（自認）でも見習い判定は「人狼ではない」。人狼COは狼夢人の可能性が残るので確定対抗にしない
     const clashFeel = (p, kind, idx) => claimClash(p, (c) => feelClaimCompat(c, kind), (t) => kind === t || kind === "lover" || (kind === "village" && t === "village") || (kind === "wolf" && t === "wolf") || (kind === "mad" && t === "wolf") || (kind === "villageTeam" && t === "village") || (kind === "wolfTeam" && t === "wolf") || (kind === "thirdTeam" && t === "third"), idx);
     // 複数枚ありうる役職（墓地にあっても現世のCOと対抗しない）
     const multiRole = (r) => ["villager", "werewolf", "mason", ...DUP_CO, "chemical"].includes(r) || /^twins\d*$/.test(r);
@@ -2947,7 +2975,8 @@ window.ONW = window.ONW || {};
     const EXISTS_LINES = { "銀狼がいる": ["silver_wolf"], "開拓者はいない": null, "カクテルを渡された": ["bartender"], "ドーナツが届いた": ["donut_shop"], "粗悪なドーナツが届いた": ["crazy_donut_shop"],
       "カルメンに囁かれていた": ["carmen", "trailblazer"], "調和開拓者に囁かれていた": ["trailblazer"], "封印の狂人に封印されていた": ["seal_madman"], "エルフリンデに封印されていた": ["elfrinde"],
       "従者がいる": ["servant"], "フリーターに就職された": ["freeter"], "テレパシストに接続された": ["telepathist"], "怪盗に交換された": ["robber"], "いたずらっ子に交換された": ["troublemaker"],
-      "愉悦開拓者に交換された": ["trailblazer"], "シャッフラーに変えられた": ["shuffler"], "グレムリンに上書きされた": ["gremlin"], "銀狼にハッキングされた": ["silver_wolf"], "抹消に消された": ["eraser_wolf"] };
+      "愉悦開拓者に交換された": ["trailblazer"], "シャッフラーに変えられた": ["shuffler"], "グレムリンに上書きされた": ["gremlin"], "銀狼にハッキングされた": ["silver_wolf"], "抹消に消された": ["eraser_wolf"],
+      "反転されている": ["reverser"], "封印の狂人に封印されている": ["seal_madman"], "エルフリンデに封印されている": ["elfrinde"], "ねずみ娘に守られて失敗": ["nezumi_girl"], "囁いた": null };
     const NONE_LINES = { "銀狼がいない": ["silver_wolf"], "人狼なし": null, "姫君なし": ["princess"], "妖狐なし": ["fox"], "子狐なし": ["kogitsune"], "妖狐系なし": ["fox", "black_fox"], "人狼系・スパイなし": null, "開拓者はいない": ["trailblazer"] };
     const asserts = rows.map((p, pi) => {
       const out = [];
@@ -2958,15 +2987,24 @@ window.ONW = window.ONW || {};
         const src = srcOf(e);
         let m;
         if ((m = t.match(/^相方: (.+)$/)) && m[1] !== "伏せる") { m[1].split("、").forEach((n) => { const j = byName(n); if (j >= 0) out.push({ type: "partner", target: j }); }); return; }
-        if (t === "単独第三なし" && ONW.oracle) { out.push({ type: "none", roles: [...(ONW.oracle.SOLO_ROLES || []), ...Object.keys(ONW.oracle.FACTION_OF || {})] }); return; }
+        if ((m = t.match(/^(壊滅|存護|記憶|調和|愉悦)の運命(?:・.*)?$/))) { out.push({ type: "exists", roles: ["trailblazer"] }); return; }   // 開拓者の運命（CPU連鎖の合体短文も）
+        if ((m = t.match(/^逆鱗: (.+)$/)) && roleByName[m[1]]) { out.push({ type: "exists", roles: [roleByName[m[1]]] }); return; }   // 龍の狂人CPU（行為者は短文に無い）
+        if (t === "単独第三なし" && ONW.oracle) { out.push({ type: "none", roles: src === "nezumi_girl" ? [...(ONW.oracle.SOLO_ROLES || [])] : [...(ONW.oracle.SOLO_ROLES || []), ...Object.keys(ONW.oracle.FACTION_OF || {})] }); return; }   // ねずみ娘の「なし」は単独17役職だけ（妖狐・恋人陣営の相方はいてよい）。天啓者は相方も含めた不在
         if (ORACLE_NAMES.includes(t)) { out.push({ type: "exists", roles: oracleRolesOf(t) }); return; }   // 天啓者の肯定側（役職名・陣営名そのもの）
-        if (t in NONE_LINES) { out.push({ type: "none", roles: NONE_LINES[t] || (t === "人狼系・スパイなし" ? [...(ONW.WOLF_KIND || []), "spy"] : (ONW.WOLF_KIND || []).filter((r) => r !== "lone_wolf")) }); return; }
+        if (t in NONE_LINES) {
+          let roles = NONE_LINES[t];
+          if (t === "人狼なし") roles = src === "demon_duke" ? [...(ONW.WOLF_KIND || []), "spy", "yokai_tanuki"] : [...(ONW.WOLF_KIND || []).filter((r) => r !== "lone_wolf"), "spy", "yokai_tanuki"];   // 相方として見えるスパイ・妖狸も不在。魔界公爵は一匹狼も含む
+          else if (t === "妖狐なし") roles = ["fox", "fox_marked"];   // 背徳者の相方リストは妖狐＋狐憑き
+          else if (!roles) roles = [...(ONW.WOLF_KIND || []), "spy"];
+          out.push({ type: "none", roles }); return;
+        }
+        if (t === "囁いた") { out.push({ type: "exists", roles: (ONW.WOLF_KIND || []).filter((r) => !["forgetful_wolf", "white_wolf", "lone_wolf"].includes(r)) }); return; }   // 囁やく狂人: 人狼判定の者が現世にいる
         if (t in EXISTS_LINES && EXISTS_LINES[t]) { out.push({ type: "exists", roles: EXISTS_LINES[t] }); return; }
         if (t === "クライアントである") { out.push({ type: "client" }); return; }
         if (t === "能力の使用なし" || t === "能力使用なし") { out.push({ type: "noacted" }); return; }   // 詩人・観測の人狼
         if (t === "勝ち組" || t === "負け組") { out.push({ type: "selfdup", role: t === "勝ち組" ? "winner" : "loser" }); return; }
         if (t === "サムに変身") { out.push({ type: "selfdup", role: "sam" }); return; }
-        if (t === "闇落ちしている" || t === "闇落ちしていない") { out.push({ type: "selfstate", dark: t === "闇落ちしている" }); return; }
+        if (t === "闇落ちしている" || t === "闇落ちしていない" || t === "闇落ちしていません") { out.push({ type: "selfstate", dark: t === "闇落ちしている" }); return; }
         if (t === "人格は狂人" || t === "人格は村人") { out.push({ type: "selfstate", mad: t === "人格は狂人" }); return; }
         if ((m = t.match(/^思い込み: (.+)$/)) && roleByName[m[1]]) { out.push({ type: "disguise", role: roleByName[m[1]] }); return; }   // クローン
         if ((m = t.match(/^(.+)の仮面$/)) && roleByName[m[1]]) { out.push({ type: "disguise", role: roleByName[m[1]] }); return; }   // ペルソナ
@@ -2994,7 +3032,7 @@ window.ONW = window.ONW || {};
           if ((m = seg.match(/^(.+) → (.+)$/)) && roleByName[m[1]] && byName(m[1]) < 0) {
             const targets = m[2].split("・").map(byName).filter((j) => j >= 0);
             if (targets.length) {
-              if (src === "dragon_madman") targets.forEach((j) => out.push({ type: "role", target: j, role: roleByName[m[1]], exact: true }));
+              if (src === "dragon_madman") targets.forEach((j) => out.push({ type: "role", target: j, role: roleByName[m[1]], exact: true, ability: true }));   // 龍の狂人は能力を使った人。開拓者の運命の能力でも両立する
               else { out.push({ type: "exists", roles: [roleByName[m[1]]] }); targets.forEach((j) => out.push({ type: "acted", target: j })); }
               return;
             }
@@ -3003,7 +3041,8 @@ window.ONW = window.ONW || {};
           if (j == null) return;
           const rest = seg.slice(rows[j].name.length + 3);
           const exact = ["mind_wolf", "exposed_madman", "god", "medium", "shuffler", "gremlin"].includes(src);   // 最終役職そのものを言う開示（占われて見える姿ではない）
-          if (rest === "人狼") out.push({ type: "wolf", target: j });
+          if (rest === "単独第三") out.push({ type: "solothird", target: j });   // ねずみ娘: 初期役職時点で単独第三陣営
+          else if (rest === "人狼") out.push({ type: "wolf", target: j, src: ["werewolf", "white_wolf", "cat_pumpkin", "mirage_wolf", "mapo_wolf", "wolf_king", "tofu_wolf", "assassin", "curse_wolf", "negi_wolf", "cultist", "demon_duke"].includes(src) ? "partner" : src });
           else if (rest === "人狼ではない") out.push({ type: "notwolf", target: j });
           else if (rest === "人狼系・スパイ") out.push({ type: "wolfspy", target: j });   // 妖狸
           else if (rest === "妖狐系") out.push({ type: "foxkind", target: j });   // 狐狼
@@ -3022,7 +3061,7 @@ window.ONW = window.ONW || {};
             const role = roleByName[rest];
             if (src === "robber") { out.push({ type: "self", role, via: "robber" }); out.push({ type: "wasrole", target: j, role }); }   // 怪盗「B → パン屋」は自分がパン屋になった＋Bは元々パン屋
             else if (src === "doppelganger") { out.push({ type: "selfdup", role }); out.push({ type: "role", target: j, role, exact }); }   // ドッペルはコピーで重複するので、コピー元本人の同じ役職COとは対抗にしない（作者指示 2026-12-15）
-            else out.push({ type: "role", target: j, role, exact });
+            else out.push({ type: "role", target: j, role, exact, src });
           }
           else if ((m = rest.match(/^(.+)（(.+)）$/)) && roleByName[m[2]]) {   // グレムリン: コピー元 → コピー先（役職）。両方その役職
             const k2 = byName(m[1]);
@@ -3032,21 +3071,28 @@ window.ONW = window.ONW || {};
       });
       return out;
     });
+    // 対抗は客観的に、公開されたCO・結果開示・情報開示どうしの食い違いだけで判定する（作者指示 2026-12-18）。
+    // 本人の本当の役職や、まだ開示していない自分の結果は材料に入れない。
     // クローンの思い込み開示がある人は、思い込み元の本物と同じCOでも対抗にしない（思い込み元は現世にいる役職から選ばれる）
     rows.forEach((p, i) => asserts[i].forEach((a) => {
       if (a.type !== "disguise") return;
       rows.forEach((q, j) => { if (j !== i && cosOf(q).includes(a.role)) removeOpp(i, j, "co:" + a.role); });
     }));
+    // 変化・コピーで増えた役職を開示したら、その役職の同CO対抗は取り消す（ドッペル・コピリスト・コスプレ・ラッキーブロック・シャッフラー自分・弁護士・なのか形態／シャッフラー・グレムリンが他人を変化させた開示）
+    rows.forEach((p, i) => asserts[i].forEach((a) => {
+      if (a.type === "selfdup" && cosOf(p).includes(a.role)) rows.forEach((q, j) => { if (j !== i && cosOf(q).includes(a.role)) removeOpp(i, j, "co:" + a.role); });
+      if (a.type === "role" && ["shuffler", "gremlin"].includes(a.src)) rows.forEach((q, j) => { if (j !== a.target && cosOf(q).includes(a.role)) removeOpp(a.target, j, "co:" + a.role); });
+    }));
     // 情報と相手のCOの食い違い
-    const claimantsOf = (role, except) => rows.map((q, j) => j).filter((j) => j !== except && !rows[j].dead && mainsOf(rows[j]).some((c) => !couldBe(c) && (c === role || (ONW.shownRole && ONW.shownRole(c) === role) || (ONW.seerSees && ONW.seerSees(c) === role && c !== "villager"))));   // その役職を名乗っている人（村人COは狼憑き・狐憑きの受け皿なので候補にしない）
+    const claimantsOf = (role, except) => rows.map((q, j) => j).filter((j) => j !== except && !rows[j].dead && mainsOf(rows[j]).some((c) => c === role || (/^twins\d*$/.test(c) && /^twins\d*$/.test(role))));   // その役職そのものを名乗っている人だけ（占われて見える姿が同じ別役職のCOは別カードで両立するので候補にしない）
     asserts.forEach((list, i) => list.forEach((a) => {
       if (a.type === "role" && a.target !== i) {
-        if (clashRole(rows[a.target], a.role, a.target, a.exact)) addOpp(i, a.target);
+        if (clashRole(rows[a.target], a.role, a.target, a.exact, a.ability)) addOpp(i, a.target);
         // 唯一役職の所在: 「Bがペンギン」という情報は、別の人のペンギンCOとも or 対抗になる（全役職洗い出し 2026-12-15）
         if (!multiRole(a.role)) {
           const cs = claimantsOf(a.role, i).filter((j) => j !== a.target);
           const slots = slotsOf(a.role) ?? 1;
-          if (cs.length + 1 > slots) cs.forEach((j) => { if (!oppSets[i].has(j)) addOpp(i, j, "role:" + a.role); });
+          if (cs.length + 1 > slots) { cs.forEach((j) => { if (!oppSets[i].has(j)) addOpp(i, j, "role:" + a.role); }); }
         }
       }
       else if (a.type === "chemrole" && a.target !== i) {
@@ -3055,7 +3101,7 @@ window.ONW = window.ONW || {};
           if (multiRole(role)) return;
           const cs = claimantsOf(role, i).filter((j) => j !== a.target);
           const slots = slotsOf(role) ?? 1;
-          if (cs.length + 1 > slots) cs.forEach((j) => { if (!oppSets[i].has(j)) addOpp(i, j, "role:" + role); });
+          if (cs.length + 1 > slots) { cs.forEach((j) => { if (!oppSets[i].has(j)) addOpp(i, j, "role:" + role); }); }
         });
       }
       else if (a.type === "wasrole" && a.target !== i) {   // 怪盗に奪われた相手は今は怪盗。元の役職や別の役職のCOとは食い違う
@@ -3063,9 +3109,10 @@ window.ONW = window.ONW || {};
         // パン屋COと怪盗でパン屋を取った人は対抗にならない（作者指示 2026-12-15）
         if (mains.length && !mains.some((c) => c === "robber" || couldBe(c)) && !(a.role === "baker" && mains.includes("baker"))) addOpp(i, a.target);
       }
-      else if (a.type === "wolf" && a.target !== i && clashWolf(rows[a.target], a.target)) addOpp(i, a.target);
+      else if (a.type === "solothird" && a.target !== i && ONW.oracle && claimClash(rows[a.target], (c) => couldBe(c) || (ONW.oracle.SOLO_ROLES || []).includes(c), (t) => t === "third", a.target)) addOpp(i, a.target);   // ねずみ娘「B → 単独第三」と単独でないCOは確定対抗
+      else if (a.type === "wolf" && a.target !== i && clashWolf(rows[a.target], a.target, a.src)) addOpp(i, a.target);
       else if (a.type === "notwolf" && a.target !== i && clashNotWolf(rows[a.target], a.target)) addOpp(i, a.target);
-      else if (a.type === "wolfspy" && a.target !== i && claimClash(rows[a.target], (c) => couldBe(c) || wolfKind(c) || c === "spy" || c === "forgetful_wolf", (t) => t === "wolf", a.target)) addOpp(i, a.target);
+      else if (a.type === "wolfspy" && a.target !== i && claimClash(rows[a.target], (c) => couldBe(c) || wolfKind(c) || c === "spy" || c === "forgetful_wolf" || c === "villager", (t) => t === "wolf" || t === "village", a.target)) addOpp(i, a.target);   // 村人COは忘却の人狼（妖狸に見える）の自認なので両立
       else if (a.type === "foxkind" && a.target !== i && claimClash(rows[a.target], (c) => couldBe(c) || c === "fox" || c === "black_fox", (t) => t === "third", a.target)) addOpp(i, a.target);
       else if (a.type === "madwas" && a.target !== i && claimClash(rows[a.target], (c) => couldBe(c) || madKind(c) || c === "villager", (t) => t === "wolf" || t === "village", a.target)) addOpp(i, a.target);   // 更生成功: 狂人系だった（今は村人なので村人COとも両立）
       else if (a.type === "notmad" && a.target !== i && claimClash(rows[a.target], (c) => couldBe(c) || !madKind(c), () => true, a.target)) addOpp(i, a.target);
@@ -3073,7 +3120,7 @@ window.ONW = window.ONW || {};
       else if (a.type === "partner" && a.target !== i && mainsOf(rows[a.target]).length && !mainsOf(rows[a.target]).some(partnerCo)) addOpp(i, a.target);
       else if ((a.type === "grave" || a.type === "self") && !multiRole(a.role) && !(a.type === "self" && a.via === "robber" && a.role === "baker")) {   // パン屋COと怪盗でパン屋を取った人は対抗にならない（作者指示 2026-12-15）
         const claimants = claimantsOf(a.role, i);
-        if (slotsOf(a.role) == null || claimants.length >= slotsOf(a.role)) claimants.forEach((j) => addOpp(i, j, "role:" + a.role));   // 枠に収まるなら墓地・自分とCOは両立する
+        if (slotsOf(a.role) == null || claimants.length >= slotsOf(a.role)) { claimants.forEach((j) => addOpp(i, j, "role:" + a.role)); }   // 枠に収まるなら墓地・自分とCOは両立する
       }
       else if (a.type === "none") rows.forEach((q, j) => { if (j !== i && mainsOf(q).some((c) => a.roles.includes(c) && !couldBe(c))) addOpp(i, j, "none:" + a.roles.join(",")); });
       else if (a.type === "client") rows.forEach((q, j) => { if (j < i && asserts[j].some((b) => b.type === "client")) addOpp(i, j, "client"); });   // クライアントは1人だけ
@@ -3084,7 +3131,8 @@ window.ONW = window.ONW || {};
       }
     }));
     // 情報どうしの食い違い（同じ相手についての役職・人狼判定・気配、同じ墓地の役職、唯一の役職の所在）
-    const roleClash = (r1, r2) => !compatRole(r1, r2) && !compatRole(r2, r1);
+    const possOf = (r) => { const out = new Set([r]); Object.keys(ONW.ROLE_INFO || {}).forEach((x) => { if ((ONW.seerSees && ONW.seerSees(x) === r) || (ONW.shownRole && ONW.shownRole(x) === r)) out.add(x); }); return [...out]; };   // 占い結果・自認でその役職に見える元の役職の候補（妖狐←狐憑き・狐狼、村人←白狼・姫君、人狼←狼憑き・黒狐・黒子の狂人 等）
+    const roleClash = (r1, r2) => !possOf(r1).some((x) => possOf(r2).some((y) => compatRole(x, y) || compatRole(y, x)));
     const feelClash = (k1, k2) => {
       const norm = (k) => k === "villageTeam" ? "village" : k === "wolfTeam" ? "wolf" : k === "thirdTeam" ? "third" : k;
       const a = norm(k1), b = norm(k2);
@@ -3097,40 +3145,48 @@ window.ONW = window.ONW || {};
           if (a.type === "chemrole" && b.type === "role" && !a.roles.some((r) => !roleClash(r, b.role))) addOpp(i, j, "target:" + a.target);
           else if (a.type === "role" && b.type === "chemrole" && !b.roles.some((r) => !roleClash(a.role, r))) addOpp(i, j, "target:" + a.target);
           else if (a.type === "chemrole" && b.type === "chemrole" && !(a.roles.every((r) => b.roles.some((q) => !roleClash(r, q))) && b.roles.every((r) => a.roles.some((q) => !roleClash(r, q))))) addOpp(i, j, "target:" + a.target);
-          else if (a.type === "role" && b.type === "role" && roleClash(a.role, b.role)) addOpp(i, j, "target:" + a.target);
-          else if (a.type === "role" && b.type === "wolf" && !wolfCompat(a.role)) addOpp(i, j, "target:" + a.target);
-          else if (a.type === "wolf" && b.type === "role" && !wolfCompat(b.role)) addOpp(i, j, "target:" + a.target);
-          else if (a.type === "role" && b.type === "notwolf" && wolfKind(a.role) && a.role !== "white_wolf") addOpp(i, j, "target:" + a.target);
-          else if (a.type === "notwolf" && b.type === "role" && wolfKind(b.role) && b.role !== "white_wolf") addOpp(i, j, "target:" + a.target);
+          else if (a.type === "role" && b.type === "role" && roleClash(a.role, b.role) && !(a.ability && b.role === "trailblazer" && TRAIL_FATE_ROLES.includes(a.role)) && !(b.ability && a.role === "trailblazer" && TRAIL_FATE_ROLES.includes(b.role))) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "role" && b.type === "wolf" && !possOf(a.role).some((x) => wolfCompat(x) && x !== "wolf_dreamer")) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "wolf" && b.type === "role" && !possOf(b.role).some((x) => wolfCompat(x) && x !== "wolf_dreamer")) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "role" && b.type === "notwolf" && !possOf(a.role).some((x) => !(wolfKind(x) && x !== "white_wolf"))) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "notwolf" && b.type === "role" && !possOf(b.role).some((x) => !(wolfKind(x) && x !== "white_wolf"))) addOpp(i, j, "target:" + a.target);
           else if ((a.type === "wolf" && b.type === "notwolf") || (a.type === "notwolf" && b.type === "wolf")) addOpp(i, j, "target:" + a.target);
-          else if (a.type === "role" && b.type === "feel" && !feelCompat(a.role, b.kind)) addOpp(i, j, "target:" + a.target);
-          else if (a.type === "feel" && b.type === "role" && !feelCompat(b.role, a.kind)) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "role" && b.type === "feel" && !possOf(a.role).some((x) => feelCompat(x, b.kind))) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "feel" && b.type === "role" && !possOf(b.role).some((x) => feelCompat(x, a.kind))) addOpp(i, j, "target:" + a.target);
           else if (a.type === "feel" && b.type === "feel" && feelClash(a.kind, b.kind)) addOpp(i, j, "target:" + a.target);
           else if (a.type === "wolf" && b.type === "feel" && b.kind !== "wolf" && b.kind !== "mad" && b.kind !== "village") addOpp(i, j, "target:" + a.target);
           else if (a.type === "feel" && b.type === "wolf" && a.kind !== "wolf" && a.kind !== "mad" && a.kind !== "village") addOpp(i, j, "target:" + a.target);
           else if (a.type === "notwolf" && b.type === "feel" && b.kind === "wolf") addOpp(i, j, "target:" + a.target);
           else if (a.type === "feel" && b.type === "notwolf" && a.kind === "wolf") addOpp(i, j, "target:" + a.target);
           else if ((a.type === "acted" && b.type === "notacted") || (a.type === "notacted" && b.type === "acted")) addOpp(i, j, "target:" + a.target);
-          else if (a.type === "role" && b.type === "wolfspy" && !(wolfKind(a.role) || a.role === "spy")) addOpp(i, j, "target:" + a.target);
-          else if (a.type === "wolfspy" && b.type === "role" && !(wolfKind(b.role) || b.role === "spy")) addOpp(i, j, "target:" + a.target);
-          else if (a.type === "role" && b.type === "foxkind" && !["fox", "black_fox"].includes(a.role)) addOpp(i, j, "target:" + a.target);
-          else if (a.type === "foxkind" && b.type === "role" && !["fox", "black_fox"].includes(b.role)) addOpp(i, j, "target:" + a.target);
-          else if (a.type === "role" && b.type === "madwas" && !madKind(a.role)) addOpp(i, j, "target:" + a.target);
-          else if (a.type === "madwas" && b.type === "role" && !madKind(b.role)) addOpp(i, j, "target:" + a.target);
-          else if (a.type === "role" && b.type === "notmad" && madKind(a.role)) addOpp(i, j, "target:" + a.target);
-          else if (a.type === "notmad" && b.type === "role" && madKind(b.role)) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "role" && b.type === "wolfspy" && !possOf(a.role).some((x) => wolfKind(x) || x === "spy")) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "wolfspy" && b.type === "role" && !possOf(b.role).some((x) => wolfKind(x) || x === "spy")) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "role" && b.type === "foxkind" && !possOf(a.role).some((x) => ["fox", "black_fox"].includes(x))) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "foxkind" && b.type === "role" && !possOf(b.role).some((x) => ["fox", "black_fox"].includes(x))) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "role" && b.type === "madwas" && !possOf(a.role).some((x) => madKind(x))) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "madwas" && b.type === "role" && !possOf(b.role).some((x) => madKind(x))) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "role" && b.type === "notmad" && !possOf(a.role).some((x) => !madKind(x))) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "notmad" && b.type === "role" && !possOf(b.role).some((x) => !madKind(x))) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "solothird" && b.type === "role" && ONW.oracle && !possOf(b.role).some((x) => (ONW.oracle.SOLO_ROLES || []).includes(x))) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "role" && b.type === "solothird" && ONW.oracle && !possOf(a.role).some((x) => (ONW.oracle.SOLO_ROLES || []).includes(x))) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "feel" && b.type === "wolfspy" && !["wolf", "mad", "village"].includes(a.kind)) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "wolfspy" && b.type === "feel" && !["wolf", "mad", "village"].includes(b.kind)) addOpp(i, j, "target:" + a.target);
+          else if (a.type === "feel" && b.type === "foxkind" && a.kind !== "third" && a.kind !== "thirdTeam") addOpp(i, j, "target:" + a.target);
+          else if (a.type === "foxkind" && b.type === "feel" && b.kind !== "third" && b.kind !== "thirdTeam") addOpp(i, j, "target:" + a.target);
+          else if (a.type === "feel" && b.type === "notmad" && a.kind === "mad") addOpp(i, j, "target:" + a.target);
+          else if (a.type === "notmad" && b.type === "feel" && b.kind === "mad") addOpp(i, j, "target:" + a.target);
           else if (a.type === "lover" && b.type === "feel" && b.kind !== "lover") addOpp(i, j, "target:" + a.target);
           else if (a.type === "role" && b.type === "wasrole" && roleClash(a.role, b.role)) addOpp(i, j, "target:" + a.target);
           else if (a.type === "wasrole" && b.type === "role" && roleClash(a.role, b.role)) addOpp(i, j, "target:" + a.target);
           else if (a.type === "feel" && b.type === "lover" && a.kind !== "lover") addOpp(i, j, "target:" + a.target);
         }
         // 存在／不在と、墓地・自分・相手の所在の食い違い（天啓者の肯定・銀狼がいる・詩人の役職使用など）
-        if (a.type === "exists" && b.type === "none" && a.roles.some((r) => b.roles.includes(r))) addOpp(i, j, "exists:" + a.roles.join(","));
-        if (a.type === "none" && b.type === "exists" && b.roles.some((r) => a.roles.includes(r))) addOpp(i, j, "exists:" + b.roles.join(","));
-        if (a.type === "exists" && b.type === "grave" && a.roles.includes(b.role) && !multiRole(b.role)) addOpp(i, j, "role:" + b.role);
-        if (a.type === "grave" && b.type === "exists" && b.roles.includes(a.role) && !multiRole(a.role)) addOpp(i, j, "role:" + a.role);
-        if (a.type === "none" && ((b.type === "role" && a.roles.includes(b.role)) || ((b.type === "self" || b.type === "selfdup" || b.type === "disguise") && a.roles.includes(b.role)))) addOpp(i, j, "none:" + a.roles.join(","));
-        if (b.type === "none" && ((a.type === "role" && b.roles.includes(a.role)) || ((a.type === "self" || a.type === "selfdup" || a.type === "disguise") && b.roles.includes(a.role)))) addOpp(i, j, "none:" + b.roles.join(","));
+        if (a.type === "exists" && b.type === "none" && a.roles.length && a.roles.every((r) => b.roles.includes(r))) addOpp(i, j, "exists:" + a.roles.join(","));   // 存在候補は「どれか1ついる」なので、全部が不在リストに入るときだけ食い違う
+        if (a.type === "none" && b.type === "exists" && b.roles.length && b.roles.every((r) => a.roles.includes(r))) addOpp(i, j, "exists:" + b.roles.join(","));
+        if (a.type === "exists" && b.type === "grave" && a.roles.length === 1 && a.roles.includes(b.role) && !multiRole(b.role)) addOpp(i, j, "role:" + b.role);
+        if (a.type === "grave" && b.type === "exists" && b.roles.length === 1 && b.roles.includes(a.role) && !multiRole(a.role)) addOpp(i, j, "role:" + a.role);
+        if (a.type === "none" && ((b.type === "role" && possOf(b.role).every((x) => a.roles.includes(x))) || ((b.type === "self" || b.type === "selfdup" || b.type === "disguise") && a.roles.includes(b.role)))) addOpp(i, j, "none:" + a.roles.join(","));
+        if (b.type === "none" && ((a.type === "role" && possOf(a.role).every((x) => b.roles.includes(x))) || ((a.type === "self" || a.type === "selfdup" || a.type === "disguise") && b.roles.includes(a.role)))) addOpp(i, j, "none:" + b.roles.join(","));
         if ((a.type === "noacted" && (b.type === "acted" || b.type === "exists")) || (b.type === "noacted" && (a.type === "acted" || a.type === "exists"))) addOpp(i, j, "acted");
         // 闇落ち・人格の自己開示と、本人への人狼判定・気配の食い違い
         const stateClash = (st, x, who) => x.target === who && ((st.dark != null && ((x.type === "wolf" && !st.dark) || (x.type === "notwolf" && st.dark) || (x.type === "feel" && (st.dark ? x.kind === "village" : x.kind === "wolf"))))
@@ -3162,10 +3218,10 @@ window.ONW = window.ONW || {};
           else claimBadBy[j].add(i);
         } else if (a.type === "chemrole" && a.target !== j && a.roles.some((role) => !multiRole(role) && (slotsOf(role) ?? 1) <= 1 && mains.some((c) => compatClaim(c, role)))) claimBadBy[j].add(i);
         else if (a.type === "role" && a.target === j) {
-          if (clashRole(q, a.role, j, a.exact)) claimBadBy[j].add(i);
+          if (clashRole(q, a.role, j, a.exact, a.ability)) claimBadBy[j].add(i);
           else if (mains.some((c) => compatClaim(c, a.role))) claimGoodBy[j].set(i, a.type);
         } else if (a.type === "role" && a.target !== j && !multiRole(a.role) && (slotsOf(a.role) ?? 1) <= 1 && mains.some((c) => compatClaim(c, a.role))) claimBadBy[j].add(i);   // 唯一の役職は別の人が持っていると言われた
-        else if (a.type === "wolf" && a.target === j) { if (clashWolf(q, j)) claimBadBy[j].add(i); else if (mains.some((c) => wolfKind(c))) claimGoodBy[j].set(i, a.type); }
+        else if (a.type === "wolf" && a.target === j) { if (clashWolf(q, j, a.src)) claimBadBy[j].add(i); else if (mains.some((c) => wolfKind(c))) claimGoodBy[j].set(i, a.type); }
         else if (a.type === "notwolf" && a.target === j && clashNotWolf(q, j)) claimBadBy[j].add(i);
         else if (a.type === "feel" && a.target === j && clashFeel(q, a.kind, j)) claimBadBy[j].add(i);
         else if (a.type === "partner" && a.target === j) { if (mains.some(partnerCo)) claimGoodBy[j].set(i, a.type); else claimBadBy[j].add(i); }
@@ -3633,7 +3689,7 @@ window.ONW = window.ONW || {};
   document.addEventListener("focusout", (e) => {
     if (!kbChatInput || e.target !== kbChatInput) return;
     kbChatInput = null;
-    setTimeout(() => { if (!kbChatInput) { restoreAppH(); syncKbChatClass(); if (document.body.classList.contains("menu-fit")) { ONW.ui.fitMenu(); if (ONW.game && ONW.game.phase === ONW.PHASE.LOBBY) ONW.ui.fitLobbyScroll(); } } }, 150);   // 送信ボタン→再フォーカスのような一瞬の外れでは戻さない。高さを戻したらロビーの大きさも測り直す（キーボードで圧縮された間に fitMenu が縮めた --mk が残り、チャットを閉じたあともボタンが小さいままになるため。作者報告 2026-12-08）
+    setTimeout(() => { if (!kbChatInput) { restoreAppH(); syncKbChatClass(); if (document.body.classList.contains("menu-fit")) { if (ONW.game && ONW.game.phase === ONW.PHASE.LOBBY) ONW.ui.fitLobbyScroll(true); ONW.ui.fitMenu(); if (ONW.game && ONW.game.phase === ONW.PHASE.LOBBY) ONW.ui.fitLobbyScroll(); } } }, 150);   // 送信ボタン→再フォーカスのような一瞬の外れでは戻さない。高さを戻したらロビーの大きさも測り直す（キーボードで圧縮された間に fitMenu が縮めた --mk が残り、チャットを閉じたあともボタンが小さいままになるため。作者報告 2026-12-08）
   });
   /* チャットの下書きは1つだけ: 議論画面のそのままの入力欄(#chat-in)と大きいチャット(#chat-in-big)で共有する。
      どちらに入力してももう片方へ即反映され、どちらから送っても両方消える。閉じても・画面が作り直されても消えない

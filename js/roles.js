@@ -306,7 +306,10 @@ window.ONW = window.ONW || {};
     // 確率シナジーの抽選結果（ガイドの「現在の配役」で発動/未発動を出すための記録。誰が引いたかではなく、発動したかどうかだけを残す）
     game.synLottery = { hakamori: null, silverGum: null, seerSub: { fired: false, count: 0 }, medium: null, blackFoxHunter: null };
     game.players.forEach((p) => slots.push({ key: `p:${p.id}`, id: p.id, role: game.initialRoles[p.id], from: game.transformFrom[p.id] || null }));
-    game.center.forEach((r, i) => slots.push({ key: `c:${i}`, idx: i, role: r, from: game.centerTransformFrom[i] || null }));
+    game.center.forEach((r, i) => slots.push({ key: `c:${i}`, idx: i, role: r, from: game.centerTransformFrom[i] || null, extra: game.graveCount != null && i >= game.graveCount }));   // extra: 墓地枚数を超えた札＝ケミカルの2枚目候補（配布後に現世へ付くか、欠けて消える。墓地の札ではない）
+    // playersOnly の trigger が現世にいるか（ケミカルの2枚目候補の札も、付いたら現世の役職になるので trigger として数える。対象役職の充足は実プレイヤー枠だけで数える＝欠けたときに保証が崩れないため）
+    const trigPresent = (rule) => slots.some((x) => (x.id !== undefined || x.extra) && x.role === rule.trigger);
+    const GUARANTEE_TRIGGERS = ["blasphemer", "nezumi_girl"];   // 現世保証の安全網（末尾）で最後に保証するルール。途中では trigger を消さない（対象を置く枠が後で空く・直接枠を書き換えられる場合があるため）
     const has = (r) => slots.some((s) => s.role === r);
     const hasEx = (r, excl) => slots.some((s) => s !== excl && s.role === r);
     // 占い師の必須を満たしている枚数（偽占い師のシナジー以外は、気まぐれな占い師が1枚いれば占い師1枚分として数える）
@@ -554,19 +557,19 @@ window.ONW = window.ONW || {};
       const countOrder = [...ONW.SYNERGY_COUNT_RULES.filter((r) => r.first), ...ONW.SYNERGY_COUNT_RULES.filter((r) => !r.first)];   // first のルール（スパイ）は他の個数ルールより先に処理する（マイクラ版の優先実行）
       countOrder.forEach((rule) => {
         if (!active(rule)) return;
-        if (rule.playersOnly && !slots.some((s) => s.id !== undefined && s.role === rule.trigger)) return;   // playersOnly（スパイ・妖狸）: プレイヤーが持っているときだけ働く（墓地にあるだけでは働かない）
+        if (rule.playersOnly && !trigPresent(rule)) return;   // playersOnly（スパイ・妖狸）: プレイヤーが持っているときだけ働く（墓地にあるだけでは働かない）
         cur = { kind: "count", rule };
         const inScope = (s) => !rule.playersOnly || s.id !== undefined;   // playersOnly はプレイヤーの枠だけで数える（墓地の人狼では条件を満たしたことにしない。作者報告 2026-12-07「スパイなのに人狼系一人だった」）
         const cntScope = () => slots.filter((s) => inScope(s) && rule.anyOf.includes(s.role)).length;
         let guard = 8;
         while (cntScope() < rule.min && guard-- > 0) {
           const opts = (s) => s.from ? ONW.roles.enabledTargets(game, s.from).filter((t) => rule.anyOf.includes(t) && coexOk(t, s) && bfOk(t, s)) : [];   // bfOk: 黒狐の排他（勝負師の妖狐・キツネ狩りの狐系など、排他に触れる対象は置かない）
-          let cands = slots.filter((s) => !kept.has(s.key) && inScope(s) && opts(s).length);
+          let cands = slots.filter((s) => !kept.has(s.key) && inScope(s) && !rule.anyOf.includes(s.role) && opts(s).length);   // すでに数えられている対象役職の枠を別の対象役職に書き換えても枚数は増えない（後始末で無限ループの原因になった）
           if (!cands.length && rule.force) {
             // 必ず出したいルール(麻婆の対抗役): 変化役から変化した枠が、他のシナジー役（後覚者・鍵師など）で埋まっているとき、そのシナジー役を置き換える。
             // 置き換えた役のシナジー(必要役職)は要らなくなるだけなので盤面は崩れない。他のシナジーの必要役職・trigger本人・アサシン↔マーリン・デバッグ固定の枠は動かさない
             const needed = (r) => RULES.some((q) => has(q.trigger) && q.trigger !== r && q.required.includes(r));
-            cands = slots.filter((s) => kept.has(s.key) && !locked.has(s.key) && s.role !== rule.trigger && s.role !== ONW.ROLE.MASON && (triggers.has(s.role) || ONW.SYNERGY_COUNT_RULES.some((q) => q.trigger === s.role)) && !needed(s.role) && !inPair(s) && opts(s).length);
+            cands = slots.filter((s) => kept.has(s.key) && !locked.has(s.key) && s.role !== rule.trigger && !rule.anyOf.includes(s.role) && s.role !== ONW.ROLE.MASON && (triggers.has(s.role) || ONW.SYNERGY_COUNT_RULES.some((q) => q.trigger === s.role)) && !needed(s.role) && !inPair(s) && opts(s).length);
             if (!cands.length) {   // 共有者2枚が枠を使い切っているとき: 共有者の1枚を置き換え、もう1枚も共有者以外に変えて「共有者が1人だけ」にならないようにする
               const ms = slots.filter((s) => s.role === ONW.ROLE.MASON && s.from && !locked.has(s.key));
               const o2 = ms.length >= 2 ? opts(ms[0]) : [];
@@ -611,8 +614,8 @@ window.ONW = window.ONW || {};
         }
         // replaceTrigger（スパイ・妖狸）: 対象役職を足しても min に届かないときは、trigger 本人を別の役職に変えて、その役職自体を出さない
         //   （人狼系が1人だけだと、狼マークに見えるスパイ・妖狸が確定してしまうため。作者指示 2026-12-07）
-        if (rule.replaceTrigger && rule.min && cntScope() < rule.min) {
-          slots.filter((s) => inScope(s) && s.role === rule.trigger && s.from && !locked.has(s.key)).forEach((slot) => {
+        if (rule.replaceTrigger && rule.min && cntScope() < rule.min && !GUARANTEE_TRIGGERS.includes(rule.trigger)) {
+          slots.filter((s) => (inScope(s) || s.extra) && s.role === rule.trigger && s.from && !locked.has(s.key)).forEach((slot) => {
             const altAll = ONW.roles.enabledTargets(game, slot.from).filter((t) => t !== rule.trigger && !rule.anyOf.includes(t) && coexOk(t, slot) && bfOk(t, slot));
             const altPref = altAll.filter((t) => !triggers.has(t) && !countTriggers.has(t));
             const alt = altPref.length ? altPref : altAll;
@@ -898,14 +901,16 @@ window.ONW = window.ONW || {};
           const okOpts = opts.filter((t) => !unmetT(t)), use = okOpts.length ? okOpts : opts;
           const cnt = (r) => cntB(r), min = Math.min(...use.map(cnt));
           const t = ONW.utils.randomChoice(use.filter((r) => cnt(r) === min));
-          const cands = placeCands(t, rule, !!rule.playersOnly);
+          const cands = placeCands(t, rule, !!rule.playersOnly).filter((s) => !rule.anyOf.includes(s.role));   // 対象役職同士の書き換えは枚数が増えない（罠師など満たせないルールが「進んだ」扱いで後始末の枠を使い切り、冒涜者・ねずみ娘まで届かなかった。作者報告 2026-12-18）
           if (!cands.length) break;
+          const beforeCnt = cntHave2(rule);
           cur = { kind: "count", rule };
           set(pickSlot(cands), t);
-          progressed = true;
+          if (cntHave2(rule) > beforeCnt) progressed = true; else break;
         }
         if (cntFires(rule) || progressed) return true;
-        return replaceOrphan(rule, slots.filter((s) => s.role === rule.trigger && (!rule.playersOnly || s.id !== undefined)));
+        if (GUARANTEE_TRIGGERS.includes(rule.trigger)) return true;   // 冒涜者・ねずみ娘は消さず、末尾の安全網で対象を現世に置く（無理ならそこで置き換える）
+        return replaceOrphan(rule, slots.filter((s) => s.role === rule.trigger && (!rule.playersOnly || s.id !== undefined || s.extra)));
       };
       const stuck = new Set();
       let guard = 24;
@@ -915,7 +920,7 @@ window.ONW = window.ONW || {};
         for (const rule of RULES) { if (!stuck.has(rule) && has(rule.trigger) && reqMissing(rule).length) { target = { kind: "req", rule }; break; } }
         if (!target) for (const rule of CNT_RULES) {
           if (stuck.has(rule) || !rule.trigger || !rule.min || !active(rule)) continue;
-          if (!slots.some((s) => s.role === rule.trigger && (!rule.playersOnly || s.id !== undefined))) continue;
+          if (!slots.some((s) => s.role === rule.trigger && (!rule.playersOnly || s.id !== undefined || s.extra))) continue;
           if (cntHave2(rule) < rule.min) { target = { kind: "count", rule }; break; }
         }
         if (!target) break;
@@ -953,6 +958,77 @@ window.ONW = window.ONW || {};
       cur = null;
     }
     enforceBlackFox(false);   // 最終盤面でも黒狐の排他を保つ（後始末・同居解消で排他役職が戻っていないかの安全網。手動配役の同居は対象外のまま）
+    // ---- 冒涜者・ねずみ娘の現世保証の安全網（作者報告 2026-12-18「冒涜のシナジーが発動してなくて妖狐がいなかった」）----
+    // 個数ルール＋後始末でも届かない盤面（変化枠が他のシナジーで埋まっている・直接配役で変化枠が無い・ケミカルの2枚目候補に
+    // trigger がいる等）では、ここで最後に保証する: 墓地の対象カードと入れ替え → 変化枠を書き換え → 直接配役の枠を書き換え →
+    // それでも無理なら trigger 自身を置き換える（発狂・単独第三なしの盤面を作らない）。役職固定(locked)は動かさない。
+    {
+      const GUARANTEE = ONW.SYNERGY_COUNT_RULES.filter((r) => GUARANTEE_TRIGGERS.includes(r.trigger));
+      const requiredActive = (role) => RULES.some((q) => has(q.trigger) && q.required.includes(role));
+      GUARANTEE.forEach((rule) => {
+        if (!trigPresent(rule)) return;
+        const haveTarget = () => slots.some((x) => x.id !== undefined && rule.anyOf.includes(x.role));
+        if (haveTarget()) return;
+        cur = { kind: "count", rule };
+        // 1) 墓地（ケミカル候補含む）に対象カードがあれば、現世のカードと入れ替える（構成は変わらない）
+        const grave = slots.find((x) => x.id === undefined && rule.anyOf.includes(x.role) && !locked.has(x.key));
+        if (grave) {
+          const candsS = slots.filter((x) => x.id !== undefined && x.role !== rule.trigger && !rule.anyOf.includes(x.role) && !locked.has(x.key) && bfOk(grave.role, x) && bfOk(x.role, grave));
+          const dmgS = (x) => (x.from ? 0 : 8) + (kept.has(x.key) ? 2 : 0) + ((triggers.has(x.role) || countTriggers.has(x.role)) ? 4 : 0) + (supports(x) ? 1 : 0);
+          if (candsS.length) {
+            const minS = Math.min(...candsS.map(dmgS)), slot = pickSlot(candsS.filter((x) => dmgS(x) === minS));
+            note(slot, grave.role);
+            const roleA = slot.role, fromA = slot.from;
+            slot.role = grave.role; slot.from = grave.from;
+            grave.role = roleA; grave.from = fromA;
+            game.initialRoles[slot.id] = slot.role; game.currentRoles[slot.id] = slot.role;
+            if (slot.from) game.transformFrom[slot.id] = slot.from; else delete game.transformFrom[slot.id];
+            game.center[grave.idx] = grave.role;
+            if (grave.from) game.centerTransformFrom[grave.idx] = grave.from; else delete game.centerTransformFrom[grave.idx];
+            kept.add(slot.key); placed.add(slot.key); kept.delete(grave.key); placed.delete(grave.key);
+          }
+        }
+        // 2) 現世の枠を対象役職に書き換える（変化枠で対象になれる枠 → 直接配役の素の枠 → その他の直接枠、の順。別のシナジーの trigger・必要役職の枠は使わない）
+        if (!haveTarget()) {
+          const targetFor = (slot) => {
+            const pool = slot.from ? ONW.roles.enabledTargets(game, slot.from).filter((t) => rule.anyOf.includes(t)) : rule.anyOf.slice();
+            const okPool = pool.filter((t) => bfOk(t, slot) && coexOk(t, slot));
+            if (!okPool.length) return null;
+            return okPool.includes("fox") ? "fox" : okPool[0];   // 妖狐なら冒涜者・ねずみ娘の両方を満たす
+          };
+          const score = (slot) => {
+            if (!targetFor(slot)) return 99;
+            if (slot.from) return kept.has(slot.key) ? 1 : 0;
+            if (slot.role === "villager" || slot.role === "werewolf" || slot.role === "madman") return 2;
+            return 3;
+          };
+          const cands = slots.filter((x) => x.id !== undefined && x.role !== rule.trigger && !locked.has(x.key) && !inPair(x)
+            && !triggers.has(x.role) && !countTriggers.has(x.role) && !requiredActive(x.role) && score(x) < 99);
+          if (cands.length) {
+            const min = Math.min(...cands.map(score));
+            const slot = pickSlot(cands.filter((x) => score(x) === min));
+            set(slot, targetFor(slot));
+          }
+        }
+        // 3) それでも対象を現世に置けないときは、trigger 自身を別の役職に置き換える（黒狐と同居して妖狐を置けない盤面など）
+        if (!haveTarget()) {
+          slots.filter((x) => (x.id !== undefined || x.extra) && x.role === rule.trigger && !locked.has(x.key)).forEach((slot) => {
+            const base = slot.from || "silver_shadow";
+            const alt = ONW.roles.enabledTargets(game, base).filter((t) => t !== rule.trigger && !rule.anyOf.includes(t)
+              && !triggers.has(t) && !countTriggers.has(t) && !ONW.TRANSFORM_GROUPS[t] && coexOk(t, slot) && bfOk(t, slot));
+            set(slot, alt.length ? ONW.utils.randomChoice(alt) : "villager");
+          });
+        }
+        cur = null;
+      });
+      // 安全網で妖狐を置いたのに占い師がいないときは、光の使徒の変化枠があれば占い師も付ける（妖狐のシナジー）
+      if (has("fox") && !has(SEER_ID) && !has(WHIM_ID)) {
+        const foxRule = RULES.find((r) => r.trigger === "fox");
+        const slot = slots.find((x) => x.from === "light_apostle" && !locked.has(x.key) && x.role !== "fox" && x.role !== "blasphemer" && x.role !== "nezumi_girl"
+          && !triggers.has(x.role) && !countTriggers.has(x.role) && ONW.roles.enabledTargets(game, x.from).includes(SEER_ID));
+        if (slot && foxRule) { cur = { kind: "req", rule: foxRule }; set(slot, SEER_ID); cur = null; }
+      }
+    }
     // ---- 最終の盤面でシナジーを判定して記録する（デバッグモードの結果画面「シナジー情報」用）----
     const present = (r) => slots.filter((s) => s.role === r).length;
     const canMake = (list) => slots.some((s) => s.from && roles.enabledTargets(game, s.from).some((t) => list.includes(t)));
@@ -971,7 +1047,7 @@ window.ONW = window.ONW || {};
     });
     ONW.SYNERGY_COUNT_RULES.forEach((rule) => {
       if (!active(rule)) return;
-      if (rule.playersOnly && !slots.some((s) => s.id !== undefined && s.role === rule.trigger)) return;   // playersOnly はプレイヤーが持っているときだけ（処理側と同じ）
+      if (rule.playersOnly && !trigPresent(rule)) return;   // playersOnly はプレイヤーが持っているときだけ（処理側と同じ）
       const adds = slog.filter((e) => e.rule === rule && e.kind === "count"), caps = slog.filter((e) => e.rule === rule && e.kind === "cap");
       const found = slots.filter((s) => (!rule.playersOnly || s.id !== undefined) && rule.anyOf.includes(s.role)), have = found.length;
       const over = !!rule.max && have > rule.max;
