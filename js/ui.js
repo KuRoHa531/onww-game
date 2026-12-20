@@ -175,12 +175,14 @@ window.ONW = window.ONW || {};
     // render の前段では土台の高さだけを決めてある（fitLobbyScroll(true)）ので、fitMenu は正しい箱高で測れる
     if (game.phase === ONW.PHASE.LOBBY) ui.fitLobbyScroll();
     // 描画の最中はヘッダー等の寸法がまだ落ち着かず、上の合わせ込みが数pxずれることがあるため、
-    // ロビーのときだけ次フレームでもう一度だけ合わせ直す（fitTable の再計算と同じ合体ガード方式）
+    // ロビーのときだけ次フレームでもう一度だけ合わせ直す（fitTable の再計算と同じ合体ガード方式）。
+    // ただし二重 rAF だと1回目の描画が画面に出てから大きさが変わり、ボタン押下のたびに
+    // 画面が切り替わる感じになる（作者報告 2026-12-20）。rAF は描画前に走るので1回だけにする
     if (game.phase === ONW.PHASE.LOBBY && window.requestAnimationFrame && !ui._lobbyRefitRaf) {
-      ui._lobbyRefitRaf = requestAnimationFrame(() => requestAnimationFrame(() => {
+      ui._lobbyRefitRaf = requestAnimationFrame(() => {
         ui._lobbyRefitRaf = 0;
         if (ONW.game && ONW.game.phase === ONW.PHASE.LOBBY) { ui.fitLobbyScroll(true); ui.fitMenu(); ui.fitLobbyScroll(); }
-      }));
+      });
     }
     if (ONW.accountUi && ONW.accountUi.updateFixed) ONW.accountUi.updateFixed();
     ui.updateBoard();
@@ -1630,13 +1632,24 @@ window.ONW = window.ONW || {};
     for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2; setK(mid); if (over()) hi = mid; else lo = mid; }
     setK(lo);
   };
+  /** 画面の高さ(--app-h)を今の innerHeight に即座に合わせる。
+   *  index.html 側はキーボードで縮んだ高さを保持しないよう「幅が変わるか高さが増えたときだけ」
+   *  更新していたため、画面を小さくしたとき（分割画面・ウィンドウ縮小・ブラウザUIの表示）に
+   *  古い高さのまま残り、サイズ変更が即座に反映されなかった（作者報告 2026-12-20）。
+   *  キーボード表示中（入力欄フォーカス＋見える範囲が大きく縮んでいる）だけ保持し、それ以外は即更新する */
+  ui.syncAppH = function () {
+    const ae = document.activeElement, vv = window.visualViewport;
+    const kb = ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable) && vv && vv.height < window.innerHeight - 80;
+    if (!kb) document.documentElement.style.setProperty("--app-h", window.innerHeight + "px");
+  };
   if (!ui._menuResizeBound) {
     ui._menuResizeBound = true;
-    const refit = () => { if (ONW.game && document.body.classList.contains("menu-fit")) { if (ONW.game.phase === ONW.PHASE.LOBBY) ui.fitLobbyScroll(true); ui.fitMenu(); if (ONW.game.phase === ONW.PHASE.LOBBY) ui.fitLobbyScroll(); } };
+    const refit = () => { ui.syncAppH(); if (ONW.game && document.body.classList.contains("menu-fit")) { if (ONW.game.phase === ONW.PHASE.LOBBY) ui.fitLobbyScroll(true); ui.fitMenu(); if (ONW.game.phase === ONW.PHASE.LOBBY) ui.fitLobbyScroll(); } };
     window.addEventListener("resize", refit);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", refit);   // ブラウザUIの出入りで見える高さだけ変わる場合も即座に合わせる（キーボード中は syncAppH が保持）
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { refit(); });   // Webフォントの読み込み完了で行の高さが変わったら測り直す
-    window.addEventListener("orientationchange", () => setTimeout(refit, 250));
-    document.addEventListener("fullscreenchange", () => setTimeout(refit, 150));
+    window.addEventListener("orientationchange", () => { refit(); setTimeout(refit, 250); });   // まず即座に、寸法が落ち着いた頃にもう一度
+    document.addEventListener("fullscreenchange", () => { refit(); setTimeout(refit, 150); });
   }
 
   /** 縦向きの小さい画面（スマホ）の夜・朝・待機時間・結果発表の演出: 上のテーブル + 下の操作パネルが、スクロールなしで収まるように、カードの大きさ(--cw/--ch)だけを縮める。
