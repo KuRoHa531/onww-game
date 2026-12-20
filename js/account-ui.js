@@ -1,6 +1,6 @@
 /**
  * account-ui.js — タイトル画面まわりのアカウント画面
- *   ・右上の小さな「ログイン」/「アイコン+表示名」/「ゲストモード」切替
+ *   ・右上の小さな「ログイン」/「アイコン+表示名」、右下の「👤ゲスト」切替
  *   ・ログイン / 新規作成 / アカウント(表示名・アイコン) / フレンド の各画面
  * ゲーム進行とは独立。画面の切り替えは既存の game.titleStep を使う
  *   ("login" | "account" | "friends")。フォームの入力途中の値だけここ(s)に持つ。
@@ -23,19 +23,23 @@ window.ONW = window.ONW || {};
   const go = (step) => { s.msg = ""; ONW.main.titleStep(step); };
 
   // ---------------------------------------------------------
-  // 右上のチップ（タイトルのメニュー画面だけに出す）
+  // 右上のチップ（タイトルのメニュー画面だけに出す。ゲスト切替は右下の guestToggle）
   // ---------------------------------------------------------
   ui.bar = function () {
     const a = A();
     if (!a || !a.enabled || !a.ready) return "";
     if (!a.user) return `<div class="acct-bar"><button class="acct-chip" onclick="ONW.accountUi.openLogin()">ログイン</button></div>`;
-    if (a.isGuestMode && a.isGuestMode()) return `<div class="acct-bar">
-      <button class="acct-chip acct-chip--guest" onclick="ONW.accountUi.openAccount()">ゲストモード中</button>
-      <button class="acct-chip" onclick="ONW.accountUi.toggleGuest(false)">解除</button></div>`;
+    if (a.isGuestMode && a.isGuestMode()) return "";   // ゲスト中は右上にアカウントを出さない（切替は右下の👤ゲスト）
     const n = ONW.friends ? ONW.friends.incoming.length : 0;
     return `<div class="acct-bar"><button class="acct-chip acct-chip--me" onclick="ONW.accountUi.openMyProfile()">
-      ${a.myAvatarHtml("av--xs")}<span class="acct-chip__name">${esc(a.user.display_name)}</span>${n ? `<span class="badge">${n}</span>` : ""}</button>
-      <button class="acct-chip acct-chip--guest" onclick="ONW.accountUi.toggleGuest(true)">ゲストモード</button></div>`;
+      ${a.myAvatarHtml("av--xs")}<span class="acct-chip__name">${esc(a.user.display_name)}</span>${n ? `<span class="badge">${n}</span>` : ""}</button></div>`;
+  };
+  /** ゲストモードのオンオフ（タイトル右下の👤ゲストだけ。作者指示 2026-12-20）。ログイン中だけ出す */
+  ui.guestToggle = function () {
+    const a = A();
+    if (!a || !a.enabled || !a.ready || !a.user) return "";
+    const guest = !!(a.isGuestMode && a.isGuestMode());
+    return `<button type="button" class="guest-toggle${guest ? " on" : ""}" aria-pressed="${guest}" aria-label="${guest ? "ゲストモード中（押すと解除）" : "ゲストモードにする"}" title="${guest ? "ゲストモード中（押すと解除）" : "ゲストモードにする"}" onclick="ONW.accountUi.toggleGuest(${guest ? "false" : "true"})"><span aria-hidden="true">👤</span>ゲスト</button>`;
   };
   // ---------------------------------------------------------
   // トップ以外の画面の右上チップ（ルーム・ゲーム中も自分のアカウントへ）

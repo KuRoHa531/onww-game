@@ -245,7 +245,8 @@ window.ONW = window.ONW || {};
           <button class="btn btn--primary btn--wide" onclick="ONW.main.titleStep('create')">ルーム作成</button>
           <button class="btn btn--primary btn--wide" onclick="ONW.main.titleStep('join')">ルーム参加</button>
         </div>
-      </section>`;
+      </section>
+      ${ONW.accountUi ? ONW.accountUi.guestToggle() : ""}`;
   };
 
   /** スタートゲートの「ゲームを始める」: ゲートを閉じてタイトル画面へ進む。

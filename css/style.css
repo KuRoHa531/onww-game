@@ -1228,6 +1228,10 @@ body.chat-mode:not(.kb-chat) .onw-app > .panel { min-height: auto; }
 .acct-chip__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct-chip--guest { color: var(--ink-dim); border-style: dashed; }
 .acct-guest-note { margin: 0 0 8px; text-align: center; color: var(--ink-dim); font-size: 13px; }
+/* ゲストモードのオンオフ: タイトル右下の👤ゲスト（作者指示 2026-12-20）。ON中は金色で光らせる */
+.guest-toggle { position: fixed; right: calc(10px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 450; display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 7px 14px; border-radius: 999px; border: 1px dashed var(--line); background: rgba(27, 29, 43, .92); color: var(--ink-dim); font: inherit; font-size: 13px; cursor: pointer; }
+.guest-toggle:hover { border-color: var(--gold-dim); }
+.guest-toggle.on { border-style: solid; border-color: var(--gold); color: var(--gold); background: rgba(217, 196, 143, .16); }
 .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--blood); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
 
 /* ログイン / アカウント / フレンド画面 */
