@@ -149,6 +149,7 @@ body {
   font-size: 12px;
   color: var(--ink-dim);
   border-top: 1px solid var(--line);
+  pointer-events: none;   /* 右下の👤ゲスト等、固定ボタンへのタップをフッターが奪わない（作者報告 2026-12-20） */
 }
 
 /* ---- 更新お知らせ（js/update.js が出す。試合中は出ない） ---- */
@@ -201,6 +202,7 @@ body {
 .credits-link { display: none; }
 body.is-title .credits-link {
   display: block;
+  pointer-events: auto;   /* フッター自体はタップを通すが、クレジットだけは押せる */
   margin: 0 auto 6px;
   padding: 2px 10px;
   background: none;
