@@ -100,7 +100,7 @@ window.ONW = window.ONW || {};
     const A = ONW.account;
     try {
       if (ONW.game && ONW.game.debugOn) return;                // デバッグモード中の試合は戦績に残さない
-      if (!A || !A.enabled || !A.user || !result || !Array.isArray(result.history) || done.has(key)) return;
+      if (!A || !A.enabled || !A.activeUser || !A.activeUser() || !result || !Array.isArray(result.history) || done.has(key)) return;   // ゲストモードの試合は戦績に記録しない
       const me = result.history.find((h) => h.id === ONW.net.myId());
       if (!me || !me.ini) return;                       // 観戦中などで自分の行が無ければ保存しない
       done.add(key);
@@ -201,7 +201,7 @@ window.ONW = window.ONW || {};
   /** 自分の戦績を全部消す（カウンタは DELETE トリガーで自動的に差し引かれる） */
   stats.reset = async function () {
     const A = ONW.account;
-    if (!A || !A.user) return false;
+    if (!A || !A.activeUser || !A.activeUser()) return false;
     const { error } = await A.sb.from("match_results").delete().eq("user_id", A.user.id);
     return !error;
   };

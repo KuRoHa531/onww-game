@@ -1856,7 +1856,7 @@ window.ONW = window.ONW || {};
     const f = onFail || net.onFail;
     if (why === "deny" && ONW.account && ONW.account.roomClear) ONW.account.roomClear();   // 席に戻れない記録は消す
     net.leave();   // 再入室の情報は残す（トップ画面の「ルームに戻る」で再入室できる）
-    if (f) f((why === "gone" ? "ルームが見つかりませんでした。すでに終了している可能性があります。" : "ルームとの接続が切れました。") + (ONW.account && ONW.account.user ? "トップ画面の「ルームに戻る」から再入室できる場合があります。" : ""));
+    if (f) f((why === "gone" ? "ルームが見つかりませんでした。すでに終了している可能性があります。" : "ルームとの接続が切れました。") + (ONW.account && ONW.account.activeUser && ONW.account.activeUser() ? "トップ画面の「ルームに戻る」から再入室できる場合があります。" : ""));
   }
   net.cancelRecovery = function () {
     const f = net.onFail;
@@ -1961,11 +1961,11 @@ window.ONW = window.ONW || {};
       } catch (e) { fin("unknown"); }
     });
   }
-  /** タイトル画面を開いたとき: 参加中のルームの記録があるか調べる（ログイン中のみ） */
+  /** タイトル画面を開いたとき: 参加中のルームの記録があるか調べる（通常モードでログイン中のみ。ゲストモード中は出さない） */
   net.checkRejoin = async function () {
     net.checkLocalHost();   // ログインしていなくても、この端末で自分がホストだったルームがあれば「再開」を出す
     const A = ONW.account;
-    if (!A || !A.user || !A.roomLoad || net.peer || net.rec) { net.rejoinInfo = null; if (!net.peer && !net.rec && G().phase === PH().TITLE) rerender(); return; }   // ログアウトしたら、再入室・再開のボタンもすぐ消す
+    if (!A || !A.activeUser || !A.activeUser() || !A.roomLoad || net.peer || net.rec) { net.rejoinInfo = null; if (!net.peer && !net.rec && G().phase === PH().TITLE) rerender(); return; }   // ログアウト・ゲストモードでは、再入室ボタンもすぐ消す
     let row = null;
     net.rejoinInfo = null;   // 調べ終わるまでは出さない（前回調べた結果を残さない）
     try { if (net.forgetP) await net.forgetP; } catch (e) {}

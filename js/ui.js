@@ -203,11 +203,15 @@ window.ONW = window.ONW || {};
     const err = game.error ? `<p class="lede" style="color:var(--blood);text-align:center;">${game.error}</p>` : "";
     const step = game.titleStep || "menu";
     let saved = ""; try { saved = localStorage.getItem("onw.playerName.v1") || ""; } catch (e) {}   // 前回入力した名前
-    const nm = d.name || saved || (ONW.account && ONW.account.displayName) || "";   // ログイン中は表示名を初期値にする
+    const guest = !!(ONW.account && ONW.account.isGuestMode && ONW.account.isGuestMode());
+    // 名前の保存先（作者決定 2026-12-20）: ゲストモードON時は端末のゲスト用名前、OFF時はアカウントの表示名が初期値。未ログイン時だけ端末の保存名を使う
+    const acctName = ONW.account && ONW.account.displayName;
+    const nm = guest ? (ONW.account.guestPlayerName ? ONW.account.guestPlayerName() : "") : (acctName || d.name || saved || "");
+    const guestNote = guest ? `<p class="acct-guest-note">ゲストモード中</p>` : "";
     if (ONW.accountUi && ONW.accountUi.STEPS.includes(step)) return ONW.accountUi.render(step);
     if (step === "create") return `
       <section class="panel title-menu">
-        ${err}
+        ${err}${guestNote}
         <div class="field-row"><label>あなたの名前</label>
           <input id="in-name" class="onw-input" maxlength="12" value="${esc(nm)}" onkeydown="if(event.key==='Enter')ONW.main.createRoom()"></div>
         <div class="title-btns">
@@ -217,7 +221,7 @@ window.ONW = window.ONW || {};
       </section>`;
     if (step === "join") return `
       <section class="panel title-menu">
-        ${err}
+        ${err}${guestNote}
         <div class="field-row"><label>あなたの名前</label>
           <input id="in-name" class="onw-input" maxlength="12" value="${esc(nm)}"></div>
         <div class="field-row"><label>部屋コード</label>
@@ -322,7 +326,7 @@ window.ONW = window.ONW || {};
   ui.closeInviteOverlay = function () { const w = document.getElementById("invite-overlay"); if (w) w.remove(); };
   /** フレンド招待はロビーに重ねて開く（背景透過）。ロビー本体を再描画しないので、開閉で画面がずれない */
   ui.syncInviteOverlay = function () {
-    const g = ONW.game, can = !!(g && g.phase === ONW.PHASE.LOBBY && g.invOpen && ONW.net && ONW.net.isHost && ONW.account && ONW.account.user);
+    const g = ONW.game, can = !!(g && g.phase === ONW.PHASE.LOBBY && g.invOpen && ONW.net && ONW.net.isHost && ONW.account && ONW.account.activeUser && ONW.account.activeUser());
     if (!can) { ui.closeInviteOverlay(); return; }
     if (document.getElementById("invite-overlay")) { ui.fitInvite(); return; }
     const w = document.createElement("div");
@@ -950,10 +954,10 @@ window.ONW = window.ONW || {};
     // ロビーの名前: （自分以外の）人間の名前を押すとメニューが重なって出る。ホストは操作メニュー + プロフィール、ホスト以外は「プロフィールを見る」だけ（見られる相手のときのみ）
     const lobbyName = (p) => {
       const idx = all.indexOf(p), inner = `${A.avatarHtml(p.name, { uid: p.uid, v: p.av }, "av--sm")}${ONW.achievements && ONW.achievements.lobbyNameHtml ? ONW.achievements.lobbyNameHtml(esc(p.name), p.achv) : `<span>${esc(p.name)}</span>`}`;
-      const menu = idx !== game.meIndex && (isHost || !!(p.uid && A && A.user));
+      const menu = idx !== game.meIndex && (isHost || !!(p.uid && A && A.activeUser && A.activeUser()));
       return `<span class="pl">${menu ? `<span class="pf-link" role="button" tabindex="0" onclick="ONW.ui.openPlayerMenu(${idx})">${inner}</span>` : inner}</span>`;
     };
-    const canInvite = isHost && !!(A && A.user);
+    const canInvite = isHost && !!(A && A.activeUser && A.activeUser());
     let hint = "";
     if (isHost) hint = game.gameMode === "ww" ? (total !== size ? `あと${size - total}人必要です（CPUを増やして補えます）。` : !allReady ? "全員が「準備完了」になると開始できます。" : "開始できます。") : total < size ? `あと${size - total}人必要です（CPUを増やして補えます）。` : !asg.ok ? (game.assignOn ? `アサイン設定がONですが、候補の枚数が足りません（配役${need}枚 / 候補${have}枚）。` : `配役の枚数が合っていません（必要${need}枚 / 現在${have}枚）。`) : !allReady ? "全員が「準備完了」になると開始できます。" : "開始できます。";
     else if (me.spec) hint = total >= size ? "満員のため観戦で入りました。空きが出たら「観戦 OFF」で参加できます。" : "観戦で参加します。ホストの開始を待っています…";
@@ -996,7 +1000,7 @@ window.ONW = window.ONW || {};
   ui.openPlayerMenu = function (idx) {
     const g = ONW.game, p = (g.lobbyPlayers || [])[idx];
     if (g.phase !== ONW.PHASE.LOBBY || !p || idx === g.meIndex) return;
-    if (!ONW.net.isHost && !(p.uid && ONW.account && ONW.account.user)) return;   // ホスト以外は、プロフィールを見られる相手のときだけ
+    if (!ONW.net.isHost && !(p.uid && ONW.account && ONW.account.activeUser && ONW.account.activeUser())) return;   // ホスト以外は、プロフィールを見られる相手のときだけ（ゲストモード中は見られない）
     pmName = p.name;
     ui.refreshPlayerMenu();
   };
@@ -1005,7 +1009,7 @@ window.ONW = window.ONW || {};
   ui.refreshPlayerMenu = function () {
     if (pmName === null) return;
     const g = ONW.game, idx = pmIndex(), p = (g.lobbyPlayers || [])[idx];
-    const host = ONW.net.isHost, canProf = !!(p && p.uid && ONW.account && ONW.account.user);
+    const host = ONW.net.isHost, canProf = !!(p && p.uid && ONW.account && ONW.account.activeUser && ONW.account.activeUser());
     if (g.phase !== ONW.PHASE.LOBBY || !p || idx === g.meIndex || (!host && !canProf)) { ui.closePlayerMenu(); return; }
     let w = document.getElementById("pm-overlay");
     if (!w) {

@@ -40,7 +40,11 @@ window.ONW = window.ONW || {};
     const name = (document.getElementById("in-name")?.value || "").trim();
     const code = (document.getElementById("in-code")?.value || "").trim();
     game.draft = { name, code };
-    if (name) { try { localStorage.setItem("onw.playerName.v1", name); } catch (e) {} }   // 次回以降の入力を省略
+    if (name) {   // 次回以降の入力を省略。ゲストモードON時は端末に、OFF時はアカウントの表示名に保存する（作者決定 2026-12-20）。未ログイン時は端末に保存する
+      if (ONW.account && ONW.account.isGuestMode && ONW.account.isGuestMode()) ONW.account.setGuestPlayerName(name);
+      else if (ONW.account && ONW.account.activeUser && ONW.account.activeUser()) ONW.account.setDisplayName(name);
+      else { try { localStorage.setItem("onw.playerName.v1", name); } catch (e) {} }
+    }
     game.error = "";
     return { name, code };
   }

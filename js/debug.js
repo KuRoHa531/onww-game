@@ -213,7 +213,7 @@ window.ONW = window.ONW || {};
       if (!/^https?:$/.test(loc.protocol || "")) return true;   // file: / content:（AndroidのChromeでファイルを直接開いたとき）など、httpでもhttpsでもない＝HTMLを直接開いている
       if (host === "" || host === "localhost" || host.endsWith(".localhost") || host === "::1" || host === "0.0.0.0" || /^127\./.test(host)) return true;   // 自分のパソコン・端末の中のサーバー（127.0.0.1 など。ローカルのビューアで開いたとき）
       if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return true;   // 家やLANの中のサーバー（プライベートIP）
-      const u = ONW.account && ONW.account.user;
+      const u = ONW.account && ONW.account.activeUser ? ONW.account.activeUser() : ONW.account && ONW.account.user;   // ゲストモード中はアカウント由来のデバッグ許可も使わない
       return !!(u && u.user_id && DEBUG_USER_IDS.includes(String(u.user_id).trim().toLowerCase()));
     } catch (e) { return false; }
   };

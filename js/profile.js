@@ -1,7 +1,7 @@
 /**
  * profile.js — プロフィール画面（アイコンを押すと開く重ね表示）
  * ------------------------------------------------------------
- * ・ロビーの参加者 / フレンド一覧のアイコンから開く。ログイン中のみ閲覧できる（RLS）
+ * ・ロビーの参加者 / フレンド一覧のアイコンから開く。通常モードでログイン中のみ閲覧できる（ゲストモード中は不可）
  * ・表示: アイコン・表示名・@ID・ひとこと・戦績（総合 / 陣営別 / 役職別 / 直近10戦）
  * ・#profile-overlay は #app の外なので、ロビーが再描画されても閉じない
  */
@@ -81,6 +81,7 @@ window.ONW = window.ONW || {};
     if (!cur || cur.id !== uid) pfTab = "stats";   // 別の人のプロフィールを開いたら戦績タブから（戦績・実績はすべて「見ている相手」のデータで描く）
     if (!A || !A.enabled) return;
     if (!A.user) { shell(`<p class="lede">プロフィールを見るにはログインが必要です。</p>`); return; }
+    if (A.isGuestMode && A.isGuestMode()) { shell(`<p class="lede">ゲストモード中はプロフィールを見られません。</p>`); return; }
     if (!uid) { shell(`<p class="lede">ゲストのプレイヤーにはプロフィールがありません。</p>`); return; }
     shell(`<div class="pf-head">${A.avatarHtml(name, null, "av--lg")}<div><div class="pf-name">${esc(name || "")}</div></div></div><p class="rs-dim">読み込み中…</p>`);
     const sel = "id,user_id,display_name,avatar_updated_at";
@@ -147,7 +148,7 @@ window.ONW = window.ONW || {};
 
   pf.edit = function () {
     const A = ONW.account;
-    if (!A || !A.user) return;
+    if (!A || !A.activeUser || !A.activeUser()) return;   // ゲストモード中はプロフィール編集も開かない
     if (ONW.game.phase === ONW.PHASE.TITLE) { ONW.accountUi.leaveToAccount("account"); return; }   // タイトルなら退出の心配なし
     token++; cur = null; em.msg = ""; em.ok = false;
     shell(editHtml());
@@ -308,7 +309,7 @@ window.ONW = window.ONW || {};
   }
 
   /** アイコン+名前を押せるリンクにして返す（uid が無いゲストは普通の表示） */
-  pf.link = (uid, name, inner) => uid
+  pf.link = (uid, name, inner) => uid && !(ONW.account && ONW.account.isGuestMode && ONW.account.isGuestMode())
     ? `<span class="pf-link" role="button" tabindex="0" onclick="ONW.profile.open('${esc(uid)}','${esc(name).replace(/'/g, "&#39;")}')">${inner}</span>`
     : inner;
 

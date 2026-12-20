@@ -1,6 +1,6 @@
 /**
  * account-ui.js — タイトル画面まわりのアカウント画面
- *   ・右上の小さな「ログイン」/「アイコン+表示名」
+ *   ・右上の小さな「ログイン」/「アイコン+表示名」/「ゲストモード」切替
  *   ・ログイン / 新規作成 / アカウント(表示名・アイコン) / フレンド の各画面
  * ゲーム進行とは独立。画面の切り替えは既存の game.titleStep を使う
  *   ("login" | "account" | "friends")。フォームの入力途中の値だけここ(s)に持つ。
@@ -29,9 +29,13 @@ window.ONW = window.ONW || {};
     const a = A();
     if (!a || !a.enabled || !a.ready) return "";
     if (!a.user) return `<div class="acct-bar"><button class="acct-chip" onclick="ONW.accountUi.openLogin()">ログイン</button></div>`;
+    if (a.isGuestMode && a.isGuestMode()) return `<div class="acct-bar">
+      <button class="acct-chip acct-chip--guest" onclick="ONW.accountUi.openAccount()">ゲストモード中</button>
+      <button class="acct-chip" onclick="ONW.accountUi.toggleGuest(false)">解除</button></div>`;
     const n = ONW.friends ? ONW.friends.incoming.length : 0;
     return `<div class="acct-bar"><button class="acct-chip acct-chip--me" onclick="ONW.accountUi.openMyProfile()">
-      ${a.myAvatarHtml("av--xs")}<span class="acct-chip__name">${esc(a.user.display_name)}</span>${n ? `<span class="badge">${n}</span>` : ""}</button></div>`;
+      ${a.myAvatarHtml("av--xs")}<span class="acct-chip__name">${esc(a.user.display_name)}</span>${n ? `<span class="badge">${n}</span>` : ""}</button>
+      <button class="acct-chip acct-chip--guest" onclick="ONW.accountUi.toggleGuest(true)">ゲストモード</button></div>`;
   };
   // ---------------------------------------------------------
   // トップ以外の画面の右上チップ（ルーム・ゲーム中も自分のアカウントへ）
@@ -42,7 +46,10 @@ window.ONW = window.ONW || {};
     if (!el) { el = document.createElement("div"); el.id = "acct-fixed"; el.className = "acct-fixed"; (document.getElementById("top-right") || document.body).appendChild(el); }
     const show = !!(a && a.enabled && a.ready) && g.phase !== ONW.PHASE.TITLE;
     const n = ONW.friends ? ONW.friends.incoming.length : 0;
-    const html = !show ? "" : a.user
+    const guest = !!(a && a.isGuestMode && a.isGuestMode());
+    const html = !show ? "" : guest
+      ? `<button class="acct-chip acct-chip--guest" aria-label="ゲストモード中" onclick="ONW.accountUi.openFromGame()">ゲスト</button>`
+      : a.user
       ? `<button class="acct-chip acct-chip--me" aria-label="アカウント" onclick="ONW.accountUi.openFromGame()">${a.myAvatarHtml("av--xs")}<span class="acct-chip__name">${esc(a.user.display_name)}</span>${n ? `<span class="badge">${n}</span>` : ""}</button>`
       : `<button class="acct-chip" onclick="ONW.accountUi.openFromGame()">ログイン</button>`;
     if (el.__html === html) return;
@@ -50,15 +57,15 @@ window.ONW = window.ONW || {};
   };
   /** タイトル画面の自分の名前チップ: 編集画面ではなく、自分のプロフィール（表示）を重ねて開く */
   ui.openMyProfile = function () {
-    const a = A();
-    if (a && a.user && ONW.profile) { ONW.profile.open(a.user.id, a.user.display_name); return; }
+    const a = A(), u = a && a.activeUser ? a.activeUser() : a && a.user;
+    if (u && ONW.profile) { ONW.profile.open(u.id, u.display_name); return; }
     ui.openAccount();
   };
-  /** ルーム・ゲーム中: ログイン済みなら自分のプロフィールを重ねて表示（退出しない）/ 未ログインはログイン画面へ（退出の確認あり） */
+  /** ルーム・ゲーム中: 通常モードなら自分のプロフィールを重ねて表示（退出しない）/ 未ログイン・ゲストモードはアカウント画面へ（退出の確認あり） */
   ui.openFromGame = function () {
-    const a = A();
-    if (a && a.user && ONW.profile) { ONW.profile.open(a.user.id, a.user.display_name); return; }
-    ui.leaveToAccount("login");
+    const a = A(), u = a && a.activeUser ? a.activeUser() : a && a.user;
+    if (u && ONW.profile) { ONW.profile.open(u.id, u.display_name); return; }
+    ui.leaveToAccount(a && a.user ? "account" : "login");
   };
   /** 今のルームを退出してアカウント関連の画面へ */
   ui.leaveToAccount = function (step) {
@@ -75,8 +82,19 @@ window.ONW = window.ONW || {};
   };
 
   ui.openLogin = () => { s.mode = "login"; go("login"); };
-  ui.openAccount = () => { go("account"); if (ONW.friends) ONW.friends.reload(); };
-  ui.openFriends = () => { go("friends"); if (ONW.friends) ONW.friends.reload(); };
+  ui.openAccount = () => { go("account"); if (ONW.friends && A().activeUser && A().activeUser()) ONW.friends.reload(); };
+  ui.openFriends = () => {
+    if (!A().activeUser || !A().activeUser()) { ui.openAccount(); return; }   // ゲストモード中はフレンド画面もログアウト時と同じく開かない
+    go("friends"); if (ONW.friends) ONW.friends.reload();
+  };
+  /** ログイン状態を保持したまま、参加だけゲストにする切替（タイトル画面からだけ切り替える） */
+  ui.toggleGuest = function (on) {
+    const a = A();
+    if (!a || !a.setGuestMode || !a.setGuestMode(on)) return;
+    s.msg = "";
+    if (ONW.game && ONW.game.draft) ONW.game.draft = { ...ONW.game.draft, name: "" };   // 表示名・ゲスト名を取り違えたまま参加画面へ持ち込まない
+    rerender();
+  };
   ui.back = () => ONW.main.titleBack();
 
   // ---------------------------------------------------------
@@ -88,6 +106,7 @@ window.ONW = window.ONW || {};
       <div class="title-btns"><button class="btn btn--wide" onclick="ONW.accountUi.back()">戻る</button></div></section>`;
     if (step === "login" && a.user) step = "account";
     if ((step === "account" || step === "friends") && !a.user) step = "login";
+    if (step === "friends" && a.isGuestMode && a.isGuestMode()) step = "account";
     return { login: loginHtml, account: accountHtml, friends: friendsHtml }[step]();
   };
 
@@ -121,6 +140,7 @@ window.ONW = window.ONW || {};
 
   function accountHtml() {
     const u = A().user, n = ONW.friends ? ONW.friends.incoming.length : 0;
+    const guest = !!(A().isGuestMode && A().isGuestMode());
     const draft = s.nameDraft == null ? u.display_name : s.nameDraft;
     return `
       <section class="panel title-menu acct-panel">
@@ -134,7 +154,7 @@ window.ONW = window.ONW || {};
         <div class="field-row"><label>ひとこと（プロフィールに表示・200文字まで）</label>
           <textarea id="acc-bio" class="onw-input pf-bio-in" maxlength="200" rows="3" oninput="ONW.accountUi.s.bioDraft=this.value">${esc(s.bioDraft == null ? (u.bio || "") : s.bioDraft)}</textarea>
           <div class="btn-row" style="margin:6px 0 0;justify-content:flex-start;"><button class="btn" onclick="ONW.accountUi.saveBio()">ひとことを保存</button>
-          <button class="btn" onclick="ONW.profile.open('${esc(u.id)}','${esc(u.display_name)}')">プロフィール・戦績を見る</button></div></div>
+          ${guest ? "" : `<button class="btn" onclick="ONW.profile.open('${esc(u.id)}','${esc(u.display_name)}')">プロフィール・戦績を見る</button>`}</div></div>
         <div class="field-row"><label>アイコン画像</label>
           <div class="btn-row" style="margin:0;">
             <label class="btn">画像を選ぶ<input id="acc-file" type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="ONW.accountUi.pickAvatar(this)"></label>
@@ -143,7 +163,7 @@ window.ONW = window.ONW || {};
         <p class="night-step__hint">PNG / JPEG / WebP。中央が正方形に切り抜かれ、256×256・100KB以下に縮小されます。</p>
         <p id="acct-msg" class="acct-msg">${esc(s.msg)}</p>
         <div class="title-btns">
-          <button class="btn btn--primary btn--wide" onclick="ONW.accountUi.openFriends()">フレンド${n ? ` <span class="badge">${n}</span>` : ""}</button>
+          ${guest ? "" : `<button class="btn btn--primary btn--wide" onclick="ONW.accountUi.openFriends()">フレンド${n ? ` <span class="badge">${n}</span>` : ""}</button>`}
           <button class="btn btn--wide" onclick="ONW.accountUi.logout()">ログアウト</button>
           <button class="btn btn--wide" onclick="ONW.accountUi.back()">戻る</button>
         </div>

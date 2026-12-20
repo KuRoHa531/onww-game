@@ -6,6 +6,9 @@
  * ・設定(URL, anon key)が空なら enabled=false になり、ゲストプレイだけが動く。
  * ・ゲーム側(net.js等)との接点は、このファイルの
  *     ONW.account.displayName / ONW.account.me() / ONW.account.avatarHtml() だけ。
+ * ・ゲストモード（作者要望 2026-12-20）: Supabaseのログイン状態は保持したまま、
+ *   ルーム参加・フレンドのオンライン表示・戦績/実績の記録だけをログアウト時と同じ扱いにする。
+ *   acc.user は本人のアカウント管理用に残し、参加者として使うのは acc.activeUser() だけ。
  */
 window.ONW = window.ONW || {};
 (function (ONW) {
@@ -14,6 +17,7 @@ window.ONW = window.ONW || {};
     enabled: false,
     sb: null,            // supabase client
     user: null,          // { id, user_id, display_name, avatar_updated_at } ログイン中のみ
+    guestMode: false,    // ログイン状態を保持したままゲストとして参加する（端末に保存し、同じアカウントの再訪時も維持）
     ready: false,        // 起動時のセッション復元が終わったか
     avatarMap: {},       // ゲーム中の表示用: { 表示名: { uid, v } }（ロビーのたびに入れ替わる）
     listeners: [],       // 状態変化の通知先
@@ -22,6 +26,8 @@ window.ONW = window.ONW || {};
   const ID_RE = /^[A-Za-z0-9_]{3,16}$/;
   const MAX_BYTES = 100 * 1024;
   const AV_SIZE = 256;
+  const GUEST_MODE_KEY = "onw.guestMode.v1";       // 値 = ゲストモード中のアカウントuid（別アカウントに引き継がない）
+  const GUEST_NAME_KEY = "onw.guestPlayerName.v1"; // ゲストモードで使う名前（通常の保存名・表示名と分ける）
 
   acc.onChange = (fn) => acc.listeners.push(fn);
   const notify = () => acc.listeners.forEach((fn) => { try { fn(); } catch (e) { /* 表示側の失敗でログイン処理を止めない */ } });
@@ -46,15 +52,54 @@ window.ONW = window.ONW || {};
       const { data } = await acc.sb.auth.getSession();
       if (data && data.session) await acc._loadProfile(data.session.user.id);
     } catch (e) { /* 通信不可でもゲストとして続行 */ }
+    acc.guestMode = !!(acc.user && loadGuestMode(acc.user.id));
     acc.ready = true;
-    if (acc.user && ONW.friends) ONW.friends.start();
+    if (acc.activeUser() && ONW.friends) ONW.friends.start();
     notify();
   };
 
   acc._cleared = function () {
     acc.user = null;
+    acc.guestMode = false;
+    saveGuestMode(null);
     if (ONW.friends) ONW.friends.stop();
     notify();
+  };
+
+  function loadGuestMode(uid) {
+    try { return localStorage.getItem(GUEST_MODE_KEY) === uid; } catch (e) { return false; }
+  }
+  function saveGuestMode(uid) {
+    try {
+      if (uid) localStorage.setItem(GUEST_MODE_KEY, uid);
+      else localStorage.removeItem(GUEST_MODE_KEY);
+    } catch (e) { /* 保存できなくても今回の画面では切り替わる */ }
+  }
+
+  /** ゲストモード中か（ログイン中のアカウントがある場合だけ true） */
+  acc.isGuestMode = () => !!(acc.user && acc.guestMode);
+  /** ルーム参加・オンライン表示・記録に使うアカウント。ゲストモード中はログアウト時と同じく null */
+  acc.activeUser = () => (acc.isGuestMode() ? null : acc.user);
+  /** ゲストモードで参加するときの名前（アカウントの表示名や通常時の保存名は使わない） */
+  acc.guestPlayerName = function () {
+    try { return localStorage.getItem(GUEST_NAME_KEY) || ""; } catch (e) { return ""; }
+  };
+  acc.setGuestPlayerName = function (name) {
+    try { if (name) localStorage.setItem(GUEST_NAME_KEY, name); } catch (e) {}
+  };
+  /** ゲストモードの切替。Supabaseのセッションには触らないので、解除すればパスワードなしで元に戻る */
+  acc.setGuestMode = function (on) {
+    if (!acc.user) return false;
+    on = !!on;
+    if (acc.guestMode === on) return true;
+    acc.guestMode = on;
+    saveGuestMode(on ? acc.user.id : null);
+    if (ONW.friends) {
+      if (on) ONW.friends.stop();       // オンライン表示・招待受信も止めて、ログアウト時と同じ見え方にする
+      else ONW.friends.start();
+    }
+    notify();
+    return true;
   };
 
   acc._loadProfile = async function (uid) {
@@ -74,10 +119,10 @@ window.ONW = window.ONW || {};
   // ---------------------------------------------------------
   // ゲーム側が使う小さな窓口
   // ---------------------------------------------------------
-  /** ログイン中の表示名（ゲストなら空文字） */
-  Object.defineProperty(acc, "displayName", { get: () => (acc.user ? acc.user.display_name : "") });
-  /** ルーム参加時にホストへ渡す自己申告（P2Pなので表示用のみ。信用に使わない）。achv: 装備中の実績ID */
-  acc.me = () => (acc.user ? { uid: acc.user.id, av: avatarVersion(acc.user), achv: (ONW.achievements && ONW.achievements.equipped()) || null } : { uid: null, av: 0, achv: null });
+  /** 参加者として使う表示名（未ログイン・ゲストモード中は空文字） */
+  Object.defineProperty(acc, "displayName", { get: () => { const u = acc.activeUser(); return u ? u.display_name : ""; } });
+  /** ルーム参加時にホストへ渡す自己申告（P2Pなので表示用のみ。信用に使わない）。achv: 装備中の実績ID。ゲストモード中はuid・アイコン・実績を渡さない */
+  acc.me = () => { const u = acc.activeUser(); return u ? { uid: u.id, av: avatarVersion(u), achv: (ONW.achievements && ONW.achievements.equipped()) || null } : { uid: null, av: 0, achv: null }; };
 
   function avatarVersion(p) { return p && p.avatar_updated_at ? new Date(p.avatar_updated_at).getTime() : 0; }
 
@@ -160,6 +205,7 @@ window.ONW = window.ONW || {};
     }
     const ok = await acc._loadProfile(data.session.user.id);
     if (!ok) return { ok: false, msg: "プロフィールの作成に失敗しました。管理者向け: setup.sql が実行済みか確認してください。" };
+    acc.guestMode = false; saveGuestMode(null);   // 明示的にログイン/作成したときは通常モードから始める
     if (ONW.friends) ONW.friends.start();
     notify();
     return { ok: true };
@@ -172,6 +218,7 @@ window.ONW = window.ONW || {};
     if (error) return { ok: false, msg: errText(error, "ログインできませんでした。") };
     const ok = await acc._loadProfile(data.user.id);
     if (!ok) return { ok: false, msg: "プロフィールを読み込めませんでした。" };
+    acc.guestMode = false; saveGuestMode(null);   // 明示的にログインしたときは通常モードから始める
     if (ONW.friends) ONW.friends.start();
     notify();
     return { ok: true };
@@ -182,20 +229,28 @@ window.ONW = window.ONW || {};
     if (ONW.friends) ONW.friends.stop();
     try { await acc.sb.auth.signOut(); } catch (e) { /* ローカルのセッションは消えるので続行 */ }
     acc.user = null;
+    acc.guestMode = false;
+    saveGuestMode(null);
     notify();
   };
 
   // ---------------------------------------------------------
   // 表示名
   // ---------------------------------------------------------
+  let nameSaveSeq = 0;
   acc.setDisplayName = async function (name) {
     name = String(name || "").trim();
     if (!acc.user) return { ok: false, msg: "ログインしてください。" };
     if (name.length < 1 || name.length > 12) return { ok: false, msg: "表示名は1〜12文字にしてください。" };
-    const { error } = await acc.sb.from("profiles").update({ display_name: name }).eq("id", acc.user.id);
-    if (error) return { ok: false, msg: errText(error, "表示名を変更できませんでした。") };
-    acc.user.display_name = name;
+    if (acc.user.display_name === name) return { ok: true };   // 変わっていなければアカウントへ書かない（ルーム作成/参加のたびに呼ばれるため）
+    const prev = acc.user.display_name, seq = ++nameSaveSeq;
+    acc.user.display_name = name;   // 先に画面へ反映し、保存に失敗したら戻す（参加名としてすぐ使うため）
     notify();
+    const { error } = await acc.sb.from("profiles").update({ display_name: name }).eq("id", acc.user.id);
+    if (error) {
+      if (seq === nameSaveSeq && acc.user && acc.user.display_name === name) { acc.user.display_name = prev; notify(); }
+      return { ok: false, msg: errText(error, "表示名を変更できませんでした。") };
+    }
     return { ok: true };
   };
 
@@ -294,7 +349,7 @@ window.ONW = window.ONW || {};
   // 通報（reports に記録するだけ）
   // ---------------------------------------------------------
   acc.report = async function (targetUid, reason) {
-    if (!acc.user) return { ok: false, msg: "通報にはログインが必要です。" };
+    if (!acc.activeUser()) return { ok: false, msg: "通報にはログインが必要です。" };
     if (!targetUid || targetUid === acc.user.id) return { ok: false, msg: "通報できません。" };
     const { error } = await acc.sb.from("reports").insert({
       reporter: acc.user.id, target: targetUid, kind: "avatar", reason: String(reason || "").slice(0, 200),
@@ -310,7 +365,7 @@ window.ONW = window.ONW || {};
   // ---------------------------------------------------------
   const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
   acc.roomSave = async function (code, seat, key) {
-    if (!acc.user || !acc.sb || !code || !seat || !key) return;
+    if (!acc.activeUser() || !acc.sb || !code || !seat || !key) return;   // ゲストモードの参加はアカウントに記録しない
     try {
       await acc.sb.from("room_members").upsert(
         { user_id: acc.user.id, room_code: String(code).toUpperCase(), seat_id: String(seat), resume_key: String(key), updated_at: new Date().toISOString() },
@@ -318,11 +373,11 @@ window.ONW = window.ONW || {};
     } catch (e) { /* 記録できなくてもゲームは続ける */ }
   };
   acc.roomClear = async function () {
-    if (!acc.user || !acc.sb) return;
+    if (!acc.activeUser() || !acc.sb) return;   // ゲストモードで退出しても、通常モードの再入室記録は消さない
     try { await acc.sb.from("room_members").delete().eq("user_id", acc.user.id); } catch (e) {}
   };
   acc.roomLoad = async function () {
-    if (!acc.user || !acc.sb) return null;
+    if (!acc.activeUser() || !acc.sb) return null;   // ゲストモード中は再入室先も出さない
     try {
       const { data, error } = await acc.sb.from("room_members").select("room_code,seat_id,resume_key,updated_at").eq("user_id", acc.user.id).maybeSingle();
       if (error || !data) return null;

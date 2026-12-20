@@ -97,7 +97,7 @@ if (syncing) return syncing;
 syncing = (async () => {
 const A = ONW.account;
 mine = blank();
-if (A && A.enabled && A.user && A.sb) {
+if (A && A.enabled && A.activeUser && A.activeUser() && A.sb) {
 countersLoad(A.user.id);
 try {
 const { data, error} = await A.sb.from("achievements").select("achievement_id").eq("user_id", A.user.id);
@@ -122,7 +122,7 @@ return syncing;
 * ゲスト（アカウント無し）は対象外。新たに付いた時だけ獲得通知バナーを1回出す（所持済み・再ログインでは出ない）。 */
 achv.grantWelcome = async function () {
 const A = ONW.account;
-if (!A ||!A.enabled ||!A.user ||!A.sb) return false;   // ゲストは対象外
+if (!A ||!A.enabled ||!A.activeUser ||!A.activeUser() ||!A.sb) return false;   // ゲスト・ゲストモードは対象外
 if (!mine.loaded || mine.unlocked.has("welcome_onw")) return false;
 const fresh = await achv.saveNew(["welcome_onw"]);
 if (!fresh.includes("welcome_onw")) return false;
@@ -190,12 +190,12 @@ if (ids && ids.length) achv.showUnlockQueue(ids);
 /** 新規解除分を保存する（ログイン中は Supabase、失敗時は端末にも控える）。ゲストは保存しない（作者指示 2026-11-26）。失敗しても投げない */
 achv.saveNew = async function (ids) {
 const A0 = ONW.account;
-if (!A0 ||!A0.user) return [];   // ゲストは実績を保存しない
+if (!A0 ||!A0.activeUser ||!A0.activeUser()) return [];   // ゲスト・ゲストモードは実績を保存しない
 const fresh = [...new Set((ids || []).map(remapId))].filter((id) => DEFS.has(id) &&!mine.unlocked.has(id));
 if (!fresh.length) return [];
 fresh.forEach((id) => mine.unlocked.add(id));
 const A = ONW.account;
-if (A && A.enabled && A.user && A.sb && mine.sbOk) {
+if (A && A.enabled && A.activeUser && A.activeUser() && A.sb && mine.sbOk) {
 try {
 const rows = fresh.map((id) => ({ user_id: A.user.id, achievement_id: id}));
 const { error} = await A.sb.from("achievements").upsert(rows, { onConflict: "user_id,achievement_id", ignoreDuplicates: true });   // 既に保存済みの分は無視（別端末で先に保存されていても残りを保存する）
@@ -208,10 +208,11 @@ return fresh;
 };
 
 achv.unlockedSet = () => mine.unlocked;
-achv.equipped = () => (mine.equipped && mine.unlocked.has(mine.equipped)? mine.equipped: null);
+achv.equipped = () => (ONW.account && ONW.account.isGuestMode && ONW.account.isGuestMode() ? null : (mine.equipped && mine.unlocked.has(mine.equipped)? mine.equipped: null));   // ゲストモード中は装備実績も出さない
 
 /** 実績を装備する（id = null で外す）。プロフィール画面から呼ばれる */
 achv.equip = async function (id) {
+if (ONW.account && ONW.account.isGuestMode && ONW.account.isGuestMode()) return { ok: false, msg: "ゲストモード中は実績を装備できません。"};
 if (id!= null &&!mine.unlocked.has(id)) return { ok: false, msg: "まだ解除していない実績です。"};
 const A = ONW.account;
 if (A && A.enabled && A.user && A.sb) {
@@ -228,7 +229,7 @@ return { ok: true};
 /** 他の人の解除済みと装備中を読む（プロフィール表示用） */
 achv.loadFor = async function (uid) {
 const A = ONW.account;
-if (A && A.user && uid === A.user.id && mine.loaded) return { unlocked: mine.unlocked, equipped: achv.equipped()};
+if (A && A.activeUser && A.activeUser() && uid === A.user.id && mine.loaded) return { unlocked: mine.unlocked, equipped: achv.equipped()};
 if (!A ||!A.enabled ||!A.sb) return { error: true};
 try {
 const [r1, r2] = await Promise.all([
@@ -450,7 +451,7 @@ try {
 const G = ONW.game;
 if (!result || result.abandoned ||!Array.isArray(result.history) ||!ONW.net || G.debugOn || G.isSpectator) return [];   // 廃村の結果では保存・申告をしない（呼び出し側のガードと二重化）
 const AC = ONW.account;
-if (!AC ||!AC.user) return [];   // 作者指示（2026-11-26）: ゲストは実績の対象外（保存も通知もしない。累計カウンタも進めない）
+if (!AC ||!AC.activeUser ||!AC.activeUser()) return [];   // 作者指示（2026-11-26）: ゲスト・ゲストモードは実績の対象外（保存も通知もしない。累計カウンタも進めない）
 const myId = ONW.net.myId();
 const me = result.history.find((h) => h.id === myId);
 if (!me ||!me.ini) return [];

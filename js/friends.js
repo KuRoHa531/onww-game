@@ -1,7 +1,7 @@
 /**
  * friends.js — フレンド / オンライン状態(Presence) / ルーム招待
  * ------------------------------------------------------------
- * ・ログイン中だけ動く（account.js が start()/stop() を呼ぶ）。
+ * ・通常モードでログイン中だけ動く（ゲストモード中はオンライン表示・招待受信を止める。account.js が start()/stop() を呼ぶ）。
  * ・フレンド申請・招待の受信は Realtime(Postgres Changes)。RLS が効くので自分宛てしか届かない。
  *   （DELETE は RLS で絞れず全員に飛んでしまうので購読しない。削除は画面を開いた時に反映）
  * ・オンライン状態は Presence。キーは自分のuid、中身は空に近い（個人情報を載せない）。
@@ -12,7 +12,7 @@ window.ONW = window.ONW || {};
   const esc = (s) => ONW.utils.esc(s);
   const INVITE_TTL_MS = 10 * 60 * 1000;
   const sb = () => ONW.account.sb;
-  const me = () => ONW.account.user;
+  const me = () => (ONW.account.activeUser ? ONW.account.activeUser() : ONW.account.user);   // ゲストモード中は未ログイン扱い
 
   const f = {
     friends: [],     // 成立済み [{ fid, uid, user_id, display_name, avatar_updated_at }]
@@ -100,6 +100,7 @@ window.ONW = window.ONW || {};
   // フレンド申請・承認・拒否・削除
   // ---------------------------------------------------------
   f.sendRequest = async function (rawId) {
+    if (!me()) return say("ゲストモード中はフレンド申請できません。");
     const id = String(rawId || "").trim().toLowerCase();
     if (!ONW.account.validateId(id)) return say("IDは半角英数字と _ の3〜16文字です。");
     if (id === me().user_id) return say("自分自身には申請できません。");
@@ -206,6 +207,7 @@ window.ONW = window.ONW || {};
   };
 
   f.acceptInvite = async function (id) {
+    if (!me()) return;   // ゲストモード中は招待を受けない（表示名で参加してしまうのを防ぐ）
     const inv = f.invites.find((x) => x.id === id);
     if (!inv) return;
     const g = ONW.game;
