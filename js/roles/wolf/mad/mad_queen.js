@@ -90,7 +90,7 @@
       field: "madQueenFlash",
       run(ids, SK) {
         ids.forEach((id, i) => SK.later(() => { const k = `p:${id}`; SK.up[k] = "mad_queen"; SK.badge[k] = BADGE; SK.queenFlashKeys.push(k); SK.paint(SK.G()); }, 200 + i * 380));
-        SK.later(() => { ids.forEach((id) => { const k = `p:${id}`; delete SK.up[k]; delete SK.badge[k]; SK.pull(SK.queenFlashKeys, k); }); SK.paint(SK.G()); }, 200 + ids.length * 380 + 3000);
+        SK.later(() => { ids.forEach((id) => { const k = `p:${id}`; delete SK.up[k]; delete SK.badge[k]; SK.pull(SK.queenFlashKeys, k); }); SK.paint(SK.G()); }, Math.max(200 + ids.length * 380 + 3000, (SK.soberOwnDelay ? SK.soberOwnDelay() : 0) + 250));   // 酔い覚め（ラッキーブロックの2段階含む）と重なると自分の面が途中で切れるので、酔い覚め演出の終わりまで札を残す
       },
     },
     // 昼に酔いが覚めた人狼陣営: 狂った女王のカードが表になる（♛狂った女王の札つき）。女王のあとに並ぶ

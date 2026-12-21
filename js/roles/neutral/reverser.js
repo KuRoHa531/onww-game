@@ -255,13 +255,14 @@
         if (!n) return;
         const others = ONW.roleHooksIn("stageSettle", "run").some((h) => h.def.stageSettle.field !== "settleRevs" && g[h.def.stageSettle.field] && g[h.def.stageSettle.field].length) || !!g.settleInsom;
         if (others) { g.revPending = n; return; }   // ほかの演出が終わって裏面に戻ったあと（昼の始まり）に回す
-        SK.later(() => { g.revShown = n; SK.paint(SK.G()); }, 700);
+        const ds = g.dealStart;
+        SK.later(() => { if (SK.G().dealStart !== ds) return; g.revShown = n; SK.paint(SK.G()); }, 700);   // 次の試合に持ち越さない
       } },
       end(SK) {   // 昼に入った: 待たせていた回転を、ほかの演出のカードが裏面に戻る（めくり戻し）のを待ってから始める
         const g = SK.G();
         if (!g.revPending) return;
-        const n = g.revPending; g.revPending = 0;
-        SK.later(() => { g.revShown = n; SK.paint(SK.G()); }, 1100);
+        const n = g.revPending, ds = g.dealStart; g.revPending = 0;
+        SK.later(() => { if (SK.G().dealStart !== ds) return; g.revShown = n; SK.paint(SK.G()); }, 1100);   // 次の試合に持ち越さない
       },
     },
   });

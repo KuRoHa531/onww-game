@@ -66,13 +66,20 @@ const childIds = (g, self) => (g.players || []).filter((q) => q.id !== self && (
 /** 妖狐本人への知識の文（情報確認に載る形） */
 const childText = (g, self) => { const ids = childIds(g, self); return ids.length? `子狐は ${ids.map((id) => nm(g, id)).join("、")} です。`: null;};
 
+/** 子狐がこの試合に出ていたか（配役にいた／銀色の影から変化して出た／盤面・墓地・ケミカル欠けにいた）。
+* 子狐がそもそもいない試合では、妖狐の「子狐がいないと知っていました」はリザルトに出さない（作者指摘 2026-12-21） */
+const appeared = (g) => (g.selectedRoles || []).includes(ID)
+|| (g.players || []).some((p) => (g.initialRoles || {})[p.id] === ID)
+|| (g.center0 || g.center || []).includes(ID)
+|| (ONW.chemical && ONW.chemical.holders(g).some((id) => { const o = ONW.chemical.ov(g, id); return o && o.initial === ID; }))
+|| (g.chemicalMissing || []).some((m) => m.role === ID);
+
 /** 結果発表の「役職情報」の行（最終役職が妖狐の人だけ。「していました」形で、情報確認とは別版） */
 function lines(g, nm2) {
-return (g.players || []).filter((p) => ONW.chemical ? ONW.chemical.hasRole(g, p.id, ONW.ROLE.FOX) : (g.currentRoles || {})[p.id] === ONW.ROLE.FOX).map((p) => {
+return (g.players || []).filter((p) => ONW.chemical ? ONW.chemical.hasRole(g, p.id, ONW.ROLE.FOX) : (g.currentRoles || {})[p.id] === ONW.ROLE.FOX).flatMap((p) => {
 const ids = childIds(g, p.id);
-return ids.length
-? `妖狐 ${nm2(p.id)} は ${ids.map((x) => nm2(x)).join("、")} が子狐だと知っていました。`
-: `妖狐 ${nm2(p.id)} は子狐がいないと知っていました。`;
+if (ids.length) return [`妖狐 ${nm2(p.id)} は ${ids.map((x) => nm2(x)).join("、")} が子狐だと知っていました。`];
+return appeared(g) ? [`妖狐 ${nm2(p.id)} は子狐がいないと知っていました。`] : [];
 });
 }
 

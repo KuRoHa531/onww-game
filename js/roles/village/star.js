@@ -40,7 +40,7 @@
       field: "starFlash",
       run(ids, SK) {
         ids.forEach((id, i) => SK.later(() => { const k = `p:${id}`; SK.up[k] = "star"; SK.badge[k] = "★スター"; SK.flashKeys.push(k); SK.paint(SK.G()); }, 200 + i * 380));
-        SK.later(() => { ids.forEach((id) => { const k = `p:${id}`; delete SK.up[k]; delete SK.badge[k]; SK.pull(SK.flashKeys, k); }); SK.paint(SK.G()); }, 200 + ids.length * 380 + 3000);
+        SK.later(() => { ids.forEach((id) => { const k = `p:${id}`; delete SK.up[k]; delete SK.badge[k]; SK.pull(SK.flashKeys, k); }); SK.paint(SK.G()); }, Math.max(200 + ids.length * 380 + 3000, (SK.soberOwnDelay ? SK.soberOwnDelay() : 0) + 250));   // 酔い覚め（ラッキーブロックの2段階含む）と重なると自分の面が途中で切れるので、酔い覚め演出の終わりまで札を残す
       },
     },
     // CPUの発言: 待機時間に全員へ公開済みなので、必ずスターCOする

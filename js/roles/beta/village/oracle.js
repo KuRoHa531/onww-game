@@ -81,6 +81,7 @@
 
   /** 本物の保持者CPUの発言: 天啓者CO → 知った陣営名を開示する */
   function cpuClaim(k, g, p, r, i, c) {
+    if (g.smokeOn) return false;   // 煙幕中は天啓が出ないので、CPUも知った陣営名を開示しない（2026-12-21作者確認）
     if (!(p.id in (g.oracleSeen || {}))) return false;   // 待機時間に保持者でなかった（封印・酔い等で情報が無い）: COだけの通常扱いに任せる
     const name = g.oracleSeen[p.id];
     c.co = ID;
@@ -134,7 +135,7 @@
     stageSettle: {
       field: "settleOracle", shown: "settleOracleShown",
       run: { order: 32, run(lines2, SK) {
-        if (lines2 && lines2.length && ONW.stage && ONW.stage.observe) SK.later(() => ONW.stage.observe(lines2, { title: "✨ 天啓" }), 600);
+        if (lines2 && lines2.length && ONW.stage && ONW.stage.observe && !(ONW.smoke && ONW.smoke.hiding(ONW.game))) SK.later(() => ONW.stage.observe(lines2, { title: "✨ 天啓" }), 600);   // 煙幕中は天啓バナーを出さない
       } },
     },
     /** 墓荒らし・ドッペルゲンガー・コスプレイヤー経由で手にしたとき: その場で天啓を知る */

@@ -381,13 +381,14 @@
     dayCheck(c) { const pend = c.g.sealDayPending || []; if (!pend.length) return; c.g.sealDayPending = []; pend.forEach(({ holder, target }) => ONW.seal.notify(c, target, holder)); },   // 昼連鎖の封印通知の取りこぼし防止（dayNotify で届いた分は notify 側で止まる）
     /** 昼の封印通知の演出（sealnews で積まれる）: 自分のカードに封印マーク（御札／鎖と魔法陣）が貼られて揺れ、数秒後に元の面に戻る */
     stageFlash: { field: "sealFlash", when: "late", run(list, SK) {
+      const wait = SK.soberOwnDelay ? SK.soberOwnDelay() : 0;   // 酔い覚めの自分のカードめくれと重なると上書きされて見えないので、終わってから出す（作者報告 2026-12-21）
       list.forEach((x, i) => SK.later(() => {
         const k = `p:${ONW.net.myId()}`, face = x.mark === "elfrinde" ? SK.ELFRINDE_MARK : SK.SEAL_MARK;
         const prev = SK.up[k], prevGlow = SK.glow[k];
         SK.show(k, face, true);
         SK.later(() => SK.shake(k), 650);
         SK.later(() => { if (SK.up[k] !== face) return; if (prev === undefined) delete SK.up[k]; else SK.up[k] = prev; if (!prevGlow) delete SK.glow[k]; SK.paint(SK.G()); }, 2200);
-      }, i * 300));
+      }, wait + i * 300));
     } },
     /** 墓荒らし・ドッペルゲンガーで封印の狂人を手にしたとき: 朝のうちに1人選んで、その場で封印できる（昼に酔いが覚めて手にしたときも同じ） */
     morning: {

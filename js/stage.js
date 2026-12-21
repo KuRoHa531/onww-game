@@ -139,6 +139,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   let seq = false;                    // 結果演出を開始済みか
   let specShown = {}, specBusy = false; // 観戦者: 各席に今見せている役職 / 入れ替え演出中
   let timers = [], paperTimers = [];
+  let soberOwnUntil = 0;   // 酔い覚めで自分のカードがめくれている演出の終わり時刻。封印マークなど自分のカードの昼演出は、このあとに出す（重なると酔い覚めのめくれに上書きされて見えない）
   const CHAIN_STEP_MS = 1700;   // 連鎖の1段ぶんの間（撃たれた瞬間の演出 約1秒 + 余韻）
   const later = (fn, ms) => { const h = setTimeout(fn, ms); timers.push(h); return h; };
   const clearAll = () => { timers.forEach(clearTimeout); timers = []; document.querySelectorAll(".gx-screen").forEach((n) => n.remove()); };
@@ -953,7 +954,9 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       if (ONW.sound) ONW.sound.noteFlip(k, !!role);   // SE: カードのめくれ（裏→表／表→裏の変化を検出）
       { // 反転者: 反転された人のカードは裏面のまま180度回転（自分の席は待機時間から / 結果発表では、めくれるときに回った状態で公開）。反転N回なら 180×N 度（docs/reverser.md）
         const isMe = isP && k.slice(2) === me && !g.isSpectator;
-        const rc = (isMe ? (g.revShown || 0) : 0) || (g.phase === ONW.PHASE.ONLINE_RESULT && role && g.revRes ? (g.revRes[k] || 0) : 0);
+        // 自分の回転は反転を知らされる待機時間（朝）以降だけ。配役・夜に前の試合の revShown が残っていても回さない（2026-12-21 作者報告。ロビーで前試合の結果を見ている間だけはそのまま）
+        const revPhase = g.phase === ONW.PHASE.ONLINE_MORNING || g.phase === ONW.PHASE.ONLINE_DAY || g.phase === ONW.PHASE.ONLINE_VOTE || g.phase === ONW.PHASE.ONLINE_RESULT || (g.phase === ONW.PHASE.LOBBY && g.viewResult);
+        const rc = (isMe && revPhase ? (g.revShown || 0) : 0) || (g.phase === ONW.PHASE.ONLINE_RESULT && role && g.revRes ? (g.revRes[k] || 0) : 0);
         s.classList.toggle("rev", rc > 0);
         s.classList.toggle("rev-odd", rc % 2 === 1);   // 奇数回の反転: カードは上下逆なので、マーク（恋人・酔っ払いなど）も右下に上下逆で出す。偶数回は正位置
         if (rc > 0) s.style.setProperty("--rot", (rc * 180) + "deg"); else s.style.removeProperty("--rot");
@@ -1076,12 +1079,12 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     const list = roster(g);
     if (!VISIBLE().includes(ph(g)) || !list.length) {
       smkN.group = null; smkN.perm = null; smkN.sig = "";
-      if (key !== null) { clearAll(); key = null; specShown = {}; specBusy = false; g.asnHold = null; up = {}; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; chemFx = {}; chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); peekChem.clear(); prevUpRes = null; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } el.innerHTML = ""; if (ONW.sound) ONW.sound.resetFlips(); }
+      if (key !== null) { clearAll(); key = null; specShown = {}; specBusy = false; g.asnHold = null; up = {}; soberOwnUntil = 0; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; chemFx = {}; chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); peekChem.clear(); prevUpRes = null; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } el.innerHTML = ""; if (ONW.sound) ONW.sound.resetFlips(); }
       el.classList.remove("on");
       return;
     }
     const k = `${g.dealStart || 0}|${list.map((p) => p.id).join(",")}|${graveN(g)}`;
-    if (k !== key) { clearAll(); key = k; specShown = {}; specBusy = false; g.asnHold = null; up = {}; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; chemFx = {}; chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); peekChem.clear(); prevUpRes = null; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } build(g, list); if (ONW.sound) ONW.sound.resetFlips(); }
+    if (k !== key) { clearAll(); key = k; specShown = {}; specBusy = false; g.asnHold = null; up = {}; soberOwnUntil = 0; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; chemFx = {}; chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); peekChem.clear(); prevUpRes = null; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } build(g, list); if (ONW.sound) ONW.sound.resetFlips(); }
     el.classList.add("on");
     smkNamesSync(g);   // 煙幕の名前隠し: 名前が ？？？ になる・席の並びがシャッフルされる（詳細設定がONのときだけ）
     // 観戦者（観戦ONのホスト含む）: 全員のカードを表にして見せる（結果の演出中は除く）
@@ -1174,6 +1177,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
           later(() => { up[k] = SELF_LOVE; paint(G()); }, t0 + 2400);         // …「恋人」の面でもう一度めくる（相方のハートも同じタイミング）
           later(() => { if (held[k]) return; delete up[k]; paint(G()); }, t0 + 5300);
         } else later(() => { if (held[k]) return; delete up[k]; paint(G()); }, t0 + (kf ? 1600 : 4000));
+        soberOwnUntil = Date.now() + (sl ? t0 + 5300 : t0 + (kf ? 1600 : 4000)) + 250;   // 封印マーク等の自分のカード演出は、酔い覚めのめくれが終わってから
       }
     }
     // 昼の公開演出(フリーター・スター・女王): 各役職ファイルの stageFlash。g[field] が届いていたら、受け取って run を呼ぶ（観戦者には出さない）。when:"early" は酔い覚めの演出より先、それ以外はあと
@@ -1184,7 +1188,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     });
     flashes("early");
     // 昼に酔いが覚めた本人: 夜と同じように、見える人のカード（人狼なら🐺・共有者・墓地・神は全員）がめくれ、しばらくして裏に戻る
-    if (g.soberPeek && g.soberPeek.rev) { const rv = g.soberPeek.rev; delete g.soberPeek.rev; later(() => { g.revShown = rv; paint(G()); }, 1800); if (!Object.keys(g.soberPeek).length) g.soberPeek = null; }   // 反転者: 酔いが覚めたとき反転されていたら、自分のカードが回る
+    if (g.soberPeek && g.soberPeek.rev) { const rv = g.soberPeek.rev, ds = g.dealStart; delete g.soberPeek.rev; later(() => { if (G().dealStart !== ds) return; g.revShown = rv; paint(G()); }, 1800); if (!Object.keys(g.soberPeek).length) g.soberPeek = null; }   // 反転者: 酔いが覚めたとき反転されていたら、自分のカードが回る（次の試合に持ち越さない）
     if (g.soberPeek) {
       const sp = g.soberPeek; g.soberPeek = null;
       if (!g.isSpectator && !hostWatching(g)) {
@@ -1518,6 +1522,8 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     WOLF_MARK, FOX_MARK, TANUKI_MARK, KW_MARK, BF_MARK, FOXX_MARK, FOXSEE_MARK, NEZUMI_MARK, deadMark, DUO_MARK, MASTER_MARK, BONE_MARK, BOAR_MARK, TARGET_MARK, AVENGER_MARK, JESTER_GHOST_MARK, MUTE_MARK, HACK_MARK, LOVE_MARK, CUPID_MARK, DAUGHTER_MARK, SHIELD_MARK, THREAD_MARK, FLAT_MARK, COFFIN_MARK, BREAK_MARK, KEEP_MARK, KEYOPEN_MARK, KEYLOCK_MARK, KEYTURN_MARK, KEYTURNU_MARK, BLANK_MARK, BLANKCARD_MARK, BLANKX_MARK, SEAL_MARK, ELFRINDE_MARK, GRASS_MARK, MONKEY_MARK, FAIL_MARK, APPW_MARK, APPB_MARK, AGIT_MARK, COUNSEL_MARK, COUNSEL_FAIL_MARK, PSY_MATCH_MARK, PSY_MISMATCH_MARK, REN_MARU_MARK, REN_BATSU_MARK, DARKFALL_MARK, COFFEE_PRE,
     /** 席 k のカードを左右に揺らす（失敗の演出。鍵師の「🔒に弾かれる」と同じ揺れ） */
     cosplay: { ensure: (c, f) => cosEnsure(c, f), clear: () => cosClear(), keep: (v) => { cosKeep = !!v; } },
+    /** 酔い覚めの自分のカード演出が終わるまでの残りms（終わっていれば0） */
+    soberOwnDelay() { return Math.max(0, soberOwnUntil - Date.now()); },
     shake(k) { const el = $t(), card = el && el.querySelector(`[data-k="${k}"] .tb-card`); if (card && card.animate) card.animate([{ transform: "translateX(0)" }, { transform: "translateX(-9px) rotate(-4deg)" }, { transform: "translateX(9px) rotate(4deg)" }, { transform: "translateX(-6px) rotate(-2deg)" }, { transform: "translateX(0)" }], { duration: 520, easing: "ease-in-out" }); },
     /** 銀狼のハッキング演出: USBメモリがカード k に刺さり、ウイルスをインストールする。終わったら done を呼ぶ（そこで⚠️を出す） */
     hackUsb(k, done) {
