@@ -45,7 +45,9 @@
  * 状態: g.blackFoxLog = [{ by, target, outcome, role?, second?, hunter? }]（使った順。
  *       outcome: "village"|"wolf"|"fanatic"|"kill"|"fail"）
  *       g.blackFoxRunaway = [暴走で死亡する／した黒狐の席]（二重発動防止）
- * 演出: stageFlash "blackFoxFlash"（全員の画面。net.js が blackfoxfx を受けて g.blackFoxFlash に入れる）。
+ * 演出: stageFlash "blackFoxFlash"（使った本人の画面だけ。対象が死亡する結果のときだけ使われた人の画面にも出る。
+ *       net.js が blackfoxfx を受けて g.blackFoxFlash に入れる。他のプレイヤー・観戦者には送らない。
+ *       エージェント代行のときはエージェントの画面だけ。暴走は本人の画面だけ）。
  *       黒狐のカードがめくれて黒い狐火が対象のカードの周りを回り、結果で色が変わる
  *       （村人能力=白〜金／人狼能力=赤／背徳者化=紫で吸い込まれる／対象死亡=黒いまま呑み込む／
  *       失敗=跳ね返って自身を包む。キツネ狩り相手は弾かれて跳ね返る。暴走は黒い炎が自身を包む）。
@@ -197,7 +199,7 @@
     return holders(g).filter((id) => !isDead(g, id) && !done.has(id) && !ONW.hiddenDrunk(g, id));
   }
   /**
-   * 暴走の実行（ホストのみ）: 全員の画面へ狐火の演出を送り、少し待ってから死亡させる
+   * 暴走の実行（ホストのみ）: 本人の画面だけへ狐火の演出を送り、少し待ってから死亡させる
    * （fox.js の lateCurse と同じ間合い）。何度呼んでも二重にならない。
    */
   function runawayCheck(c, delay) {
@@ -206,9 +208,7 @@
     const ids = runawayTargets(g);
     if (!ids.length) return [];
     g.blackFoxRunaway = [...(g.blackFoxRunaway || []), ...ids];
-    const m = { t: "blackfoxfx", list: ids.map((id) => ({ by: id, target: id, outcome: "runaway" })) };
-    if (c.sendAll) c.sendAll(m);
-    if (c.sendSpec) c.sendSpec(m);
+    if (c.send) ids.forEach((id) => c.send(id, { t: "blackfoxfx", list: [{ by: id, target: id, outcome: "runaway" }] }));   // 狐火は本人の画面だけ（他のプレイヤー・観戦者には送らない）
     setTimeout(() => {
       const cur = ONW.game;
       if (!cur || cur !== g || ![ONW.PHASE.ONLINE_DAY, ONW.PHASE.ONLINE_VOTE].includes(g.phase)) return;
@@ -234,7 +234,7 @@
     return [{ p, text: `${name} に黒魔術を使いました。`, short: `${name} に黒魔術`, result: true, claim: { kind: "blackfox", target: plan.target }, gap: 3500 }];
   }
 
-  // ---- 演出（全員の画面） ----
+  // ---- 演出（使った本人の画面だけ） ----
   /**
    * 狐火の演出。list: [{ by, target, outcome, hunter? }]（outcome は apply の結果か "runaway"）。
    * 黒狐のカードがめくれて、黒い狐火が対象のカードの周りを回る。結果で色が変わる:
@@ -309,7 +309,7 @@
         g.blackFoxRunaway = [...(g.blackFoxRunaway || []), id];
       });
     } },
-    // 黒魔術・暴走の演出（全員の画面。net.js が blackfoxfx を受けて g.blackFoxFlash に入れる）
+    // 黒魔術・暴走の演出（使った本人の画面だけ。net.js が blackfoxfx を受けて g.blackFoxFlash に入れる）
     stageFlash: {
       field: "blackFoxFlash", when: "late",
       run(list, SK) { play(list, SK); },

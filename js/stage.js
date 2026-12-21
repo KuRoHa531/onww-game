@@ -1146,6 +1146,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
         const k = `p:${ONW.net.myId()}`;
         const sl = !!(g.soberPeek && g.soberPeek.love);   // 酔い覚め＋恋人: 最終役職がめくれたあと、「恋人」にめくれる（相方のハートも同じタイミング）
         const lk = !!(g.soberPeek && g.soberPeek.lucky);   // ラッキーブロック: まずラッキーブロックのカードがめくれ、裏に戻ってから変化後の役職でめくれる
+        const kf = !!(g.soberPeek && g.soberPeek.keyFail);   // ロックで変化できなかった: ラッキーブロックのあとに、いつもの鍵失敗演出（🔒に弾かれて揺れる）
         let t0 = 300;
         if (lk) {
           later(() => { up[k] = "lucky_block"; paint(G()); }, t0);          // ① ラッキーブロックだったことが明かされる
@@ -1153,13 +1154,26 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
           t0 += 2400;
         }
         const roles = Array.isArray(role) ? role : [role];
-        roles.forEach((r, i) => { if (i) later(() => { delete up[k]; paint(G()); }, t0 + i * 1700 - 250); later(() => { up[k] = r; paint(G()); }, t0 + i * 1700); });   // ケミカルは2枚順にめくれる
-        t0 += (roles.length - 1) * 1700;
+        const kfSingle = kf && roles.length === 1 && roles[0] === "lucky_block";   // 酔い覚め→ラッキーブロック→鍵失敗（ラッキーブロックを二重にめくらない）
+        if (!kfSingle) roles.forEach((r, i) => { if (i) later(() => { delete up[k]; paint(G()); }, t0 + i * 1700 - 250); later(() => { up[k] = r; paint(G()); }, t0 + i * 1700); });   // ケミカルは2枚順にめくれる
+        t0 += kfSingle ? 0 : (roles.length - 1) * 1700;
+        if (kf) {
+          if (kfSingle) {
+            later(() => { up[k] = KEYLOCK_MARK; paint(G()); }, t0);
+            later(() => stage.kit.shake(k), t0 + 650);
+            t0 += 800;
+          } else {
+            later(() => { delete up[k]; paint(G()); }, t0 + 1600);
+            later(() => { up[k] = KEYLOCK_MARK; paint(G()); }, t0 + 2400);
+            later(() => stage.kit.shake(k), t0 + 3050);
+            t0 += 3000;
+          }
+        }
         if (sl) {
           later(() => { delete up[k]; paint(G()); }, t0 + 1600);              // 役職の面をいったん裏返してから…
           later(() => { up[k] = SELF_LOVE; paint(G()); }, t0 + 2400);         // …「恋人」の面でもう一度めくる（相方のハートも同じタイミング）
           later(() => { if (held[k]) return; delete up[k]; paint(G()); }, t0 + 5300);
-        } else later(() => { if (held[k]) return; delete up[k]; paint(G()); }, t0 + 4000);
+        } else later(() => { if (held[k]) return; delete up[k]; paint(G()); }, t0 + (kf ? 1600 : 4000));
       }
     }
     // 昼の公開演出(フリーター・スター・女王): 各役職ファイルの stageFlash。g[field] が届いていたら、受け取って run を呼ぶ（観戦者には出さない）。when:"early" は酔い覚めの演出より先、それ以外はあと
@@ -1190,9 +1204,9 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
           const inList = list.some((x) => x[0] === mateK);
           if (inList) later(() => { delete up[mateK]; paint(G()); }, 1900);   // すでに開いている相方（🐺など）もいったん裏返す
           later(() => { if (mateWolf) up[mateK] = DUO_MARK; else if (inList) { up[mateK] = list.find((x) => x[0] === mateK)[1]; lov[mateK] = true; } else up[mateK] = LOVE_MARK; glow[mateK] = true; paint(G()); }, 2700);
-          later(() => { if (held[mateK]) return; delete up[mateK]; delete glow[mateK]; delete lov[mateK]; if (badge[mateK] === "(+ケミカル)") delete badge[mateK]; paint(G()); }, 5600);
+          later(() => { if (held[mateK]) return; if (peekChem.has(mateK)) chemClose(mateK); delete up[mateK]; delete glow[mateK]; delete lov[mateK]; delete bd[mateK]; delete bdCk[mateK]; delete am[mateK]; if (badge[mateK] === "(+ケミカル)") delete badge[mateK]; paint(G()); }, 5600);
         }
-        later(() => { list.forEach(([k]) => { if (k === me || k === mateK || held[k]) return; delete up[k]; delete glow[k]; delete lov[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; fx.forEach((f) => f.down && f.down(k)); }); paint(G()); }, (list._endAt || 300 + list.length * 380) + 3500);
+        later(() => { list.forEach(([k]) => { if (k === me || k === mateK || held[k]) return; if (peekChem.has(k)) chemClose(k); delete up[k]; delete glow[k]; delete lov[k]; delete bd[k]; delete bdCk[k]; delete am[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; fx.forEach((f) => f.down && f.down(k)); }); paint(G()); }, (list._endAt || 300 + list.length * 380) + 3500);
       }
     }
     if (g.yomiFx) {   // 黄泉: 刀で切りつける演出。使った人（選んだ相手のカード）と、黄泉にやられたと分かる使われた人（自分のカード）にだけ届く。観戦者・ホストの観戦には出さない
@@ -1209,8 +1223,8 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     flashes("late");   // 昼に酔いが覚めたスター / 昼に新しく女王が分かった村人陣営の人: カードがめくれ、しばらくして裏に戻る
     if (g.phase !== ONW.PHASE.ONLINE_MORNING) ONW.roleHooksIn("stageSettle", "end").forEach((h) => h.fn(stage.kit));   // 昼になったら、待機時間の札を外す（カードは下の行で伏せる）
     if (g.phase === ONW.PHASE.ONLINE_MORNING && g.settling) stage.morningEnd();   // 保険: 待機時間に入ってしまっていたら（ティックを受け取れなかった席）すぐ戻す
-    if (g.phase !== ONW.PHASE.ONLINE_MORNING && g.morningUp && g.morningUp.length) { g.morningUp.forEach((k) => { if (held[k]) return; if (peekChem.has(k)) chemClose(k); else { delete up[k]; delete glow[k]; } }); g.morningUp = []; paint(G()); }   // 占い結果などは朝時間の間ずっと表のまま。昼になったら伏せる
-    if (g.phase !== ONW.PHASE.ONLINE_NIGHT && nightKeys.length) { nightKeys.forEach((k) => { if (held[k]) return; delete up[k]; delete glow[k]; delete lov[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; }); nightKeys = []; loveMate = null; paint(G()); }   // 神・大狼のカードは夜時間が終わったら伏せる   // 昼になったら伏せる
+    if (g.phase !== ONW.PHASE.ONLINE_MORNING && g.morningUp && g.morningUp.length) { g.morningUp.forEach((k) => { if (held[k]) return; delete lov[k]; delete bd[k]; delete bdCk[k]; delete am[k]; if (peekChem.has(k)) chemClose(k); else { delete up[k]; delete glow[k]; } }); g.morningUp = []; paint(G()); }   // 占い結果などは朝時間の間ずっと表のまま。昼になったら伏せる
+    if (g.phase !== ONW.PHASE.ONLINE_NIGHT && nightKeys.length) { nightKeys.forEach((k) => { if (held[k]) return; if (peekChem.has(k)) chemClose(k); delete up[k]; delete glow[k]; delete lov[k]; delete bd[k]; delete bdCk[k]; delete am[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; }); nightKeys = []; loveMate = null; paint(G()); }   // 神・大狼のカードは夜時間が終わったら伏せる   // 昼になったら伏せる
     if (g.loveReveal && g.phase === ONW.PHASE.ONLINE_NIGHT) { const r = g.loveReveal; g.loveReveal = null; loveMate = r; if (r.mode === "solo") later(() => lovePeek(r), 700); }   // 恋人: 夜の始まりに相方のカードが❤️でめくれる（人狼の🐺・共有者・神と重なるときは、それぞれの演出の中で出す）
     if (g.chemReveal && g.phase === ONW.PHASE.ONLINE_NIGHT) { const ids = g.chemReveal; g.chemReveal = null; if (!g.isSpectator && !hostWatching(g)) ids.forEach((id, i) => later(() => { const k = `p:${id}`; if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return; badge[k] = "(+ケミカル)"; if (!nightKeys.includes(k)) nightKeys.push(k); paint(G()); }, 700 + i * 380)); }   // 相方演出: ケミカル保持者に (+ケミカル) バッジ
     // 夜の始まりの演出(従者・神・狂信者・共有者・大狼): 各役職ファイルの stageNight(order 順)。g.<field> が届いていたら、受け取って 700ms 後に開く
@@ -1318,13 +1332,14 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       if (!peekChem.has(k) || held[k] || up[k] !== peekUp[k]) return;
       delete peekUp[k];
       if (g.morningUp) g.morningUp = g.morningUp.filter((x) => x !== k);
+      delete lov[k]; delete bd[k]; delete bdCk[k]; delete am[k];
       chemClose(k);
     });
   };
   stage.morningEnd = function () {
     const g = G();
     if (g.phase !== ONW.PHASE.ONLINE_MORNING || !Object.keys(peekUp).length) return;
-    Object.keys(peekUp).forEach((k) => { if (!held[k] && up[k] === peekUp[k]) { if (peekChem.has(k)) chemClose(k); else { delete up[k]; delete glow[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; } } if (g.morningUp) g.morningUp = g.morningUp.filter((x) => x !== k); });
+    Object.keys(peekUp).forEach((k) => { if (!held[k] && up[k] === peekUp[k]) { delete lov[k]; delete bd[k]; delete bdCk[k]; delete am[k]; if (peekChem.has(k)) chemClose(k); else { delete up[k]; delete glow[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; } } if (g.morningUp) g.morningUp = g.morningUp.filter((x) => x !== k); });
     peekUp = {}; paint(g);
   };
   stage.onAck = function (d) {      // 朝に使った能力は、結果が返った瞬間に演出する
@@ -1336,7 +1351,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       playMorning(d.reveal);
       if (G().phase === ONW.PHASE.ONLINE_DAY) {
         const r = d.reveal;
-        later(() => { dayKeys.forEach((k) => { if (held[k]) return; if (peekChem.has(k)) chemClose(k); else { delete up[k]; delete glow[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; } }); dayKeys = []; paint(G()); }, morningDur(r) + (r.items ? 0 : 0) + 3500);   // 酔い覚め後の夜能力も、2枚同時に裏に戻して1枚に戻るまでがセット
+        later(() => { dayKeys.forEach((k) => { if (held[k]) return; delete lov[k]; delete bd[k]; delete bdCk[k]; delete am[k]; if (peekChem.has(k)) chemClose(k); else { delete up[k]; delete glow[k]; if (badge[k] === "(+ケミカル)") delete badge[k]; } }); dayKeys = []; paint(G()); }, morningDur(r) + (r.items ? 0 : 0) + 3500);   // 酔い覚め後の夜能力も、2枚同時に裏に戻して1枚に戻るまでがセット
       }
     }
   };
@@ -1361,7 +1376,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       end = d;
       if (r.muzzle) end = Math.max(end, d + 700 + 700);
       if (r.mates) end = Math.max(end, d + 200 + r.mates.ids.length * 380 + 500);
-      if (r.peek) end = Math.max(end, d + 200 + r.peek.length * (r.gap || 340) + 500);
+      if (r.peek) end = Math.max(end, d + 200 + (r.peek.some((it) => it.chemRole) ? CHEM_LEAD_MS : 0) + r.peek.length * (r.gap || 340) + 500);
     }
     if (ins) end = Math.max(end, (r ? 700 + morningDur(r) : 300) + 700);
     return end + 500;   // めくれ終わって少し間をあけてから
@@ -1381,7 +1396,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (r.muzzle) later(() => show(`p:${r.muzzle}`, MUTE_MARK, true), morningDur(r) + 700);
     if (r.mates) later(() => r.mates.ids.forEach((id, i) => later(() => show(`p:${id}`, r.mates.role), i * 380)), morningDur(r) + 200);
     // 墓荒らしで神・人狼系を取ったとき（見える系の共通形）: 交換のあと、夜の始まりに見えるはずの初期役職のカードが順に表になって光る（昼になるまで）
-    if (r.peek) later(() => r.peek.forEach((it, i) => later(() => show(it.k, it.role, true, it.chem), i * (r.gap || 340))), morningDur(r) + 200);
+    if (r.peek) { const lead = r.peek.some((it) => it.chemRole) ? CHEM_LEAD_MS : 0; r.peek.forEach((it) => { if (it.chemRole) later(() => { peekChem.add(it.k); chemStart(it.k, it.chemRole); }, morningDur(r) + 200); }); later(() => r.peek.forEach((it, i) => later(() => { show(it.k, it.role, true, it.chemRole ? false : it.chem); stage.kit.dupMarks(it.k, it.dup); paint(G()); }, i * (r.gap || 340))), morningDur(r) + 200 + lead); }   // 神を手にした場合: 初期のケミカルは2枚に分かれてめくれ、酔っ払い・記憶喪失・恋人は丸バッジが付く
     if (r.dragon) later(() => { const h = morningHook("dragon"); if (h) h.play({ kind: "dragon", entries: r.dragon }, stage.kit); }, morningDur(r) + 200);   // 龍の狂人: 本人の別の朝演出がある席では、逆鱗の分をその後ろに付け足す
   }
   function swap(r, temp) {
@@ -1488,6 +1503,13 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
 
   stage.kit = {
     get up() { return up; }, get glow() { return glow; }, get lov() { return lov; }, get held() { return held; },
+    get bd() { return bd; }, get bdCk() { return bdCk; }, get am() { return am; },
+    /** ケミカルを2枚に分かれて見せる（神が初期のケミカルを見る場合など。裏に戻すのは chemTwoClose） */
+    chemTwo(k, chemRole) { peekChem.add(k); chemStart(k, chemRole); },
+    chemTwoClose(k) { if (peekChem.has(k)) chemClose(k); },
+    /** 初期の重複の丸バッジ（❤恋人・🍺酔っ払い・?記憶喪失。結果発表と同じ札） */
+    dupMarks(k, dup) { if (!dup || !k.startsWith("p:")) return; const id = k.slice(2); if ((dup.lover || []).includes(id)) lov[k] = true; if (dup.drunk && id in dup.drunk) { bd[k] = true; if (dup.drunk[id]) bdCk[k] = true; } if ((dup.amnesia || []).includes(id)) am[k] = true; },
+    dupMarksClear(k) { delete lov[k]; delete bd[k]; delete bdCk[k]; delete am[k]; },
     get loveMate() { return loveMate; }, get nightKeys() { return nightKeys; },
     // 結果発表・昼の公開演出(stageResult / stageSettle / stageFlash / stageSober)用
     get dead() { return dead; }, get curse() { return curse; }, get badge() { return badge; }, get dkb() { return dkb; }, get shin() { return shin; }, get gx() { return gx; },

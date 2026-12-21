@@ -1,8 +1,34 @@
 /** 神: 全員の役職と墓地の役職を知っている */
 (function (ONW) {
+  /** 初期から付いている重複役職（酔っ払い・ケミカル・記憶喪失・恋人）の控え。
+   *  神にはこれも見える（作者決定 2026-12-20）。夜・昼の途中で付いた分（キューピッドの恋人など）は見えないので、
+   *  配役直後（net.js startOnlineGame の最後）に控えておき、朝に神を手にした場合・酔いが覚めた場合もこの控えを使う。
+   *  形: { drunk: {id: カクテルか}, amnesia: [id], lover: [id], chem: {id: 2枚目の初期役職} } */
+  const dupSnapshot = (g) => {
+    const dup = { drunk: {}, amnesia: [], lover: [], chem: {} };
+    Object.keys((g && g.drunkOverlay) || {}).forEach((id) => { dup.drunk[id] = !!((g.cocktailDrunk || {})[id]); });
+    if (ONW.amnesia) dup.amnesia = ONW.amnesia.holders(g);
+    const dealt = ONW.dealtPairs ? ONW.dealtPairs(g) : [];
+    const extra = ONW.twins && ONW.twins.loverExtra ? ONW.twins.loverExtra(g, dealt).map((e) => e.pair) : [];
+    dup.lover = [...new Set([...dealt, ...extra].flat())];
+    if (ONW.chemical) ONW.chemical.holders(g).forEach((id) => { dup.chem[id] = ONW.chemical.roleAt(g, id, "sub", true); });
+    return dup;
+  };
+  ONW.godDupSnapshot = dupSnapshot;
+  const dupOf = (g) => (g && g.initialDup) || dupSnapshot(g);
+  /** 神の文に出す役職名（初期の重複つき）。ケミカルは2枚とも、他は (+〇〇) の札 */
+  const roleLabel = (g, rn, id) => {
+    const dup = dupOf(g), main = (g.initialRoles || {})[id];
+    let label = dup.chem[id] ? (ONW.chemical && ONW.chemical.pairLabel ? ONW.chemical.pairLabel([main, dup.chem[id]]) : `${rn(main)}＆${rn(dup.chem[id])}(+ケミカル)`) : rn(main);
+    if (id in dup.drunk) label += "(+酔っ払い)";
+    if (dup.amnesia.includes(id)) label += "(+記憶喪失)";
+    if (dup.lover.includes(id)) label += "(+恋人)";
+    return label;
+  };
   const cpuAll = (g, id, k) => {
     g.players.forEach((q) => { k.infoOf(g, id).known[q.id] = g.initialRoles[q.id]; });
     g.center0.forEach((c, idx) => k.infoOf(g, id).grave.push({ idx, role: c }));
+    k.infoOf(g, id).dup = dupOf(g);   // 初期の重複も知っている
   };
 
     /** 実績（マイクラ版 stats.js の判定に合わせる） */
@@ -66,7 +92,7 @@
       },
     },
     // 昼に酔いが覚めた神: 全員と墓地のカードがめくれる(stage.js の soberPeek の最後に並ぶ)
-    stageSober: { listLate: { order: 10, run(sp, list) { if (sp.god) { Object.keys(sp.god.players).forEach((id) => list.push([`p:${id}`, sp.god.players[id], true])); sp.god.graves.forEach((c, i) => list.push([`g:${i}`, c, true])); } } } },
+    stageSober: { listLate: { order: 10, run(sp, list, SK, fx) { if (sp.god) { const dup = sp.god.dup || {}; Object.entries(dup.chem || {}).forEach(([id, sub]) => SK.chemTwo(`p:${id}`, sub)); if (fx) fx.push({ up(k) { SK.dupMarks(k, dup); }, down(k) { SK.dupMarksClear(k); SK.chemTwoClose(k); } }); Object.keys(sp.god.players).forEach((id) => list.push([`p:${id}`, sp.god.players[id], true])); sp.god.graves.forEach((c, i) => list.push([`g:${i}`, c, true])); } } } },
     // 夜の画面(ui.js の renderOnlineNight / chainBlock が引く): 夜の行動がないときの説明文(idle。null なら共通の文言)
     uiNight: {
       idle(X) {
@@ -77,9 +103,10 @@
     stageNight: {
       order: 20, field: "godReveal",
       run(r, SK) {
-        const { later, paint, G } = SK;
+        const { later, paint, G } = SK, dup = r.dup || {};
+        Object.entries(dup.chem || {}).forEach(([id, sub]) => SK.chemTwo(`p:${id}`, sub));   // ケミカルは席が広がって2枚に分かれてからめくれる
         const keys = [...Object.keys(r.players).map((id) => [`p:${id}`, r.players[id]]), ...r.graves.map((c, i) => [`g:${i}`, c])];
-        keys.forEach(([k, role], i) => later(() => { if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return; SK.up[k] = role; SK.glow[k] = true; if (SK.loveMate && k === `p:${SK.loveMate.id}`) SK.lov[k] = true; if (!SK.nightKeys.includes(k)) SK.nightKeys.push(k); paint(G()); }, i * 300));
+        keys.forEach(([k, role], i) => later(() => { if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return; SK.up[k] = role; SK.glow[k] = true; SK.dupMarks(k, dup); if (SK.loveMate && k === `p:${SK.loveMate.id}`) SK.lov[k] = true; if (!SK.nightKeys.includes(k)) SK.nightKeys.push(k); paint(G()); }, i * 300));
       },
     },
     // CPU: 全員の初期役職と墓地を知る
@@ -89,8 +116,8 @@
     groups: { "transform:silver_shadow": 3 },
     nightMsg(c, p) {
       const g = c.g, rn = c.rn;   // 全員の初期役職（変化後）と墓地の役職を知っている
-      const lines = g.players.map((q) => `${q.name}${q.id === p.id ? "（あなた）" : ""} = ${rn(g.initialRoles[q.id])}`);
-      const godPeek = { players: Object.fromEntries(g.players.map((q) => [q.id, g.initialRoles[q.id]])), graves: g.center0.slice() };
+      const lines = g.players.map((q) => `${q.name}${q.id === p.id ? "（あなた）" : ""} = ${roleLabel(g, rn, q.id)}`);
+      const godPeek = { players: Object.fromEntries(g.players.map((q) => [q.id, g.initialRoles[q.id]])), graves: g.center0.slice(), dup: dupOf(g) };
       return {
         note: "あなたは全員の役職と墓地を知っています。",
         text2: `墓地: ${g.center0.map((cr, i) => `${i + 1}枚目「${rn(cr)}」`).join(" ")}`,
@@ -102,20 +129,21 @@
       // 神: 朝に自分の神と（墓荒らしなら墓地の墓荒らしが）同時に表になり、他の人と墓地の初期役職（配役直後）が見える（本家の墓荒らしと同じ情報 + Web版の演出）
       const others = g.players.filter((q) => q.id !== p.id), graves = t.seeGraves(t.i);
       hold(p.id, "あなたは全員の役職と墓地を知っています。");
-      others.forEach((q) => hold(p.id, `${q.name} = ${rn(g.initialRoles[q.id])}`));
+      others.forEach((q) => hold(p.id, `${q.name} = ${roleLabel(g, rn, q.id)}`));
       hold(p.id, `墓地: ${graves.map(([j, cr]) => `${j + 1}枚目「${rn(cr)}」`).join(" ")}`);
       t.both(t.eff());
-      r.peek = t.peekOf([...others.map((q) => ({ k: `p:${q.id}`, role: g.initialRoles[q.id] })), ...graves.map(([j, cr]) => ({ k: `g:${j}`, role: cr }))]);
+      const dup = dupOf(g);
+      r.peek = t.peekOf([...others.map((q) => ({ k: `p:${q.id}`, role: g.initialRoles[q.id], dup, chemRole: dup.chem[q.id] || null })), ...graves.map(([j, cr]) => ({ k: `g:${j}`, role: cr }))]);
       r.gap = 300;
     },
     soberLines(c) {
       const g = c.g, rn = c.rn, ini = (q) => g.initialRoles[q.id];
       const graves = () => `墓地: ${g.center0.map((cr, i) => `${i + 1}枚目「${rn(cr)}」`).join(" ")}`;
-      return [`全員の役職: ${g.players.map((q) => `${q.name}「${rn(ini(q))}」`).join(" ")}`, graves()];
+      return [`全員の役職: ${g.players.map((q) => `${q.name}「${roleLabel(g, rn, q.id)}」`).join(" ")}`, graves()];
     },
     soberPeek(c) {
       const g = c.g;
-      return { god: { players: Object.fromEntries(g.players.map((q) => [q.id, g.initialRoles[q.id]])), graves: g.center0.slice() } };
+      return { god: { players: Object.fromEntries(g.players.map((q) => [q.id, g.initialRoles[q.id]])), graves: g.center0.slice(), dup: dupOf(g) } };
     },
   });
 })(window.ONW);

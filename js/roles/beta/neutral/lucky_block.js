@@ -33,12 +33,15 @@
  *   書き換えなので、模倣で借りただけの人はラッキーブロックにはならない、という解釈）。
  *   墓荒らし・ドッペルゲンガー・グレムリンのコピーで本当に lucky_block になった人は保持者になる
  *   （コピーで来たカードに抽選が無ければ、その場で新しく抽選する）。
- * ・酔っ払い: 酔っている間（hiddenDrunk）は待機時間の開示をせず、酔いが覚めたときに soberExtra で知らせる
- *   （変化自体は待機時間に発効済み。昼の能力使用は通常の酔い覚めの連鎖が最終役職で開く）。
+ * ・酔っ払い: 酔っている間は変身も公開もしない。順序は「酔い覚め→ラッキーブロック→変化」で、
+ *   酔いが覚めた瞬間（soberJudge）に発効し、公開抽選もその同時に引いて公開演出バナーを出す
+ *   （公開が無い抽選のときはバナーも無い。作者決定 2026-12-20）。
+ *   昼の能力使用は通常の酔い覚めの連鎖が最終役職で開く。
  *   酔い覚めのめくれ演出は2段階: まずラッキーブロックのカードがめくれ（本人は自分の本当の役職を
  *   知らなかったので、まずラッキーブロックだったことが明かされる）、裏に戻ってから変化後の役職で
  *   めくれる（soberExtra の peek.lucky を stage.js の soberFlash が受ける。勝ち組・負け組も同じ2段階。
- *   blocked のときは最終役職もラッキーブロックなので通常の1回だけ）。
+ *   ロックで blocked のときは、ラッキーブロックのあとにいつもの鍵失敗演出（🔒に弾かれて揺れる）を出す。
+ *   封印で blocked のときは最終役職もラッキーブロックなので通常の1回だけ）。
  * ・ハッキング: 本物の保持者がハッキングされている間は本物の開示は出ない。ラッキーブロックと
  *   思い込んでいる人には、偽の抽選結果を1回だけ決めて（g.hackPub）めくれ演出つきで見せる（墓守と同じ作り）。
  * ・変化候補（ラッキーブロック自身が対象になるか）: 銀色の影 ○（groups）/ シャッフラー ○（BLOCKED に無い）/
@@ -49,9 +52,10 @@
  * ・CPU: 保持者がCPUでも抽選・変化は正しく解決される。変化後は ONW.cpu.learnInfo で新しい役職の
  *   知識（統率情報・人狼の相方など）を覚える。専用の発言は持たない（CPU発言の既存ルールの範囲内）。
  *
- * ・公開抽選（2026-12-09 作者仕様で追加）: 変化抽選とは別に、保持者ごとに待機時間の公開方法を
- *   発効時（applyAll）に抽選して luckyResult.pub に持つ。"what" 40% = 結果だけのバナーが本人を含む
- *   全員に届く（本人もバナーの有無で公開されたかどうか判断できる） / "none" 40% = 誰にも知らせない /
+ * ・公開抽選（2026-12-09 作者仕様で追加）: 変化抽選とは別に、保持者ごとに公開方法を
+ *   発効時（applyAll。酔っていた保持者は酔い覚め時）に抽選して luckyResult.pub に持つ。
+ *   "what" 40% = 結果だけのバナーが本人を含む全員に届く（本人もバナーの有無で公開されたかどうか
+ *   判断できる） / "none" 40% = 誰にも知らせない（バナーも無い） /
  *   "who" 20% = 誰が・何になったかまでのバナーとその人のカードのめくれが本人以外にだけ届き、
  *   本人には通知も情報確認の記録も残らない。
  *   勝ち組・負け組・blocked（変化できなかった）にも同じ抽選を適用する（blocked の "who" では
@@ -216,15 +220,19 @@
     }).filter(Boolean);
   }
 
-  function applyAll(g, c) {
+  /** 発効。onlyIds があるときは酔い覚めの発効（覚める人だけ。酔い覚め判定の途中なので
+   *  drunkRevealed はまだ立っていない）。無いときは待機時間の発効で、酔っている保持者は
+   *  変身も公開もせず、酔い覚めまで持ち越す（記憶喪失だけの保持者は従来どおり発効する） */
+  function applyAll(g, c, onlyIds) {
     g.luckyResult = g.luckyResult || {};   // ケミカル2枚目の発効で通常側の結果を消さない（chemHooks が2回呼ぶ）
-    holders(g).forEach((id) => {
-      if (g.luckyResult[id]) return;   // 発効済みは二重に発効しない
+    const applyOne = (id) => {
+      if ((g.currentRoles || {})[id] !== ID || g.luckyResult[id]) return;   // 発効済み・席に出ていないスロットは二重に発効しない
+      if (onlyIds ? !onlyIds.includes(id) : (ONW.drunkHidden && ONW.drunkHidden(g, id))) return;
       const d = ensure(g, id) || { kind: "win" };
       const sealed = !!(ONW.seal && ONW.seal.is(g, id));
       const locked = !!(ONW.keymaster && ONW.keymaster.locked && ONW.keymaster.locked(g, id));
-      if (sealed || locked) {   // 変化できなかった: 抽選結果は発効せず、無条件で追加勝利（vote.js が blockedWinners を見る）
-        g.luckyResult[id] = { kind: "blocked", by: sealed ? "seal" : "lock", draw: d, pub: pubDraw(g, id) };
+      if (sealed || locked) {   // 変化できなかった: 抽選結果は発効せず、無条件で追加勝利（vote.js が blockedWinners を見る）。封印・ロックは発効時点（酔っていたら酔い覚め時点）で見る
+        g.luckyResult[id] = { kind: "blocked", by: sealed ? "seal" : "lock", draw: d, pub: pubDraw(g, id), ...(onlyIds ? { soberPub: true } : {}) };
         return;
       }
       let target = d.kind === "win" ? WINNER() : d.kind === "lose" ? LOSER() : d.role;
@@ -239,7 +247,7 @@
       // 猪の狂人は後追いしない（作者仕様 2026-12-09）: 突進先は即決めせず、本人が昼の夜能力で選ぶ。選ばなければ集計時に applyForcing がランダムに決める
       if (target === "hakamori" && ONW.hakamori) ONW.hakamori.decidePeeks(g);   // 墓守: めくる墓地は待機時間のはじめに保持者ごとに決まる。変化した保持者ぶんだけ decidePeeks が補完する
       let lawyerConv = false;
-      if (target === "lawyer" && ONW.lawyer && !ONW.hiddenDrunk(g, id)) {   // 弁護士: 依頼人を決め、依頼人がいなければオポチュニストへの変化判定も行う（酔っている場合は酔い覚め時の soberJudge が行う）
+      if (target === "lawyer" && ONW.lawyer && (onlyIds || !ONW.hiddenDrunk(g, id))) {   // 弁護士: 依頼人を決め、依頼人がいなければオポチュニストへの変化判定も行う（酔い覚め発効ではこの場で判定し、公開文も最終結果に合わせる）
         ONW.lawyer.assignNow(g, id);
         ONW.lawyer.judge(g, id);
         if (g.currentRoles[id] !== target) { target = g.currentRoles[id]; lawyerConv = true; }   // オポチュニストに変化した場合は、そちらが変化結果になる（記録・盗み・CPU学習も最終役職でそろえる）。演出は二段めくれ（まず弁護士）にするために lawyerConv を結果に残す
@@ -247,10 +255,21 @@
       // 魔法使い: 自分の役職を変えたので、変化後の役職を奪われる（勝ち組・負け組への変化も含む。他の自己変化役職と同じ入口。docs/magician.md）
       // 奪われた人は村人になる。抽選結果の記録（luckyResult）・結果の文章・めくれ演出は抽選結果のまま出し、
       // 昼の能力使用の付与は最終役職が変化先でないため dayStart 側で自動的に止まる（連鎖能力を使えない、の統一解釈と同じ）
-      if (ONW.magician) ONW.magician.trySteal(g, id, target, "lucky_block", "night");
-      g.luckyResult[id] = { kind: d.kind, role: target, pub: pubDraw(g, id), ...(lawyerConv ? { lawyerConv: true } : {}) };
+      if (ONW.magician) ONW.magician.trySteal(g, id, target, "lucky_block", onlyIds ? "auto" : "night");   // 酔い覚め発効は昼の変化（魔法使いへの通知・演出も即時）
+      g.luckyResult[id] = { kind: d.kind, role: target, pub: pubDraw(g, id), ...(lawyerConv ? { lawyerConv: true } : {}), ...(onlyIds ? { soberPub: true } : {}) };
       const p = g.players.find((q) => q.id === id);
       if (p && p.isCpu && ONW.cpu && ONW.cpu.learnInfo) ONW.cpu.learnInfo(g, id, target);   // CPU: 変化先の知識（相方など）を覚える
+    };
+    // ケミカルの2枚目がラッキーブロックの場合もここで発効する（優先判定で表へ寄ると
+    // chemHooks の2枚目側の実行が空振りするため、保持者の両スロットを直接見る）
+    (g.players || []).forEach((p) => {
+      const id = p.id;
+      const main = (g.currentRoles || {})[id] === ID;
+      const sub = !!(ONW.chemical && ONW.chemical.is(g, id) && ONW.chemical.roleAt(g, id, "sub") === ID);
+      if (!main && !sub) return;
+      if (onlyIds && !onlyIds.includes(id)) return;
+      if (main) applyOne(id);
+      if (sub) ONW.chemical.withSlot(g, id, "sub", () => applyOne(id));
     });
   }
 
@@ -410,6 +429,52 @@
     cpuChainLie,    // 手にしたと騙るCPUの嘘の結果（変化先はプールからだけ）
     /** 発効: 夜の解決順の一番最後（settlePre の最大 order より後）。ここまではラッキーブロック本人として夜の処理を受ける */
     settlePre: { order: 900, run(c) { applyAll(c.g, c); } },
+    /** 酔い覚めの発効: 酔っている間は変身も公開もせず、覚めた瞬間に発効する（作者決定 2026-12-20）。
+     *  order 3 = 弁護士の soberJudge(4) より前（弁護士に変化した場合は applyAll 内で依頼人判定まで済ませる） */
+    soberJudge: { order: 3, run(c, ids) { applyAll(c.g, c, ids || []); } },
+    /** 酔い覚め発効の公開: 公開抽選も酔い覚めと同時に引き、バナーが出る抽選のときだけ公開する
+     *  （"none" のときはバナーも無い）。"what" は本人を含む全員、"who" は本人以外。
+     *  酔っている人・記憶喪失の人・ハッキング思い込みの人には、待機時間の公開と同じく届けない */
+    soberReveal: { order: 97, run(c, ids) {
+      const g = c.g, targets = new Set();
+      (ids || []).forEach((id) => {
+        targets.add(id);
+        const client = ONW.proxyAgent && ONW.proxyAgent.active(g, id) ? ONW.proxyAgent.clientOf(g, id) : null;
+        if (client) targets.add(client);
+      });
+      targets.forEach((id) => {
+        const res = (g.luckyResult || {})[id];
+        if (!res || !res.soberPub) return;
+        delete res.soberPub;   // ケミカルの2枚目経由でも公開は1回だけ
+        (g.luckyDayGiven = g.luckyDayGiven || {})[id] = true;   // 昼能力は酔い覚めの連鎖で開く（dayStart の二重付与を防ぐ）
+        if (!res.pub || res.pub === "none") return;
+        const text = pubText(res, nm(g, id));
+        const flip = res.pub === "who" ? { id, role: res.kind === "blocked" ? ID : res.role } : null;
+        (g.players || []).forEach((p) => {
+          if (p.isCpu) return;
+          if (res.pub === "who" && p.id === id) return;
+          if (ONW.drunkHidden && ONW.drunkHidden(g, p.id) && !(ids || []).includes(p.id)) return;   // まだ酔っている人には届けない（覚める本人は drunkRevealed 済み）
+          if ((g.amnesiaOverlay || {})[p.id]) return;
+          if (ONW.hack && ONW.hack.isFakeUi(g, p.id)) return;
+          c.send(p.id, { t: "luckypub", text, ...(flip ? { flip } : {}) });
+        });
+      });
+    } },
+    /** 酔い覚め公開の演出: 🎲バナー＋（"who" のとき）保持者のカードのめくれ。待機時間の公開と同じ形 */
+    stageFlash: {
+      field: "luckyPubFlash", when: "late",
+      run(list, SK) {
+        const pubs = (list || []).filter(Boolean);
+        if (!pubs.length) return;
+        if (ONW.stage && ONW.stage.observe) SK.later(() => ONW.stage.observe(pubs.map((e) => e.text), { title: "🎲 ラッキーブロック" }), 600);
+        pubs.forEach((e, i) => {
+          if (!e.flip) return;
+          const k = `p:${e.flip.id}`, role = e.flip.role;
+          SK.later(() => { SK.up[k] = role; SK.paint(SK.G()); }, 1000 + i * 300);
+          SK.later(() => { delete SK.up[k]; SK.paint(SK.G()); }, 1000 + i * 300 + 3600);
+        });
+      },
+    },
     /** 待機時間の開示: 本人のカードがめくれて結果が分かる（相方の分かる3役職は相方も同時にめくれる）。
      *  あわせて公開抽選（luckyResult の pub）の届け分を各受け手に配る:
      *  "what" は本人を含む全員にバナー（luckyPub）が届き、"who" は本人以外にだけ届く（本人には記録も残らない）、"none" は誰にも届かない。
@@ -427,7 +492,7 @@
         if (mode === "settle") out.luckyFlip = { role: ONW.shownRole(f.kind === "win" ? WINNER() : f.kind === "lose" ? LOSER() : f.role), partners: [], ...(f.kind === "change" && f.role === "trailblazer" && f.fate ? { mimic: "fate:" + f.fate } : {}) };
         return out;
       }
-      if (ONW.hiddenDrunk(g, p.id)) return out;   // 酔っている本人には、酔いが覚めたとき soberExtra で知らせる
+      if (ONW.hiddenDrunk(g, p.id)) return out;   // 酔っている人には出さない（酔っている保持者はまだ発効しておらず、公開も酔い覚めと同時）
       const res = (g.luckyResult || {})[p.id];
       if (res) {
         out.logs.push(resultText(res));
@@ -460,15 +525,17 @@
       });
       return out;
     },
-    /** 酔いが覚めたとき: 待機時間に知らせられなかった結果を伝える（弁護士の soberExtra と同じ作法）。
+    /** 酔いが覚めたとき: 酔い覚めと同時に発効した結果を伝える（弁護士の soberExtra と同じ作法）。
      *  peek.lucky: 酔い覚めのめくれ演出を2段階にする合図（stage.js の soberFlash が受ける）。
      *  本人は酔っている間、自分の本当の役職（ラッキーブロック）を知らなかったので、まずラッキーブロックの
      *  カードがめくれ、裏に戻ってから、変化後の役職（最終役職）でめくれる。勝ち組・負け組も同じ2段階。
-     *  blocked（変化しなかった）のときは最終役職もラッキーブロックなので、合図は出さず通常の1回のめくれにする */
+     *  ロックで blocked のときは peek.keyFail も付け、ラッキーブロックのあとにいつもの鍵失敗演出を出す
+     *  （作者指示 2026-12-20）。封印で blocked のときは通常の1回のめくれにする */
     soberExtra(c, id) {
       const res = (c.g.luckyResult || {})[id];
       if (!res) return {};
-      return { lines: [resultText(res)], ...(res.kind !== "blocked" ? { peek: { lucky: true } } : {}) };
+      const keyFail = res.kind === "blocked" && !!(ONW.keymaster && ONW.keymaster.locked && ONW.keymaster.locked(c.g, id));
+      return { lines: [resultText(res)], ...(res.kind !== "blocked" || keyFail ? { peek: { lucky: true, ...(keyFail ? { keyFail: true } : {}) } } : {}) };
     },
     /** 昼の能力使用: 変化先が夜能力を持つ役職なら、議論中に1回だけ使える（カルメンの grantNight と同じ作法） */
     dayStart: { order: 95, run(c) {

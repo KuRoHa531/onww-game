@@ -15,7 +15,9 @@
  *   天啓者と思い込んでいる人には、偽の天啓（ランダムな陣営名）を出す
  *   （g.hackPub に1回だけ決めて保存し、再入室でも同じ）。
  * ・酔い覚め・昼に役職が動いて天啓者になった人は、その時点で知る
- *   （その時点の盤面で判定し、g.oracleSeen に固定する）。
+ *   （その時点の盤面で判定し、g.oracleSeen に固定する）。クライアント本人の
+ *   酔い覚め文には天啓を入れず、エージェントへだけバナーで届ける。
+ *   CPUの保持者も酔い覚め時点で天啓を固定し、結果開示できるようにする。
  * ・シナジー: 天啓者が出る闇鍋には、単独勝利リストの役職が1人以上必ず出現する
  *   （墓地・現世は問わない。roles.js の SYNERGY_COUNT_RULES）。
  * ・変化候補（作者指定 2026-12-13）: 光の使徒○（groups の transform:light_apostle）／
@@ -137,22 +139,37 @@
     },
     /** 墓荒らし・ドッペルゲンガー・コスプレイヤー経由で手にしたとき: その場で天啓を知る */
     got(c, p) { if (!sealed(c.g, p.id)) c.hold(p.id, textOf(decide(c.g, p.id))); },
-    /** 酔い覚めの情報: 酔っ払いだった天啓者も、覚めた時点で天啓を知る（バナーは soberReveal が出す） */
-    soberLines(c, id) { return sealed(c.g, id) ? [] : [textOf(decide(c.g, id))]; },
-    /** 酔いが覚めた瞬間: 待機時間に出せなかった天啓をバナーで届ける（文は soberLines が情報確認に残す） */
-    soberReveal: { order: 32, run(c, ids) {
+    /** 酔い覚めの情報: 酔っ払いだった天啓者も、覚めた時点で天啓を知る（バナーは soberReveal が出す）。
+     *  クライアント分はエージェントへだけ届けるので、クライアント本人の文には入れない */
+    soberLines(c, id) {
       const g = c.g;
-      ids.forEach((id) => {   // 酔いが覚めた本人分＋、エージェントが覚めたときのクライアント分
+      if (sealed(g, id)) return [];
+      const agent = ONW.proxyAgent && ONW.proxyAgent.agentOf ? ONW.proxyAgent.agentOf(g, id) : null;
+      if (agent && ONW.proxyAgent.active(g, agent)) return [];
+      return [textOf(decide(g, id))];
+    },
+    /** 酔いが覚めた瞬間: 待機時間に出せなかった天啓をバナーで届ける（文は soberLines が情報確認に残す）。
+     *  本人とエージェントが同時に覚めた場合・ケミカルの2枚目経由でも、保持者ごとに1回だけ。
+     *  届け先がCPUでも天啓自体は固定する（CPUが結果開示できるように）。
+     *  エージェントがまだ酔っている等で届け先が無い間は済みにせず、届けられるようになった時点で出す */
+    soberReveal: { order: 32, run(c, ids) {
+      const g = c.g, targets = new Set();
+      (ids || []).forEach((id) => {   // 酔いが覚めた本人分＋、エージェントが覚めたときのクライアント分
+        targets.add(id);
         const client = ONW.proxyAgent && ONW.proxyAgent.active(g, id) ? ONW.proxyAgent.clientOf(g, id) : null;
-        [id, client].filter(Boolean).forEach((holder) => {
-          if (!isHolder(g, holder) || sealed(g, holder)) return;
-          if (ONW.hack && ONW.hack.isFakeUi(g, holder)) return;
-          const seat = ONW.roleNoticeSeat(g, holder, ID);
-          if (!seat) return;
-          const p = (g.players || []).find((q) => q.id === seat);
-          if (!p || p.isCpu) return;
-          c.send(seat, { t: "oraclenews", text: textOf(decide(g, holder)) });
-        });
+        if (client) targets.add(client);
+      });
+      targets.forEach((holder) => {
+        if (!isHolder(g, holder) || sealed(g, holder)) return;
+        if (ONW.hack && ONW.hack.isFakeUi(g, holder)) return;
+        if ((g.oracleAnnounced || {})[holder]) return;
+        const seat = ONW.roleNoticeSeat(g, holder, ID);
+        if (!seat) return;
+        const p = (g.players || []).find((q) => q.id === seat);
+        if (!p) return;
+        (g.oracleAnnounced = g.oracleAnnounced || {})[holder] = seat;
+        const text = textOf(decide(g, holder));
+        if (!p.isCpu) c.send(seat, { t: "oraclenews", text });
       });
     } },
     /** 昼に役職が動いて天啓者になった人: その場で天啓を知る（知らないうちになった人には出さない） */

@@ -20,7 +20,9 @@
  *   神・大狼のような墓地を自動で見るだけの役職は、特定の墓地に能力を使っていないので数えない。
  * ・封印: 墓守が封印されていると、墓地を知る能力・全体公開・荒らされ通知のすべてが来ない
  *   （保持者の判定から外れる。封印された墓守しかいなければ公開自体が起きない）。
- * ・酔っ払い: 酔っている間（hiddenDrunk）は保持者とみなさない（見張り番と同じ作法）。
+ * ・酔っ払い: 酔っている間（hiddenDrunk）は保持者とみなさない。酔いが覚めた時点で墓守なら、
+ *   そのタイミングでめくれ・荒らされ通知・全体公開のすべてが来る（作者指示 2026-12-20。
+ *   soberLines で本人の文、soberReveal で本人のめくれ演出と全体公開を出す）。
  * ・ハッキング: 本物の墓守がハッキングされている間は本物の情報は出ない。墓守と思い込んでいる人には、
  *   偽の墓地（ONW.hack.view の graves）から1枚めくれたように見せ、偽の全体公開文と、1/2で偽の
  *   荒らされ通知を出す（見張り番の偽通知と同じ作り。g.hackPub に1回だけ決めて保存し、再入室でも同じ）。
@@ -83,17 +85,27 @@
    *  すでに決まっている保持者はそのままにし、まだ決まっていない保持者ぶんだけ補完する
    *  （ラッキーブロック等で待機時間の途中に保持者が増えた場合に対応。g.hakamoriPeeks は
    *  試合開始時に {} で初期化されるため、初期化済みかどうかでは判定しない） */
+  /** 保持者1人ぶんのめくる墓地を決める（決まっていればそのまま。墓地が無ければ null） */
+  function decideOne(g, id) {
+    const out = g.hakamoriPeeks || (g.hakamoriPeeks = {});
+    if (out[id]) return out[id];
+    const center = g.center || [];
+    if (!center.length) return null;
+    const spec = ONW.debug && ONW.debug.hakamoriPeek ? ONW.debug.hakamoriPeek(g, id) : null;
+    const idx = Number.isInteger(spec) && spec >= 0 && spec < center.length ? spec : Math.floor(Math.random() * center.length);
+    return (out[id] = { idx, role: center[idx] });
+  }
   function decidePeeks(g) {
     const out = g.hakamoriPeeks || (g.hakamoriPeeks = {});
-    const center = g.center || [];
-    if (center.length) holders(g).forEach((id) => {
-      if (out[id]) return;
-      const spec = ONW.debug && ONW.debug.hakamoriPeek ? ONW.debug.hakamoriPeek(g, id) : null;
-      const idx = Number.isInteger(spec) && spec >= 0 && spec < center.length ? spec : Math.floor(Math.random() * center.length);
-      out[id] = { idx, role: center[idx] };
-    });
+    holders(g).forEach((id) => decideOne(g, id));
     return out;
   }
+  /** 全体公開が済んだ保持者か（待機時間の公開と酔い覚めの公開が二重にならないようにする） */
+  const announced = (g, id) => !!((g.hakamoriAnnounced || {})[id]);
+  const markAnnounced = (g, id) => { (g.hakamoriAnnounced = g.hakamoriAnnounced || {})[id] = true; };
+  /** 酔い覚めで墓守の知らせを受けられる保持者か（実効役職が墓守で、封印・ハッキングされていない。
+   *  酔いは覚めた直後なので hiddenDrunk では弾かない。記憶喪失の人は soberUp 側で本物の文が渡らない） */
+  const soberHolder = (g, id) => (ONW.chemical ? ONW.chemical.hasEff(g, id, ID) : ONW.mimic.eff(g, id) === ID) && !(ONW.seal && ONW.seal.is(g, id)) && !((g.hackRole || {})[id]);
   /** 保持者本人のめくれた墓地（保持者でなければ null） */
   function peekOf(g, id) { return (g.hakamoriPeeks || {})[id] || null; }
 
@@ -205,7 +217,7 @@
     return out;
   }
 
-  const H = (ONW.hakamori = { holders, holdersNow, pubText, peekText, disturbText, nightCounts, decidePeeks, peekOf, pendingDay, drainDay, dayMsgsFor, lines, achievements, peekClaim, peekHideClaim, disturbedClaim, knownDisturbed });
+  const H = (ONW.hakamori = { holders, holdersNow, pubText, peekText, disturbText, nightCounts, decidePeeks, decideOne, peekOf, pendingDay, drainDay, dayMsgsFor, lines, achievements, peekClaim, peekHideClaim, disturbedClaim, knownDisturbed });
 
   ONW.defineRole(ID, {
     info: { sealTarget: true, deck: 183, name: "墓守", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 67,
@@ -232,6 +244,7 @@
         return out;
       }
       const peeks = decidePeeks(g);
+      if (mode === "settle") Object.keys(peeks).forEach((id) => markAnnounced(g, id));   // 待機時間に全体公開した分は、酔い覚めで二重に公開しない
       const ids = Object.keys(peeks);
       if (!ids.length) return out;
       const ev = [];
@@ -250,6 +263,60 @@
       }
       if (ev.length) out.hakamori = ev;
       return out;
+    },
+    /** 酔い覚め: 墓守本人の文（めくれた墓地＋夜・朝の荒らされ通知）。クライアントの墓守分はエージェントへ回すので、クライアント本人の酔い覚め文には入れない */
+    soberLines(c, id) {
+      const g = c.g;
+      if (!soberHolder(g, id)) return [];
+      const agent = ONW.proxyAgent && ONW.proxyAgent.agentOf ? ONW.proxyAgent.agentOf(g, id) : null;
+      if (agent && ONW.proxyAgent.active(g, agent)) return [];
+      const peek = decideOne(g, id);
+      if (!peek) return [];
+      return [peekText(peek.idx, peek.role), disturbText(nightCounts(g), "settle")].filter(Boolean);
+    },
+    /** 酔い覚めの公開: 酔いが覚めた人（と、その人がエージェントならクライアント）が墓守なら、その場で
+     *  本人へのめくれ・荒らされ通知と、本人以外の全員への全体公開を出す（作者指示 2026-12-20）。
+     *  CPUの墓守でも全体公開は出る。封印・ハッキング中は出ない。待機時間に公開済みの分は二重に出さない */
+    soberReveal(c, ids) {
+      const g = c.g, targets = new Set();
+      (ids || []).forEach((id) => {
+        targets.add(id);
+        const client = ONW.proxyAgent && ONW.proxyAgent.active(g, id) ? ONW.proxyAgent.clientOf(g, id) : null;
+        if (client) targets.add(client);
+      });
+      targets.forEach((holder) => {
+        if (!soberHolder(g, holder) || announced(g, holder)) return;
+        const peek = decideOne(g, holder);
+        if (!peek) return;
+        markAnnounced(g, holder);
+        const seat = ONW.roleNoticeSeat(g, holder, ID);
+        const note = disturbText(nightCounts(g), "settle");
+        const seatP = seat && (g.players || []).find((q) => q.id === seat);
+        if (seatP && !seatP.isCpu) {   // 本人（クライアント分はエージェント）: めくれ演出＋荒らされ通知。文は酔い覚め文と重なっても受信側で1つに絞る
+          const events = [{ kind: "peek", idx: peek.idx, role: peek.role }];
+          if (note) events.push({ kind: "note", text: note });
+          c.send(seat, { t: "hakamorinews", lines: [peekText(peek.idx, peek.role), note].filter(Boolean), events });
+        }
+        const pub = pubText(peek.role);
+        (g.players || []).forEach((p) => {   // 全体公開: 本人と本人通知の受け手以外へ（ハッキング思い込みの人には本物の公開を出さない。待機時間と同じ）
+          if (p.id === holder || p.id === seat || p.isCpu) return;
+          if (ONW.hack && ONW.hack.isFakeUi(g, p.id)) return;
+          c.send(p.id, { t: "hakamorinews", lines: [pub], events: [{ kind: "pub", text: pub }] });
+        });
+        if (c.sendSpec) c.sendSpec({ t: "hakamorinews", lines: [pub], events: [{ kind: "pub", text: pub }] });
+      });
+    },
+    /** 酔い覚めの演出: 本人の画面では墓地カードがめくれ、公開・通知は待機時間と同じバナーで出す */
+    stageFlash: {
+      field: "hakamoriFlash", when: "late",
+      run(events, SK) {
+        const peeks = (events || []).filter((e) => e && e.kind === "peek");
+        const pubs = (events || []).filter((e) => e && e.kind === "pub").map((e) => e.text);
+        const notes = (events || []).filter((e) => e && e.kind === "note").map((e) => e.text);
+        peeks.forEach((e) => SK.later(() => SK.show("g:" + e.idx, e.role), 700));
+        if (pubs.length && ONW.stage && ONW.stage.observe) SK.later(() => ONW.stage.observe(pubs, { title: "🪦 墓守" }), 600);
+        if (notes.length && ONW.stage && ONW.stage.observe) SK.later(() => ONW.stage.observe(notes, { title: "🪦 墓守通知" }), peeks.length ? 1700 : 600);
+      },
     },
     /** 待機時間の演出: 保持者の画面では墓地カードがめくれ、公開・通知は観測通知と同じ受け皿で出す */
     stageSettle: {

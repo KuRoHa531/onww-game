@@ -46,7 +46,7 @@
    *  持ち主と受け手が混ざる役職(純愛者・悪女・キューピッド・テレパシスト・弁護士・墓守の全体公開)は下の hiddenLog の文面で受け手側だけ隠す。 */
   const HIDDEN_SETTLE = new Set(["servant", "freeter", "visitor", "queen", "mad_queen", "carmen", "muzzle_madman", "seal_madman", "elfrinde", "bell_miko", "donut_shop", "crazy_donut_shop", "poet", "lookout", "observer_wolf", "chesed", "screw_gum", "multiple_personality", "reverser"]);
   /** 煙幕中に隠す昼メッセージ（他者から届く通知）。自分の昼能力の結果・死亡の知らせ・指令/ホタル/闇堕ちの例外は含めない */
-  const HIDDEN_DAY = new Set(["servantday", "lawyerday", "carmenday", "jobday", "revday", "queenup", "crownup", "muzzle", "bellnews", "donutnews", "mpnews", "screwnews", "chesednews", "icarusnote"]);
+  const HIDDEN_DAY = new Set(["servantday", "lawyerday", "carmenday", "jobday", "revday", "queenup", "crownup", "muzzle", "bellnews", "donutnews", "mpnews", "screwnews", "chesednews", "icarusnote", "luckypub"]);
   /** 受け手側だけ隠す通知文（朝ログ hold の重複・酔い覚め文・再入室の再送でも情報確認に漏れないための文面判定） */
   const HIDDEN_LOG_RES = [
     /^あなたの従者がいるようです。$/,
