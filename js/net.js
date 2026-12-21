@@ -2449,7 +2449,7 @@ window.ONW = window.ONW || {};
     } else {
       [...new Set(g.selectedRoles)].forEach((b) => ONW.roles.enabledTargets(g, b).forEach((t) => addDeck(t, true)));
     }
-    g.coDeck = deck.filter((d) => !ONW.TRANSFORM_GROUPS[d.r] && d.r !== "merlin");
+    g.coDeck = deck.filter((d) => !ONW.TRANSFORM_GROUPS[d.r]);   // マーリンも入れる（本人COは co.js deckList と下の受付で禁止。ほかの役の結果開示では選べる。2026-12-21作者指示）
     // 結果開示の「シャッフル候補」「コスプレ候補」ボタンを出す条件（作者決定）: その役職が配役にいるか、光の使徒・銀色の影から変化して出たときだけ
     { const viaLS = (role) => g.players.some((p) => g.initialRoles[p.id] === role && (g.transformFrom[p.id] === "light_apostle" || g.transformFrom[p.id] === "silver_shadow")) || (ONW.chemical && ONW.chemical.holders(g).some((id) => { const o = ONW.chemical.ov(g, id); return o && o.initial === role && (o.from === "light_apostle" || o.from === "silver_shadow"); })) || g.center.some((r, i) => r === role && (g.centerTransformFrom[i] === "light_apostle" || g.centerTransformFrom[i] === "silver_shadow")) || (g.chemicalMissing || []).some((m) => m.role === role && (m.from === "light_apostle" || m.from === "silver_shadow"));
       g.candBtn = { sh: g.selectedRoles.includes("shuffler") || viaLS("shuffler"), co: g.selectedRoles.includes("cosplayer") || viaLS("cosplayer"), lb: g.selectedRoles.includes("lucky_block") || viaLS("lucky_block") }; }   // lb: ラッキーブロック候補（作者指示 2026-12-17。シャッフル候補の中にも入れる）   // 光の使徒・闇の化身・銀色の影は試合開始時に別の役職へ変化するので、COの候補には出さない
@@ -2477,6 +2477,8 @@ window.ONW = window.ONW || {};
     if (Object.keys(g.loverOf).length) g.coDeck.push({ r: "lover" });
     // ケミカルCO: 配役してる時（枠が1つ以上。アドオンON＋人数1以上、デバッグ強制含む）だけ。確率は問わない（0%でも、抽選で付かなかった試合でもCOできる。作者指示 2026-12-18）
     if (ONW.chemical && ONW.chemical.slots(g) > 0) g.coDeck.push({ r: "chemical" });
+    // 記憶喪失: 本人COは禁止だが、ほかの役の結果開示では選べる（2026-12-21作者指示）。配役してる時（アドオンON＋人数1以上、デバッグ強制含む）だけ一覧に入れる。確率は問わない（ケミカルと同じ）
+    if (ONW.amnesia && ONW.amnesia.enabled(g) && ((g.amnesiaCount || 0) >= 1 || ONW.amnesia.holders(g).length)) g.coDeck.push({ r: "amnesia" });
     g.votes = {};
     g.nightSels = {}; g.morningReveals = {};
     if (g.allDeadSkip) clearTimeout(g.allDeadSkip);
@@ -4178,7 +4180,7 @@ window.ONW = window.ONW || {};
           poolOk(cb.lb || cb.sh, ONW.luckyBlock && ONW.luckyBlock.pool(g)));
         const derivOk = (["mitsuki_nanoka", "long_night_moon", "rasetsu"].includes(d.setRole) && g.coDeck.some((x) => x.r === "nanoka" && !x.cand)) ||
           (d.setRole === "daughter" && g.coDeck.some((x) => x.r === "matthias"));
-        if (d.setRole && d.setRole !== "merlin" && (g.coDeck.some((x) => x.r === d.setRole) || candOk || derivOk || String(d.setRole).startsWith("team:"))) { g.coState[id] = d.setRole; boardCo(id, d.setRole); } }   // ケミカルCOも配役してる時だけ（coDeck に入るのはその時だけ。作者指示 2026-12-18）
+        if (d.setRole && !["merlin", "finger_reader", "vanity", "amnesia"].includes(d.setRole) && (g.coDeck.some((x) => x.r === d.setRole) || candOk || derivOk || String(d.setRole).startsWith("team:"))) { g.coState[id] = d.setRole; boardCo(id, d.setRole); } }   // ケミカルCOも配役してる時だけ（coDeck に入るのはその時だけ。作者指示 2026-12-18）
       if (d.disclose || d.info) { const txt = String(d.short || text).slice(0, 80); const ch = Array.isArray(d.chain) && d.chain.length >= 2 ? d.chain.filter((r) => typeof r === "string").slice(0, 6) : null; boardResult(id, ch ? { t: txt, chain: ch, cid: d.cid || 0 } : txt); }   // 結果開示も情報開示もCOボードに載せる（今のCOのまとまりに入るので、取り消すと一緒に消える）。連鎖COは経路つきで積み、表示側で「A→B→C＋最後の結果」にまとめる
       const c = d.claim;
       if (c && ["seer", "robber", "doppel", "freeter", "servant", "sheriff", "mind", "sense", "seal_madman", "elfrinde"].includes(c.kind) && byId(c.target) && g.initialRoles[id] !== undefined) g.cpuClaims.push({ from: id, _seg: boardSegId(id), kind: c.kind, target: c.target, role: c.role, roles: Array.isArray(c.roles) ? c.roles.filter((r) => typeof r === "string").slice(0, 2) : undefined, chemical: !!c.chemical || undefined, key: c.key });   // roles/chemical: 気まぐれな占い師のケミカル2枚開示（作者指示 2026-12-17）   // フリーター・従者は、名指しされたCPUが騙りで話を合わせるために記録する / 保安官は、撃ったという申告をCPUの投票判断（保安官 cpuVoteSee）が見る
