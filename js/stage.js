@@ -140,6 +140,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   let specShown = {}, specBusy = false; // 観戦者: 各席に今見せている役職 / 入れ替え演出中
   let timers = [], paperTimers = [];
   let soberOwnUntil = 0;   // 酔い覚めで自分のカードがめくれている演出の終わり時刻。封印マークなど自分のカードの昼演出は、このあとに出す（重なると酔い覚めのめくれに上書きされて見えない）
+  let maskAnimKey = null, maskAnimUntil = 0;   // 酔い覚めでペルソナだった自分の席: めくれたあと仮面が上から被る動き（.tb-mask--in）を付ける期限
   const CHAIN_STEP_MS = 1700;   // 連鎖の1段ぶんの間（撃たれた瞬間の演出 約1秒 + 余韻）
   const later = (fn, ms) => { const h = setTimeout(fn, ms); timers.push(h); return h; };
   const clearAll = () => { timers.forEach(clearTimeout); timers = []; document.querySelectorAll(".gx-screen").forEach((n) => n.remove()); };
@@ -352,7 +353,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     const info = ONW.roles.getInfo(role);
     const mt = role === "mimic_wolf" || role === "trailblazer" ? mimicTarget(k) : role === "clone" ? cloneTarget(k) : null;   // 模倣の人狼: 役職名の下に、模倣先の役職を枠で出す / 開拓者: 運命を枠で出す / クローン: 思い込んでいる役職を枠で出す（作者メモ。枠の中の役職名は、その役職の通常の改行の仕方＝breakHtml で出す。余分な改行は足さない）
     const pm = role === "persona" ? personaTarget(k) : null;   // ペルソナ: 仮面が役職名のところに被る（作者メモ。配布画面の .dl-mask と同じ見せ方）
-    return `${ONW.ui.roleIcon(role, "role-icon--face")}${nameB(info.name)}${mt ? `<span class="tb-mimic${role === "trailblazer" ? " tb-fate" : role === "clone" ? " tb-clone" : ""}">${breakHtml(mt)}</span>` : ""}${pm ? `<span class="tb-mask">${(ONW.persona && ONW.persona.MASK_ART) || ""}<b class="mask-t-${(ONW.ROLE_INFO[pm] || {}).team || "third"}" style="font-size:${ONW.persona && ONW.persona.maskNameScale ? ONW.persona.maskNameScale(ONW.ROLE_INFO[pm].name) : 1}em">${esc(ONW.ROLE_INFO[pm].name)}</b></span>` : ""}`;
+    return `${ONW.ui.roleIcon(role, "role-icon--face")}${nameB(info.name)}${mt ? `<span class="tb-mimic${role === "trailblazer" ? " tb-fate" : role === "clone" ? " tb-clone" : ""}">${breakHtml(mt)}</span>` : ""}${pm ? `<span class="tb-mask${maskAnimKey === k && Date.now() < maskAnimUntil ? " tb-mask--in" : ""}">${(ONW.persona && ONW.persona.MASK_ART) || ""}<b class="mask-t-${(ONW.ROLE_INFO[pm] || {}).team || "third"}" style="font-size:${ONW.persona && ONW.persona.maskNameScale ? ONW.persona.maskNameScale(ONW.ROLE_INFO[pm].name) : 1}em">${esc(ONW.ROLE_INFO[pm].name)}</b></span>` : ""}`;
   }
   /** 席キー(p:ID / g:番号)のカードの、クローンが思い込んでいる役職名（無ければ null）。思い込み先は結果発表・観戦者の画面にだけ届く(g.cloneView) */
   function cloneTarget(k) {
@@ -1095,12 +1096,12 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     const list = roster(g);
     if (!VISIBLE().includes(ph(g)) || !list.length) {
       smkN.group = null; smkN.perm = null; smkN.sig = "";
-      if (key !== null) { clearAll(); clearOverlays(); key = null; specShown = {}; specBusy = false; g.asnHold = null; up = {}; soberOwnUntil = 0; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; chemFx = {}; chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); peekChem.clear(); prevUpRes = null; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } el.innerHTML = ""; if (ONW.sound) ONW.sound.resetFlips(); }
+      if (key !== null) { clearAll(); clearOverlays(); key = null; specShown = {}; specBusy = false; g.asnHold = null; up = {}; soberOwnUntil = 0; maskAnimKey = null; maskAnimUntil = 0; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; chemFx = {}; chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); peekChem.clear(); prevUpRes = null; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } el.innerHTML = ""; if (ONW.sound) ONW.sound.resetFlips(); }
       el.classList.remove("on");
       return;
     }
     const k = `${g.dealStart || 0}|${list.map((p) => p.id).join(",")}|${graveN(g)}`;
-    if (k !== key) { clearAll(); clearOverlays(); key = k; specShown = {}; specBusy = false; g.asnHold = null; up = {}; soberOwnUntil = 0; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; chemFx = {}; chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); peekChem.clear(); prevUpRes = null; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } build(g, list); if (ONW.sound) ONW.sound.resetFlips(); }
+    if (k !== key) { clearAll(); clearOverlays(); key = k; specShown = {}; specBusy = false; g.asnHold = null; up = {}; soberOwnUntil = 0; maskAnimKey = null; maskAnimUntil = 0; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; chemFx = {}; chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); peekChem.clear(); prevUpRes = null; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } build(g, list); if (ONW.sound) ONW.sound.resetFlips(); }
     el.classList.add("on");
     smkNamesSync(g);   // 煙幕の名前隠し: 名前が ？？？ になる・席の並びがシャッフルされる（詳細設定がONのときだけ）
     // 観戦者（観戦ONのホスト含む）: 全員のカードを表にして見せる（結果の演出中は除く）
@@ -1173,6 +1174,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
           t0 += 2400;
         }
         const roles = Array.isArray(role) ? role : [role];
+        { const pi = roles.indexOf("persona"); if (pi >= 0 && personaTarget(k)) { maskAnimKey = k; maskAnimUntil = Date.now() + t0 + pi * 1700 + 1500; } }   // ペルソナ: めくれたあと仮面が被る動き（配布画面の dl-mask-in と同じ）
         const kfSingle = kf && roles.length === 1 && roles[0] === "lucky_block";   // 酔い覚め→ラッキーブロック→鍵失敗（ラッキーブロックを二重にめくらない）
         if (!kfSingle) roles.forEach((r, i) => { if (i) later(() => { delete up[k]; paint(G()); }, t0 + i * 1700 - 250); later(() => { up[k] = r; paint(G()); }, t0 + i * 1700); });   // ケミカルは2枚順にめくれる
         t0 += kfSingle ? 0 : (roles.length - 1) * 1700;

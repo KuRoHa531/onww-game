@@ -3138,7 +3138,12 @@ window.ONW = window.ONW || {};
       else if (a.type === "partner" && a.target !== i && mainsOf(rows[a.target]).length && !mainsOf(rows[a.target]).some(partnerCo)) addOpp(i, a.target);
       else if ((a.type === "grave" || a.type === "self") && !multiRole(a.role) && !(a.type === "self" && a.via === "robber" && a.role === "baker")) {   // パン屋COと怪盗でパン屋を取った人は対抗にならない（作者指示 2026-12-15）
         const claimants = claimantsOf(a.role, i);
-        if (slotsOf(a.role) == null || claimants.length >= slotsOf(a.role)) { claimants.forEach((j) => addOpp(i, j, "role:" + a.role)); }   // 枠に収まるなら墓地・自分とCOは両立する
+        if (a.type === "grave") {
+          // 仮面・思い込み・模倣先の開示も「その役職が現世にいる」という所在主張として数える（作者報告 2026-12-23）。
+          // ペルソナの仮面・クローンの思い込みは現世参加者の役職から引かれるので、枠1枚なら「墓地に○○」と両立しない。枠に収まる合計なら対抗にしない
+          const holders = [...new Set([...claimants, ...rows.map((q, j) => j).filter((j) => j !== i && !rows[j].dead && asserts[j].some((b) => b.type === "disguise" && b.role === a.role))])];
+          if (holders.length >= (slotsOf(a.role) ?? 1)) holders.forEach((j) => addOpp(i, j, "role:" + a.role));
+        } else if (slotsOf(a.role) == null || claimants.length >= slotsOf(a.role)) { claimants.forEach((j) => addOpp(i, j, "role:" + a.role)); }   // 枠に収まるなら自分とCOは両立する（怪盗で奪った等は仮面・思い込みと両立しうるので self 側は広げない）
       }
       else if (a.type === "none") rows.forEach((q, j) => { if (j !== i && mainsOf(q).some((c) => a.roles.includes(c) && !couldBe(c))) addOpp(i, j, "none:" + a.roles.join(",")); });
       else if (a.type === "client") rows.forEach((q, j) => { if (j < i && asserts[j].some((b) => b.type === "client")) addOpp(i, j, "client"); });   // クライアントは1人だけ

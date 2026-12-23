@@ -3657,6 +3657,7 @@ body.chat-mode .em-line--bg { stroke-width: 4.2; }
 .dl-mask, .tb-mask { position: absolute; left: 50%; top: 54%; z-index: 3; width: 92%; aspect-ratio: 22 / 13; color: #17112b; font-weight: 700; line-height: 1.25; transform: translate(-50%,-50%); pointer-events: none; }
 .dl-mask { font-size: .8em; animation: dl-mask-in .5s cubic-bezier(.2,1.35,.4,1) both; }
 .tb-mask { font-size: max(6px, calc(var(--cw) * .13)); }
+.tb-mask--in { animation: dl-mask-in .5s cubic-bezier(.2,1.35,.4,1) .7s both; }   /* 酔い覚め: カードがペルソナでめくれたあと、仮面が上から落ちて被る（stage.js maskAnimKey） */
 .mask-art { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 3px 7px rgba(0,0,0,.55)); }
 /* 役職名は仮面の真ん中に寄せ（目に被ってもよい）、金縁(--gold)で縁取って白い仮面と陣営色の両方になじませる。
    縁取りは既存の縁あり文字（.tb-drunk-n 等）と同じ -webkit-text-stroke + paint-order の作法。大きさは maskNameScale で
@@ -3674,7 +3675,7 @@ body.chat-mode .em-line--bg { stroke-width: 4.2; }
 .dl-face .dl-mask b.mask-t-wolf, .tb-front .tb-mask b.mask-t-wolf { color: #d42a2a; }
 .dl-face .dl-mask b.mask-t-third, .tb-front .tb-mask b.mask-t-third { color: #7b2d8b; }
 @keyframes dl-mask-in { 0% { opacity: 0; transform: translate(-50%,-190%) scale(.55); } 60% { opacity: 1; transform: translate(-50%,-38%) scale(1.06); } 100% { opacity: 1; transform: translate(-50%,-50%) scale(1); } }
-@media (prefers-reduced-motion: reduce) { .dl-mask { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dl-mask, .tb-mask--in { animation: none; } }
 
 /* 役職確認(📕): 開拓者の運命の欄（開いた説明の下）。運命の枠(tb-fate)と同じ緑 */
 .rb-role .gd-desc.rb-fate { margin-top: 0; border-left: 3px solid #4fd18b; color: var(--ink); }
