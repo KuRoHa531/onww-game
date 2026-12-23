@@ -1884,6 +1884,21 @@ body.deal-fit .onw-app > .deal-stage { flex: 0 0 auto; margin: 0; }
 .pf-chip { display: inline-flex; flex-direction: column; align-items: center; min-width: 44px; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; font-weight: 700; }
 .pf-chip small { font-size: 9px; font-weight: 400; color: var(--ink-dim); }
 .pf-chip.win { border-color: #55ff55; color: #55ff55; } .pf-chip.lose { border-color: var(--blood-soft); color: #e58a83; }
+button.pf-chip { background: var(--bg-night); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+button.pf-chip:hover { background: rgba(217, 196, 143, .12); }
+.pf-fav-row { margin-top: 10px; }
+.pf-fav-item { display: flex; align-items: center; gap: 8px; padding: 7px 9px; margin: 5px 0; border: 1px solid rgba(120, 124, 160, .45); border-radius: 8px; background: rgba(255, 255, 255, .03); font-size: 13px; }
+.pf-fav-item__main { flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
+.pf-fav-item__main small { display: block; color: var(--ink-dim); font-size: 11px; }
+.pf-fav-item .btn { flex: none; padding: 6px 10px; }
+.pf-fav-item--pending { opacity: .75; border-style: dashed; }
+.pf-fav-title-in { display: block; width: 100%; max-width: none; margin-top: 5px; padding: 5px 8px; font-size: 13px; }
+/* 保存した試合（お気に入り・直近の戦い）のリザルト。プロフィール（950）の上、チャット（985）の下 */
+#replay-overlay { position: fixed; inset: 0; z-index: 970; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .82); overscroll-behavior: contain; }
+#replay-overlay .replay-box { width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--gold-dim); border-radius: 12px; background: var(--bg-panel); box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
+#replay-overlay .rchat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--gold); font-size: 16px; }
+#replay-overlay .rchat-btns { display: flex; gap: 8px; flex: none; }
+#replay-overlay .replay-body { flex: 1 1 auto; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; }
 @media (min-width: 1000px) { .pf-card { padding: 28px 30px 22px; } .pf-sum b { font-size: 26px; } }
 .pf-fr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
 .pf-fr:empty { display: none; }
@@ -1982,7 +1997,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 }
 
 /* 最終結果のチャット: 画面の上に重ねる（fixed なので結果画面はずれない） */
-#rchat-overlay { position: fixed; inset: 0; z-index: 920; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .78); overscroll-behavior: contain; }
+#rchat-overlay { position: fixed; inset: 0; z-index: 985; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .78); overscroll-behavior: contain; }
 #rchat-overlay .rchat-box { width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #22253a; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
 #rchat-overlay .rchat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--gold); font-size: 16px; }
 #rchat-overlay .rchat-btns, #rinfo-overlay .rchat-btns { display: flex; gap: 8px; }

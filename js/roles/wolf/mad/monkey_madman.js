@@ -15,10 +15,10 @@
  *   ・結果発表の役職情報: 「猿凸により{役職名} {名前}の能力先は{元の対象}から{実際の対象}に変わっていました。」
  *     （ペアは名前を「、」でつなぐ。マイクラ版 vote.js の文どおり）
  * 演出（作者メモ）: 能力を使った人のカードがめくれて 🐵 マークになってから、ランダムな人に能力を使う。
- *   Web版では、ホストが差し替えの直前に全員へ "monkeyfx" を送り、各画面で使った人のカードが 🐵 の面で
- *   めくれて数秒後に裏に戻る（stageFlash "monkeyFlash"・stage.js の MONKEY_MARK）。効果側の演出はその後ろで進む
- *   （天秤はもともと発動表示のあと約2.3秒待ってから適用される）。解釈点: ホストの判定自体は即時で、
- *   めくりが効果の演出より先に始まることで「めくれてから使う」順序を画面上で再現している。
+ *   Web版では、ホストが差し替えの直後に全員へ "monkeyfx" を送り、各画面で使った人のカードが
+ *   めくれる動きで 🐵 の面になり、裏に戻り終わってから昼能力が発動する（作者指示 2026-12-22。
+ *   stageFlash "monkeyFlash"・stage.js の MONKEY_MARK。ホストは net.js の monkeyGate が FX_MS 待つ。
+ *   煙幕中は演出自体が隠れるので待たない）。
  * 変化候補（マイクラ版で確認）: 闇の化身の変化候補（DARK_AVATAR の候補リストに猿の狂人が入っている）。光の使徒（村人陣営のみ）・
  *   銀色の影（第三陣営のみ）・コスプレイヤー（村人陣営のみ）の候補ではない。模倣の人狼はなれる（NON_MIMICABLE_ROLES に無い）。
  *   シャッフラーの山札に入る（除外は兎・龍・犬のみ）。ペルソナは Web版未実装。
@@ -42,6 +42,7 @@
   const eff = (g, id) => (ONW.mimic && ONW.mimic.eff ? ONW.mimic.eff(g, id) : (g.currentRoles || {})[id]);
   const ZODIAC_MADMEN = ["rat_madman", "ox_madman", "tiger_madman", "rabbit_madman", "dragon_madman", "snake_madman", "horse_madman", "sheep_madman", "rooster_madman", "dog_madman", "boar_madman"];
   const TARGET_ROLES = ["sheriff", "libra", "trailblazer", "dictator"];   // マイクラ版 YAMINABE_MONKEY_MADMAN_TARGET_ROLES
+  const FX_MS = 3400;   // 猿演出の長さ: めくれて🐵（表だったら一度裏返してから）→ 裏に戻り終わるまで。ホストはこの間、昼能力の発動を待つ（net.js monkeyGate）
 
   const rand = { next: () => Math.random() };
   const pick = (arr) => (arr.length ? arr[Math.floor(rand.next() * arr.length) % arr.length] : null);
@@ -112,21 +113,20 @@
     groups: { mad: 3.004, "transform:dark_avatar": 33 },
     achievements,
     // 昼の猿凸演出（stage.js の flashes が g.monkeyFlash を渡す。全員に届く "monkeyfx" で積まれる）:
-    // 能力を使った人のカードが 🐵 の面（stage.js の MONKEY_MARK = "__monkey"）でめくれ、しばらくして裏に戻る（ヴァニティの stageFlash と同じ仕組み）
+    // いきなり🐵にせず、カードがめくれる動きで🐵の面になる（作者指示 2026-12-22）。
+    // すでに表のカードは一度裏返してから🐵でめくり、裏に戻り終わってから能力が発動する（FX_MS）。
+    // スター等で表のままの席（held）は、裏に戻ったあと元の面へめくり戻す
     stageFlash: {
       field: "monkeyFlash", when: "early",
       run(list, SK) {
-        list.forEach((x, i) => SK.later(() => {
-          const k = `p:${x.id}`;
-          SK.up[k] = "__monkey"; SK.glow[k] = true;
-          SK.paint(SK.G());
-        }, 150 + i * 380));
-        SK.later(() => {
-          list.forEach((x) => { const k = `p:${x.id}`; if (!SK.held[k]) delete SK.up[k]; delete SK.glow[k]; });
-          SK.paint(SK.G());
-        }, 150 + list.length * 380 + 2400);
+        const x = list[0]; if (!x) return;
+        const k = `p:${x.id}`, prev = SK.up[k], heldPrev = !!SK.held[k];
+        if (prev && prev !== "__monkey") SK.later(() => { if (SK.up[k] === prev) delete SK.up[k]; SK.paint(SK.G()); }, 100);
+        SK.later(() => { SK.up[k] = "__monkey"; SK.glow[k] = true; SK.paint(SK.G()); }, prev && prev !== "__monkey" ? 700 : 100);
+        SK.later(() => { if (SK.up[k] === "__monkey") delete SK.up[k]; delete SK.glow[k]; SK.paint(SK.G()); }, 2500);
+        if (heldPrev && prev && prev !== "__monkey") SK.later(() => { if (!SK.up[k]) SK.up[k] = prev; SK.paint(SK.G()); }, 3200);
       },
     },
   });
-  ONW.monkeyMadman = { activeHolders, hasActive, redirectSingle, redirectPair, lines, applyTrailblazerSynergy, achievements, TARGET_ROLES };
+  ONW.monkeyMadman = { activeHolders, hasActive, redirectSingle, redirectPair, lines, applyTrailblazerSynergy, achievements, TARGET_ROLES, FX_MS };
 })(window.ONW = window.ONW || {});

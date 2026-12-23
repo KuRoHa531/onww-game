@@ -62,7 +62,12 @@ window.ONW = window.ONW || {};
     paintFriend();
   };
 
-  pf.close = function () { token++; cur = null; const w = document.getElementById("profile-overlay"); if (w) w.remove(); };
+  // お気に入りの試合（js/replay.js）。fav.error = setup.sql「15.」未実行などで読めない（欄自体を出さない）
+  let fav = { list: [], pending: [], error: true, mine: false }, replayCur = null, favMsg = "", favEditKey = null;
+  const favKey = (k) => esc(String(k || "")).replace(/'/g, "&#39;");
+  const fmtDate = (t) => { const d = t ? new Date(t) : null; return d && !isNaN(d) ? `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : ""; };
+
+  pf.close = function () { token++; cur = null; replayCur = null; ["profile-overlay", "replay-overlay", "rchat-overlay"].forEach((id) => { const w = document.getElementById(id); if (w) w.remove(); }); };
 
   function shell(inner) {
     let w = document.getElementById("profile-overlay");
@@ -92,7 +97,9 @@ window.ONW = window.ONW || {};
     if (!prof) { shell(`<p class="lede">プロフィールが見つかりませんでした。</p>`); return; }
     const mine = prof.id === A.user.id;
     const ach = ONW.achievements ? await ONW.achievements.loadFor(prof.id) : { error: true };   // 実績（解除済み・装備中）
+    const fv = ONW.replay ? await ONW.replay.listFavorites(prof.id) : { error: true, list: [] };   // お気に入りの試合
     if (me !== token) return;
+    fav = { list: fv.list || [], pending: fv.pending || [], error: !!fv.error, mine }; favMsg = ""; favEditKey = null;
     cur = prof; frMsg = "";
     const av = A.avatarHtml(prof.display_name, { uid: prof.id, v: A.avatarVersion(prof) }, "av--lg");
     shell(`
@@ -106,7 +113,7 @@ window.ONW = window.ONW || {};
         <button type="button" class="pf-tab${pfTab === "stats" ? " on" : ""}" data-pftab="stats" onclick="ONW.profile.tab('stats')">戦績</button>
         <button type="button" class="pf-tab${pfTab === "achv" ? " on" : ""}" data-pftab="achv" onclick="ONW.profile.tab('achv')">実績</button>
       </div>
-      <div id="pf-pane-stats"${pfTab === "stats" ? "" : " hidden"}>${statsHtml(st)}</div>
+      <div id="pf-pane-stats"${pfTab === "stats" ? "" : " hidden"}>${statsHtml(st, mine)}</div>
       <div id="pf-pane-achv"${pfTab === "achv" ? "" : " hidden"}>${ONW.achievements ? ONW.achievements.profileHtml(ach, mine) : ""}</div>
       `);
   };
@@ -291,11 +298,29 @@ window.ONW = window.ONW || {};
     if (el) el.innerHTML = teamsHtml(lastSt);
   };
 
-  function statsHtml(st) {
+  /** 直近の戦いの下のお気に入り欄。何も保存していないときは「お気に入りを追加」ボタンだけ（作者指定 2026-12-23） */
+  function favSectionHtml() {
+    if (fav.error) return "";   // setup.sql「15.」未実行の間は出さない
+    if (!fav.list.length && !(fav.mine && fav.pending.length)) return fav.mine
+      ? `<div class="btn-row pf-fav-row"><button class="btn" onclick="ONW.profile.favAddView()">お気に入りを追加</button></div>` : "";
+    return `<div class="btn-row pf-fav-row">
+      <button class="btn" onclick="ONW.profile.favListView()">お気に入りの試合（${fav.list.length}）</button>
+      ${fav.mine ? `<button class="btn" onclick="ONW.profile.favAddView()">お気に入りを追加</button>` : ""}
+    </div>`;
+  }
+
+  function statsHtml(st, mine) {
     lastSt = st && !st.error ? st : null; openTeam = null; openDeaths = false;
     if (!st || st.error) return `<h2>戦績</h2><p class="night-step__hint">戦績を読み込めませんでした。（管理者向け: setup.sql の「8.」を実行してください）</p>`;
-    if (!st.total) return `<h2>戦績</h2><p class="night-step__hint">まだ戦績がありません。</p>`;
-    const recent = st.recent.map((r) => `<span class="pf-chip ${r.won ? "win" : "lose"}" title="${esc(rn(r.final_role || r.initial_role))}">${r.won ? "勝" : "負"}<small>${esc(rn(r.final_role || r.initial_role))}</small></span>`).join("");
+    if (!st.total) return `<h2>戦績</h2><p class="night-step__hint">まだ戦績がありません。</p>${favSectionHtml()}`;
+    // 自分の直近の戦いは押すとリザルトが見れる（他人の分は参加者本人だけなので押せない）
+    const recent = st.recent.map((r) => {
+      const inner = `${r.won ? "勝" : "負"}<small>${esc(rn(r.final_role || r.initial_role))}</small>`;
+      const cls = `pf-chip ${r.won ? "win" : "lose"}`;
+      return mine && r.match_key && !fav.error
+        ? `<button type="button" class="${cls} pf-chip--btn" title="${esc(rn(r.final_role || r.initial_role))}" onclick="ONW.profile.openMatch('${favKey(r.match_key)}')">${inner}</button>`
+        : `<span class="${cls}" title="${esc(rn(r.final_role || r.initial_role))}">${inner}</span>`;
+    }).join("");
     return `
       <h2>戦績</h2>
       <div class="pf-sum">
@@ -305,8 +330,165 @@ window.ONW = window.ONW || {};
       <h2>陣営別・役職別（最終役職）</h2>
       <div id="pf-teams">${teamsHtml(st)}</div>
       <div id="pf-deaths">${deathsHtml(st)}</div>
-      <h2>直近の戦い</h2><div class="pf-recent">${recent}</div>`;
+      <h2>直近の戦い</h2><div class="pf-recent">${recent}</div>
+      ${favSectionHtml()}`;
   }
+
+  const backBtn = `<div class="btn-row" style="justify-content:center;margin-top:14px;"><button class="btn btn--primary" onclick="ONW.profile.backToProfile()">プロフィールに戻る</button></div>`;
+  pf.backToProfile = function () { if (cur) pf.open(cur.id, cur.display_name); };
+
+  /** お気に入りの試合の一覧。他人のプロフィールでも見れる（タイトル変更・解除は自分のときだけ）。
+   *  タイトルはお気に入りした人が付けたもの。無ければ今までどおり勝敗タイトル＋日付 */
+  pf.favListView = function () {
+    if (!cur) return;
+    const rows = fav.list.map((f) => {
+      const sub = [f.title ? (f.result_title || "") : "", fmtDate(f.played_at)].filter(Boolean).join("・");
+      const head = `<b>${esc(f.title || f.result_title || "試合")}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`;
+      if (fav.mine && favEditKey === f.match_key) return `<div class="pf-fav-item pf-fav-item--edit">
+        <span class="pf-fav-item__main">${head}
+          <input id="fav-title-edit" class="onw-input pf-fav-title-in" maxlength="${ONW.replay.FAV_TITLE_MAX}" placeholder="タイトル（任意・${ONW.replay.FAV_TITLE_MAX}文字まで）" value="${esc(f.title || "")}"
+            onkeydown="if(event.key==='Enter')ONW.profile.saveFavTitle('${favKey(f.match_key)}')"></span>
+        <button class="btn" onclick="ONW.profile.saveFavTitle('${favKey(f.match_key)}')">保存</button>
+        <button class="btn" onclick="ONW.profile.cancelFavTitle()">取消</button>
+      </div>`;
+      return `<div class="pf-fav-item">
+      <span class="pf-fav-item__main">${head}</span>
+      <button class="btn" onclick="ONW.profile.openMatch('${favKey(f.match_key)}')">開く</button>
+      ${fav.mine ? `<button class="btn" onclick="ONW.profile.editFavTitle('${favKey(f.match_key)}')">タイトル</button>
+      <button class="btn" onclick="ONW.profile.removeFav('${favKey(f.match_key)}')">解除</button>` : ""}
+    </div>`;
+    }).join("");
+    const pendingRows = fav.mine ? fav.pending.map((f) => {
+      const sub = [f.title ? (f.result_title || "") : "", fmtDate(f.played_at)].filter(Boolean).join("・");
+      return `<div class="pf-fav-item pf-fav-item--pending">
+        <span class="pf-fav-item__main"><b>${esc(f.title || f.result_title || "試合")}</b>${sub ? `<small>${esc(sub)}</small>` : ""}
+        <small>解除済み（次の試合が始まるまで戻せます）</small></span>
+        <button class="btn" onclick="ONW.profile.cancelRemoveFav('${favKey(f.match_key)}')">解除をキャンセル</button>
+      </div>`;
+    }).join("") : "";
+    shell(`<h2>お気に入りの試合</h2>${favMsg ? `<p class="pf-fr__msg">${esc(favMsg)}</p>` : ""}
+      ${pendingRows}${rows || (pendingRows ? "" : `<p class="night-step__hint">まだ保存されていません。</p>`)}${backBtn}`);
+  };
+
+  /** お気に入り追加: 直近30戦から選ぶ。試合データが保存されている分だけ選べる */
+  pf.favAddView = async function () {
+    if (!cur || !fav.mine) return;
+    const me = ++token;
+    shell(`<h2>お気に入りを追加</h2><p class="rs-dim">読み込み中…</p>`);
+    const rows = await ONW.replay.recentMatches(cur.id, ONW.replay.RECENT_KEEP);
+    const saved = await ONW.replay.savedKeys(rows.map((r) => r.match_key).filter(Boolean));
+    if (me !== token) return;
+    const favKeys = new Set(fav.list.map((f) => f.match_key));
+    const full = fav.list.length >= ONW.replay.FAV_MAX;
+    const items = rows.map((r, i) => {
+      const has = saved.has(r.match_key), already = favKeys.has(r.match_key);
+      const canAdd = has && !already && !full;
+      const btn = already ? `<button class="btn" disabled>お気に入り済み</button>`
+        : !has ? `<button class="btn" disabled>保存なし</button>`
+        : full ? `<button class="btn" disabled>上限です</button>`
+        : `<button class="btn" onclick="ONW.profile.addFav('${favKey(r.match_key)}',${i})">追加</button>`;
+      const titleIn = canAdd ? `<input id="fav-title-${i}" class="onw-input pf-fav-title-in" maxlength="${ONW.replay.FAV_TITLE_MAX}" placeholder="タイトル（任意・${ONW.replay.FAV_TITLE_MAX}文字まで）">` : "";
+      return `<div class="pf-fav-item">
+        <span class="pf-fav-item__main"><b class="${r.won ? "pf-win" : "pf-lose"}">${r.won ? "勝" : "負"}</b> ${esc(rn(r.final_role || r.initial_role))}<small>${esc(fmtDate(r.played_at))}・${r.players || "?"}人</small>${titleIn}</span>
+        ${btn}</div>`;
+    }).join("");
+    shell(`<h2>お気に入りを追加</h2>
+      <p class="night-step__hint">直近${ONW.replay.RECENT_KEEP}戦から選べます。お気に入りは${ONW.replay.FAV_MAX}件までです（現在${fav.list.length}件）。</p>
+      ${favMsg ? `<p class="pf-fr__msg">${esc(favMsg)}</p>` : ""}
+      ${items || `<p class="night-step__hint">まだ戦績がありません。</p>`}${backBtn}`);
+  };
+
+  pf.addFav = async function (key, idx) {
+    if (pf.busy) return; pf.busy = true;
+    const inp = idx != null ? document.getElementById(`fav-title-${idx}`) : null;
+    const r = await ONW.replay.addFavorite(key, inp ? inp.value : "");
+    pf.busy = false;
+    favMsg = r.ok ? "お気に入りに追加しました。" : r.msg;
+    if (r.ok && !fav.list.some((f) => f.match_key === key)) {
+      const pend = fav.pending.find((f) => f.match_key === key);
+      fav.pending = fav.pending.filter((f) => f.match_key !== key);
+      if (pend) { pend.title = r.title || pend.title || ""; fav.list.unshift(pend); }
+      else {
+        const rep = await ONW.replay.get(key);
+        fav.list.unshift({ match_key: key, title: r.title || "", result_title: rep && rep.title, played_at: rep && rep.played_at });
+      }
+    }
+    pf.favAddView();
+  };
+
+  pf.editFavTitle = function (key) {
+    favEditKey = key; favMsg = ""; pf.favListView();
+    const inp = document.getElementById("fav-title-edit"); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+  };
+  pf.cancelFavTitle = function () { favEditKey = null; pf.favListView(); };
+  pf.saveFavTitle = async function (key) {
+    if (pf.busy) return; pf.busy = true;
+    const inp = document.getElementById("fav-title-edit");
+    const r = await ONW.replay.setFavoriteTitle(key, inp ? inp.value : "");
+    pf.busy = false;
+    if (r.ok) {
+      const f = fav.list.find((x) => x.match_key === key); if (f) f.title = r.title;
+      favEditKey = null; favMsg = r.title ? "タイトルを保存しました。" : "タイトルを消しました。";
+    } else favMsg = r.msg;
+    pf.favListView();
+  };
+
+  pf.removeFav = async function (key) {
+    if (pf.busy) return; pf.busy = true;
+    const item = fav.list.find((f) => f.match_key === key);
+    const r = await ONW.replay.removeFavorite(key);
+    pf.busy = false;
+    if (r.ok) {
+      fav.list = fav.list.filter((f) => f.match_key !== key);
+      if (r.undoable && item) fav.pending.unshift(item);   // 次の試合が始まるまでキャンセルできる
+      favMsg = r.undoable ? "お気に入りを解除しました。次の試合が始まるまでは戻せます。" : "お気に入りを解除しました。";
+    } else favMsg = "解除できませんでした。";
+    pf.favListView();
+  };
+
+  pf.cancelRemoveFav = async function (key) {
+    if (pf.busy) return; pf.busy = true;
+    const r = await ONW.replay.cancelRemoveFavorite(key);
+    pf.busy = false;
+    if (r.ok) {
+      const item = fav.pending.find((f) => f.match_key === key);
+      fav.pending = fav.pending.filter((f) => f.match_key !== key);
+      if (item && !fav.list.some((f) => f.match_key === key)) fav.list.unshift(item);
+      favMsg = "解除をキャンセルしました。";
+    } else favMsg = r.msg || "戻せませんでした。";
+    pf.favListView();
+  };
+
+  /** 保存した試合のリザルトを開く（直近の戦い・お気に入りの両方から） */
+  pf.openMatch = async function (key) {
+    if (!ONW.replay || pf.busy) return;
+    pf.busy = true;
+    const rep = await ONW.replay.get(key);
+    pf.busy = false;
+    let w = document.getElementById("replay-overlay");
+    if (!w) {
+      w = document.createElement("div");
+      w.id = "replay-overlay";
+      w.onclick = (e) => { if (e.target === w) pf.closeReplay(); };
+      document.body.appendChild(w);
+    }
+    if (!rep || !rep.payload || !rep.payload.result) {
+      replayCur = null;
+      w.innerHTML = `<div class="pf-card" role="dialog" aria-modal="true">
+        <p class="lede">この試合のデータは保存されていません。</p>
+        <div class="btn-row" style="justify-content:center;"><button class="btn btn--primary" onclick="ONW.profile.closeReplay()">閉じる</button></div></div>`;
+      return;
+    }
+    replayCur = { key, res: rep.payload.result, chat: rep.payload.chat || [] };
+    w.innerHTML = `<div class="replay-box" role="dialog" aria-modal="true">
+      <div class="rchat-head"><span>${esc(rep.title || replayCur.res.title || "試合")} <small class="rs-dim">${esc(fmtDate(rep.played_at))}</small></span>
+      <span class="rchat-btns"><button class="btn" onclick="ONW.profile.replayPng()">PNGで保存</button><button class="btn" onclick="ONW.profile.closeReplay()">閉じる</button></span></div>
+      <div class="replay-body">${ONW.ui.resultSheetHtml({ debugOn: false }, replayCur.res, { replay: true })}</div></div>`;
+    const body = w.querySelector(".replay-body"); if (body) body.scrollTop = 0;
+  };
+  pf.closeReplay = function () { replayCur = null; const w = document.getElementById("replay-overlay"); if (w) w.remove(); };
+  pf.replayChat = function () { if (replayCur) ONW.ui.openReplayChat(replayCur.chat, replayCur.res); };
+  pf.replayPng = function () { if (replayCur) ONW.png.save(replayCur.res); };
 
   /** アイコン+名前を押せるリンクにして返す（uid が無いゲストは普通の表示） */
   pf.link = (uid, name, inner) => uid && !(ONW.account && ONW.account.isGuestMode && ONW.account.isGuestMode())

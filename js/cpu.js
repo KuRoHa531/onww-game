@@ -322,6 +322,7 @@ window.ONW = window.ONW || {};
    *  公開の源は墓守の全体公開（g.hakamoriPeeks: 待機時間に保持者ごとにめくられ、その役職が全員に知らされた墓地）。
    *  ハッキングの偽公開（g.hackPub の偽のめくれ）は、その人の思い込みの画面にだけ出る偽物なので含めない */
   function publicPeeks(g) {
+    if (g && g.smokeOn && !g.smokeLate) return {};   // 煙幕（待機時間から）: 墓守の全体公開自体が出ていないので、公開済みの墓地として扱わない（2026-12-22作者訂正。昼に焚かれた煙幕は公開のあとなので除く）
     const out = {};
     Object.values((g && g.hakamoriPeeks) || {}).forEach((pk) => { if (pk && Number.isInteger(pk.idx) && pk.role) out[pk.idx] = pk.role; });
     return out;

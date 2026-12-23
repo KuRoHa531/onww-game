@@ -174,7 +174,7 @@ short: count > 0? `夜 ${count}回`: "夜 0回",
 text: count > 0? `夜の間に${count}回鈴が鳴りました。`: "夜の間に鈴は鳴りませんでした。",
 claim: { kind: "bell", count},
 });
-function cpuClaim(k, g, p, r, i, c) {
+function cpuClaim(k, g, p, r, i, c) { if (g.smokeOn && !g.smokeLate) return false;   // 煙幕: 鈴の回数は待機時間の情報なので開示しない（2026-12-22煙幕監査）
 c.co = ID;
 c.result = claimOf(nightCount(g, p.id));
 }

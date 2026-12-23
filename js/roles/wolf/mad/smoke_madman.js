@@ -39,14 +39,14 @@
   const TEXT = "煙幕の狂人に煙幕を投げられたため、変化公開以外の昼の通知や演出が見えなくなりました。";
   /** 煙幕中に隠す待機時間の通知（settleMsg フックの役職ID）。マイクラ版 announceDayStartNotificationsInOrder が煙幕で出さない昼通知に対応する:
    *  従者・弁護士(依頼人)・フリーター(就職先)・訪問者(訪問先)・女王/狂った女王・カルメン・口封じ・封印・鈴・ドーナツ・詩人・見張り・観測・
-   *  ケセド(受け取り側)・スクリューガム・多重人格・反転(された側)・天啓者。
+   *  ケセド(受け取り側)・スクリューガム・多重人格・反転(された側)・天啓者・墓守(全体公開も、本人のめくれ・荒らされ通知も。2026-12-22作者訂正)。
    *  隠さない例外: 変化公開・死亡の知らせ(妖狐/妖狸/背徳者)・代行者の指令・ホタル/サム・魔法少女の闇堕ち本人・
    *  自分の役職/変化の知らせ(後覚者・姫君昇格・娘ちゃん・背徳者の狂人化・弁護士のオポチュニスト化・ラッキーブロック本人)・
    *  自分の能力結果(魔法使い・抹消・猪の突進先・復讐/恨み対象・接続先など持ち主側)。
-   *  持ち主と受け手が混ざる役職(純愛者・悪女・キューピッド・テレパシスト・弁護士・墓守の全体公開)は下の hiddenLog の文面で受け手側だけ隠す。 */
-  const HIDDEN_SETTLE = new Set(["oracle", "servant", "freeter", "visitor", "queen", "mad_queen", "carmen", "muzzle_madman", "seal_madman", "elfrinde", "bell_miko", "donut_shop", "crazy_donut_shop", "poet", "lookout", "observer_wolf", "chesed", "screw_gum", "multiple_personality", "reverser"]);
+   *  持ち主と受け手が混ざる役職(純愛者・悪女・キューピッド・テレパシスト・弁護士)は下の hiddenLog の文面で受け手側だけ隠す。 */
+  const HIDDEN_SETTLE = new Set(["oracle", "servant", "freeter", "visitor", "queen", "mad_queen", "carmen", "muzzle_madman", "seal_madman", "elfrinde", "bell_miko", "donut_shop", "crazy_donut_shop", "poet", "lookout", "observer_wolf", "chesed", "screw_gum", "multiple_personality", "reverser", "hakamori"]);
   /** 煙幕中に隠す昼メッセージ（他者から届く通知）。自分の昼能力の結果・死亡の知らせ・指令/ホタル/闇堕ちの例外は含めない */
-  const HIDDEN_DAY = new Set(["servantday", "lawyerday", "carmenday", "jobday", "revday", "queenup", "crownup", "muzzle", "bellnews", "donutnews", "mpnews", "screwnews", "chesednews", "icarusnote", "icarusfx", "oraclenews", "luckypub"]);
+  const HIDDEN_DAY = new Set(["servantday", "lawyerday", "carmenday", "jobday", "revday", "queenup", "crownup", "muzzle", "bellnews", "donutnews", "mpnews", "screwnews", "chesednews", "icarusnote", "icarusfx", "oraclenews", "luckypub", "sealnews", "monkeyfx", "hakamoriday"]);   // sealnews: 封印通知（待機時間の封印通知と同じく隠す。酔い覚め・昼連鎖で届く分も）。monkeyfx: 猿凸の演出（全員の画面で能力を使った人のカードがめくれる昼の演出）。hakamoriday: 墓守への昼の荒らされ通知（本人にも届かない。2026-12-22作者訂正）
   /** 受け手側だけ隠す通知文（朝ログ hold の重複・酔い覚め文・再入室の再送でも情報確認に漏れないための文面判定） */
   const HIDDEN_LOG_RES = [
     /^あなたの従者がいるようです。$/,
@@ -61,8 +61,12 @@
     /^あなたは純愛者の .* に選ばれ、恋人になりました。$/,
     /^あなたは悪女の .* に選ばれ、恋人になりました。$/,
     /^あなたはキューピッドに選ばれ、.* と恋人になりました。$/,
+    /^あなたは.+ と恋人になりました。$/,   // 双子の相方の恋人で増えた分（持ち主側の同じ文も待機時間の情報として隠す。2026-12-22煙幕監査）
+    /^【代行者通知】$/, /^代行者に守られているようです。$/,   // 代行者の守れ対象への通知（指令本人は例外。2026-12-22煙幕監査）
     /^ケセドから(コーヒー|占い結果)を受け取りました。/,
-    /が墓地にいるようです。$/,   // 墓守の全体公開（本人の墓地知識・荒らされ通知は隠さない）
+    /が墓地にいるようです。$/,   // 墓守の全体公開
+    /^墓地\d+は.+でした。$/,   // 墓守本人のめくれた墓地（酔い覚め文・再入室でも隠す。占い師の「墓地○枚目は「△△」でした。」とは形が違う）
+    /^墓地\d+(が\d+回)?(と墓地\d+(が\d+回)?)*が荒らされ(ていました|ました)。$/,   // 墓守の荒らされ通知（待機時間の報告形・昼の即時形）
     /^【観測通知】$/, /^【詩人通知】$/, /に能力を使っていました。$/, /の能力が .* に使われていました。$/,
     /^対象を選ぶ夜能力は使われていませんでした。$/, /^観測できる夜能力はありませんでした。$/,
     / は女王です。$| は狂った女王です。$/,

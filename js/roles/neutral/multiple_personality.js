@@ -438,7 +438,8 @@ ONW.defineRole(ID, {
   dayShift: { run(c) { const g = c.g; M.syncAll(g); M.freezeDead(g); } },   // 昼のカード移動（酔い覚め・朝の連鎖）でも追随する
   achievements(g, id, won) { return M.achievements(g, id, won); },
   coResult: { kind: "mp" },   // COの結果開示: 今の人格は村人です / 狂人です（マイクラ版のCOフォーム）
-  cpuClaim(k, g, p, r, i, c) {   // CPUのCO: 多重人格と名乗り、今の人格を開示する
+  cpuClaim(k, g, p, r, i, c) { if (g.smokeOn && !g.smokeLate) return false;   // 煙幕: 今の人格は待機時間の情報なので開示しない（2026-12-22煙幕監査）
+    // CPUのCO: 多重人格と名乗り、今の人格を開示する
     const persona = M.personaOf(g, p.id) || "villager";
     return { role: ID, result: `今の人格は${labelOf(persona)}です。` };
   },

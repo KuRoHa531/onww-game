@@ -68,14 +68,14 @@
     coResult: { kind: "poet", twoRoles: TWO, coText, noneText: NONE_TEXT },
     // ---- CPU ----
     /** 本物の詩人のCPU: 「詩人CO」→ 覚えた通知（1件）をそのまま言う */
-    cpuClaim(k, g, p, r, i, c) {
+    cpuClaim(k, g, p, r, i, c) { if (g.smokeOn && !g.smokeLate) return false;   // 煙幕: 詩人通知は待機時間の情報なので開示しない（2026-12-22煙幕監査）
       c.co = "poet";
       const ev = (i.poetEvents || [])[0];
       if (i.poetLines && !(i.poetEvents || []).length) { c.result = noneClaim(); return; }
       if (ev) c.result = claimOf(g, ev.role, ev.players);
     },
     /** ドッペル・墓荒らしで手にした詩人の結果（cpuChainResult） */
-    cpuChainResult(k, g, p, i) {
+    cpuChainResult(k, g, p, i) { if (g.smokeOn) return null;   // 煙幕: 昼に手にした詩人通知も開示しない
       const ev = (i.poetEvents || [])[0];
       return ev ? claimOf(g, ev.role, ev.players) : i.poetLines ? noneClaim() : null;
     },

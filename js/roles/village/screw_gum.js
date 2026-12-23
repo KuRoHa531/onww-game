@@ -90,7 +90,7 @@
   }
 
   /** CPUの真CO: 実際の初期役職から銀狼の有無を開示する（マイクラ版 cpu.js） */
-  function cpuClaim(k, g, p, r, i, c) {
+  function cpuClaim(k, g, p, r, i, c) { if (g.smokeOn && !g.smokeLate) return false;   // 煙幕: 銀狼の気配は待機時間の情報なので開示しない（2026-12-22煙幕監査）
     c.co = ID;
     const has = silverPresent(g);
     c.result = { short: has ? "銀狼がいる" : "銀狼がいない", text: has ? "銀狼がいます。" : "銀狼がいません。", claim: { kind: "screw", has } };

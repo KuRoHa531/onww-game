@@ -70,7 +70,8 @@
     return { co: "servant", result: { short: ONW.servantCoShort(t.name), text: ONW.servantCoText(t.name), claim: { kind: "servant", target: t.id } } };
   }
   function lieClaim(k, g, p, others, selfRole, co) { return servantClaim(g, k.pick(others)); }   // 従者の騙り: 適当な誰かを「ご主人」と言う（本家の fakeServantMaster）
-  function cpuClaim(k, g, p, r, i, c) {   // 従者: 本家「COのみ」ルールで35%（CPUごとに1回だけ抽選）は本当にCO（ご主人を開示）、残りは騙り。ご主人を知らない(怪盗で奪った等)ときは、本当のCOはしない
+  function cpuClaim(k, g, p, r, i, c) { if (g.smokeOn && !g.smokeLate) return false;   // 煙幕: ご主人は待機時間の情報なので開示しない（2026-12-22煙幕監査）
+    // 従者: 本家「COのみ」ルールで35%（CPUごとに1回だけ抽選）は本当にCO（ご主人を開示）、残りは騙り。ご主人を知らない(怪盗で奪った等)ときは、本当のCOはしない
     const others = g.players.filter((q) => q.id !== p.id);
     const mt = i.master && others.find((q) => q.id === i.master);
     if (mt && k.coTruth(g, p)) { const cl = servantClaim(g, mt); c.co = cl.co; c.result = cl.result; }

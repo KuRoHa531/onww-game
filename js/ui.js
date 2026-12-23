@@ -4021,11 +4021,23 @@ window.ONW = window.ONW || {};
     return [...a, ...b].sort((x, y) => ((x.at || 0) - (y.at || 0)) || (x.ghost ? 1 : 0) - (y.ghost ? 1 : 0) || x._o - y._o);
   };
   ui.openResultChat = function () {
-    if (document.getElementById("rchat-overlay")) return;
     // 結果の「チャットを見る」はワンクリック／ワンタップで開く（作者訂正 2026-12-14）
     // 結果画面では、霊界チャットも含めて全員が読める。場所は分けず、発言順に並べる（霊界の発言は 👻 付き）
+    ui.openChatOverlay(mergedChat(ONW.game), "ONW.ui.saveResultChat()");
+  };
+  /** 保存した試合（お気に入り・直近の戦い）のチャット。昼チャットだけが保存されている */
+  ui.openReplayChat = function (chat, res) {
+    ui._replayChat = { chat: chat || [], res: res || null };
+    ui.openChatOverlay(chat || [], "ONW.ui.saveReplayChat()");
+  };
+  ui.saveReplayChat = function () {
+    const r = ui._replayChat || {};
+    ONW.png.saveChat(r.chat || [], r.res || null);
+  };
+  ui.openChatOverlay = function (chat, saveCall) {
+    if (document.getElementById("rchat-overlay")) return;
     const names = ONW.utils.playerNames();
-    const lines = mergedChat(ONW.game).map((c) => c.ghost
+    const lines = (chat || []).map((c) => c.ghost
       ? `<div class="chat-line chat-ghost"><span class="chat-ghost__tag">👻</span><strong class="rs-pl rs-me">${esc(c.name)}</strong>: ${esc(c.text)}</div>`
       : c.kind === "death" ? `<div class="chat-line chat-death">${esc(c.text)}</div>`
       : c.kind === "sys" ? `<div class="chat-line chat-sys">${esc(c.text)}</div>`
@@ -4034,7 +4046,7 @@ window.ONW = window.ONW || {};
     const wrap = document.createElement("div");
     wrap.id = "rchat-overlay";
     wrap.innerHTML = `<div class="rchat-box" role="dialog" aria-modal="true">
-      <div class="rchat-head"><span>試合のチャット</span><span class="rchat-btns"><button class="btn" onclick="ONW.ui.saveResultChat()">PNGで保存</button><button class="btn" onclick="ONW.ui.closeResultChat()">閉じる</button></span></div>
+      <div class="rchat-head"><span>試合のチャット</span><span class="rchat-btns"><button class="btn" onclick="${saveCall}">PNGで保存</button><button class="btn" onclick="ONW.ui.closeResultChat()">閉じる</button></span></div>
       <div class="chat-log result-chat rchat-log">${lines || '<div class="chat-line chat-empty">まだ発言はありません。</div>'}</div></div>`;
     document.body.appendChild(wrap);
     const log = wrap.querySelector(".rchat-log"); if (log) log.scrollTop = log.scrollHeight;
@@ -4217,8 +4229,8 @@ window.ONW = window.ONW || {};
           return `${sep}${H("シナジー情報")}${ONW.utils.tintHtml(blocks.join(""), res)}`;
         })()}
         ${opts.preview ? "" : `${sep}${H("試合のチャット")}
-<div class="btn-row">${res.info && res.info.length ? `<button class="btn" onclick="ONW.ui.openResultInfo()">情報確認を見る</button>` : ""}<button class="btn" onclick="ONW.ui.openResultChat()">チャットを見る</button></div>`}
-        ${opts.preview ? "" : (ONW.achievements ? ONW.achievements.resultSectionHtml(game) : "")}
+<div class="btn-row">${!opts.replay && res.info && res.info.length ? `<button class="btn" onclick="ONW.ui.openResultInfo()">情報確認を見る</button>` : ""}<button class="btn" onclick="${opts.replay ? "ONW.profile.replayChat()" : "ONW.ui.openResultChat()"}">チャットを見る</button></div>`}
+        ${opts.preview || opts.replay ? "" : (ONW.achievements ? ONW.achievements.resultSectionHtml(game) : "")}
       </section>`;
   };
   ui.renderOnlineResult = function renderOnlineResult(game, review) {

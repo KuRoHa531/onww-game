@@ -193,6 +193,7 @@
   }
   /** 本物の保持者CPUの発言: 墓守CO → 公開した墓地 → 荒らされ情報、の順に開示する */
   function cpuClaim(k, g, p, r, i, c) {
+    if (g.smokeOn && !g.smokeLate) return false;   // 煙幕（待機時間から）: 墓守本人にも情報が届かないので、CPUも知った墓地を開示しない（2026-12-22作者訂正。昼に焚かれた煙幕は待機時間の分が届いたあとなので除く）
     const peek = peekOf(g, p.id);
     if (!peek) return false;   // 待機時間に保持者でなかった（封印・酔い等で情報が無い）: COだけの通常扱いに任せる
     c.co = ID;
@@ -201,6 +202,7 @@
   }
   /** 墓荒らし・ドッペル・コスプレで墓守を手にしたCPUが続けて言う結果（公開した墓地 → 荒らされ情報） */
   function cpuChainResult(k, g, p, i) {
+    if (g.smokeOn) return null;   // 煙幕中は墓守の情報が本人にも届かないので、連鎖で手にしたCPUも開示しない（2026-12-22作者訂正）
     const peek = peekOf(g, p.id);
     if (!peek) return null;
     const first = peekClaim(peek.idx, peek.role);

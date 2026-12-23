@@ -138,7 +138,7 @@ window.ONW = window.ONW || {};
   /** 従来方式の集計（最新500戦をブラウザ側で数える）。カウンタが無いDB向けのフォールバック */
   async function legacyLoad(A, uid) {
     const { data, error } = await A.sb.from("match_results")
-      .select("initial_role,final_role,team,won,executed,played_at,players,roles_became").eq("user_id", uid)
+      .select("match_key,initial_role,final_role,team,won,executed,played_at,players,roles_became").eq("user_id", uid)
       .order("played_at", { ascending: false }).limit(500);
     if (error) return { error: true };
     const rows = data || [];
@@ -183,7 +183,7 @@ window.ONW = window.ONW || {};
       if (!error && data) {
         let recent = [];
         const rr = await A.sb.from("match_results")
-          .select("final_role,won").eq("user_id", uid)
+          .select("match_key,final_role,won,played_at").eq("user_id", uid)
           .order("played_at", { ascending: false }).limit(10);
         if (!rr.error) recent = rr.data || [];
         const total = data.total || 0, wins = data.wins || 0;

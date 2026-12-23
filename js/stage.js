@@ -1072,6 +1072,22 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     later(() => { specShown = G().specInfo ? specWant(G()) : want; specBusy = false; chemBadge(); stage.sync(G()); }, flipAt + changed.length * 140 + 900);
   }
 
+  // 試合が終わった・変わったときに、画面全体の演出（変化公開・新聞などの紙、観測・口封じのバナー）を残さない。
+  // 紙やバナーは #table の外（body 直下）に出るので、テーブルを作り直しても消えず、ロビーや次の試合まで残っていた
+  function clearOverlays() {
+    paperTimers.forEach(clearTimeout); paperTimers = []; paperQueue = [];
+    newsTimers.forEach(clearTimeout); newsTimers = [];
+    exposeTimers.forEach(clearTimeout); exposeTimers = []; if (exposePoll) { clearInterval(exposePoll); exposePoll = null; }
+    if (prankPoll) { clearInterval(prankPoll); prankPoll = null; }
+    mapoTimers.forEach(clearTimeout); mapoTimers = []; if (mapoPoll) { clearInterval(mapoPoll); mapoPoll = null; }
+    hykTimers.forEach(clearTimeout); hykTimers = []; if (hykPoll) { clearInterval(hykPoll); hykPoll = null; }
+    if (breadPoll) { clearInterval(breadPoll); breadPoll = null; }
+    obsTimers.forEach(clearTimeout); obsTimers = [];
+    muteTimers.forEach(clearTimeout); muteTimers = [];
+    document.querySelectorAll(".tfp-wrap, .nwp-wrap, .exp-wrap, .mpo-wrap, .hyk-wrap, .obs-wrap, .mute-wrap, .icarus-wrap, .totem-wrap").forEach((w) => w.remove());
+    dayKeys = []; mpSeat = null; totemHold = {}; icarusUntil = 0;
+  }
+
   stage.sync = function (g) {
     const el = $t();
     if (!el) return;
@@ -1079,12 +1095,12 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     const list = roster(g);
     if (!VISIBLE().includes(ph(g)) || !list.length) {
       smkN.group = null; smkN.perm = null; smkN.sig = "";
-      if (key !== null) { clearAll(); key = null; specShown = {}; specBusy = false; g.asnHold = null; up = {}; soberOwnUntil = 0; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; chemFx = {}; chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); peekChem.clear(); prevUpRes = null; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } el.innerHTML = ""; if (ONW.sound) ONW.sound.resetFlips(); }
+      if (key !== null) { clearAll(); clearOverlays(); key = null; specShown = {}; specBusy = false; g.asnHold = null; up = {}; soberOwnUntil = 0; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; chemFx = {}; chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); peekChem.clear(); prevUpRes = null; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } el.innerHTML = ""; if (ONW.sound) ONW.sound.resetFlips(); }
       el.classList.remove("on");
       return;
     }
     const k = `${g.dealStart || 0}|${list.map((p) => p.id).join(",")}|${graveN(g)}`;
-    if (k !== key) { clearAll(); key = k; specShown = {}; specBusy = false; g.asnHold = null; up = {}; soberOwnUntil = 0; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; chemFx = {}; chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); peekChem.clear(); prevUpRes = null; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } build(g, list); if (ONW.sound) ONW.sound.resetFlips(); }
+    if (k !== key) { clearAll(); clearOverlays(); key = k; specShown = {}; specBusy = false; g.asnHold = null; up = {}; soberOwnUntil = 0; dead = {}; curse = {}; shot = {}; shotAnim = {}; shotBooted = false; released = {}; chainPend = {}; peekUp = {}; deathMarks = []; badge = {}; dkb = {}; glow = {}; shin = {}; lov = {}; shuf = {}; kp = {}; wf = {}; bd = {}; bdCk = {}; am = {}; hkB = {}; hackMorph = {}; chemFx = {}; chemHoldSeats.clear(); chemHoldPend.clear(); chemPend.clear(); peekChem.clear(); prevUpRes = null; loveMate = null; asn = {}; bnt = {}; veil = {}; alm = {}; gx = {}; catv = {}; curv = {}; wraithv = {}; fqv = {}; tbv = {}; tbh = {}; starKeys = []; flashKeys = []; queenKeys = []; queenFlashKeys = []; kingKeys = []; kingFlashKeys = []; jobKeys = []; mindKeys = []; senseKeys = {}; nightKeys = []; held = {}; busy = false; seq = false; disarmResultWatchdog(); if (ONW.ratMadman) { ONW.ratMadman.clearEars(); ONW.ratMadman.clearFx(); } build(g, list); if (ONW.sound) ONW.sound.resetFlips(); }
     el.classList.add("on");
     smkNamesSync(g);   // 煙幕の名前隠し: 名前が ？？？ になる・席の並びがシャッフルされる（詳細設定がONのときだけ）
     // 観戦者（観戦ONのホスト含む）: 全員のカードを表にして見せる（結果の演出中は除く）

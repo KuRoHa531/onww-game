@@ -207,7 +207,7 @@
     /** 昼の役職変化のあと: 封印が解けた受け取りの再送と、遅れて機能し始めた送り主の再実行（マイクラ版の封印解除スイープ相当） */
     dayNotice(c) { const notify = (id, m) => c.send(id, m); sweepNotices(c.g, notify); resolve(c.g, notify); },
 
-    cpuClaim(k, g, p, i, n, c) {
+    cpuClaim(k, g, p, i, n, c) { if (g.smokeOn && !g.smokeLate) return false;   // 煙幕: 届いたかどうかは待機時間の情報なので開示しない（2026-12-22煙幕監査）
       c.co = "donut_shop";
       const st = (g.donutStatus || {})[p.id];
       const delivered = st !== "failed";   // 記録が無い場合も「届けました」側で言う（マイクラ版CPUに専用分岐は無い）

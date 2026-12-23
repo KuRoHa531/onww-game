@@ -132,7 +132,7 @@
     return { short: `${name} → ${acted ? "行動していた" : "行動していなかった"}`, text: `${name} は夜に${acted ? "行動していました" : "行動していませんでした"}。`, claim: { kind: "lookout", target: tid, acted } };
   }
   /** 本物の見張り番の発言: 見張った相手と、行動していたかどうかを開示する */
-  function cpuClaim(k, g, p, r, i, c) {
+  function cpuClaim(k, g, p, r, i, c) { if (g.smokeOn && !g.smokeLate) return false;   // 煙幕: 見張り結果は待機時間の情報なので開示しない（2026-12-22煙幕監査）
     const tid = (i && i.lookoutTarget) || targetOf(g, p.id);
     if (!tid) return;
     c.co = ID;
@@ -164,7 +164,7 @@
     cpuLie: { role: "lookout", weight: 20, order: 12, claim: lieClaim },   // 騙りで名乗る確率の重み(order 順に抽選)と、騙りの結果開示
     cpuClaim,   // CPUの昼の発言(CO・結果開示)
     /** 墓荒らし・ドッペルゲンガーで見張り番を手にしたCPUが、続けて言う結果 */
-    cpuChainResult(k, g, p, i) {
+    cpuChainResult(k, g, p, i) { if (g.smokeOn) return null;   // 煙幕: 昼に手にした見張り結果も開示しない
       const tid = (i && i.lookoutTarget) || targetOf(g, p.id);
       return tid ? claimOf(g, p, tid) : null;
     },
