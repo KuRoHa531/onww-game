@@ -47,6 +47,9 @@ window.ONW = window.ONW || {};
     { id: "20261210-kitsune-wolf", date: "2026-12-10", text: "ベータ役職に人狼陣営〈狐狼〉を追加しました。" },
     { id: "20261209-lucky-block", date: "2026-12-09", text: "ベータ役職に第三陣営〈ラッキーブロック〉を追加しました。" },
     { id: "20261209-hakamori", date: "2026-12-09", text: "ベータ役職に村人陣営〈墓守〉を追加しました。" },
+    { id: "20261126-mc-port-complete", date: "2026-11-26", text: "マイクラ版の〈全役職〉の移植が完了しました。" },
+    { id: "20261003-web-dev-start", date: "2026-10-03", text: "Web版の開発を正式に開始しました。" },
+    { id: "20261003-mc-port-start", date: "2026-10-03", text: "マイクラ版の役職の移植を開始しました。" },
   ];
 
   const esc = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -114,6 +117,7 @@ window.ONW = window.ONW || {};
         <div class="news-list">${items || `<p class="news-text">お知らせはまだありません。</p>`}</div>
       </div>`;
     wrap.addEventListener("click", (e) => {
+      if (e.target.closest && e.target.closest(".news-allroles-link")) { N.openAllRoles(); return; }
       const link = roleLinkOf(e);
       if (link) { N.openRole(link.dataset.role); return; }
       if (e.target === wrap) N.close();
@@ -140,6 +144,7 @@ window.ONW = window.ONW || {};
    *  （バナーの中では、クリックはバナー全体の「一覧を開く」に流れる） */
   N.richText = (text) => String(text == null ? "" : text).split(/(〈[^〉]+〉)/).map((part) => {
     const m = /^〈([^〉]+)〉$/.exec(part);
+    if (m && m[1] === "全役職") return `<span class="news-allroles-link" role="button" tabindex="0">全役職</span>`;
     const entry = m ? N.roleEntry(m[1]) : null;
     if (entry) return `<span class="news-role-link t-${esc(entry.team)}" data-role="${esc(m[1])}" role="button" tabindex="0">〈${esc(m[1])}〉</span>`;
     return esc(part);
@@ -178,6 +183,31 @@ window.ONW = window.ONW || {};
     wrap.addEventListener("click", (e) => { if (e.target === wrap) N.closeRole(); });
     document.body.appendChild(wrap);
   };
+  /* マイクラ版の全役職（移植完了時点。ベータ役職はWeb版追加なので除く。
+     重複役職の恋人・酔っ払いは含む。作者指示 2026-12-25） */
+  const BETA_IDS = ["hakamori","lucky_block","kitsune_wolf","kogitsune","amnesia","chemical","kitsune_hunter","black_fox","proxy_agent","twins","blasphemer","oracle","whisper_madman","nezumi_girl","cinderella"];
+  // 配役に入らない内部・形態役職（サム・死霊・羅刹・三月なのか・長夜月・娘ちゃん）は一覧に入れない（作者指示 2026-12-25）
+  const INTERNAL_IDS = ["sam","wraith","rasetsu","mitsuki_nanoka","long_night_moon","daughter"];
+  N.mcRoles = () => (window.ONW_WIKI_ROLES || []).filter((r) => !BETA_IDS.includes(r.id) && !INTERNAL_IDS.includes(r.id));
+  N.openAllRoles = () => {
+    N.closeAllRoles();
+    const roles = N.mcRoles();
+    const groups = ["village","wolf","third","dup"].map((team) => {
+      const list = roles.filter((r) => r.team === team).sort((a,b) => (a.order ?? 9999) - (b.order ?? 9999));   // wiki順（order）
+      if (!list.length) return "";
+      return `<section class="na-group"><h3 class="na-heading t-${team}">${esc(TEAM_LABEL[team] || team)}（${list.length}）</h3><p class="na-list">${list.map((r) => `<span class="news-role-link t-${esc(r.team)}" data-role="${esc(r.name)}" role="button" tabindex="0">${esc(r.name)}</span>`).join("、")}</p></section>`;
+    }).join("");
+    const wrap = document.createElement("div");
+    wrap.id = "news-allroles-overlay";
+    wrap.innerHTML = `<div class="nr-box" role="dialog" aria-modal="true" aria-label="マイクラ版の全役職"><div class="nr-head"><span class="nr-title">マイクラ版の全役職（${roles.length}）</span><button type="button" class="btn nr-close" onclick="ONW.news.closeAllRoles()">閉じる</button></div><div class="nr-body">${groups}</div></div>`;
+    wrap.addEventListener("click", (e) => {
+      const link = roleLinkOf(e);
+      if (link) { N.openRole(link.dataset.role); return; }
+      if (e.target === wrap) N.closeAllRoles();
+    });
+    document.body.appendChild(wrap);
+  };
+  N.closeAllRoles = () => { const w = document.getElementById("news-allroles-overlay"); if (w) w.remove(); };
   N.closeRole = () => {
     const w = document.getElementById("news-role-overlay");
     if (w) w.remove();
@@ -188,10 +218,12 @@ window.ONW = window.ONW || {};
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && document.getElementById("cand-overlay")) return;
     if (e.key === "Escape" && document.getElementById("news-role-overlay")) { N.closeRole(); e.stopImmediatePropagation(); }
+    else if (e.key === "Escape" && document.getElementById("news-allroles-overlay")) { N.closeAllRoles(); e.stopImmediatePropagation(); }
   }, true);
   // 役職リンクをキーボード（Enter / Space）でも開けるようにする（一覧モーダルの中のリンクだけ。
   // バナーの中のリンクは、キー操作でも通常のボタンのクリック＝一覧を開く、に流す）
   document.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target && e.target.classList && e.target.classList.contains("news-allroles-link") && e.target.closest && (e.target.closest("#news-overlay") || e.target.closest("#wiki-news"))) { e.preventDefault(); N.openAllRoles(); return; }
     if ((e.key === "Enter" || e.key === " ") && e.target && e.target.classList && e.target.classList.contains("news-role-link") && e.target.closest && e.target.closest("#news-overlay")) {
       e.preventDefault();
       N.openRole(e.target.dataset.role);

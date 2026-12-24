@@ -403,6 +403,19 @@ body.is-title .credits-link {
 .nr-ach-name { font-size: 13.5px; font-weight: 700; }
 .nr-ach-desc { font-size: 12.5px; line-height: 1.6; opacity: .85; }
 
+
+/* お知らせ「全役職」リンクと一覧（マイクラ版の全役職。陣営ごと） */
+.news-allroles-link { color: var(--gold); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+#news-allroles-overlay { position: fixed; inset: 0; z-index: 2300; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8,9,14,.6); overscroll-behavior: contain; }
+.na-group { margin-bottom: 14px; }
+.na-heading { margin: 0 0 6px; font-family: var(--font-display); font-size: 15px; letter-spacing: .06em; }
+.na-heading.t-village { color: var(--village); }
+.na-heading.t-wolf { color: var(--wolf); }
+.na-heading.t-third { color: #cfcfd6; }
+.na-heading.t-dup { color: #d3a6e8; }
+.na-list { margin: 0; font-size: 14px; line-height: 2; }
+.na-list .news-role-link { text-decoration: none; font-weight: 400; }
+
 /* ---- 汎用パーツ ---- */
 
 .panel {

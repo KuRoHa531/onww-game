@@ -595,6 +595,9 @@
       <ul class="wiki-news__list">${items.slice(0, 3).map(row).join("")}</ul>
       ${items.length > 3 ? `<details class="wiki-news__more"><summary>過去のお知らせ（${items.length - 3}件）</summary><ul class="wiki-news__list">${items.slice(3).map(row).join("")}</ul></details>` : ""}`;
     box.hidden = false;
+    box.querySelectorAll(".news-allroles-link").forEach((el) => {
+      el.addEventListener("click", () => window.ONW.news.openAllRoles());
+    });
     box.querySelectorAll(".news-role-link").forEach((el) => {
       el.addEventListener("click", () => {
         const key = ROLE_KEY_BY_NAME.get(el.dataset.role);
