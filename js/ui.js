@@ -511,13 +511,19 @@ window.ONW = window.ONW || {};
       ${wolfAll.length ? `<div class="role-group t-wolf">${head("wolf", "人狼陣営", wolfAll)}${q ? `${list(L.dark)}${sub("人狼系", L.wolfLike)}${sub("狂人系", L.madLike)}` : ""}</div>` : ""}
       ${L.third.length ? `<div class="role-group t-third">${head("third", "第三陣営", L.third)}${q ? list(L.third) : ""}</div>` : ""}`;
   }
-  /** 変化候補一覧: 光の使徒・闇の化身・銀色の影の候補を陣営ごとに並べ、ON/OFFと確率を見せる（見るだけ。変更は詳細設定から）。役職名を押すとwiki役職情報が上に重なり、「戻る」で一覧に戻る */
-  function tfListPage(game) {
+  /** 変化候補一覧: 光の使徒・闇の化身・銀色の影の候補を陣営ごとに並べ、確率と最大人数をその場で変えられる（作者指示 2026-12-25。詳細設定からだとやりづらいため）。役職名を押すとwiki役職情報が上に重なり、「戻る」で一覧に戻る */
+  function tfListPage(game, isHost) {
     const offList = game.transformOff || [], L = roleLists();
     const usable = (list) => (list || []).filter((t) => (!ONW.addons || ONW.addons.roleEnabled(game, t)) && rmHit(t));
     const row = (b, t) => {
       const on = !offList.includes(`${b}:${t}`), name = esc(ONW.roles.getInfo(t).name), adj = ONW.roles.tfAdj(game, b, t), mx = ONW.roles.tfMax(game, b, t);
-      return `<div class="tf-list__row ${on ? "" : "is-off"}"><button type="button" class="tf-list__name" onclick="ONW.news.openRole('${name}',{back:true})">${name}</button><span class="tf-list__max ${mx !== ONW.roles.tfDefaultMax(t) ? "is-adj" : ""}">x${mx === Infinity ? "∞" : mx}</span><span class="tf-list__pct ${on && adj !== ONW.roles.TF_DEFAULT_ADJ ? "is-adj" : ""}">${on ? adj * 10 : 0}%</span></div>`;   // OFFの候補は0%表示（作者指示 2026-12-25）。x1/x2は候補ごとの最大人数（既定x1、名探偵・双子・共有者はx2）
+      const pctVal = `<span class="tf-list__val ${on && adj !== ONW.roles.TF_DEFAULT_ADJ ? "is-adj" : ""}">${on ? adj * 10 : 0}%</span>`;   // OFFの候補は0%表示（作者指示 2026-12-25）
+      const mxVal = `<span class="tf-list__val ${mx !== ONW.roles.tfDefaultMax(t) ? "is-adj" : ""}">x${mx === Infinity ? "∞" : mx}</span>`;   // x1/x2は候補ごとの最大人数（既定x1、名探偵・双子・共有者はx2）
+      if (!isHost) return `<div class="tf-list__row ${on ? "" : "is-off"}"><button type="button" class="tf-list__name" onclick="ONW.news.openRole('${name}',{back:true})">${name}</button><span class="tf-list__ctl tf-list__ctl--ro">${mxVal}</span><span class="tf-list__ctl tf-list__ctl--ro">${pctVal}</span></div>`;
+      // 確率: −／＋で10%刻み。OFFのとき＋を押すとONに戻る（元の確率のまま）。%の数字を押すとON/OFF
+      const pctCtl = `<span class="tf-list__ctl"><button type="button" class="tf-list__btn" ${!on || adj <= 0 ? "disabled" : ""} onclick="ONW.net.changeTfWeight('${b}','${t}',-1)" aria-label="${name}の確率を下げる">−</button><button type="button" class="tf-list__toggle" onclick="ONW.net.toggleTarget('${b}','${t}')" aria-pressed="${on}" title="${on ? "押すとOFF（0%）" : "押すとONに戻す"}">${pctVal}</button><button type="button" class="tf-list__btn" ${on && adj >= 10 ? "disabled" : ""} onclick="${on ? `ONW.net.changeTfWeight('${b}','${t}',1)` : `ONW.net.toggleTarget('${b}','${t}')`}" aria-label="${on ? `${name}の確率を上げる` : `${name}をONに戻す`}">＋</button></span>`;
+      const mxCtl = `<span class="tf-list__ctl"><button type="button" class="tf-list__btn" ${mx <= 1 ? "disabled" : ""} onclick="ONW.net.changeTfMax('${b}','${t}',-1)" aria-label="${name}の最大人数を下げる">−</button>${mxVal}<button type="button" class="tf-list__btn" ${mx === Infinity ? "disabled" : ""} onclick="ONW.net.changeTfMax('${b}','${t}',1)" aria-label="${name}の最大人数を上げる">＋</button></span>`;
+      return `<div class="tf-list__row ${on ? "" : "is-off"}"><button type="button" class="tf-list__name" onclick="ONW.news.openRole('${name}',{back:true})">${name}</button>${mxCtl}${pctCtl}</div>`;
     };
     const col = (team, title, base, groups) => {
       const all = groups.flatMap(([, list]) => usable(list));
@@ -528,7 +534,7 @@ window.ONW = window.ONW || {};
       const body = groups.map(([sub, list]) => { const u = sorted(list); return u.length ? `${sub ? `<div class="tf-list__sub">${sub}</div>` : ""}${u.map((t) => row(base, t)).join("")}` : ""; }).join("");
       return `<section class="tf-list__col t-${team}"><h3 class="tf-list__head">${title}</h3><div class="tf-list__base">${esc(ONW.roles.getInfo(base).name)}<span class="rg-count"> ON ${onN}/${all.length}</span></div>${body || hint("候補がありません。")}</section>`;
     };
-    return `<p class="night-step__hint">変化候補の出る確率と最大人数の一覧です（既定80%・最大x1、名探偵・双子・共有者はx2。OFFの候補は0%）。役職名を押すと役職情報が見られます。変更は詳細設定の各変化役からできます。<br>x2以降は、出るときに2人出るのではなく、最大2人まで出るようにするという意味です。シナジーによって必ず2人出る可能性はあります。</p>
+    return `<p class="night-step__hint">変化候補の出る確率と最大人数の一覧です（既定80%・最大x1、名探偵・双子・共有者はx2。OFFの候補は0%）。役職名を押すと役職情報が見られます。−／＋で確率と最大人数をその場で変えられます（%の数字を押すとON/OFF）。<br>x2以降は、出るときに2人出るのではなく、最大2人まで出るようにするという意味です。シナジーによって必ず2人出る可能性はあります。</p>
       <div class="tf-list">
         ${col("village", "村人陣営", "light_apostle", [["", ONW.TRANSFORM_GROUPS.light_apostle]])}
         ${col("wolf", "人狼陣営", "dark_avatar", [["人狼系", L.wolfLike], ["狂人系", L.madLike]])}
@@ -684,12 +690,13 @@ window.ONW = window.ONW || {};
       <div class="role-group t-wolf">${head("wolf", "人狼陣営", [...L0.dark, ...L0.wolfLike, ...L0.madLike])}</div>
       <div class="role-group t-third">${head("third", "第三陣営", L0.third)}</div>
       <div class="role-group t-dup"><button class="rg-head" onclick="ONW.ui.openRoleGroup('dup')"><span>重複役職</span><span class="rg-count">${(!ONW.addons || ONW.addons.roleEnabled(game, "chemical")) ? `ケ${game.chemicalCount || 0}人・` : ""}${(!ONW.addons || ONW.addons.roleEnabled(game, "amnesia")) ? `忘${game.amnesiaCount || 0}人・` : ""}酔${game.drunkCount || 0}人・恋${game.loverCount || 0}組 <b class="set-tab__go">›</b></span></button></div>`;
-    return `<p class="night-step__hint">${game.assignOn ? `アサイン設定ON: ここで入れた枚数は候補です。配役${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}）を、ゲーム開始のときに抽選します / 現在の候補 ${have}枚` : `必要枚数: ${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}） / 現在 ${have}枚${ONW.assign.twinExtra(game) ? "（双子の相方1枚を含む）" : ""}`}</p>${deckPngBtns()}${roles}`;
+    return `<p class="night-step__hint">${game.assignOn ? `アサイン設定ON: ここで入れた枚数は候補です。配役${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}）を、ゲーム開始のときに抽選します / 現在の候補 ${have}枚` : `必要枚数: ${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}） / 現在 ${have}枚${ONW.assign.twinExtra(game) ? "（双子の相方1枚を含む）" : ""}`}</p>${deckPngBtns()}<button class="set-tab" onclick="ONW.ui.openRoleMenu('tf')"><span>変化候補一覧</span><span class="rg-count">光・闇・銀の候補・確率・最大人数</span><span class="set-tab__go">›</span></button>${roles}`;
   }
   // ---- 役職設定: 配役設定 / 詳細設定 / アサイン設定は、画面をずらさず上に重なるメニュー（#rm-overlay）で開く ----
   const RM_TITLE = { deck: "配役設定", detail: "詳細設定", assign: "アサイン設定", tf: "変化候補一覧" };
-  ui.openRoleMenu = function (kind) { if (!RM_TITLE[kind]) return; const prev = rmKind; if (prev !== kind) rmQuery = ""; rmKind = kind; if (prev !== kind) { ui.closeRoleSet(); ui.closeRoleGroup(); } ui.refreshRoleMenu(); const c = document.querySelector("#rm-overlay .rm-card"); if (c) c.scrollTop = 0; };
-  ui.closeRoleMenu = function () { rmKind = null; rmQuery = ""; ui.closeRoleSet(); ui.closeRoleGroup(); const w = document.getElementById("rm-overlay"); if (w) w.remove(); };
+  let rmReturn = null;   // 変化候補一覧は配役設定の中から開く（作者指示 2026-12-25）。閉じたら配役設定に戻る
+  ui.openRoleMenu = function (kind) { if (!RM_TITLE[kind]) return; const prev = rmKind; if (kind === "tf" && prev === "deck") rmReturn = "deck"; else if (kind !== "tf") rmReturn = null; if (prev !== kind) rmQuery = ""; rmKind = kind; if (prev !== kind) { ui.closeRoleSet(); ui.closeRoleGroup(); } ui.refreshRoleMenu(); const c = document.querySelector("#rm-overlay .rm-card"); if (c) c.scrollTop = 0; };
+  ui.closeRoleMenu = function () { if (rmKind === "tf" && rmReturn === "deck") { rmReturn = null; ui.openRoleMenu("deck"); return; } rmKind = null; rmQuery = ""; rmReturn = null; ui.closeRoleSet(); ui.closeRoleGroup(); const w = document.getElementById("rm-overlay"); if (w) w.remove(); };
   /** 検索ボックスの入力: 中身（役職の一覧）だけを描き直す（入力ボックスは作り直さないので、日本語入力の途中でも切れない） */
   ui.setRoleSearch = function (v) { rmQuery = String(v || ""); ui.refreshRoleMenu(); };
   /** 開いているメニューを最新の設定で描き直す（設定を変えるたび・ロビーが描き直されるたびに呼ばれる。役職設定のページを離れたら閉じる） */
@@ -704,7 +711,7 @@ window.ONW = window.ONW || {};
       w.onclick = (e) => { if (e.target === w) ui.closeRoleMenu(); };
       document.body.appendChild(w);
     }
-    const inner = rmKind === "deck" ? deckPage(g, isHost) : rmKind === "detail" ? roleDetailPage(g) : rmKind === "tf" ? tfListPage(g) : assignPage(g, isHost);
+    const inner = rmKind === "deck" ? deckPage(g, isHost) : rmKind === "detail" ? roleDetailPage(g) : rmKind === "tf" ? tfListPage(g, isHost) : assignPage(g, isHost);
     let card = w.querySelector(".rm-card");
     if (!card || card.dataset.kind !== rmKind) {   // 開いたとき・別のメニューに切り替えたとき: 枠と検索ボックスを作る
       w.innerHTML = `<div class="pm-card rm-card" role="dialog" aria-modal="true" data-kind="${rmKind}">
@@ -912,7 +919,6 @@ window.ONW = window.ONW || {};
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('deck')"><span>配役設定</span><span class="rg-count">${have}/${need}枚</span><span class="set-tab__go">›</span></button>
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('detail')"><span>詳細設定</span><span class="rg-count">役職ごとの設定</span><span class="set-tab__go">›</span></button>
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('assign')"><span>アサイン設定</span><span class="rg-count">${game.assignOn ? "ON" : "OFF"}</span><span class="set-tab__go">›</span></button>
-          <button class="set-tab" onclick="ONW.ui.openRoleMenu('tf')"><span>変化候補一覧</span><span class="rg-count">光・闇・銀の候補と確率</span><span class="set-tab__go">›</span></button>
           <p class="night-step__hint">試合が始まる前に、現在の配役を画像にして保存・共有できます。</p>
           ${deckPngBtns()}`)}
         ${sec("secTimer", "タイマー設定", `夜${game.timers.night}秒・昼${game.timers.day}秒`, game.gameMode === "ww" ? timersWw : timers)}

@@ -586,3 +586,12 @@ details.syn-team[open] > summary.syn-h--sec::before { transform: rotate(90deg); 
 .na-list .news-role-link.t-dup { color: #d3a6e8; }
 
 .is-embed .wiki-news { display: none; }
+
+/* iPhone Safari 操作性（2026-12-25） */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overscroll-behavior-y: contain; }
+button, a, summary, [onclick] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (pointer: coarse) {
+  button { min-height: 40px; }
+  input, textarea, select { font-size: max(16px, 1em); }
+}

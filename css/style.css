@@ -3455,22 +3455,34 @@ body.smoke-on .onw-app .timer-display { position: relative; z-index: 3; display:
 #rm-overlay { position: fixed; inset: 0; z-index: 965; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .78); overscroll-behavior: contain; }
 .rm-card { width: min(360px, 100%); max-height: min(560px, calc(100vh - 28px)); max-height: min(560px, 84dvh); overflow-y: auto; overscroll-behavior: contain; text-align: left; }
 .rm-card[data-kind="tf"] { width: min(780px, 100%); }
-/* 役職設定 > 変化候補一覧: 陣営ごとの列に、役職名・ON/OFF・確率を並べる（役職名を押すと役職情報が重なり、戻るで一覧へ） */
+/* 配役設定 > 変化候補一覧: 陣営ごとの列に役職名・最大人数・確率を並べ、その場で変えられる（作者指示 2026-12-25。役職名を押すと役職情報が重なり、戻るで一覧へ） */
 .tf-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .tf-list__head { margin: 4px 0 2px; font-size: 16px; text-align: center; }
 .tf-list__base { margin-bottom: 6px; font-size: 12px; font-weight: 700; text-align: center; color: var(--ink); }
 .tf-list__sub { margin: 8px 0 2px; font-size: 12px; font-weight: 700; opacity: .8; }
-.tf-list__row { display: flex; align-items: center; gap: 5px; padding: 3px 2px; border-bottom: 1px solid rgba(255, 255, 255, .05); font-size: 13px; }
-.tf-list__row.is-off { opacity: .5; }
+.tf-list__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 5px 2px; border-bottom: 1px solid rgba(255, 255, 255, .05); font-size: 13px; }
+.tf-list__row.is-off .tf-list__name, .tf-list__row.is-off .tf-list__val { opacity: .5; }
 .tf-list__row.is-off .tf-list__name { text-decoration: line-through; }
-.tf-list__name { flex: 1; min-width: 0; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: anywhere; -webkit-tap-highlight-color: transparent; }
-.tf-list__max { flex: none; min-width: 30px; text-align: right; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
-.tf-list__max.is-adj { color: var(--gold); font-weight: 700; }
-.tf-list__pct { flex: none; min-width: 38px; text-align: right; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
-.tf-list__pct.is-adj { color: var(--gold); font-weight: 700; }
-@media (min-width: 820px) { .tf-list__name { white-space: nowrap; overflow-wrap: normal; } }   /* 広い画面では役職名を改行しない（作者指示 2026-12-25）。スマホは従来どおり */
+.tf-list__name { flex: 1 1 100%; min-width: 0; min-height: 32px; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: anywhere; -webkit-tap-highlight-color: transparent; }
+.tf-list__ctl { flex: 1; display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.tf-list__ctl--ro { justify-content: center; padding: 6px 0; }
+.tf-list__btn { flex: none; width: 34px; height: 32px; min-height: 32px; padding: 0; border: 0; background: rgba(255, 255, 255, .05); color: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
+.tf-list__btn:active { background: rgba(255, 255, 255, .14); }
+.tf-list__btn:disabled { opacity: .3; cursor: default; }
+.tf-list__toggle { flex: 1; min-height: 32px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.tf-list__val { flex: 1; text-align: center; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.tf-list__val.is-adj { color: var(--gold); font-weight: 700; }
+@media (min-width: 820px) { .tf-list__name { white-space: nowrap; overflow-wrap: normal; } }   /* 広い画面では役職名を改行しない（作者指示 2026-12-25） */
 @media (min-width: 1000px) { .rm-card[data-kind="tf"] { width: min(920px, calc((100vw - 28px) / 1.3)); } }   /* PCは列を広げる（zoom 1.3 ぶん割り戻して画面内に収める） */
-@media (max-width: 640px) { .tf-list { gap: 8px; } .tf-list__row { font-size: 11px; gap: 3px; } .tf-list__pct { min-width: 30px; } .tf-list__max { min-width: 24px; } .tf-list .tf-state { padding: 1px 4px; font-size: 9px; } }
+/* スマホ（iPhone幅）: 3列だとステッパーが押しにくいので1列にし、役職名・最大人数・確率を1行に並べる */
+@media (max-width: 640px) {
+  .tf-list { grid-template-columns: 1fr; gap: 10px; }
+  .tf-list__row { flex-wrap: nowrap; font-size: 12px; gap: 5px; padding: 4px 0; }
+  .tf-list__name { flex: 1 1 auto; min-height: 40px; }
+  .tf-list__ctl { flex: none; width: 104px; }
+  .tf-list__btn { width: 32px; height: 40px; min-height: 40px; }
+  .tf-list__toggle { min-height: 40px; }
+}
 .rm-card .pm-title { padding: 0 38px 4px; text-align: center; }
 @media (min-width: 1000px) { .rm-card { zoom: 1.3; max-height: calc(84dvh / 1.3); } }
 .rm-search { width: 100%; box-sizing: border-box; margin: 2px 0 6px; }   /* 配役設定・詳細設定・アサイン設定の一番上の検索ボックス（役職名。wikiと同じ部分一致） */
@@ -4021,3 +4033,18 @@ body.menu-tight .lobby-list .result-role { padding-top: 14px; }
   body.info-open:not(:has(#table.on)) .info-overlay .info-card { pointer-events: auto; width: 100%; }
 }
 #coboard-overlay .cbd-title { flex-wrap: wrap; white-space: normal; }
+
+/* ---- iPhone Safari 操作性（2026-12-25）: 文字サイズは変えず、タップと画面端だけ直す ---- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overscroll-behavior-y: contain; }
+button, a, summary, [onclick] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (pointer: coarse) {
+  button { min-height: 40px; }
+  /* 情報開示のボタンは36px指定が上の button より優先されて残っていた（2026-12-25 作者確認） */
+  .co-panel--info .co-grid--2 .co-btn { min-height: 40px; }
+  .stepper button { width: 38px; height: 38px; min-height: 38px; }
+  input[type="range"] { height: 36px; }
+  /* 入力欄が16px未満だとiOSがフォーカス時に自動ズームして画面がずれる */
+  .dbg-search, #marker-overlay .mk-search, .co-grid--result .co-search, input, textarea, select { font-size: max(16px, 1em); }
+}
+@media (pointer: coarse) { .room-code-mask { display: inline-flex; align-items: center; min-height: 40px; padding: 0 8px; } }
