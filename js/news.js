@@ -48,8 +48,8 @@ window.ONW = window.ONW || {};
     { id: "20261209-lucky-block", date: "2026-12-09", text: "ベータ役職に第三陣営〈ラッキーブロック〉を追加しました。" },
     { id: "20261209-hakamori", date: "2026-12-09", text: "ベータ役職に村人陣営〈墓守〉を追加しました。" },
     { id: "20261126-mc-port-complete", date: "2026-11-26", text: "マイクラ版の〈全役職〉の移植が完了しました。" },
-    { id: "20261003-web-dev-start", date: "2026-10-03", text: "Web版の開発を正式に開始しました。" },
     { id: "20261003-mc-port-start", date: "2026-10-03", text: "マイクラ版の役職の移植を開始しました。" },
+    { id: "20261003-web-dev-start", date: "2026-10-03", text: "Web版の開発を正式に開始しました。" },
   ];
 
   const esc = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

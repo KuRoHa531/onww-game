@@ -177,6 +177,11 @@ body {
 .skip-btn[hidden] { display: none; }
 .skip-btn:hover { background: var(--gold); color: var(--bg-night); }
 .upd-btn:hover { background: var(--gold); color: var(--bg-night); }
+/* スマホ: 右上はロゴ・アカウント・📖・🛠が並ぶので、その下に出して被らない／隠れないようにする */
+@media (max-width: 700px) {
+  .upd-btn { top: calc(64px + env(safe-area-inset-top, 0px)); }
+  .backhost-btn { top: auto; }
+}
 
 /* ---- スタートゲート（開いた直後に出る「ゲームを始める」） ---- */
 .start-gate {
@@ -1057,12 +1062,19 @@ body.chat-mode:not(.kb-chat) #co-panel { bottom: calc(100% + 62px); }
 .gd-v { display: inline-block; min-width: 3em; text-align: center; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); }
 .gd-on { color: #7ee08a; border-color: #4f9a5a; }
 .gd-off { color: var(--ink-dim); }
-.gd-tf { padding: 6px 0 4px; }
-.gd-tf__name { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
-.gd-tf__chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.gd-chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); }
-.gd-chip--on { color: var(--ink); border-color: #4f9a5a; }
-.gd-chip--off { color: var(--ink-dim); text-decoration: line-through; opacity: .7; }
+/* ガイドの変化候補一覧: 陣営ごとに3列で「役職名 x1, 80%」と羅列（作者指示 2026-12-25。スマホでも3列、文字は小さめ）。改行は役職名側で折り、x1と%は分けない（text-wrap: balance＋.gd-tf__val の nowrap） */
+.gd-sec--tf { padding: 4px 6px 10px; }
+.gd-tf__cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; align-items: start; }
+.gd-tf__col { min-width: 0; }
+.gd-tf__team { text-align: center; font-size: 15px; font-weight: 700; letter-spacing: .04em; margin: 4px 0 0; }
+.gd-tf__base, .gd-tf__sub { text-align: center; font-size: 10px; font-weight: 700; color: var(--ink); margin: 1px 0 5px; }
+.gd-tf__sub { margin-top: 12px; }
+.gd-tf__pct { text-align: center; font-size: 10px; font-weight: 700; color: var(--gold); margin: 7px 0 3px; padding-top: 5px; border-top: 1px solid var(--line); }
+.gd-tf__row { font-size: 11px; line-height: 1.45; font-weight: 700; overflow-wrap: anywhere; text-wrap: balance; }
+.gd-tf__val { color: var(--ink-dim); font-weight: 400; white-space: nowrap; }
+.gd-tf__row.is-off { opacity: .45; }
+.gd-tf__row.is-off .gd-tf__val { text-decoration: line-through; }
+@media (min-width: 700px) { .gd-tf__team { font-size: 19px; } .gd-tf__base, .gd-tf__sub, .gd-tf__pct { font-size: 12px; } .gd-tf__row { font-size: 13px; } }
 .gd-team { border-left: 3px solid currentColor; padding: 2px 0 2px 12px; margin: 12px 0; }
 .gd-team .gd-h { margin: 4px 0; color: inherit; }
 .gd-role { border-bottom: 1px solid var(--line); }

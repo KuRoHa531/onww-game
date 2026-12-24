@@ -45,8 +45,11 @@
   function inMatch() {
     const g = game();
     if (!g) return false;
-    if (g.inGame) return true;
     const P = ONW.PHASE || {}, p = g.phase;
+    // ロビー・タイトルでは必ず出す（試合後に戻った参加者側で inGame が残っていても、
+    // スマホのロビーで更新ボタンが出ない、という形にならないようにする）
+    if (p === P.LOBBY || p === P.TITLE) return false;
+    if (g.inGame) return true;
     if ([P.ONLINE_ROLE, P.ONLINE_NIGHT, P.ONLINE_MORNING, P.ONLINE_DAY, P.ONLINE_VOTE, P.ONLINE_RESULT].includes(p)) return true;
     if (p === P.ONLINE_SPECTATE) { const s = g.specPhase; if (s && s !== P.LOBBY && s !== P.TITLE) return true; }
     return false;
@@ -56,8 +59,29 @@
 
   const basePath = () => (location.pathname.endsWith("/") ? location.pathname : location.pathname.replace(/[^/]*$/, ""));
 
-  /** サーバー側の index.html を取り直して、版が変わっていないか見る */
+  // "20261125-242" のような版を [日付, 通し番号] で数値比較する
+  const verParts = (v) => { const m = /^(\d{8})-(\d+)$/.exec(v || ""); return m ? [Number(m[1]), Number(m[2])] : null; };
+  function verNewer(a, b) {
+    const x = verParts(a), y = verParts(b);
+    if (!x || !y) return a !== b;
+    return x[0] !== y[0] ? x[0] > y[0] : x[1] > y[1];
+  }
+
+  /** サーバー側の版を取り直して、版が変わっていないか見る。
+   *  index.html だけを見ると、スマホ（ホーム画面アプリ＋Service Worker）では
+   *  古い index.html がキャッシュから返って検知できないことがあるため、
+   *  キャッシュを迂回する version.json を先に見る。取れないときだけ index.html に落とす */
   async function check() {
+    if (updateFound) { syncBtn(); return; }
+    try {
+      const res = await fetch(basePath() + "version.json?__v=" + Date.now(), { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        const serverVer = data && typeof data.v === "string" ? data.v : null;
+        if (serverVer && verNewer(serverVer, myVer)) { updateFound = true; syncBtn(); return; }
+        if (serverVer) return;   // 版が取れて同じ／古いなら、index.html を見に行く必要はない
+      }
+    } catch (e) { /* version.json が取れなければ index.html で見る */ }
     try {
       const res = await fetch(basePath() + "index.html?__upd=" + Date.now(), { cache: "no-store" });
       if (!res.ok) return;
@@ -87,13 +111,6 @@
   btn.addEventListener("click", reloadWithBackup);
 
   // ---- 開いたとき・戻ってきたときの版数チェック（version.json と照合） ----
-  // "20261125-242" のような版を [日付, 通し番号] で数値比較する
-  const verParts = (v) => { const m = /^(\d{8})-(\d+)$/.exec(v || ""); return m ? [Number(m[1]), Number(m[2])] : null; };
-  function verNewer(a, b) {
-    const x = verParts(a), y = verParts(b);
-    if (!x || !y) return a !== b;
-    return x[0] !== y[0] ? x[0] > y[0] : x[1] > y[1];
-  }
   async function checkFresh() {
     let serverVer = null;
     try {

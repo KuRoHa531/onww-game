@@ -83,14 +83,40 @@ window.ONW = window.ONW || {};
       { b: "silver_shadow", label: "", list: usable(TG.silver_shadow) },
       { b: "lucky_block", label: "", list: usable(ONW.luckyBlock ? ONW.luckyBlock.candidates() : []) },   // ラッキーブロック候補は独自プール（TRANSFORM_GROUPS に無い）
     ].filter((x) => x.list && x.list.length && (x.b !== "lucky_block" || !ONW.addons || ONW.addons.roleEnabled(g, "lucky_block")));   // ベータOFFのときはラッキーブロックのブロック自体を出さない
-    const tf = tfBlocks.map(({ b, label, list }) => `
-      <div class="gd-tf"><div class="gd-tf__name t-${info(b).team}">${esc(info(b).name)}の変化先${label}</div>
-        <div class="gd-tf__chips">${list.map((r) => {
-          const adj = ONW.roles && ONW.roles.TF_WEIGHT_BASES.includes(b) ? ONW.roles.tfAdj(g, b, r) : ONW.roles.TF_DEFAULT_ADJ;
-          const on = !off.includes(`${b}:${r}`);
-          const adjText = adj !== ONW.roles.TF_DEFAULT_ADJ ? ` ${adj * 10}%` : "";
-          return `<span class="gd-chip ${on ? "gd-chip--on" : "gd-chip--off"}">${esc(info(r).name)} ${on ? "ON" : "OFF"}${adjText}</span>`;
-        }).join("")}</div></div>`).join("");
+    // ガイドの変化候補は、陣営ごとに3列で「役職名 x1, 80%」と羅列する形（作者指示 2026-12-25。設定画面の変化候補一覧とは別で、こちらは見るだけ）。
+    // 並びは%の高い順・同じ%はwiki順、OFFは0%で一番下。%ごとの区切り見出しはガイドだけに入れる（作者指示 2026-12-25）
+    const tfRow = (b, r) => {
+      const on = !off.includes(`${b}:${r}`);
+      const weighted = ONW.roles && ONW.roles.TF_WEIGHT_BASES.includes(b);
+      if (!weighted) return `<div class="gd-tf__row${on ? "" : " is-off"}"><span class="t-${info(r).team}">${esc(info(r).name)}</span> <span class="gd-tf__val">${on ? "ON" : "OFF"}</span></div>`;   // ラッキーブロックは確率・最大人数の設定が無いので有無だけ
+      const pct = on ? ONW.roles.tfAdj(g, b, r) : 0;
+      const mx = ONW.roles.tfMax(g, b, r);
+      return `<div class="gd-tf__row${pct > 0 ? "" : " is-off"}"><span class="t-${info(r).team}">${esc(info(r).name)}</span> <span class="gd-tf__val">x${mx === Infinity ? "∞" : mx}, ${pct * 10}%</span></div>`;
+    };
+    const tfSub = (b, label, list) => {
+      const weighted = ONW.roles && ONW.roles.TF_WEIGHT_BASES.includes(b);
+      const pct = (r) => off.includes(`${b}:${r}`) ? 0 : ONW.roles.tfAdj(g, b, r);
+      const sorted = weighted ? list.slice().sort((x, y) => pct(y) - pct(x) || ONW.roleRank(x) - ONW.roleRank(y)) : list;
+      let prevPct = null;
+      const rows = sorted.map((r) => {
+        if (!weighted) return tfRow(b, r);   // ラッキーブロックは%が無いので区切りも入れない
+        const p = pct(r);
+        const head = p === prevPct ? "" : `<div class="gd-tf__pct">-${p * 10}%-</div>`;
+        prevPct = p;
+        return head + tfRow(b, r);
+      }).join("");
+      return `${label ? `<div class="gd-tf__sub">-${label}-</div>` : ""}${rows}`;
+    };
+    const tfCol = (team, title, base, subs) => {
+      const inner = subs.map(([b, label, list]) => list && list.length ? tfSub(b, label, list) : "").join("");
+      return inner ? `<div class="gd-tf__col"><div class="gd-tf__team t-${team}">${title}</div><div class="gd-tf__base">-${esc(info(base).name)}の変化先-</div>${inner}</div>` : "";
+    };
+    const blockOf = (b, label) => { const x = tfBlocks.find((y) => y.b === b && y.label === label); return x ? x.list : []; };
+    const tf = `<div class="gd-tf__cols">${[
+      tfCol("village", "村人陣営", "light_apostle", [["light_apostle", "", blockOf("light_apostle", "")]]),
+      tfCol("wolf", "人狼陣営", "dark_avatar", [["dark_avatar", "人狼系", blockOf("dark_avatar", "（人狼系）")], ["dark_avatar", "狂人系", blockOf("dark_avatar", "（狂人系）")]]),
+      tfCol("third", "第三陣営", "silver_shadow", [["silver_shadow", "", blockOf("silver_shadow", "")], ["lucky_block", "ラッキーブロックの変化先", blockOf("lucky_block", "")]]),
+    ].join("")}</div>`;
     const seerMax = g.seerGraveCount ?? 2, fakeSeerMax = g.fakeSeerGraveCount ?? seerMax, madSeerMax = g.madSeerGraveCount ?? seerMax;
     return `
       <p class="gd-note">${g.phase === P.LOBBY ? "設定の変更はホストが、ロビーの「ルーム設定」から行います。" : "試合中は設定を変更できません(確認のみ)。"}</p>
@@ -100,7 +126,7 @@ window.ONW = window.ONW || {};
       ${sec("役職設定（アサイン設定）", asgLines(g))}
       ${sec("役職設定（詳細設定）", line("占い師が占える墓地の枚数", `${seerMax}枚`) + line("偽占い師が占える墓地の枚数", `${fakeSeerMax}枚`) + line("狂った占い師が占える墓地の枚数", `${madSeerMax}枚`) + line("メイヤーの投票数", `${g.mayorVoteCount ?? 2}票`) + line("狂ったメイヤーの投票数", `${g.madMayorVoteCount ?? 2}票`) + line("煙幕: 能力対象のプレイヤー名を隠す", onoff(g.smokeHideAbility === true)) + line("煙幕: 投票対象のプレイヤー名を隠す", onoff(g.smokeHideVote === true)))}
       ${sec("システム設定", line("狂人昇格", onoff(g.fakeWolfWhenNoWolf)) + line("変化公開", onoff(g.revealTransforms)) + line("手動配役を変化公開に表示", onoff(g.revealManualRoles)) + line("勝利の乗っ取り演出", onoff(g.winLadderFx !== false)) + line("吹き出しチャット", onoff(g.bubbleChat === true)) + line("行動完了ボタン", onoff(g.actionDoneBtn === true)) + line("CPU AI議論(β版)", onoff(g.cpuAi === true)) + line("デバッグモード", onoff(g.debugOn)))}
-      ${sec("変化先の有無", tf)}`;
+      <section class="gd-sec gd-sec--tf"><h3 class="gd-h">変化候補一覧</h3>${tf}</section>`;
   }
 
   // ---------------------------------------------------------
