@@ -81,25 +81,20 @@ window.ONW = window.ONW || {};
       { b: "dark_avatar", label: "（人狼系）", list: usable(TG.dark_avatar).filter((r) => !MAD.includes(r)) },
       { b: "dark_avatar", label: "（狂人系）", list: usable(TG.dark_avatar).filter((r) => MAD.includes(r)) },
       { b: "silver_shadow", label: "", list: usable(TG.silver_shadow) },
-      { b: "lucky_block", label: "", list: usable(ONW.luckyBlock ? ONW.luckyBlock.candidates() : []) },   // ラッキーブロック候補は独自プール（TRANSFORM_GROUPS に無い）
-    ].filter((x) => x.list && x.list.length && (x.b !== "lucky_block" || !ONW.addons || ONW.addons.roleEnabled(g, "lucky_block")));   // ベータOFFのときはラッキーブロックのブロック自体を出さない
+    ].filter((x) => x.list && x.list.length);   // ラッキーブロックは確率・最大人数の設定が無いので、ガイドの変化候補には出さない（作者指示 2026-12-25）
     // ガイドの変化候補は、陣営ごとに3列で「役職名 x1, 80%」と羅列する形（作者指示 2026-12-25。設定画面の変化候補一覧とは別で、こちらは見るだけ）。
     // 並びは%の高い順・同じ%はwiki順、OFFは0%で一番下。%ごとの区切り見出しはガイドだけに入れる（作者指示 2026-12-25）
     const tfRow = (b, r) => {
       const on = !off.includes(`${b}:${r}`);
-      const weighted = ONW.roles && ONW.roles.TF_WEIGHT_BASES.includes(b);
-      if (!weighted) return `<div class="gd-tf__row${on ? "" : " is-off"}"><span class="t-${info(r).team}">${esc(info(r).name)}</span> <span class="gd-tf__val">${on ? "ON" : "OFF"}</span></div>`;   // ラッキーブロックは確率・最大人数の設定が無いので有無だけ
       const pct = on ? ONW.roles.tfAdj(g, b, r) : 0;
       const mx = ONW.roles.tfMax(g, b, r);
       return `<div class="gd-tf__row${pct > 0 ? "" : " is-off"}"><span class="t-${info(r).team}">${esc(info(r).name)}</span> <span class="gd-tf__val">x${mx === Infinity ? "∞" : mx}, ${pct * 10}%</span></div>`;
     };
     const tfSub = (b, label, list) => {
-      const weighted = ONW.roles && ONW.roles.TF_WEIGHT_BASES.includes(b);
       const pct = (r) => off.includes(`${b}:${r}`) ? 0 : ONW.roles.tfAdj(g, b, r);
-      const sorted = weighted ? list.slice().sort((x, y) => pct(y) - pct(x) || ONW.roleRank(x) - ONW.roleRank(y)) : list;
+      const sorted = list.slice().sort((x, y) => pct(y) - pct(x) || ONW.roleRank(x) - ONW.roleRank(y));
       let prevPct = null;
       const rows = sorted.map((r) => {
-        if (!weighted) return tfRow(b, r);   // ラッキーブロックは%が無いので区切りも入れない
         const p = pct(r);
         const head = p === prevPct ? "" : `<div class="gd-tf__pct">-${p * 10}%-</div>`;
         prevPct = p;
@@ -115,7 +110,7 @@ window.ONW = window.ONW || {};
     const tf = `<div class="gd-tf__cols">${[
       tfCol("village", "村人陣営", "light_apostle", [["light_apostle", "", blockOf("light_apostle", "")]]),
       tfCol("wolf", "人狼陣営", "dark_avatar", [["dark_avatar", "人狼系", blockOf("dark_avatar", "（人狼系）")], ["dark_avatar", "狂人系", blockOf("dark_avatar", "（狂人系）")]]),
-      tfCol("third", "第三陣営", "silver_shadow", [["silver_shadow", "", blockOf("silver_shadow", "")], ["lucky_block", "ラッキーブロックの変化先", blockOf("lucky_block", "")]]),
+      tfCol("third", "第三陣営", "silver_shadow", [["silver_shadow", "", blockOf("silver_shadow", "")]]),
     ].join("")}</div>`;
     const seerMax = g.seerGraveCount ?? 2, fakeSeerMax = g.fakeSeerGraveCount ?? seerMax, madSeerMax = g.madSeerGraveCount ?? seerMax;
     return `

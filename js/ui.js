@@ -528,9 +528,8 @@ window.ONW = window.ONW || {};
     const col = (team, title, base, groups) => {
       const all = groups.flatMap(([, list]) => usable(list));
       const onN = all.filter((t) => !offList.includes(`${base}:${t}`)).length;
-      // 並びは確率%の高い順（0%＝OFF・確率0%は一番下）。同じ%の中はwiki順（作者指示 2026-12-25）
-      const pct = (t) => offList.includes(`${base}:${t}`) ? 0 : ONW.roles.tfAdj(game, base, t);
-      const sorted = (list) => usable(list).slice().sort((x, y) => pct(y) - pct(x) || ONW.roleRank(x) - ONW.roleRank(y));
+      // 設定画面の並びはwiki順で固定する。%を変えるたびに%順へ並び替えると、操作中の行が別の位置へ移ってしまうため（作者指示 2026-12-25。%ごとの分かれはガイドだけ）
+      const sorted = (list) => usable(list).slice().sort((x, y) => ONW.roleRank(x) - ONW.roleRank(y));
       const body = groups.map(([sub, list]) => { const u = sorted(list); return u.length ? `${sub ? `<div class="tf-list__sub">${sub}</div>` : ""}${u.map((t) => row(base, t)).join("")}` : ""; }).join("");
       return `<section class="tf-list__col t-${team}"><h3 class="tf-list__head">${title}</h3><div class="tf-list__base">${esc(ONW.roles.getInfo(base).name)}<span class="rg-count"> ON ${onN}/${all.length}</span></div>${body || hint("候補がありません。")}</section>`;
     };
