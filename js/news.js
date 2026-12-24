@@ -154,7 +154,7 @@ window.ONW = window.ONW || {};
   const roleLinkOf = (e) => (e.target && e.target.closest ? e.target.closest(".news-role-link") : null);
 
   /** wiki役職情報オーバーレイを開く（役職名・β・陣営・説明・実績。候補リストの重ねメニューと同じ作法） */
-  N.openRole = (name) => {
+  N.openRole = (name, opts) => {
     const entry = N.roleEntry(name);
     if (!entry) return;
     N.closeRole();
@@ -169,6 +169,7 @@ window.ONW = window.ONW || {};
     wrap.innerHTML = `
       <div class="nr-box" role="dialog" aria-modal="true" aria-label="${esc(entry.name)}の役職情報">
         <div class="nr-head">
+          ${opts && opts.back ? `<button type="button" class="btn nr-back" onclick="ONW.news.closeRole()">‹ 戻る</button>` : ""}
           <span class="nr-title">${esc(entry.name)}</span>
           ${isBetaEntry(entry) ? `<span class="nr-beta" title="ベータ役職">β</span>` : ""}
           <span class="nr-team t-${esc(entry.team)}">${esc(TEAM_LABEL[entry.team] || entry.team)}</span>
