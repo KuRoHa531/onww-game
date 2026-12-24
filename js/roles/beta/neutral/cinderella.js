@@ -11,8 +11,11 @@
  *     シンデレラ投票が始まると全員に見えるようになる。
  *   ・投票終了後（魔界公爵追放会議がある場合はそのあと）にシンデレラ投票。拾った人が
  *     シンデレラを当てると2人とも追加勝利。投票終了時に選ばれたシンデレラが現世にいなければ
- *     スキップ。靴を拾った人が死亡するとシンデレラは村人になり投票も行われない
- *     （作者変更 2026-12-25）。生きていて外した場合は通常の勝敗のまま。自分は選択できない。
+ *     スキップ。靴を拾った人かシンデレラ本人が死亡するとシンデレラは村人になり投票も
+ *     行われない（作者変更 2026-12-25）。ロックされているシンデレラは村人にならない
+ *     （拾い主が生きていれば投票が起こり、死んだシンデレラも当てられる。拾い主も死亡した
+ *     場合は従来どおりシンデレラのまま敗北）。生きていて外した場合は通常の勝敗のまま。
+ *     自分は選択できない。
  *   ・シンデレラと靴を拾ったことはCOできない（co.js / net.js のCO禁止リスト。ほかの役の
  *     結果開示ではマーリン等と同じく選べる）。
  *   ・現世に魔法使いがいると、昼にシンデレラを自認できる（dayStart。自分のカードが
@@ -118,9 +121,33 @@
     const t = s.target;
     // ロックされていると村人にならず、シンデレラのまま敗北する（封印されていてもロック優先）
     if (t && hasCard(g, t, ID) && locked(g, t)) { s.lockedLose = true; return true; }
-    s.becameVillager = true;
+    s.becameVillager = true; s.villagerReason = "picker";
     if (t && hasCard(g, t, ID)) toVillager(g, t);
     return true;
+  }
+  /** シンデレラ本人が死亡した: 村人になり、シンデレラ投票は行われない（作者変更 2026-12-25）。
+   *  ロックされていると村人にならず、拾い主が生きていれば投票が起こる（死んだシンデレラも当てられる）。
+   *  選ばれていないシンデレラの死亡でも、その人は村人になる（投票は選ばれたシンデレラで続く） */
+  function onCinderellaDeath(g, deadId) {
+    const s = state(g);
+    if (!hasCard(g, deadId, ID) || locked(g, deadId)) return false;
+    toVillager(g, deadId);
+    if (s && !s.done && s.target === deadId) { s.becameVillager = true; s.villagerReason = "target"; s.skipped = true; }
+    return true;
+  }
+  /** 死亡全般（昼の死亡・追放死亡の両方から呼ぶ） */
+  function onDeath(g, deadId) {
+    const a = onPickerDeath(g, deadId);
+    const b = onCinderellaDeath(g, deadId);
+    return a || b;
+  }
+  /** 投票開始時点の死亡確認（追放で死亡した分） */
+  function checkDeaths(g) {
+    const s = state(g);
+    if (!s || s.done) return false;
+    let hit = false;
+    (g.deadIds || []).forEach((id) => { if (onDeath(g, id)) hit = true; });
+    return hit;
   }
   const awareText = () => "現世に魔法使いがいるため、あなたはシンデレラだと分かりました。";
   const shoeText = () => "ガラスの靴を拾いました。投票終了後のシンデレラ投票で、シンデレラを当ててください。";
@@ -132,6 +159,7 @@
     const n = nameOf || ((id) => nm(g, id));
     if (s.sealedVillager) return [`${n(s.target)} は封印されていたため、ガラスの靴を落とさず村人になっていました。`];
     if (s.lockedLose) return [`${n(s.picker)} はガラスの靴を拾っていましたが、死亡しました。${n(s.target)} はロックされていたため村人になれず、敗北しました。`];
+    if (s.becameVillager && s.target && s.villagerReason === "target") return [`${n(s.picker)} はガラスの靴を拾っていましたが、${n(s.target)} が死亡したため村人になり、シンデレラ投票は行われませんでした。`];
     if (s.becameVillager && s.target) return [`${n(s.picker)} はガラスの靴を拾っていましたが、死亡したため ${n(s.target)} は村人になり、シンデレラ投票は行われませんでした。`];
     if (s.skipped || !s.started) return [`${n(s.picker)} はガラスの靴を拾っていましたが、シンデレラ投票は行われませんでした。`];
     if (s.success) return [`${n(s.picker)} はガラスの靴を拾い、${n(s.target)} をシンデレラだと当てていました。`];
@@ -148,13 +176,13 @@
     return out;
   }
 
-  ONW.cinderella = { ID, holders, everHolders, exists, state, assignShoe, canVote, finishVote, extraWins, onPickerDeath, checkSealed: (g) => { const s = state(g); if (s && !s.done && s.target && hasCard(g, s.target, ID) && sealed(g, s.target) && !locked(g, s.target)) { s.becameVillager = true; s.sealedVillager = true; s.skipped = true; toVillager(g, s.target); return true; } return false; },
+  ONW.cinderella = { ID, holders, everHolders, exists, state, assignShoe, canVote, finishVote, extraWins, onPickerDeath, onCinderellaDeath, onDeath, checkDeaths, checkSealed: (g) => { const s = state(g); if (s && !s.done && s.target && hasCard(g, s.target, ID) && sealed(g, s.target) && !locked(g, s.target)) { s.becameVillager = true; s.sealedVillager = true; s.skipped = true; toVillager(g, s.target); return true; } return false; },
     lockedLose: (g) => { const s = state(g); return s && s.lockedLose ? s.target : null; }, awareText, shoeText, lines, achievements };
 
   ONW.defineRole(ID, {
     achievements,
     info: { deck: 195, name: "シンデレラ", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 78,
-      desc: "自認、占い結果共に村人です。\nシンデレラが配役されている。または銀色の影からシンデレラに変化したとき\nシンデレラが現世にいるかに関わらず\nランダムなプレイヤーがガラスの靴を拾います。\nガラスの靴を拾ったプレイヤーが、投票終了後にシンデレラを当てると、2人とも追加勝利します。\nガラスの靴を拾ったプレイヤーが死亡すると、シンデレラは村人になりシンデレラ投票も行われません。\nシンデレラと靴を拾ったことはCOできません\n現世に魔法使いがいると、昼にシンデレラを自認できます。\n封印されると村人になります。" },
+      desc: "自認、占い結果共に村人です。\nシンデレラが配役されている。または銀色の影からシンデレラに変化したとき\nシンデレラが現世にいるかに関わらず\nランダムなプレイヤーがガラスの靴を拾います。\nガラスの靴を拾ったプレイヤーが、投票終了後にシンデレラを当てると、2人とも追加勝利します。\nガラスの靴を拾ったプレイヤーかシンデレラが死亡すると、シンデレラは村人になりシンデレラ投票も行われません。\nシンデレラと靴を拾ったことはCOできません\n現世に魔法使いがいると、昼にシンデレラを自認できます。\n封印されたり死亡すると村人になります。" },
     seerSees: "villager",   // 占い師・狂った占い師には村人と出る（気まぐれな占い師にはシンデレラ）
     groups: { selfAsVillager: 5, "transform:silver_shadow": 21.7 },   // 自認は村人。銀色の影の変化先（ねずみ娘21.6の直後）
     uiNight: {

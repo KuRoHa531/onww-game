@@ -217,7 +217,7 @@ ONW.defineRole("wagerer", {
       pickOption: (id) => { const label = ONW.wagerer ? ONW.wagerer.labelOf(id) : id; return [label + "勝利を予想していました。", { kind: "wagerer", key: id }, null, "disclose", label + "勝利を予想"]; } },
 
 info: { sealTarget: true, deck: 155, name: "勝負師", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 58,
-desc: "昼の議論中に、勝利すると思う陣営を1つ予想できます（昼時間中なら何度でも選び直せます）。村人陣営と人狼陣営は常に選べて、単独勝利する第三陣営の選択肢は、その役職が初期役職か中央カードに含まれるときだけ出ます。村人陣営か人狼陣営の勝利を当てると追加勝利し、単独第三陣営の勝利を当てると、その勝利を乗っ取って単独勝利します（恋人になっているときは乗っ取れません）。予想は最終盤面で勝負師のカードを持っている人だけが数えられ、封印されていると予想しても当たりません。"},
+desc: "昼能力で、どの陣営または単独第三陣営が勝利するかを予想します。村人陣営か人狼陣営を当てると追加勝利し、単独第三陣営を当てると乗っ取り単独勝利します。"},
 groups: { "transform:silver_shadow": 33}, // 銀色の影の変化先（マイクラ版 TRANSFORM_ROLE_GROUPS の SILVER_SHADOW。第三陣営の役職は必ずここに入れる）
 achievements: W.achievements,
 // CPU: 本物は半分の確率で「勝負師CO」（予想の中身は結果発表の勝負師情報で分かる。予想屋と同じ形）。しないときは村人などを騙る（cpu.js の既定）

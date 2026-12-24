@@ -271,6 +271,8 @@ window.ONW = window.ONW || {};
    *  ONのときは従来どおり全部通す。判定は pump（全てのCPU発言が通る単一の出口）で行うので、昼の途中でON/OFFを切り替えても即座に効く */
   const cpuSpeechOk = (g, it) => !!g.cpuAi || !!(it.co || it.result || it.vote);
   net.cpuSpeechOk = cpuSpeechOk;   // 確認用（_wip/cpuQuietCheck.js が使う）
+  // シンデレラの結果開示は気まぐれな占い師だけ（作者指示 2026-12-25）: CPUの墓守・魔法使い等が本当の結果として言ってしまう分も出口で止める（占い系claimでシンデレラが出るのは気まぐれだけ）
+  const cpuCinderellaOk = (it) => !it.result || !/シンデレラ/.test(`${it.short || ""} ${it.text || ""}`) || it.co === "whimsical_seer" || ["seer", "seer-grave"].includes(it.claim && it.claim.kind);
   /** CPUの発言キュー。1人ずつ順番に話し、人間がCO→結果開示の途中なら待つ */
   function pump() {
     const g = G();
@@ -288,6 +290,7 @@ window.ONW = window.ONW || {};
       return;
     }
     if (!cpuSpeechOk(g, it)) { g.pumpId = setTimeout(pump, 50); return; }   // CPU AI議論OFF: CO・結果/情報開示・投票先表明以外の発言は出さない（捨てて次へ）
+    if (!cpuCinderellaOk(it)) { g.pumpId = setTimeout(pump, 50); return; }   // 気まぐれな占い師以外のシンデレラ結果開示は出さない（CO自体は前の発言で済んでいる）
     if (aiEligible(g, it)) { aiSpeak(g, it); return; }   // CPU AI議論(β版): 議論の発言だけ、AIが言い方を自然にしてから話す（js/cpu-ai.js。失敗・遅いときは決まった文のまま）
     speak(g, it);
   }
@@ -986,7 +989,7 @@ window.ONW = window.ONW || {};
     if (!p.isCpu) send(id, { t: "dead", v: true, log: g.ghostLog });
     // 姫君: 女王が死んだとき、生きている姫君がいれば、その場で女王に昇格する（死因は問わない。王国滅亡は起きない。js/roles/village/princess.js）。恋人の心中・後追いの連鎖より先に行う
     if (ONW.princess) ONW.princess.onDayDeath(RC(), id);
-    if (ONW.cinderella) ONW.cinderella.onPickerDeath(g, id);   // シンデレラ: 靴を拾った人が死亡したらシンデレラは村人になる
+    if (ONW.cinderella) ONW.cinderella.onDeath(g, id);   // シンデレラ: 靴を拾った人かシンデレラ本人が死亡したらシンデレラは村人になる（ロック時はならない）
     // 恋人: 昼中の死因が何であっても（今後増える死因も、この関数を通すかぎり）、死んだ瞬間に相方も心中で死亡する
     // 妖狐: 死んだ妖狐のあとを背徳者が追う（後追い）。連鎖の順は ONW.deathFollowers（恋人の心中 → キューピッドの後追い → 背徳者の後追い）
     if (!(opts && opts.noChain)) ONW.deathFollowers(g, id, g.deadKind[id]).forEach((f) => { if (!g.deadIds.includes(f.id)) { if (f.kind === "thread" && ONW.threadSpinner) ONW.threadSpinner.noteEvent(g, f); if (f.telepathist && ONW.telepathist) ONW.telepathist.noteFollow(g, f.id, id); net.killPlayer(f.id, p.name, f.kind, stepped ? { step: opts.step + 1 } : undefined); } });
@@ -4204,6 +4207,18 @@ window.ONW = window.ONW || {};
       if (ONW.agent && ONW.agent.isSilent(g, id)) { send(id, { t: "agentnote" }); return; }   // 代行者: 静観の指令の人はCO・結果開示ができない
       const text = String(d.text || "").trim().slice(0, 120);
       if (!text) return;
+      { // シンデレラの結果開示は気まぐれな占い師の開示だけ受け付ける（作者指示 2026-12-25。クライアントの一覧でも消すが、古い画面・直接送信でも通らないようにする）
+        const chain = Array.isArray(d.chain) ? d.chain.filter((r) => typeof r === "string") : [];
+        const claimHas = (v) => v === "cinderella" || (Array.isArray(v) && v.some(claimHas)) || (!!v && typeof v === "object" && Object.values(v).some(claimHas));
+        const nameClash = (g.players || []).some((p) => p.name === "シンデレラ");   // 同名プレイヤーがいる試合では文面だけで判定しない（claim・連鎖の構造化情報だけ見る）
+        const mentions = claimHas(d.claim) || chain.includes("cinderella") || ((d.disclose || d.info || d.hold) && !nameClash && /シンデレラ/.test(`${d.short || ""} ${text}`));
+        if (mentions) {
+          const src = chain.length ? chain[chain.length - 1] : (g.coState || {})[id];
+          const kind = d.claim && d.claim.kind;
+          const graveSeer = !d.claim && /墓地\d+ →[^、]*シンデレラ/.test(String(d.short || ""));
+          if (!(src === "whimsical_seer" && (kind === "seer" || kind === "seer-grave" || graveSeer))) { g.holdUntil = 0; return; }
+        }
+      }
       { const key = [text, d.short || "", d.setRole || "", d.hold ? 1 : 0, d.disclose ? 1 : 0, JSON.stringify(d.claim || null)].join("\u0001"), now = Date.now(), last = coRecent[id];
         if (last && last.key === key && now - last.at < CO_DUP_MS) return;   // 同じ席から全く同じCOが一瞬のうちに2回届いた（二重送信・接続の引き継ぎ直後の重複受信）: 2回目は捨てる（チャットにも結果一覧にも出さない）
         coRecent[id] = { key, at: now }; }
@@ -5762,10 +5777,10 @@ window.ONW = window.ONW || {};
   //  選ばれたシンデレラが現世にいなければスキップ（敗北なし）。終わったら探偵の亡霊の推理→結果発表。
   function startCinderellaVote() {
     const g = G();
+    if (ONW.cinderella && ONW.cinderella.checkDeaths) ONW.cinderella.checkDeaths(g);   // 追放で死亡した場合も村人になる（拾い主・シンデレラ本人とも。ロック時はならず投票が起こる）
+    if (ONW.cinderella && ONW.cinderella.checkSealed) ONW.cinderella.checkSealed(g);   // 昼に封印された場合も村人になり投票なし（ロック優先）
     if (g.phase !== PH().ONLINE_VOTE || g.abandoned || !ONW.cinderella || !ONW.cinderella.canVote(g)) {
       const s = ONW.cinderella && ONW.cinderella.state(g);
-      if (s && s.picker && (g.deadIds || []).includes(s.picker)) ONW.cinderella.onPickerDeath(g, s.picker);   // 追放で死亡した場合も村人になる
-      if (ONW.cinderella.checkSealed) ONW.cinderella.checkSealed(g);   // 昼に封印された場合も村人になり投票なし（ロック優先）
       if (s && !s.done) s.skipped = true;
       startGhostAsks();
       return;

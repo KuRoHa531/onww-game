@@ -15,6 +15,7 @@ window.ONW = window.ONW || {};
   const graveNeed = () => { const g = G(); return ONW.seerGraveMax(g, seerLike(g.myRole) ? g.myRole : seerLike(g.myCo) ? g.myCo : "seer"); };   // 結果開示で言う墓地の枚数: 自分の役職（占い師・偽・狂は別の設定。気まぐれな占い師は占い師と共通）
   const whimClaim = () => { const g = G(); return ["whimsical_seer", "kogitsune"].includes(g.myRole) || ["whimsical_seer", "kogitsune"].includes(g.myCo); };   // 気まぐれな占い師・子狐を名乗っている（本物・騙り・思い込み）→ 結果開示に「失敗」の選択肢を出す（マイクラ版の結果開示と同じ。子狐も占いが半分失敗するので同じ扱い）
   const whimOnly = () => { const g = G(), pth = g.coPath || []; return g.myRole === "whimsical_seer" || g.myCo === "whimsical_seer" || pth[pth.length - 1] === "whimsical_seer"; };   // ケミカル2枚の結果開示は気まぐれな占い師だけ（作者指示 2026-12-17。子狐・他の占い師には出さない。連鎖で手にした場合も含む）
+  const cinderellaOk = () => { const g = G(), pth = g.coPath || []; return (pth.length ? pth[pth.length - 1] : g.myCo) === "whimsical_seer"; };   // シンデレラを結果開示で選べるのは気まぐれな占い師の開示だけ（作者指示 2026-12-25。本当の役職ではなく名乗っている開示元で判定。連鎖は最後の役職）
 
   // 役職COのあとに結果開示が必要な役職 → 結果開示の種類。各役職ファイルの coResult.kind(狂った占い師は like で占い師と同じ形)
   const coOf = (role) => { const d = ONW.roleDef(role); return d && d.coResult ? d.coResult : null; };
@@ -150,7 +151,7 @@ window.ONW = window.ONW || {};
     const cur = G().co || {};
     const inCand = ["candteam", "candkind", "candlist"].includes(cur.step);   // 入れ子で開いたときは、元の候補画面へ戻れるよう積んでおく（選んだときは一番元の開示画面へ戻る）
     const narrow = apply === "poetRole" ? "poet" : apply === "dragonRole" ? "dragon_madman" : null;
-    const poolRoles = apply === "roleCo" ? p.roles.filter((r) => !["merlin", "finger_reader", "vanity", "amnesia", "chemical", "cinderella"].includes(r)) : p.roles;   // 役職COの候補では、CO禁止（マーリン・指読み・記憶喪失）・保安官でCOするヴァニティ・配役時のみCOできるケミカルを出さない
+    const poolRoles = apply === "roleCo" ? p.roles.filter((r) => !["merlin", "finger_reader", "vanity", "amnesia", "chemical", "cinderella"].includes(r)) : p.roles.filter((r) => r !== "cinderella" || cinderellaOk());   // 役職COの候補では、CO禁止（マーリン・指読み・記憶喪失）・保安官でCOするヴァニティ・配役時のみCOできるケミカルを出さない。結果開示の候補でもシンデレラは気まぐれな占い師以外出さない
     const base = { pool: key, label: p.label, note: p.note, roles: narrow ? candNarrow(poolRoles, narrow) : poolRoles, apply, backState: inCand ? cur.backState : cur, candStack: inCand ? [...(cur.candStack || []), cur] : [], query: "" };
     set({ ...base, step: key === "shuffle" ? "candteam" : "candlist" });   // シャッフル候補は陣営ごとに分かれる（マイクラ版と同じ: 陣営 → 人狼陣営は人狼系/狂人系 → 役職）
   };
@@ -544,7 +545,7 @@ co.poetPick = function (id) {
   // deck は [{r, cand}]（古い形式の文字列も受け付ける）。変化先の候補には「(変化候補)」を付ける
   const TEAM_ORDER = { village: 0, wolf: 1, third: 2 };   // COボタンの並び: 村人陣営 → 人狼陣営 → 第三陣営（同じ陣営の中は、基準の並び ONW.ROLE_ORDER=wikiの順。同じ役職どうしはもとの並び）
   const teamRank = (r) => { const t = (ONW.roles.getInfo(r) || {}).team; return t in TEAM_ORDER ? TEAM_ORDER[t] : 3; };
-  const deckList = (noCo) => { const base = (G().deck || []).map((x) => (typeof x === "string" ? { r: x } : x)); if (noCo && base.some((x) => x.r === "matthias") && !base.some((x) => x.r === "daughter")) base.push({ r: "daughter" }); if (noCo && base.some((x) => x.r === "nanoka" && !x.cand)) ["mitsuki_nanoka", "long_night_moon", "rasetsu"].forEach((r) => { if (!base.some((x) => x.r === r)) base.push({ r }); }); return base.filter((x) => (x.r !== "chemical" || noCo) && !(noCo && ["merlin", "finger_reader", "vanity", "amnesia", "cinderella"].includes(x.r))).map((x, i) => ({ x, i })).sort((a, b) => teamRank(a.x.r) - teamRank(b.x.r) || ONW.roleRank(a.x.r) - ONW.roleRank(b.x.r) || a.i - b.i).map((o) => o.x); };   // マーリン・指読み・ヴァニティ・記憶喪失は役職COボタン(noCo)にだけ出さない（本人CO禁止。ヴァニティは保安官だと思い込んでいるのでCOは保安官でする）が、ほかの役の結果開示の結果役職の一覧には出す（2026-12-21作者指示。指読み・ヴァニティはマイクラ版 availableSeerResultRoles でも結果一覧に出る）。娘ちゃんは配役に無い内部専用役職だが、マティアスが配役にいるときだけ役職COの一覧に出す（マイクラ版 availableCoRoles と同じ）。なのかの形態3種も配役に無い内部専用役職だが、なのかが配役にいるときだけ役職COの一覧に直接出す（実際に形態が出たかでは判断しない＝情報漏れ防止。形態の判定は変化候補としてだけ載っている場合は除く＝2026-11-29修正）。シャッフラーがいるだけの試合では形態を直接出さず、役職COの「シャッフル候補」の中から選ぶ（2026-12-21作者指摘）
+  const deckList = (noCo) => { const base = (G().deck || []).map((x) => (typeof x === "string" ? { r: x } : x)); if (noCo && base.some((x) => x.r === "matthias") && !base.some((x) => x.r === "daughter")) base.push({ r: "daughter" }); if (noCo && base.some((x) => x.r === "nanoka" && !x.cand)) ["mitsuki_nanoka", "long_night_moon", "rasetsu"].forEach((r) => { if (!base.some((x) => x.r === r)) base.push({ r }); }); return base.filter((x) => (x.r !== "chemical" || noCo) && !(noCo && ["merlin", "finger_reader", "vanity", "amnesia", "cinderella"].includes(x.r)) && (x.r !== "cinderella" || (!noCo && cinderellaOk()))).map((x, i) => ({ x, i })).sort((a, b) => teamRank(a.x.r) - teamRank(b.x.r) || ONW.roleRank(a.x.r) - ONW.roleRank(b.x.r) || a.i - b.i).map((o) => o.x); };   // マーリン・指読み・ヴァニティ・記憶喪失は役職COボタン(noCo)にだけ出さない（本人CO禁止。ヴァニティは保安官だと思い込んでいるのでCOは保安官でする）が、ほかの役の結果開示の結果役職の一覧には出す（2026-12-21作者指示。ただしシンデレラだけは気まぐれな占い師の結果開示にだけ出す。2026-12-25作者指示。指読み・ヴァニティはマイクラ版 availableSeerResultRoles でも結果一覧に出る）。娘ちゃんは配役に無い内部専用役職だが、マティアスが配役にいるときだけ役職COの一覧に出す（マイクラ版 availableCoRoles と同じ）。なのかの形態3種も配役に無い内部専用役職だが、なのかが配役にいるときだけ役職COの一覧に直接出す（実際に形態が出たかでは判断しない＝情報漏れ防止。形態の判定は変化候補としてだけ載っている場合は除く＝2026-11-29修正）。シャッフラーがいるだけの試合では形態を直接出さず、役職COの「シャッフル候補」の中から選ぶ（2026-12-21作者指摘）
   const roleBtns = (fn, extra = "", skip = []) => deckList(fn === "roleCo").filter((x) => !skip.includes(x.r)).map((x) => btn(rc(x.r) + (x.cand ? " (変化候補)" : ""), `ONW.co.${fn}('${x.r}')`)).join("") + extra;
 
   /** COパネルの高さを、ボタンの上の「見える範囲」に収める（2026-11-07）。
@@ -602,7 +603,7 @@ co.poetPick = function (id) {
       body = `<p class="night-step__hint">${picked.length ? "2つ目の役職" : "1つ目の役職"}</p>` + roleBtns("pickRole") + candBtns("pickRole") + btn("戻る", "ONW.co.chemBack()");
     } else if (s.step === "prole") {
       title = "結果開示";
-      body = `<p class="night-step__hint">${pn(nameOf(s.target))} ${(hookOfKind(s.kind) || {}).roleHint || "の結果役職"}を選んでください。</p>` + (((hookOfKind(s.kind) || {}).optionList) ? hookOfKind(s.kind).optionList().map((o) => btn(`<span class="t-${o.team}">${esc(o.label)}</span>`, `ONW.co.pickRole('${o.id}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : ((hookOfKind(s.kind) || {}).roleList) ? hookOfKind(s.kind).roleList().map((r) => btn(rc(r), `ONW.co.pickRole('${r}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : roleBtns("pickRole", (s.kind === "seer" && whimOnly() && chemInDeck() ? btn(rc("chemical"), "ONW.co.pickRole('chemical')") : "") + btn("伏せる", "ONW.co.pickRole('hide')"))) + (whimClaim() ? btn("失敗", "ONW.co.pickRole('fail')") : "") + (s.kind === "shuffler" ? nestedCandBtns("shuffle", "pickRole") : candBtns("pickRole")) + back;   // roleList: 配役ではなく、その役職固有の一覧から選ぶ結果開示（シャッフラーの山札）。気まぐれな占い師を名乗っているときは「失敗」も選べる。ケミカルは気まぐれな占い師だけ（選んでから2役職選べる。作者指示 2026-12-17）。シャッフラーは候補プール自体が結果の一覧なので候補ボタンは付けない（コスプレ候補＝シャッフルできない役職が混ざるため。2026-11-29 作者報告）
+      body = `<p class="night-step__hint">${pn(nameOf(s.target))} ${(hookOfKind(s.kind) || {}).roleHint || "の結果役職"}を選んでください。</p>` + (((hookOfKind(s.kind) || {}).optionList) ? hookOfKind(s.kind).optionList().map((o) => btn(`<span class="t-${o.team}">${esc(o.label)}</span>`, `ONW.co.pickRole('${o.id}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : ((hookOfKind(s.kind) || {}).roleList) ? hookOfKind(s.kind).roleList().filter((r) => r !== "cinderella" || cinderellaOk()).map((r) => btn(rc(r), `ONW.co.pickRole('${r}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : roleBtns("pickRole", (s.kind === "seer" && whimOnly() && chemInDeck() ? btn(rc("chemical"), "ONW.co.pickRole('chemical')") : "") + btn("伏せる", "ONW.co.pickRole('hide')"))) + (whimClaim() ? btn("失敗", "ONW.co.pickRole('fail')") : "") + (s.kind === "shuffler" ? nestedCandBtns("shuffle", "pickRole") : candBtns("pickRole")) + back;   // roleList: 配役ではなく、その役職固有の一覧から選ぶ結果開示（シャッフラーの山札）。気まぐれな占い師を名乗っているときは「失敗」も選べる。ケミカルは気まぐれな占い師だけ（選んでから2役職選べる。作者指示 2026-12-17）。シャッフラーは候補プール自体が結果の一覧なので候補ボタンは付けない（コスプレ候補＝シャッフルできない役職が混ざるため。2026-11-29 作者報告）
     } else if (s.step === "grole") {
       title = "結果開示";
       body = `<p class="night-step__hint">墓地${s.sel[s.k] + 1} の役職を選んでください。</p>` + roleBtns("graveRole") + candBtns("graveRole") + back;
@@ -615,7 +616,7 @@ co.poetPick = function (id) {
     } else if (s.step === "crole") {
       title = "結果開示";
       const hc = hookOfKind("cosplay") || {};
-      body = `<p class="night-step__hint">山札から3枚めくって、コスプレした役職を選んでください。</p>` + (hc.roleList ? hc.roleList().map((r) => btn(rc(r), `ONW.co.cosRole('${r}')`)).join("") : "") + btn("コスプレしなかった", "ONW.co.cosNone()") + lockBtn(s.kind) + btn("伏せる", "ONW.co.cosRole('hide')") + back;   // 一覧は配役ではなく山札(ELIGIBLE)の役職
+      body = `<p class="night-step__hint">山札から3枚めくって、コスプレした役職を選んでください。</p>` + (hc.roleList ? hc.roleList().filter((r) => r !== "cinderella" || cinderellaOk()).map((r) => btn(rc(r), `ONW.co.cosRole('${r}')`)).join("") : "") + btn("コスプレしなかった", "ONW.co.cosNone()") + lockBtn(s.kind) + btn("伏せる", "ONW.co.cosRole('hide')") + back;   // 一覧は配役ではなく山札(ELIGIBLE)の役職
     } else if (s.step === "tfate") {
       title = "結果開示";
       const hf = hookOfKind("trailblazer") || {};
@@ -710,7 +711,7 @@ co.poetPick = function (id) {
     } else if (s.step === "luckyrole") {
       title = "結果開示";
       const hl = hookOfKind("lucky") || {};
-      body = `<p class="night-step__hint">変化した役職を選んでください。</p>` + (hl.roleList ? hl.roleList().map((r) => btn(rc(r), `ONW.co.luckyRole('${r}')`)).join("") : "") + nestedCandBtns("lucky", "luckyRole") + btn("伏せる", "ONW.co.luckyRole('hide')") + btn("結果を選び直す", "ONW.co.luckyBack()") + back;   // 一覧は配役ではなく候補プール（本体プールと同じ絞り）
+      body = `<p class="night-step__hint">変化した役職を選んでください。</p>` + (hl.roleList ? hl.roleList().filter((r) => r !== "cinderella" || cinderellaOk()).map((r) => btn(rc(r), `ONW.co.luckyRole('${r}')`)).join("") : "") + nestedCandBtns("lucky", "luckyRole") + btn("伏せる", "ONW.co.luckyRole('hide')") + btn("結果を選び直す", "ONW.co.luckyBack()") + back;   // 一覧は配役ではなく候補プール（本体プールと同じ絞り）
     } else if (s.step === "agentcmd") {
       title = "結果開示";
       body = `<p class="night-step__hint">受けた指令を選んでください。</p>` + ((hookOfKind("agent") || {}).commands || []).map((c) => btn(c.title, `ONW.co.pickAgentCmd('${c.key}')`)).join("") + back;
@@ -769,7 +770,7 @@ co.poetPick = function (id) {
     } else if (s.step === "srole") {
       title = "結果開示";
       const h = hookOfKind(s.kind) || {};
-      const list = h.roleList ? h.roleList().map((r) => btn(rc(r), `ONW.co.pickRoleOnly('${r}')`)).join("")
+      const list = h.roleList ? h.roleList().filter((r) => r !== "cinderella" || cinderellaOk()).map((r) => btn(rc(r), `ONW.co.pickRoleOnly('${r}')`)).join("")
         : deckList().filter((x) => !(h.roleExclude || []).includes(x.r)).map((x) => btn(rc(x.r) + (x.cand ? " (変化候補)" : ""), `ONW.co.pickRoleOnly('${x.r}')`)).join("");
       body = `<p class="night-step__hint">${esc(h.roleHint || "役職を選んでください。")}</p>` + list
         + (h.roleList ? "" : candBtns("pickRoleOnly"))

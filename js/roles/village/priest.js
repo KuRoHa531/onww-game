@@ -61,7 +61,7 @@
     },
     cpuClaim,
     info: { sealTarget: true, deck: 105, name: "神官", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 15.9,
-      desc: "夜の能力はありません。生存していると神の勝利（神降臨）を無効にします（神の祝福は無効にしません）。死亡していると、神が勝利したとき村人陣営も一緒に勝てます。" },
+      desc: "神官が生存していると神勝利を無効にします。\n神の祝福は無効にしません。\n神官が死亡していると神が勝利しても、\n村人陣営が一緒に勝てます。" },
     groups: { "transform:light_apostle": 43 },   // 光の使徒の変化先（村人系）。並びは ROLE_ORDER（wiki の order 41）で決まる
   });
 })(window.ONW);

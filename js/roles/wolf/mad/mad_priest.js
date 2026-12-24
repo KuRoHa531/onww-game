@@ -61,7 +61,7 @@
       },
     },
     info: { sealTarget: true, deck: 118, name: "狂った神官", team: ONW.TEAM.WOLF, wakeOrder: null, sort: 1.699,
-      desc: "夜の能力はなく、人狼が誰かも分かりません。生存していると神の勝利（神降臨）を無効にします（神の祝福は無効にしません）。死亡していると、神が勝利したとき人狼陣営も一緒に勝てます。" },
+      desc: "狂った神官が生存していると神勝利を無効にします。\n神の祝福は無効にしません。\n狂った神官が死亡していると神が勝利しても、\n人狼陣営が一緒に勝てます。" },
     groups: { mad: 2.995, "transform:dark_avatar": 24 },   // 闇の化身の変化先（狂人系）。並びは ROLE_ORDER（wiki の order 107）で決まる
   });
 })(window.ONW);

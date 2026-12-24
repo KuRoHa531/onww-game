@@ -532,3 +532,34 @@ details.syn-team[open] > summary.syn-h--sec::before { transform: rotate(90deg); 
 
 /* ---- 散文の改行（画面幅に合わせて自然な位置で折り返す） ---- */
 .wiki-card__desc, .wiki-ach__desc, .rule p, .rules-note, .wiki-filter-note { text-wrap: pretty; line-break: strict; }
+
+/* ---- 変化候補バッジ（説明文の下・実績の上。候補は色付き○、除外は灰色×） ---- */
+.cand-badges { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0 0; }
+.cand-badge { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; line-height: 1.6; white-space: nowrap; }
+.cand-badge.is-ng { color: #6f6d80; background: rgba(255,255,255,.03); }
+.cand-badge.is-ok { color: #12131c; font-weight: 700; border-color: transparent; }
+.cand-badge--light_apostle.is-ok { background: #9fd8a8; }
+.cand-badge--dark_avatar.is-ok { background: #ff9a8a; }
+.cand-badge--silver_shadow.is-ok { background: #c9c6d9; }
+.cand-badge--persona.is-ok { background: #d3a6e8; }
+.cand-badge--cosplayer.is-ok { background: #ffb7d5; }
+.cand-badge--shuffler.is-ok { background: #ffd28a; }
+.cand-badge--lucky_block.is-ok { background: #ffe98a; }
+.cand-badge--mimic_wolf.is-ok { background: #f0a35e; }
+.cand-badge--clone.is-ok { background: #8ed0ff; }
+
+/* ---- お知らせ（wikiトップ。ゲーム内お知らせと同じ内容） ---- */
+.wiki-news { padding: 14px 18px; margin-bottom: 12px; }
+.wiki-news__title { font-family: var(--font-display); font-size: 15px; color: var(--gold); margin: 0 0 8px; }
+.wiki-news__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.wiki-news__item { display: flex; gap: 10px; align-items: baseline; font-size: 13.5px; line-height: 1.7; color: var(--ink); }
+.wiki-news__date { flex-shrink: 0; font-size: 12px; color: var(--ink-dim); }
+.wiki-news__more { margin-top: 8px; }
+.wiki-news__more summary { cursor: pointer; font-size: 12.5px; color: var(--gold-dim); }
+.wiki-news__more .wiki-news__list { margin-top: 8px; }
+.wiki-news .news-role-link { cursor: pointer; }
+.wiki-news .news-role-link.t-village { color: var(--village); }
+.wiki-news .news-role-link.t-wolf { color: #ff7a70; }
+.wiki-news .news-role-link.t-third { color: #c9c6d9; }
+.wiki-news .news-role-link.t-dup { color: #d3a6e8; }
+.is-embed .wiki-news { display: none; }
