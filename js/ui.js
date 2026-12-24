@@ -690,13 +690,12 @@ window.ONW = window.ONW || {};
       <div class="role-group t-wolf">${head("wolf", "人狼陣営", [...L0.dark, ...L0.wolfLike, ...L0.madLike])}</div>
       <div class="role-group t-third">${head("third", "第三陣営", L0.third)}</div>
       <div class="role-group t-dup"><button class="rg-head" onclick="ONW.ui.openRoleGroup('dup')"><span>重複役職</span><span class="rg-count">${(!ONW.addons || ONW.addons.roleEnabled(game, "chemical")) ? `ケ${game.chemicalCount || 0}人・` : ""}${(!ONW.addons || ONW.addons.roleEnabled(game, "amnesia")) ? `忘${game.amnesiaCount || 0}人・` : ""}酔${game.drunkCount || 0}人・恋${game.loverCount || 0}組 <b class="set-tab__go">›</b></span></button></div>`;
-    return `<p class="night-step__hint">${game.assignOn ? `アサイン設定ON: ここで入れた枚数は候補です。配役${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}）を、ゲーム開始のときに抽選します / 現在の候補 ${have}枚` : `必要枚数: ${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}） / 現在 ${have}枚${ONW.assign.twinExtra(game) ? "（双子の相方1枚を含む）" : ""}`}</p>${deckPngBtns()}<button class="set-tab" onclick="ONW.ui.openRoleMenu('tf')"><span>変化候補一覧</span><span class="rg-count">光・闇・銀の候補・確率・最大人数</span><span class="set-tab__go">›</span></button>${roles}`;
+    return `<p class="night-step__hint">${game.assignOn ? `アサイン設定ON: ここで入れた枚数は候補です。配役${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}）を、ゲーム開始のときに抽選します / 現在の候補 ${have}枚` : `必要枚数: ${need}枚（${game.villageSize}人村+墓地${game.graveCount}枚${ONW.chemical && ONW.chemical.slots(game) ? `+ケミカル${ONW.chemical.slots(game)}枚` : ""}） / 現在 ${have}枚${ONW.assign.twinExtra(game) ? "（双子の相方1枚を含む）" : ""}`}</p>${deckPngBtns()}${roles}`;
   }
   // ---- 役職設定: 配役設定 / 詳細設定 / アサイン設定は、画面をずらさず上に重なるメニュー（#rm-overlay）で開く ----
   const RM_TITLE = { deck: "配役設定", detail: "詳細設定", assign: "アサイン設定", tf: "変化候補一覧" };
-  let rmReturn = null;   // 変化候補一覧は配役設定の中から開く（作者指示 2026-12-25）。閉じたら配役設定に戻る
-  ui.openRoleMenu = function (kind) { if (!RM_TITLE[kind]) return; const prev = rmKind; if (kind === "tf" && prev === "deck") rmReturn = "deck"; else if (kind !== "tf") rmReturn = null; if (prev !== kind) rmQuery = ""; rmKind = kind; if (prev !== kind) { ui.closeRoleSet(); ui.closeRoleGroup(); } ui.refreshRoleMenu(); const c = document.querySelector("#rm-overlay .rm-card"); if (c) c.scrollTop = 0; };
-  ui.closeRoleMenu = function () { if (rmKind === "tf" && rmReturn === "deck") { rmReturn = null; ui.openRoleMenu("deck"); return; } rmKind = null; rmQuery = ""; rmReturn = null; ui.closeRoleSet(); ui.closeRoleGroup(); const w = document.getElementById("rm-overlay"); if (w) w.remove(); };
+  ui.openRoleMenu = function (kind) { if (!RM_TITLE[kind]) return; const prev = rmKind; if (prev !== kind) rmQuery = ""; rmKind = kind; if (prev !== kind) { ui.closeRoleSet(); ui.closeRoleGroup(); } ui.refreshRoleMenu(); const c = document.querySelector("#rm-overlay .rm-card"); if (c) c.scrollTop = 0; };
+  ui.closeRoleMenu = function () { rmKind = null; rmQuery = ""; ui.closeRoleSet(); ui.closeRoleGroup(); const w = document.getElementById("rm-overlay"); if (w) w.remove(); };
   /** 検索ボックスの入力: 中身（役職の一覧）だけを描き直す（入力ボックスは作り直さないので、日本語入力の途中でも切れない） */
   ui.setRoleSearch = function (v) { rmQuery = String(v || ""); ui.refreshRoleMenu(); };
   /** 開いているメニューを最新の設定で描き直す（設定を変えるたび・ロビーが描き直されるたびに呼ばれる。役職設定のページを離れたら閉じる） */
@@ -919,6 +918,7 @@ window.ONW = window.ONW || {};
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('deck')"><span>配役設定</span><span class="rg-count">${have}/${need}枚</span><span class="set-tab__go">›</span></button>
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('detail')"><span>詳細設定</span><span class="rg-count">役職ごとの設定</span><span class="set-tab__go">›</span></button>
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('assign')"><span>アサイン設定</span><span class="rg-count">${game.assignOn ? "ON" : "OFF"}</span><span class="set-tab__go">›</span></button>
+          <button class="set-tab" onclick="ONW.ui.openRoleMenu('tf')"><span>変化候補一覧</span><span class="rg-count">光・闇・銀の候補・確率・最大人数</span><span class="set-tab__go">›</span></button>
           <p class="night-step__hint">試合が始まる前に、現在の配役を画像にして保存・共有できます。</p>
           ${deckPngBtns()}`)}
         ${sec("secTimer", "タイマー設定", `夜${game.timers.night}秒・昼${game.timers.day}秒`, game.gameMode === "ww" ? timersWw : timers)}
@@ -988,10 +988,10 @@ window.ONW = window.ONW || {};
     // 名前の左にアイコン（画像があれば画像、無ければ頭文字の丸）
     const A = ONW.account;
     const plName = (p) => `<span class="pl">${ONW.profile.link(p.uid, p.name, `${A.avatarHtml(p.name, { uid: p.uid, v: p.av }, "av--sm")}<span>${esc(p.name)}</span>`)}</span>`;
-    // ロビーの名前: （自分以外の）人間の名前を押すとメニューが重なって出る。ホストは操作メニュー + プロフィール、ホスト以外は「プロフィールを見る」だけ（見られる相手のときのみ）
+    // ロビーの名前: 人間の名前を押すとメニューが重なって出る。ホストは（自分以外）操作メニュー + プロフィール、自分とホスト以外は「プロフィールを見る」だけ（見られる相手のときのみ）
     const lobbyName = (p) => {
       const idx = all.indexOf(p), inner = `${A.avatarHtml(p.name, { uid: p.uid, v: p.av }, "av--sm")}${ONW.achievements && ONW.achievements.lobbyNameHtml ? ONW.achievements.lobbyNameHtml(esc(p.name), p.achv) : `<span>${esc(p.name)}</span>`}`;
-      const menu = idx !== game.meIndex && (isHost || !!(p.uid && A && A.activeUser && A.activeUser()));
+      const menu = (idx !== game.meIndex && isHost) || !!(p.uid && A && A.activeUser && A.activeUser());
       return `<span class="pl">${menu ? `<span class="pf-link" role="button" tabindex="0" onclick="ONW.ui.openPlayerMenu(${idx})">${inner}</span>` : inner}</span>`;
     };
     const canInvite = isHost && !!(A && A.activeUser && A.activeUser());
@@ -1036,8 +1036,8 @@ window.ONW = window.ONW || {};
   const pmIndex = () => (ONW.game.lobbyPlayers || []).findIndex((p) => p.name === pmName);
   ui.openPlayerMenu = function (idx) {
     const g = ONW.game, p = (g.lobbyPlayers || [])[idx];
-    if (g.phase !== ONW.PHASE.LOBBY || !p || idx === g.meIndex) return;
-    if (!ONW.net.isHost && !(p.uid && ONW.account && ONW.account.activeUser && ONW.account.activeUser())) return;   // ホスト以外は、プロフィールを見られる相手のときだけ（ゲストモード中は見られない）
+    if (g.phase !== ONW.PHASE.LOBBY || !p) return;
+    if ((idx === g.meIndex || !ONW.net.isHost) && !(p.uid && ONW.account && ONW.account.activeUser && ONW.account.activeUser())) return;   // 自分・ホスト以外は、プロフィールを見られる相手のときだけ（ゲストモード中は見られない）
     pmName = p.name;
     ui.refreshPlayerMenu();
   };
@@ -1047,7 +1047,7 @@ window.ONW = window.ONW || {};
     if (pmName === null) return;
     const g = ONW.game, idx = pmIndex(), p = (g.lobbyPlayers || [])[idx];
     const host = ONW.net.isHost, canProf = !!(p && p.uid && ONW.account && ONW.account.activeUser && ONW.account.activeUser());
-    if (g.phase !== ONW.PHASE.LOBBY || !p || idx === g.meIndex || (!host && !canProf)) { ui.closePlayerMenu(); return; }
+    if (g.phase !== ONW.PHASE.LOBBY || !p || ((idx === g.meIndex || !host) && !canProf)) { ui.closePlayerMenu(); return; }
     let w = document.getElementById("pm-overlay");
     if (!w) {
       w = document.createElement("div");
@@ -1059,7 +1059,7 @@ window.ONW = window.ONW || {};
     w.innerHTML = `<div class="pm-card" role="dialog" aria-modal="true">
       <div class="pm-title">${esc(p.name)}</div><button class="x-close" type="button" aria-label="閉じる" title="閉じる" onclick="ONW.ui.closePlayerMenu()">✕</button>
       ${ONW.achievements && ONW.achievements.menuHtml ? ONW.achievements.menuHtml(p.achv) : ""}
-      ${host ? `<button class="btn pm-btn" ${offline ? "disabled" : ""} onclick="ONW.ui.pmTransfer()">ホスト譲渡</button>
+      ${host && idx !== g.meIndex ? `<button class="btn pm-btn" ${offline ? "disabled" : ""} onclick="ONW.ui.pmTransfer()">ホスト譲渡</button>
       <button class="btn pm-btn" onclick="ONW.ui.pmSpectate()">${p.spec ? "観戦 OFF にする（参加に戻す）" : "観戦 ON にする"}</button>
       <button class="btn pm-btn pm-btn--danger" onclick="ONW.ui.pmKick()">キック</button>` : ""}
       ${prof ? `<button class="btn pm-btn" onclick="ONW.ui.pmProfile()">プロフィールを見る</button>` : ""}

@@ -3455,7 +3455,7 @@ body.smoke-on .onw-app .timer-display { position: relative; z-index: 3; display:
 #rm-overlay { position: fixed; inset: 0; z-index: 965; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .78); overscroll-behavior: contain; }
 .rm-card { width: min(360px, 100%); max-height: min(560px, calc(100vh - 28px)); max-height: min(560px, 84dvh); overflow-y: auto; overscroll-behavior: contain; text-align: left; }
 .rm-card[data-kind="tf"] { width: min(780px, 100%); }
-/* 配役設定 > 変化候補一覧: 陣営ごとの列に役職名・最大人数・確率を並べ、その場で変えられる（作者指示 2026-12-25。役職名を押すと役職情報が重なり、戻るで一覧へ） */
+/* 役職設定 > アサイン設定の下の変化候補一覧: 陣営ごとの列に役職名・最大人数・確率を並べ、その場で変えられる（作者指示 2026-12-25。役職名を押すと役職情報が重なり、戻るで一覧へ） */
 .tf-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .tf-list__head { margin: 4px 0 2px; font-size: 16px; text-align: center; }
 .tf-list__base { margin-bottom: 6px; font-size: 12px; font-weight: 700; text-align: center; color: var(--ink); }
@@ -4034,10 +4034,13 @@ body.menu-tight .lobby-list .result-role { padding-top: 14px; }
 }
 #coboard-overlay .cbd-title { flex-wrap: wrap; white-space: normal; }
 
-/* ---- iPhone Safari 操作性（2026-12-25）: 文字サイズは変えず、タップと画面端だけ直す ---- */
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* ---- iPhone Safari 操作性（2026-12-25）: 文字サイズは変えず、タップと画面端だけ直す。
+   見た目が変わる指定は -webkit-touch-callout 対応（iOS Safari）のみに絞る。
+   pointer:coarse だけだとAndroidでもボタンが伸びて形が変わる（2026-12-25 作者指摘） ---- */
 body { overscroll-behavior-y: contain; }
 button, a, summary, [onclick] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@supports (-webkit-touch-callout: none) {
+html { -webkit-text-size-adjust: 100%; }
 @media (pointer: coarse) {
   button { min-height: 40px; }
   /* 情報開示のボタンは36px指定が上の button より優先されて残っていた（2026-12-25 作者確認） */
@@ -4048,6 +4051,7 @@ button, a, summary, [onclick] { touch-action: manipulation; -webkit-tap-highligh
   .dbg-search, #marker-overlay .mk-search, .co-grid--result .co-search, input, textarea, select { font-size: max(16px, 1em); }
 }
 @media (pointer: coarse) { .room-code-mask { display: inline-flex; align-items: center; min-height: 40px; padding: 0 8px; } }
+}
 
 #settings-pop { position: fixed; top: calc(92px + env(safe-area-inset-top, 0px)); left: 0; right: 0; z-index: 710; display: flex; justify-content: center; padding: 0 10px; pointer-events: none; opacity: 0; transform: translateY(-8px); transition: opacity .25s, transform .25s; }
 #settings-pop.on { opacity: 1; transform: none; }

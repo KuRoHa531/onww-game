@@ -587,11 +587,13 @@ details.syn-team[open] > summary.syn-h--sec::before { transform: rotate(90deg); 
 
 .is-embed .wiki-news { display: none; }
 
-/* iPhone Safari 操作性（2026-12-25） */
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* iPhone Safari 操作性（2026-12-25）。見た目が変わる指定はiOS Safariのみ（Androidでボタンが伸びないように） */
 body { overscroll-behavior-y: contain; }
 button, a, summary, [onclick] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-@media (pointer: coarse) {
-  button { min-height: 40px; }
-  input, textarea, select { font-size: max(16px, 1em); }
+@supports (-webkit-touch-callout: none) {
+  html { -webkit-text-size-adjust: 100%; }
+  @media (pointer: coarse) {
+    button { min-height: 40px; }
+    input, textarea, select { font-size: max(16px, 1em); }
+  }
 }
