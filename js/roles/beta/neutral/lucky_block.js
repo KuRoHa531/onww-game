@@ -123,6 +123,7 @@
     "blasphemer",   // 冒涜者（変化候補は背徳者と同じ＝背徳者と同じく候補から除外。作者指定 2026-12-12）
     "oracle",   // 天啓者（作者指定 2026-12-13: ラッキーブロック候補から除外）
     "nezumi_girl",   // ねずみ娘（作者指定 2026-12-17: ラッキーブロック候補から除外）
+    "cinderella",   // シンデレラ（作者指定 2026-12-25: ラッキーブロック候補から除外）
     "spy", "moses", "ren"];   // スパイ・モーゼス・レン（作者指定 2026-12-11: ラッキーブロック候補から除外）
   /** 直接配役できない内部専用役職と、役職ファイルを持たない共通役職（シャッフラーの山札と同じ扱い） */
   const INTERNAL = ["daughter", "mitsuki_nanoka", "long_night_moon", "rasetsu", "sam", "wraith", "drunk", "lover", "twins3", "twins4", "twins5", "twins6", "twins7", "twins8", "twins9", "twins10", "twins11", "twins12"];

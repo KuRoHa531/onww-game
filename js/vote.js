@@ -1367,6 +1367,12 @@ window.ONW = window.ONW || {};
         nzWin.forEach((id) => w.add(id));
         if (nzWin.length && !teams.includes("ねずみ娘")) teams.push("ねずみ娘");
       }
+      // シンデレラ（js/roles/beta/neutral/cinderella.js・追加勝利）: 靴を拾った人がシンデレラ投票で当てたら、シンデレラと拾った人の2人とも追加で勝利する（作者仕様 2026-12-25）。勝てなかった恋人は除く。フリーター・従者の連鎖より前に足す
+      if (ONW.cinderella) {
+        const cdWin = ONW.cinderella.extraWins(game).filter((id) => !w.has(id) && !lostLover(id));
+        cdWin.forEach((id) => w.add(id));
+        if (cdWin.length && !teams.includes("シンデレラ")) teams.push("シンデレラ");
+      }
       // フリーター・従者: 就職先 / ご主人が勝利していれば追加で勝利（追加勝利した人でもよい。勝者が増えなくなるまで繰り返すので、従者→フリーター→従者の連鎖も同じループ）。
       //   就職先・ご主人は「役職の持ち主」に記録されている。従者は追放（身代わり）・死亡していても勝てる。勝てなかった恋人は追加勝利しない
       const freeters = ids.filter((id) => role(id) === R.FREETER);
@@ -1481,6 +1487,8 @@ window.ONW = window.ONW || {};
       if (ONW.persona) { const pw = ONW.persona.applyWinners(game, w, teams); if (pw.length) game.winTeams = teams; }
       // コピリスト（js/roles/neutral/copylist.js。マイクラ版 applyCopyistWinnerConsistency）: コピーの記録がある人を「コピーした役職の持ち主が死亡 / 墓地にある / 消えたら追加勝利、そうでなければ敗北」で整合させる
       if (ONW.copylist) { const cw = ONW.copylist.applyWinners(game, w, teams); if (cw.length) game.winTeams = teams; }
+      // シンデレラ: ロックされたまま靴の拾い主が死亡したら、村人になれず敗北（作者仕様 2026-12-25）
+      if (ONW.cinderella && ONW.cinderella.lockedLose) { const ll = ONW.cinderella.lockedLose(game); if (ll && w.has(ll)) { w.delete(ll); game.winDetail = `${game.winDetail}\n${nm([ll])} はロックされていたため村人になれず、敗北しました。`; } }
       game.winnerIds = [...w];
       return game.winners;
     };
@@ -1729,6 +1737,7 @@ window.ONW = window.ONW || {};
         if (inf && inf.team === ONW.TEAM.THIRD && ONW.shuffler.picks(game).some((pk) => pk[2] && pk[1] === id && pk[2] === role)) return "shuffled";
       }
       if ((game.reversalAddIds || []).includes(id)) return "reversed";   // 反転で新しく勝った人（反転された人と反転者）
+      if (ONW.cinderella && ONW.cinderella.state(game) && ONW.cinderella.state(game).success && ONW.cinderella.state(game).picker === id) return "shoe";   // ガラスの靴を返して勝利（靴を拾った側。シンデレラ本人は通常のシンデレラ戦績。作者指示 2026-12-25）
       if (game.winTitle === "恋人陣営勝利" && ONW.isLover && ONW.isLover(game, id)) return "lover";   // 恋人として勝った（恋人陣営勝利の組の2人）
       return null;
     } catch (e) { return null; }

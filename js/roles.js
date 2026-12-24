@@ -300,16 +300,18 @@ window.ONW = window.ONW || {};
     const BLACK_FOX_RULE = { trigger: "black_fox", label: "黒狐の闇鍋排他" };   // slog 用の印（排他の記録）
     const BLACK_HUNTER_RULE = { trigger: "black_fox", label: "キツネ狩り（40%）" };   // slog 用の印（黒狐→キツネ狩りの記録）
     let blackHunterLot = null;   // 黒狐→キツネ狩りの抽選の対象になったら { fired: 追加されたか }
+    const CINDERELLA_MAGICIAN_RULE = { trigger: "cinderella", label: "魔法使い（30%）" };   // slog 用の印（シンデレラ→魔法使いの記録）
+    let cinderellaMagicianLot = null;   // シンデレラ→魔法使いの抽選の対象になったら { fired: 追加されたか }
     let seerWhimSub = 0;         // 30%置き換えが起きた回数
     let seerExclusive = null;    // 同居解消が起きたら { kept: 残した役職 }
     let silverGumLot = null;     // 銀狼→スクリューガムの抽選の対象になったら { fired: 追加されたか }
     // 確率シナジーの抽選結果（ガイドの「現在の配役」で発動/未発動を出すための記録。誰が引いたかではなく、発動したかどうかだけを残す）
-    game.synLottery = { hakamori: null, silverGum: null, seerSub: { fired: false, count: 0 }, medium: null, blackFoxHunter: null };
+    game.synLottery = { hakamori: null, silverGum: null, seerSub: { fired: false, count: 0 }, medium: null, blackFoxHunter: null, cinderellaMagician: null };
     game.players.forEach((p) => slots.push({ key: `p:${p.id}`, id: p.id, role: game.initialRoles[p.id], from: game.transformFrom[p.id] || null }));
     game.center.forEach((r, i) => slots.push({ key: `c:${i}`, idx: i, role: r, from: game.centerTransformFrom[i] || null, extra: game.graveCount != null && i >= game.graveCount }));   // extra: 墓地枚数を超えた札＝ケミカルの2枚目候補（配布後に現世へ付くか、欠けて消える。墓地の札ではない）
     // playersOnly の trigger が現世にいるか（ケミカルの2枚目候補の札も、付いたら現世の役職になるので trigger として数える。対象役職の充足は実プレイヤー枠だけで数える＝欠けたときに保証が崩れないため）
     const trigPresent = (rule) => slots.some((x) => (x.id !== undefined || x.extra) && x.role === rule.trigger);
-    const GUARANTEE_TRIGGERS = ["blasphemer", "nezumi_girl"];   // 現世保証の安全網（末尾）で最後に保証するルール。途中では trigger を消さない（対象を置く枠が後で空く・直接枠を書き換えられる場合があるため）
+    const GUARANTEE_TRIGGERS = ["blasphemer", "nezumi_girl", "cinderella"];   // 現世保証の安全網（末尾）で最後に保証するルール。途中では trigger を消さない（対象を置く枠が後で空く・直接枠を書き換えられる場合があるため）
     const has = (r) => slots.some((s) => s.role === r);
     const hasEx = (r, excl) => slots.some((s) => s !== excl && s.role === r);
     // 占い師の必須を満たしている枚数（偽占い師のシナジー以外は、気まぐれな占い師が1枚いれば占い師1枚分として数える）
@@ -552,6 +554,26 @@ window.ONW = window.ONW || {};
           if (Object.keys(mp).length) game.mediumPack = mp;
         }
         cur = null;
+      }
+      // ---- シンデレラ→魔法使い（確率ルール。作者指定 2026-12-25）----
+      // シンデレラが出る闇鍋で魔法使いが入っていないとき、30%の確率で魔法使いも出す。
+      // 個数ルールの前に置くので、出た魔法使いのシナジー（奪える役職2枚）も連鎖する。
+      if (has("cinderella") && !has("magician") && slots.some((s) => s.from)) {
+        cinderellaMagicianLot = { fired: false };
+        if (Math.random() < 0.3) {
+          const reqActiveC = new Set();
+          RULES.forEach((r) => { if (has(r.trigger)) r.required.forEach((q) => reqActiveC.add(q)); });
+          const can = (s) => s.from && s.role !== "cinderella" && !inPair(s) && ONW.roles.enabledTargets(game, s.from).includes("magician");
+          const dmg = (s) => (kept.has(s.key) ? 1 : 0) + (reqActiveC.has(s.role) ? 2 : 0) + ((triggers.has(s.role) || countTriggers.has(s.role)) ? 2 : 0) + (firstLocked.has(s.key) ? 4 : 0);
+          const cands = slots.filter((s) => can(s) && !locked.has(s.key));
+          if (cands.length) {
+            const min = Math.min(...cands.map(dmg));
+            cur = { kind: "count", rule: CINDERELLA_MAGICIAN_RULE };
+            set(pickSlot(cands.filter((s) => dmg(s) === min)), "magician");
+            cinderellaMagicianLot.fired = true;
+            cur = null;
+          }
+        }
       }
       // 個数ルール: 対象役職(anyOf のどれでもよい)が合計で min 枚以上、盤面に出るようにする。足りない分は、変化役から変化した枠を置き換えて足す
       const countOrder = [...ONW.SYNERGY_COUNT_RULES.filter((r) => r.first), ...ONW.SYNERGY_COUNT_RULES.filter((r) => !r.first)];   // first のルール（スパイ）は他の個数ルールより先に処理する（マイクラ版の優先実行）
@@ -1092,6 +1114,13 @@ window.ONW = window.ONW || {};
         count: { label: "キツネ狩り（40%で追加）", n: 1, anyOf: ["kitsune_hunter"].map(rname), min: 0, max: null, have: present("kitsune_hunter"), found: has("kitsune_hunter") ? [rname("kitsune_hunter")] : [], state: blackHunterLot.fired ? "added" : "already", adds: addsOf(adds), caps: [], reason: null },
       });
     }
+    {   // シンデレラ→魔法使い（確率ルール）の記録
+      const adds = slog.filter((e) => e.rule === CINDERELLA_MAGICIAN_RULE);
+      if (has("cinderella") && cinderellaMagicianLot) out.push({
+        trigger: rname("cinderella"), holders: slots.filter((s) => s.role === "cinderella").map(lbl),
+        count: { label: "魔法使い（30%で追加）", n: 1, anyOf: ["magician"].map(rname), min: 0, max: null, have: present("magician"), found: has("magician") ? [rname("magician")] : [], state: cinderellaMagicianLot.fired ? "added" : "already", adds: addsOf(adds), caps: [], reason: null },
+      });
+    }
     {   // 黒狐の闇鍋排他の記録（手動配役どうしの同居は対象外なので、置き換えが起きたか、変化から出た分が残っているときだけ出す）
       const caps = slog.filter((e) => e.rule === BLACK_FOX_RULE && e.kind === "cap");
       const bfSlots = slots.filter((s) => s.role === "black_fox");
@@ -1125,6 +1154,7 @@ window.ONW = window.ONW || {};
     if (game.hakamoriPair) { const kinds = HK_PAIR.filter((r) => has(r)).length; game.synLottery.hakamori = { fired: kinds <= 1, mode: game.hakamoriPair.mode, role: game.hakamoriPair.role }; }
     game.synLottery.silverGum = silverGumLot;
     game.synLottery.blackFoxHunter = blackHunterLot;
+    game.synLottery.cinderellaMagician = cinderellaMagicianLot;
     game.synLottery.seerSub = { fired: seerWhimSub > 0, count: seerWhimSub };
     game.synergyLog = out;
   };
@@ -1247,6 +1277,7 @@ window.ONW = window.ONW || {};
     { trigger: "blasphemer", playersOnly: true, swapFromGrave: true, replaceTrigger: true, label: "妖狐（現世）", anyOf: ["fox"], min: 1 },   // 冒涜者が出る闇鍋には、妖狐が必ず現世にいる（作者指定 2026-12-12。占い師は妖狐のシナジーで付いてくる。役職ファイルが後から読み込まれるので trigger は文字列）
     { trigger: "proxy_agent", playersOnly: true, label: "夜能力または昼能力を持つ役職", get anyOf() { return ONW.proxyAgent ? ONW.proxyAgent.abilityRoles() : []; }, min: 1 },   // エージェントが現世にいるときは、クライアントになれる夜能力・昼能力持ちが必ず現世にいる（作者指定 2026-12-12）。対象は proxy_agent.js の abilityRoles から自動
     { trigger: "nezumi_girl", playersOnly: true, swapFromGrave: true, replaceTrigger: true, label: "単独第三陣営（現世）", anyOf: ["prankster", "wagerer", "shuffler", "watcher", "detective", "predictor", "demon_duke", "bounty_hunter", "balancer", "tanner", "love_tanner", "executioner", "thread_spinner", "god", "lawyer", "yokai_tanuki", "fox"], min: 1 },   // ねずみ娘が現世にいる闇鍋には、単独第三（天啓者の単独勝利リスト）が必ず現世にいる（作者指定 2026-12-17。冒涜者→妖狐と同じ playersOnly + swapFromGrave。役職ファイルが後から読み込まれるので trigger は文字列）
+    { trigger: "cinderella", playersOnly: true, swapFromGrave: true, replaceTrigger: true, label: "村人（現世）", anyOf: ["villager"], min: 1 },   // シンデレラが現世にいる闇鍋には、村人が必ず現世にいる（初期配布時点。作者指定 2026-12-25。村人自体の出現は自認村人の自動ルールで100%）
     { trigger: "oracle", label: "単独勝利の可能性がある第三陣営", anyOf: ["prankster", "wagerer", "shuffler", "watcher", "detective", "predictor", "demon_duke", "bounty_hunter", "balancer", "tanner", "love_tanner", "executioner", "thread_spinner", "god", "lawyer", "yokai_tanuki", "fox"], min: 1 },   // 天啓者が出る闇鍋には、単独勝利リストの役職が1人以上必ず出現する（墓地・現世は問わない。作者指定 2026-12-13）。天啓者は役職ファイルが後から読み込まれるので trigger は文字列
   ];
   /**
@@ -1260,6 +1291,7 @@ window.ONW = window.ONW || {};
     { id: "seer_exclusive", trigger: "seer", anyOf: ["whimsical_seer"], label: "占い師と気まぐれな占い師は同時に出ない", text: "占い師と気まぐれな占い師は、同じ盤面に同時には出ない（同居する配役になったときは、シナジー処理で片方を置き換える）。" },
     { id: "seer_whim_sub", trigger: "whimsical_seer", anyOf: ["seer"], label: "占い師の代わりに気まぐれな占い師（30%）", text: "シナジーで占い師を出すとき、30%の確率で代わりに気まぐれな占い師が出る。気まぐれな占い師がいるときは、それで占い師の必須を満たす。ただし偽占い師のシナジーは必ず本物の占い師。" },
     { id: "black_fox_hunter", trigger: "black_fox", label: "キツネ狩り（40%）", text: "黒狐が出る闇鍋でキツネ狩りが入っていないとき、40%の確率でキツネ狩りも出る。" },
+    { id: "cinderella_magician", trigger: "cinderella", label: "魔法使い（30%）", text: "シンデレラが出る闇鍋で魔法使いが入っていないとき、30%の確率で魔法使いも出る。出た魔法使いのシナジーも連鎖する。" },
     { id: "black_fox_exclusive", trigger: "black_fox", anyOf: ["fox", "kogitsune", "fanatic", "kitsune_wolf", "blasphemer"], label: "黒狐の闇鍋排他", text: "黒狐が出る闇鍋では、妖狐・子狐・背徳者・狐狼・冒涜者は一緒に出ず、黒狐も1人までしか出ない（コピー・シャッフルによる増加と、手動配役は除く）。" },
   ];
   /**

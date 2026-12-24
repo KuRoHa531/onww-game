@@ -16,7 +16,7 @@ window.ONW = window.ONW || {};
   const stats = {};
   const done = new Set();
   /** 追加勝利の経路キー（ONW.vote.extraWinRoute の返り値。結果履歴の xwin 印と対応。docs/stats.md） */
-  const XWIN_ROUTES = ["shuffled", "reversed", "love", "rasetsu", "lover"];
+  const XWIN_ROUTES = ["shuffled", "reversed", "love", "rasetsu", "lover", "shoe"];   // shoe = ガラスの靴を返して勝利（シンデレラ。作者指示 2026-12-25）
   stats.XWIN_ROUTES = XWIN_ROUTES;
   /** 重複役職として戦績に加算するのは恋人・酔っ払い・記憶喪失・ケミカルだけ（作者指示 2026-12-14）。
    *  クライアント・反転・シャッフラー・キープは加算しない。酔っ払い・記憶喪失・ケミカルは経験（play）だけ（作者指示 2026-12-14） */

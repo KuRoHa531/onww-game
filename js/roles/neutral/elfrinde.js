@@ -6,6 +6,7 @@
  *   ・封印した相手の陣営で勝敗が決まる（マイクラ版 extraRoles.js の勝敗判定）:
  *       人外（村人陣営以外）を封印 → 村人陣営が勝利すれば追加勝利。
  *       村人陣営を封印 → 悪魔に精神を侵食され（侵食されたことは本人には分からない）、村人陣営が敗北すれば追加勝利。
+ *       シンデレラを封印したときは村人を封印した扱い（侵食する。作者仕様 2026-12-25）。
  *       自分が封印されて封印できなかった場合は、村人陣営が勝利すれば追加勝利（マイクラ版 blockedBySeal）。
  *       封印していない（・できなかったのに自分も封印されていない）場合は勝利しない。
  *     「村人陣営の勝利」はヴァニティと同じ物差し（ONW.magicalGirl.teamOf で実際の村人陣営の勝者がいるか）で見る。
@@ -61,7 +62,10 @@
      *  （マイクラ版 setElfrindeSeal: baseTeamOf(その時点の相手の役職)。カードが動いても記録はカードについていく） */
     recordSeal(g, holder, target) {
       const role = (g.currentRoles || {})[target];
-      const team = ((ONW.ROLE_INFO || {})[role] || {}).team || null;
+      // シンデレラを封印したときは村人を封印した扱い（作者仕様 2026-12-25。ケミカルの2枚目でも同じ）。
+      // 侵食・追加勝利・実績（elfrinde_corrupted / sealed_by_elfrinde_village）はこの記録から決まる。
+      const cards = ONW.chemical ? ONW.chemical.rolesOf(g, target, false) : [role];
+      const team = cards.includes("cinderella") ? ONW.TEAM.VILLAGE : ((ONW.ROLE_INFO || {})[role] || {}).team || null;
       ONW.setRoleBound(g, "elfrindeTarget", holder, target);
       ONW.setRoleBound(g, "elfrindeTargetTeam", holder, team);
       ONW.setRoleBound(g, "elfrindeCorrupted", holder, team === ONW.TEAM.VILLAGE);

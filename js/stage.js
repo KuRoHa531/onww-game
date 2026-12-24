@@ -201,7 +201,8 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   const seatHtml = (k, label, cls) => `
     <div class="tb-seat ${cls || ""}" data-k="${k}">
       <div class="tb-cards"><div class="tb-card"><div class="tb-ratears"><i class="l"></i><i class="r"></i></div><div class="tb-ratpeek"><span class="rt-face"><i class="rt-ear l"></i><i class="rt-ear r"></i><i class="rt-eye l"></i><i class="rt-eye r"></i><i class="rt-wh l"></i><i class="rt-wh r"></i><i class="rt-nose"></i></span></div><div class="tb-inner"><div class="tb-back"><div class="tb-shot"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="tb-crack"><path d="M50 50 L44 41 L46 33 L38 24 L40 14 L33 4 L34 -8"/><path d="M50 50 L58 43 L57 34 L66 28 L65 17 L73 9"/><path d="M50 50 L61 52 L68 47 L79 51 L85 44 L98 46"/><path d="M50 50 L58 60 L56 69 L66 76 L64 88 L72 98 L71 108"/><path d="M50 50 L42 59 L44 68 L35 74 L36 86 L27 94"/><path d="M50 50 L39 52 L33 58 L22 56 L15 63 L3 61"/><path d="M50 50 L41 45 L31 46 L24 38 L12 40"/><path d="M38 24 L28 25 L21 18"/><path d="M66 28 L76 31 L83 26"/><path d="M66 76 L76 73 L82 80"/><path d="M35 74 L26 70 L19 74"/></g><polygon class="tb-burst" points="50,40 55,43 61,41 59,47 64,51 58,54 60,60 53,57 49,62 46,56 39,58 42,52 37,48 44,47 43,41"/><circle class="tb-ring" cx="50" cy="50" r="5.6"/><circle class="tb-hole" cx="50" cy="50" r="4"/></svg></div></div><div class="tb-front"></div></div><div class="tb-bullet"><i></i></div><div class="tb-drunk"><span class="tb-beer">🍺</span><span class="tb-drunk-n"></span></div><div class="tb-coffee"><span class="tb-coffee-ico">☕</span><span class="tb-coffee-n"></span></div><div class="tb-marks"><div class="tb-wf">🐺</div><div class="tb-lov">❤</div><div class="tb-kp">♡</div><div class="tb-shuf">🔀</div><div class="tb-bd">🍺</div><div class="tb-am">?</div><div class="tb-hk">⚠️</div></div></div><div class="tb-card tb-card2"><div class="tb-inner"><div class="tb-back"></div><div class="tb-front"></div></div></div></div>
-      <div class="tb-name">${label}</div><div class="tb-badge"></div>
+      <div class="tb-name">${label}</div>
+      <div class="tb-shoe"><img src="img/glass-shoe.png" alt=""></div><div class="tb-badge"></div>
     </div>`;
   function build(g, list) {
     const av = (n) => (ONW.account.avatarMap[n] ? ONW.account.avatarHtml(n, null, "av--xs") : "");
@@ -230,7 +231,8 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
   // 今の操作モード（夜に選ぶ / 投票で選ぶ / なし）
   // ---------------------------------------------------------
   function mode(g) {
-    if (busy || g.isSpectator || g.isDead || hostWatching(g)) return null;
+    if (busy || g.isSpectator || hostWatching(g)) return null;
+    if (g.isDead && !(g.phase === ONW.PHASE.ONLINE_VOTE && g.cinderellaVotePicker && g.cinderellaVotePicker === ONW.net.myId())) return null;   // シンデレラ投票の拾い主は死亡していても選べる
     if (g.phase === ONW.PHASE.ONLINE_NIGHT && !g.nightDone && !!pickOf(g.actRole)) return { type: "night", role: g.actRole };
     if (((g.phase === ONW.PHASE.ONLINE_MORNING && !g.settling) || (g.phase === ONW.PHASE.ONLINE_DAY && g.abilityOpen)) && g.morningChain && g.morningChainReady && !g.morningChainDone) return { type: "morning", role: g.morningChain };   // 墓荒らしが交換した後の役職の能力を朝に使う
     if (g.phase === ONW.PHASE.ONLINE_DAY && g.dictOpen) return { type: "dictate" };   // 独裁者の昼能力: 独裁処刑にする相手のカードを押して選ぶ（生きている自分以外の1人）
@@ -254,6 +256,10 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (g.phase === ONW.PHASE.ONLINE_DAY && g.mindOpen) return { type: "mind" };   // 心眼の人狼の昼能力: 最終役職を見抜く相手のカードを押して選ぶ（生きている自分以外の1人）
     if (g.phase === ONW.PHASE.ONLINE_DAY && g.rejobOpen) return { type: "rejob" };   // フリーターの昼能力: 再就職先のカードを押して選ぶ（生きている自分以外の1人）
     if (g.phase === ONW.PHASE.ONLINE_VOTE && g.strawPick) return { type: "straw" };   // わら人形: めくれた瞬間に、道連れにする相手を選ぶ
+    if (g.phase === ONW.PHASE.ONLINE_VOTE && g.cinderellaVotePicker && g.cinderellaVotePicker !== ONW.net.myId()) return null;   // シンデレラ投票は拾い主だけが選べる
+    if (g.phase === ONW.PHASE.ONLINE_VOTE && (g.strawWait || g.detWait || g.ghostWait || g.foxVoteWait || g.dictDeclared)) return null;   // 締め切り後の選択・推理・発表の待ち中はカードを押せない（票先が動いて見えるのを防ぐ）
+    if (g.phase === ONW.PHASE.ONLINE_VOTE && g.dukeIds && !g.dukeIds.includes(ONW.net.myId())) return null;   // 魔界公爵追放会議は生存者だけが選べる
+    if (g.phase === ONW.PHASE.ONLINE_VOTE && g.voteClosed && !g.dukeIds && !g.cinderellaVotePicker) return null;   // 締め切り後（会議の開始カウントダウン含む）は通常票を選べない
     if (g.phase === ONW.PHASE.ONLINE_VOTE && !g.voted) return { type: "vote" };
     return null;
   }
@@ -266,6 +272,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (m.type === "straw") return isP && g.strawPick.some((c) => c.id === k.slice(2));   // 選べるのは、まだめくれていない人だけ
     if (m.type === "predict") return isP;   // 予想屋: 死亡した人も含めて誰でも選べる（自分も。2of4-b）
     if (m.type === "medium") return isP && dead[k] && (g.mediumTargets || []).includes(k.slice(2)) && k.slice(2) !== me;   // 霊媒師: 対象は死亡した人のカードだけ（ホストから届いた mediumTargets の中だけ光る・押せる）
+    if (m.type === "vote" && g.cinderellaVotePicker) return isP && k.slice(2) !== me;   // シンデレラ投票: 自分以外なら死亡者も選べる
     if (isP && dead[k]) return false;   // 死亡した人には投票できない
     if (m.type === "yomi") return isP;   // 黄泉: 生きている人なら誰でも（自分も）
     if (m.type === "exchange" || m.type === "libra") return isP;   // 交換者・天秤: 生きている人なら誰でも（自分も）
@@ -964,6 +971,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       }
       if (!(ph(g) === ONW.PHASE.ONLINE_RESULT && g.resultStage !== "sheet")) { if (s.classList.contains("ratears")) s.classList.add("ratears-off"); s.classList.remove("ratears", "ratears-alert", "ratrevive"); }   // 鼠の耳は結果発表のときだけ全体に見える（それ以外は鼠本人の ratpeek だけ。次の試合に残さない。片付けは滑らせず即座に消す）
       s.classList.toggle("ratpeek", !!(g.myRatHide && isP && k === "p:" + g.myRatHide && !hideAny && (ph(g) === ONW.PHASE.ONLINE_DAY || ph(g) === ONW.PHASE.ONLINE_VOTE)));   // 鼠の狂人: 逃げ込んでいる間、逃げ先のカードの裏から鼠がひょっこり顔を出す（昼の間は隠れている本人の画面だけ。アサシン・賞金稼ぎの選択中でカードが「？」になっている間は出さない。全員に見えるのは結果発表の場面だけ）
+      s.classList.toggle("shoe", isP && ((g.myShoe && k.slice(2) === me) || (g.shoeVisibleId && k.slice(2) === g.shoeVisibleId)));   // ガラスの靴: 拾った本人には待機時間から、シンデレラ投票開始後は全員に、名前の下に見える
       s.classList.toggle("pick", pickable(k, m, g));
       s.classList.toggle("sel", !!sel);
       s.classList.toggle("dead", !!dead[k] || flipped || !!(h && h.dead));

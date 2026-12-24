@@ -41,7 +41,8 @@
   function classify(g, role, id) {
     if (role === "magical_girl" && ONW.magicalGirl) return ONW.magicalGirl.isDark(g, id) ? "wolf" : "village";   // 魔法少女: 闇堕ちしていれば人狼の気配、いなければ村人の気配（マイクラ版 senseSeerMessage）
     if (role === "elfrinde" && ONW.elfrinde) return ONW.elfrinde.corrupted(g, id) ? "third" : "village";   // エルフリンデ: 侵食されていれば第三陣営の気配、いなければ村人の気配（マイクラ版 senseSeerMessage）
-    if (role === "hotaru") return "village";   // ホタル: 変身していないホタルは村人の気配（マイクラ版 senseSeerMessage。サムは WOLF_ROLES で人狼の気配）
+    if (role === "hotaru") return "village";
+    if (role === "cinderella") return "village";   // シンデレラ: 感覚結果も村人（作者指定 2026-12-25）   // ホタル: 変身していないホタルは村人の気配（マイクラ版 senseSeerMessage。サムは WOLF_ROLES で人狼の気配）
     if (id && (g.promotedWolfIds || []).includes(id) && MAD_ROLES.has(role)) return "wolf";
     if (WOLF_ROLES.has(role)) return "wolf";
     if (MAD_ROLES.has(role)) return "mad";

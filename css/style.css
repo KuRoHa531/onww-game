@@ -1327,6 +1327,12 @@ body.chat-mode .tb-players { gap: 6px 8px; }
 body.chat-mode .tb-name { font-size: 9px; max-width: calc(var(--cw) + 14px); }
 body.chat-mode .tb-name .av { display: none; }
 .tb-seat.me .tb-name { color: var(--gold); font-weight: 700; }
+/* シンデレラ: ガラスの靴（名前の下。拾った本人には待機時間から、シンデレラ投票開始後は全員に見える） */
+.tb-shoe { display: none; height: 30px; margin-top: -2px; pointer-events: none; }
+.tb-seat.shoe .tb-shoe { display: block; }
+.tb-shoe img { height: 30px; width: auto; filter: drop-shadow(0 0 6px rgba(160,220,255,.85)); }
+.shoe-banner { display: flex; align-items: center; gap: 10px; }
+.shoe-banner__img { height: 44px; width: auto; filter: drop-shadow(0 0 8px rgba(160,220,255,.9)); }
 .tb-seat.me .tb-back { border-color: var(--gold); }
 .tb-seat.seen .tb-card { opacity: .45; }
 

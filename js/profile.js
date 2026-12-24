@@ -20,8 +20,8 @@ window.ONW = window.ONW || {};
    *  付ける場所は重複役職の方ではなく第三陣営の役の方（シャッフラー・反転者。作者訂正 2026-12-14）。
    *  無理心中は一目惚れしてるてるの下。恋人の追加勝利は無いので xwin_lover は出さない（作者訂正 2026-12-14）。
    *  書き方は「追加勝利」ではなく役ごとに言う（作者指示 2026-12-14） */
-  const XWIN_PARENT = { xwin_shuffled: "shuffler", xwin_reversed: "reverser", xwin_love: "love_tanner", xwin_rasetsu: "rasetsu" };
-  const XWIN_LABEL = { shuffler: "シャッフルさせられて勝利", reverser: "反転させられて勝利", love_tanner: "心中させられて勝利", rasetsu: "愛する人として勝利" };
+  const XWIN_PARENT = { xwin_shuffled: "shuffler", xwin_reversed: "reverser", xwin_love: "love_tanner", xwin_rasetsu: "rasetsu", xwin_shoe: "cinderella" };
+  const XWIN_LABEL = { shuffler: "シャッフルさせられて勝利", reverser: "反転させられて勝利", love_tanner: "心中させられて勝利", rasetsu: "愛する人として勝利", cinderella: "ガラスの靴を返して勝利" };
   let token = 0, cur = null, frMsg = "", lastSt = null, openTeam = null; let openDeaths = false;   // 死亡回数セクションの開閉（役職別と同じ押して開く式。作者要望 2026-11-29）   // openTeam: 戦績で開いている陣営（village / wolf / third / null=閉じている）
   let pfTab = "stats";   // プロフィールのタブ（stats=戦績 / achv=実績）。別の人を開いたら戦績に戻す。同じ人の開き直し（実績の装備など）では維持する
 
