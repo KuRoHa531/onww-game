@@ -4048,3 +4048,9 @@ button, a, summary, [onclick] { touch-action: manipulation; -webkit-tap-highligh
   .dbg-search, #marker-overlay .mk-search, .co-grid--result .co-search, input, textarea, select { font-size: max(16px, 1em); }
 }
 @media (pointer: coarse) { .room-code-mask { display: inline-flex; align-items: center; min-height: 40px; padding: 0 8px; } }
+
+#settings-pop { position: fixed; top: calc(92px + env(safe-area-inset-top, 0px)); left: 0; right: 0; z-index: 710; display: flex; justify-content: center; padding: 0 10px; pointer-events: none; opacity: 0; transform: translateY(-8px); transition: opacity .25s, transform .25s; }
+#settings-pop.on { opacity: 1; transform: none; }
+.settings-pop__box { max-width: 420px; width: 100%; padding: 10px 14px; border: 1px solid var(--gold-dim); border-radius: 12px; background: var(--bg-panel-raised); box-shadow: 0 6px 24px rgba(0,0,0,.5); font-size: 14px; }
+.settings-pop__head { font-weight: 700; margin-bottom: 4px; }
+.settings-pop__line { color: var(--ink-dim); line-height: 1.5; }

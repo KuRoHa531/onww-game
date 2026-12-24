@@ -3694,6 +3694,24 @@ window.ONW = window.ONW || {};
     if (log.length) popSeenAt = Math.max(popSeenAt, log[log.length - 1].at || 0);
   };
 
+
+  // 設定変更通知（アモアス式）: 同じ設定の連続変更は同じ行を書き換え、最新の1件だけ入れ替わりで出す（作者指定 2026-12-25）。最後の変更から4秒で消える
+  let setNoticeMap = new Map(), setNoticeTimer = null;
+  ui.settingsNotice = function (lines) {
+    (lines || []).forEach(([k, text]) => { setNoticeMap.delete(k); setNoticeMap.set(k, text); });
+    while (setNoticeMap.size > 1) setNoticeMap.delete(setNoticeMap.keys().next().value);
+    let el = document.getElementById("settings-pop");
+    if (!el) { el = document.createElement("div"); el.id = "settings-pop"; document.body.appendChild(el); }
+    // ヘッダーのロゴに被らないよう、ヘッダーの下端より下に出す（スクロールでヘッダーが隠れたら画面上部）
+    const head = document.querySelector(".onw-header");
+    const headBottom = head ? head.getBoundingClientRect().bottom : 0;
+    el.style.top = `${Math.max(10, Math.round(headBottom) + 8)}px`;
+    const shown = [...setNoticeMap.values()];
+    el.innerHTML = `<div class="settings-pop__box"><div class="settings-pop__head">⚙ 設定が変更されました</div>${shown.map((t) => `<div class="settings-pop__line">${esc(t)}</div>`).join("")}</div>`;
+    el.classList.add("on");
+    clearTimeout(setNoticeTimer);
+    setNoticeTimer = setTimeout(() => { el.classList.remove("on"); setNoticeMap.clear(); }, 4000);
+  };
   ui.updateChat = function () {
     const big = document.getElementById("chat-log-big");
     if (big) { big.classList.toggle("chat-log--bub", ONW.game.bubbleChat === true); big.innerHTML = chatHtml(ONW.game); noteChatGrowth(big); pinChatBottom(big); }

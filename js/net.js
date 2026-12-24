@@ -372,6 +372,65 @@ window.ONW = window.ONW || {};
 
   // ---- 受信（ホスト・参加者共通：自分の画面を更新する）----
   net.onMsg = (d, quiet) => onMsg(d, quiet);   // テスト用に公開
+
+  // 設定変更通知（アモアス式・2026-12-25）: ロビー同期の前後で設定を比べ、変わった分だけ参加者へ短く知らせる
+  let pendingPresetNotice = null;   // プリセット読み込みの通知（次のロビー配布に1回だけ乗せる。保存・削除・名前変更は通知しない）
+  function setSnap(g) {
+    return JSON.parse(JSON.stringify({ counts: g.roleCounts || {}, vsize: g.villageSize, cpu: g.cpuCount, grave: g.graveCount, sgrave: g.seerGraveCount, fsgrave: g.fakeSeerGraveCount ?? g.seerGraveCount, msgrave: g.madSeerGraveCount ?? g.seerGraveCount, timers: g.timers || {}, drunk: g.drunkCount || 0, drunkp: g.drunkChance ?? 100, drunkps: g.drunkChances || [], lover: g.loverCount || 0, loverp: g.loverChance ?? 100, loverps: g.loverChances || [], amnesia: g.amnesiaCount || 0, amnesiap: g.amnesiaChance ?? 100, amnesiaps: g.amnesiaChances || [], chemical: g.chemicalCount || 0, chemicalp: g.chemicalChance ?? 100, chemicalps: g.chemicalChances || [], tfw: g.transformWeights || {}, tfm: g.transformMax || {}, off: g.transformOff || [], adn: g.addonsOn || [], reveal: g.revealTransforms !== false, revm: !!g.revealManualRoles, wlf: g.winLadderFx !== false, cand: g.transformCandidates !== false, fake: !!g.fakeWolfWhenNoWolf, acd: g.actionDoneBtn === true, bub: g.bubbleChat === true, smkA: !!g.smokeHideAbility, smkV: !!g.smokeHideVote, mvote: g.mayorVoteCount ?? 2, mmvote: g.madMayorVoteCount ?? 2, asg: g.assignOn === true, asgRange: g.assignRange || {}, asgChance: g.assignChance || {}, dbg: !!g.debugOn, turn: g.turnRelay === "metered" ? "metered" : "cf", mode: g.gameMode === "ww" ? "ww" : "onw", cpuNames: g.cpuNames || [], ww: { comm: g.wwComm !== false, selfBite: g.wwSelfBite === true, noBite: g.wwNoBite !== false, firstDivine: g.wwFirstDivine || "random", repeatGuard: g.wwRepeatGuard === true, runoff: g.wwRunoff !== false, runoffSpeech: g.wwRunoffSpeech === true, defenseStyle: g.wwDefenseStyle === "all" ? "all" : "solo", tieLimit: g.wwTieLimit || 2, tieAction: g.wwTieAction === "random" ? "random" : "none", voteReveal: g.wwVoteReveal !== false, voteStyle: g.wwVoteStyle || "simul", voteReason: g.wwVoteReason === true } }));
+  }
+  function setDiffLines(a, b) {
+    const lines = [], rn = (id) => (ONW.roles && ONW.roles.getInfo(id) ? ONW.roles.getInfo(id).name : id);
+    const CIRC = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩"];
+    const keys = new Set([...Object.keys(a.counts), ...Object.keys(b.counts)]);
+    keys.forEach((k) => { const x = a.counts[k] || 0, y = b.counts[k] || 0; if (x !== y) lines.push([`role:${k}`, `配役: ${rn(k)} ${y}枚`]); });
+    const num = (key, label, unit) => { if (a[key] !== b[key]) lines.push([key, `${label}: ${b[key]}${unit}`]); };
+    num("vsize", "村の人数", "人"); num("cpu", "CPU", "人"); num("grave", "墓地", "枚"); num("sgrave", "占い師の墓地占い", "枚"); num("fsgrave", "偽占い師の墓地占い", "枚"); num("msgrave", "狂った占い師の墓地占い", "枚");
+    num("drunk", "酔っ払い", "人"); num("lover", "恋人", "組"); num("amnesia", "記憶喪失", "人"); num("chemical", "ケミカル", "人");
+    num("mvote", "メイヤーの票数", "票"); num("mmvote", "狂ったメイヤーの票数", "票");
+    // 重複役職の枠ごとの確率（書いていない枠は全体の確率。それも無ければ100%）
+    [["drunk", "酔っ払い", "酔う確率"], ["lover", "恋人", "恋人になる確率"], ["amnesia", "記憶喪失", "記憶喪失になる確率"], ["chemical", "ケミカル", "ケミカルになる確率"]].forEach(([kind, name, label]) => {
+      const baseA = a[kind + "p"] ?? 100, baseB = b[kind + "p"] ?? 100;
+      const arrA = a[kind + "ps"] || [], arrB = b[kind + "ps"] || [], n = Math.max(arrA.length, arrB.length, a[kind] || 0, b[kind] || 0);
+      const slotLines = [];
+      for (let k = 0; k < n; k++) { const x = arrA[k] ?? baseA, y = arrB[k] ?? baseB; if (x !== y) slotLines.push([`dup:${kind}:${k}`, `${name} ${CIRC[k] || k + 1}${label}: ${y}%`]); }
+      if (slotLines.length) lines.push(...slotLines); else if (baseA !== baseB) lines.push([kind + "p", `${name}確率: ${baseB}%`]);
+    });
+    const tlabel = { deal: "役職配布時間", night: "夜時間", morning: "朝時間", settle: "待機時間", day: "昼・議論時間", vote: "夕方・投票時間" };
+    Object.keys(tlabel).forEach((k) => { if (a.timers[k] !== b.timers[k]) lines.push([`timer:${k}`, `${tlabel[k]}: ${b.timers[k]}秒`]); });
+    const tfKeys = new Set([...Object.keys(a.tfw), ...Object.keys(b.tfw)]);
+    tfKeys.forEach((k) => { const x = a.tfw[k] ?? 8, y = b.tfw[k] ?? 8; if (x !== y) { const [base, t] = k.split(":"); lines.push([`tfw:${k}`, `${rn(base)}の候補 ${rn(t)}: ${y * 10}%`]); } });
+    const tmKeys = new Set([...Object.keys(a.tfm), ...Object.keys(b.tfm)]);
+    tmKeys.forEach((k) => { const x = a.tfm[k], y = b.tfm[k]; if (x !== y) { const [base, t] = k.split(":"); lines.push([`tfm:${k}`, `${rn(base)}の候補 ${rn(t)}: 最大${y === 0 || y == null ? "∞" : y}人`]); } });
+    const offA = new Set(a.off), offB = new Set(b.off);
+    offB.forEach((k) => { if (!offA.has(k)) { const [base, t] = k.split(":"); lines.push([`off:${k}`, `${rn(base)}の候補 ${rn(t)}: 0%`]); } });
+    offA.forEach((k) => { if (!offB.has(k)) { const [base, t] = k.split(":"); lines.push([`off:${k}`, `${rn(base)}の候補 ${rn(t)}: ON`]); } });
+    const adnName = (id) => { const d = ONW.addons && ONW.addons.byId(id); return d ? ONW.addons.label(d) : id; };
+    const adnA = new Set(a.adn), adnB = new Set(b.adn);
+    adnB.forEach((id) => { if (!adnA.has(id)) lines.push([`adn:${id}`, `ベータ役職 ${adnName(id)}: ON`]); });
+    adnA.forEach((id) => { if (!adnB.has(id)) lines.push([`adn:${id}`, `ベータ役職 ${adnName(id)}: OFF`]); });
+    const bool = (key, label) => { if (a[key] !== b[key]) lines.push([key, `${label}: ${b[key] ? "ON" : "OFF"}`]); };
+    bool("reveal", "変化公開"); bool("revm", "手動配役を変化公開に表示"); bool("wlf", "勝利の乗っ取り演出"); bool("cand", "変化候補表示"); bool("fake", "狂人昇格"); bool("acd", "行動完了ボタン"); bool("bub", "吹き出しチャット"); bool("smkA", "煙幕で能力対象を隠す"); bool("smkV", "煙幕で投票対象を隠す"); bool("asg", "アサイン設定"); bool("dbg", "デバッグモード");
+    if (a.turn !== b.turn) lines.push(["turn", `中継サーバー: ${b.turn === "metered" ? "Metered" : "Cloudflare"}`]);
+    if (a.mode !== b.mode) lines.push(["mode", `ゲームモード: ${b.mode === "ww" ? "人狼モード" : "ワンナイト人狼"}`]);
+    // アサイン設定: 陣営ごとの最少・最大人数と、役職の札ごとの出る確率
+    [["village", "村人陣営"], ["wolf", "人狼陣営"], ["third", "第三陣営"]].forEach(([t, name]) => {
+      const ra = (a.asgRange || {})[t] || [0, 0], rb = (b.asgRange || {})[t] || [0, 0];
+      if (ra[0] !== rb[0]) lines.push([`asgRange:${t}:0`, `アサイン ${name}の最少人数: ${rb[0]}人`]);
+      if (ra[1] !== rb[1]) lines.push([`asgRange:${t}:1`, `アサイン ${name}の最大人数: ${rb[1]}人`]);
+    });
+    const chKeys = new Set([...Object.keys(a.asgChance || {}), ...Object.keys(b.asgChance || {})]);
+    chKeys.forEach((r) => { const arrA = (a.asgChance || {})[r] || [], arrB = (b.asgChance || {})[r] || [], n = Math.max(arrA.length, arrB.length); for (let k = 0; k < n; k++) { const x = arrA[k] ?? 100, y = arrB[k] ?? 100; if (x !== y) lines.push([`asgChance:${r}:${k}`, `アサイン ${rn(r)} ${CIRC[k] || k + 1}出る確率: ${y}%`]); } });
+    // CPUの名前（空に戻したら初期名）
+    const cnN = Math.max((a.cpuNames || []).length, (b.cpuNames || []).length);
+    for (let i = 0; i < cnN; i++) { const x = (a.cpuNames || [])[i] || "", y = (b.cpuNames || [])[i] || ""; if (x !== y) lines.push([`cpuName:${i}`, `CPU${i + 1}の名前: ${y || `CPU${i + 1}`}`]); }
+    // 人狼モードのルール設定
+    const wwBool = [["comm", "内通"], ["selfBite", "自襲撃"], ["noBite", "噛みなし"], ["repeatGuard", "連続護衛"], ["runoff", "決選投票"], ["runoffSpeech", "決選弁明"], ["voteReason", "投票理由タイム"], ["voteReveal", "投票先開示"]];
+    wwBool.forEach(([k, label]) => { if (a.ww[k] !== b.ww[k]) lines.push([`ww:${k}`, `${label}: ${b.ww[k] ? "ON" : "OFF"}`]); });
+    const wwSel = [["firstDivine", "初日占い", { none: "なし", normal: "あり", random: "ラン白" }], ["defenseStyle", "決選弁明の方式", { solo: "一人ずつ", all: "全員同時" }], ["tieAction", "同数リミット到達時", { none: "追放なし", random: "ランダムで1人追放" }], ["voteStyle", "投票方式", { simul: "一斉投票", handFree: "挙手制自由投票", handOrder: "挙手制順番投票", maxTournament: "最大トーナメントルール" }]];
+    wwSel.forEach(([k, label, map]) => { if (a.ww[k] !== b.ww[k]) lines.push([`ww:${k}`, `${label}: ${map[b.ww[k]] || b.ww[k]}`]); });
+    if (a.ww.tieLimit !== b.ww.tieLimit) lines.push(["ww:tieLimit", `同数リミット: ${b.ww.tieLimit}回`]);
+    return lines;
+  }
   function onMsg(d, quiet) {
     const g = G();
     if (d.t === "batch") { (d.msgs || []).forEach((m) => onMsg(m, true)); rerender(); return; }
@@ -385,7 +444,9 @@ window.ONW = window.ONW || {};
     if (d.t === "spectate" && d.phase === PH().ONLINE_ROLE && ONW.replay) ONW.replay.onMatchStart(g.dealStart);   // 観戦で次の試合が始まっても仮解除を確定する
     if (d.t === "specphase") { if (g.phase === PH().ONLINE_RESULT) return; g.specPhase = d.phase; g.remain = null; g.phase = PH().ONLINE_SPECTATE; }
     // CPU AI議論(β版)は作者指示（2026-11-26）で廃止: 下のロビー受信では d.cai を読まず、g.cpuAi を常に false にする（ONを持ち込ませない）
+    const setPrev = (d.t === "lobby" && !net.isHost && g.phase === PH().LOBBY && g.roleCounts) ? setSnap(g) : null;
     if (d.t === "lobby" && !(net.isHost && g.inGame && g.phase !== PH().ONLINE_RESULT)) { g.deckCnt = null; g.smokeOn = false; g.dukeIds = null; g.isSpectator = false; g.isDead = false; g.specInfo = null; g.chatTab = "main"; g.lobbyPlayers = ONW.account.sanitizePlayers(d.players); g.lobbyChat = d.lchat || []; if (ONW.ui && ONW.ui.lobbyChatSeen) ONW.ui.lobbyChatSeen(); ONW.account.setAvatarMap(g.lobbyPlayers); g.meIndex = d.me; g.roleCounts = d.counts; g.fakeWolfWhenNoWolf = d.fake; g.turnRelay = d.turn === "metered" ? "metered" : "cf"; g.gameMode = d.mode === "ww" && !ONW.WW_LOCKED ? "ww" : "onw"; if (d.ww) { g.wwComm = d.ww.comm !== false; g.wwSelfBite = d.ww.selfBite === true; g.wwNoBite = d.ww.noBite !== false; g.wwFirstDivine = ["none", "normal", "random"].includes(d.ww.firstDivine) ? d.ww.firstDivine : "random"; g.wwRepeatGuard = d.ww.repeatGuard === true; g.wwRunoff = d.ww.runoff !== false; g.wwRunoffSpeech = d.ww.runoffSpeech === true; g.wwDefenseStyle = d.ww.defenseStyle === "all" ? "all" : "solo"; g.wwTieLimit = Math.max(1, Math.min(5, d.ww.tieLimit || 2)); g.wwTieAction = d.ww.tieAction === "random" ? "random" : "none"; g.wwVoteReveal = d.ww.voteReveal !== false; g.wwVoteStyle = ["simul", "handFree", "handOrder", "maxTournament"].includes(d.ww.voteStyle) ? d.ww.voteStyle : "simul"; g.wwVoteReason = d.ww.voteReason === true; } g.wwView = null; g.wwWolfLog = []; g.wwChannel = "main"; g.villageSize = d.vsize || 4; g.cpuCount = d.cpu; g.graveCount = d.grave; g.seerGraveCount = d.sgrave; g.fakeSeerGraveCount = d.fsgrave ?? d.sgrave; g.madSeerGraveCount = d.msgrave ?? d.sgrave; g.mayorVoteCount = d.mvote ?? 2; g.madMayorVoteCount = d.mmvote ?? 2; g.drunkCount = d.drunk || 0; g.drunkChance = d.drunkp ?? 100; g.drunkChances = ONW.assign.sanitizeDup(d.drunkps, "drunk"); g.loverCount = d.lover || 0; g.loverChance = d.loverp ?? 100; g.loverChances = ONW.assign.sanitizeDup(d.loverps, "lover"); g.amnesiaCount = d.amnesia || 0; g.amnesiaChance = d.amnesiap ?? 100; g.amnesiaChances = ONW.assign.sanitizeDup(d.amnesiaps, "amnesia"); g.chemicalCount = d.chemical || 0; g.chemicalChance = d.chemicalp ?? 100; g.chemicalChances = ONW.assign.sanitizeDup(d.chemicalps, "chemical"); g.timers = { deal: 5, settle: 5, ...d.timers }; g.revealTransforms = d.reveal; g.revealManualRoles = !!d.revm; g.winLadderFx = d.wlf !== false; g.bubbleChat = d.bub === true; g.actionDoneBtn = d.acd === true; g.cpuAi = false; g.smokeHideAbility = !!(d.smk && d.smk[0]); g.smokeHideVote = !!(d.smk && d.smk[1]); g.transformCandidates = d.cand; g.transformOff = d.off || []; g.transformWeights = ONW.roles && ONW.roles.sanitizeTfWeights ? ONW.roles.sanitizeTfWeights(d.tfw) : {}; g.transformMax = ONW.roles && ONW.roles.sanitizeTfMax ? ONW.roles.sanitizeTfMax(d.tfm) : {}; g.addonsOn = Array.isArray(d.adn) ? d.adn.filter((id) => ONW.addons && ONW.addons.byId(id)) : []; g.cpuNames = d.cpuNames || []; g.cpuLobbyAchv = (Array.isArray(d.cpuAchv) ? d.cpuAchv : []).slice(0, 14).map((id) => (typeof id === "string" && ONW.achievements && ONW.achievements.def(id) ? id : null)); ONW.assign.unpack(g, d.asg); g.debugOn = !!d.dbg; const keepRes = g.phase === PH().ONLINE_RESULT && net.rejoinedAt && Date.now() - net.rejoinedAt < 8000 && ONW.ui.hasLastResult(g); g.phase = PH().LOBBY; g.remain = null; g.actWaitKind = null; g.actDoneMine = false; if (keepRes) g.viewResult = true; }
+    if (setPrev && ONW.ui && ONW.ui.settingsNotice) { const ls = setDiffLines(setPrev, setSnap(g)); if (typeof d.preset === "string" && d.preset) ls.push(["preset", `プリセットを「${d.preset.slice(0, 20)}」に変更`]); if (ls.length) ONW.ui.settingsNotice(ls); }
     if (d.t === "lobby" && ONW.presence) ONW.presence.sync();   // Discord連携: ロビー到着・人数変化を送る（js/presence.js）   // 結果画面のまま切れて、戻ったらもうロビーだった: 結果画面を開いたままにする（「ロビーに戻る」を押すまで）
     if (d.t === "actwait") { g.actWaitKind = d.on ? d.kind : null; g.actDoneMine = !!d.done; g.actWaitNeed = d.need !== false; if (d.on) g.remain = null; }   // 行動完了ボタン: 自分の完了状態だけが届く（誰が完了したかは見えない）
     if (d.t === "noop") return;   // 何も出さない人へ送る空のメッセージ（ハッキングされた人にだけ出す公開演出で、その人の目線では何もないとき）
@@ -1039,7 +1100,7 @@ window.ONW = window.ONW || {};
     return {
       t: "lobby", code: net.code, me: humans.findIndex((p) => p.id === forId),
       players: humans.map((p) => { const m = net.meta[p.id] || {}; return { name: p.name, status: p.id === HS() ? "host" : p.off ? "offline" : p.status, spec: !!p.spectate, uid: m.uid || null, av: m.av || 0, achv: m.achv || null }; }),
-      lchat: g.lobbyChat || [], counts: g.roleCounts, fake: g.fakeWolfWhenNoWolf, turn: g.turnRelay === "metered" ? "metered" : "cf", mode: g.gameMode === "ww" ? "ww" : "onw", ww: { comm: g.wwComm !== false, selfBite: g.wwSelfBite === true, noBite: g.wwNoBite !== false, firstDivine: ["none", "normal", "random"].includes(g.wwFirstDivine) ? g.wwFirstDivine : "random", repeatGuard: g.wwRepeatGuard === true, runoff: g.wwRunoff !== false, runoffSpeech: g.wwRunoffSpeech === true, defenseStyle: g.wwDefenseStyle === "all" ? "all" : "solo", tieLimit: Math.max(1, Math.min(5, g.wwTieLimit || 2)), tieAction: g.wwTieAction === "random" ? "random" : "none", voteReveal: g.wwVoteReveal !== false, voteStyle: ["simul", "handFree", "handOrder", "maxTournament"].includes(g.wwVoteStyle) ? g.wwVoteStyle : "simul", voteReason: g.wwVoteReason === true }, vsize: g.villageSize, cpu: g.cpuCount, grave: g.graveCount, sgrave: g.seerGraveCount, fsgrave: g.fakeSeerGraveCount ?? g.seerGraveCount, msgrave: g.madSeerGraveCount ?? g.seerGraveCount, mvote: g.mayorVoteCount ?? 2, mmvote: g.madMayorVoteCount ?? 2, drunk: g.drunkCount || 0, drunkp: g.drunkChance ?? 100, drunkps: g.drunkChances || [], lover: g.loverCount || 0, loverp: g.loverChance ?? 100, loverps: g.loverChances || [], amnesia: g.amnesiaCount || 0, amnesiap: g.amnesiaChance ?? 100, amnesiaps: g.amnesiaChances || [], chemical: g.chemicalCount || 0, chemicalp: g.chemicalChance ?? 100, chemicalps: g.chemicalChances || [], timers: g.timers, reveal: g.revealTransforms, revm: !!g.revealManualRoles, wlf: g.winLadderFx !== false, bub: g.bubbleChat === true, acd: g.actionDoneBtn === true, cai: g.cpuAi === true, smk: [g.smokeHideAbility ? 1 : 0, g.smokeHideVote ? 1 : 0], cand: g.transformCandidates, off: g.transformOff || [], tfw: g.transformWeights || {}, tfm: g.transformMax || {}, adn: ONW.addons ? ONW.addons.enabledIds(g) : [], cpuNames: g.cpuNames || [], cpuAchv: g.cpuLobbyAchv || [], asg: ONW.assign.pack(g), dbg: !!g.debugOn,
+      lchat: g.lobbyChat || [], counts: g.roleCounts, fake: g.fakeWolfWhenNoWolf, turn: g.turnRelay === "metered" ? "metered" : "cf", mode: g.gameMode === "ww" ? "ww" : "onw", ww: { comm: g.wwComm !== false, selfBite: g.wwSelfBite === true, noBite: g.wwNoBite !== false, firstDivine: ["none", "normal", "random"].includes(g.wwFirstDivine) ? g.wwFirstDivine : "random", repeatGuard: g.wwRepeatGuard === true, runoff: g.wwRunoff !== false, runoffSpeech: g.wwRunoffSpeech === true, defenseStyle: g.wwDefenseStyle === "all" ? "all" : "solo", tieLimit: Math.max(1, Math.min(5, g.wwTieLimit || 2)), tieAction: g.wwTieAction === "random" ? "random" : "none", voteReveal: g.wwVoteReveal !== false, voteStyle: ["simul", "handFree", "handOrder", "maxTournament"].includes(g.wwVoteStyle) ? g.wwVoteStyle : "simul", voteReason: g.wwVoteReason === true }, vsize: g.villageSize, cpu: g.cpuCount, grave: g.graveCount, sgrave: g.seerGraveCount, fsgrave: g.fakeSeerGraveCount ?? g.seerGraveCount, msgrave: g.madSeerGraveCount ?? g.seerGraveCount, mvote: g.mayorVoteCount ?? 2, mmvote: g.madMayorVoteCount ?? 2, drunk: g.drunkCount || 0, drunkp: g.drunkChance ?? 100, drunkps: g.drunkChances || [], lover: g.loverCount || 0, loverp: g.loverChance ?? 100, loverps: g.loverChances || [], amnesia: g.amnesiaCount || 0, amnesiap: g.amnesiaChance ?? 100, amnesiaps: g.amnesiaChances || [], chemical: g.chemicalCount || 0, chemicalp: g.chemicalChance ?? 100, chemicalps: g.chemicalChances || [], timers: g.timers, reveal: g.revealTransforms, revm: !!g.revealManualRoles, wlf: g.winLadderFx !== false, bub: g.bubbleChat === true, acd: g.actionDoneBtn === true, cai: g.cpuAi === true, smk: [g.smokeHideAbility ? 1 : 0, g.smokeHideVote ? 1 : 0], cand: g.transformCandidates, off: g.transformOff || [], tfw: g.transformWeights || {}, tfm: g.transformMax || {}, adn: ONW.addons ? ONW.addons.enabledIds(g) : [], cpuNames: g.cpuNames || [], cpuAchv: g.cpuLobbyAchv || [], asg: ONW.assign.pack(g), dbg: !!g.debugOn, preset: pendingPresetNotice,
     };
   }
   /** ロビーを見ている人（結果確認中の人を除く）へ送る */
@@ -1049,6 +1110,7 @@ window.ONW = window.ONW || {};
     // ロビーへ戻す遷移（returnToRoom 等）は inGame を落としてから配るのが作法で、結果フェーズの「ルームに戻る」配布は従来どおり通す
     if (G().inGame && G().phase !== PH().ONLINE_RESULT) return;
     G().players.filter((p) => !p.isCpu && p.status !== "result").forEach((p) => send(p.id, lobbyMsg(p.id)));
+    pendingPresetNotice = null;   // プリセット通知は読み込み直後の配布だけ（後から入った人には出さない）
     scheduleSnap();
     if (ONW.presence) ONW.presence.sync();   // Discord連携: ロビーの状態・人数を送る（js/presence.js）
   }
@@ -2080,6 +2142,7 @@ window.ONW = window.ONW || {};
     const p = ONW.settings.listPresets()[i];
     if (!net.isHost || !p) return;
     ONW.settings.apply(G(), p.rules);
+    pendingPresetNotice = String(p.name || "").slice(0, 20);
     persist(); broadcastLobby();
   };
   /** 保存済みルールを、今のルールで更新する */
