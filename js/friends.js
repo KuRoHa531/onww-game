@@ -21,6 +21,11 @@ window.ONW = window.ONW || {};
     online: new Set(),
     invites: [],     // 届いている招待 [{ id, from, name, code, at }]
     sent: new Set(), // 送った招待 `${code}:${uid}`
+    sending: new Set(), // 送信中の相手uid（その行だけ押せなくする）
+    sendingAll: false,
+    inviteQuery: "",
+    inviteMsg: "",
+    inviteMsgOk: false,
     msg: "",
     chPresence: null,
     chDb: null,
@@ -63,7 +68,7 @@ window.ONW = window.ONW || {};
     try { if (f.chPresence) sb().removeChannel(f.chPresence); } catch (e) { /* 無視 */ }
     try { if (f.chDb) sb().removeChannel(f.chDb); } catch (e) { /* 無視 */ }
     f.chPresence = f.chDb = null;
-    Object.assign(f, { friends: [], incoming: [], outgoing: [], online: new Set(), sent: new Set(), msg: "" });
+    Object.assign(f, { friends: [], incoming: [], outgoing: [], online: new Set(), sent: new Set(), sending: new Set(), sendingAll: false, inviteQuery: "", inviteMsg: "", inviteMsgOk: false, msg: "" });
     Object.values(f.timers).forEach(clearTimeout); f.timers = {};
     if (!keepToasts) { f.invites = []; renderToasts(); }
   };
@@ -161,16 +166,50 @@ window.ONW = window.ONW || {};
   // ---------------------------------------------------------
   // 招待を送る（ロビーのホスト）
   // ---------------------------------------------------------
-  f.invite = async function (uid) {
+  /** 今この部屋にいる人のuid集合（観戦も含む。招待しても意味がないので「参加中」にする） */
+  f.inRoomUids = function () {
+    const ps = (ONW.game && ONW.game.lobbyPlayers) || [];
+    return new Set(ps.map((p) => p && p.uid).filter(Boolean));
+  };
+  f.resetInviteView = function () { f.inviteQuery = ""; f.inviteMsg = ""; f.inviteMsgOk = false; };
+  f.setInviteQuery = function (q) {
+    f.inviteQuery = String(q || "");
+    const b = document.getElementById("inv-list");
+    if (b) { b.innerHTML = f.inviteListHtml(); b.scrollTop = 0; }   // 検索し直したら先頭から。入力欄自体は差し替えないのでフォーカスは残る
+  };
+  function inviteSay(text, ok) { f.inviteMsg = text; f.inviteMsgOk = !!ok; f.refreshViews(); }
+  f.invite = async function (uid, quiet) {
     const code = ONW.net.code;
-    if (!me() || !ONW.net.isHost || !code) return;
+    if (!me() || !ONW.net.isHost || !code || f.sending.has(uid) || f.inRoomUids().has(uid)) return false;
     const key = `${code}:${uid}`;
-    const { error } = await sb().from("invites").insert({ from_user: me().id, to_user: uid, room_code: code });
-    const el = document.getElementById("inv-msg");
-    if (error) { if (el) { el.textContent = "招待できませんでした（連続で送りすぎかもしれません）。"; el.className = "acct-msg"; } return; }
+    const p = f.friends.find((x) => x.uid === uid);
+    f.sending.add(uid); f.refreshViews();   // 送信中はその行だけ押せなくする（連打・二重送信防止）
+    let error = null;
+    try {
+      ({ error } = await sb().from("invites").insert({ from_user: me().id, to_user: uid, room_code: code }));
+    } catch (e) { error = e; }
+    f.sending.delete(uid);
+    if (error) { if (!quiet) inviteSay("招待できませんでした（連続で送りすぎかもしれません）。", false); else f.refreshViews(); return false; }
     f.sent.add(key);
-    if (el) { el.textContent = "招待を送りました（10分間有効）。"; el.className = "acct-msg ok"; }
-    f.refreshViews();
+    if (!quiet) inviteSay(`${p ? p.display_name : ""}さんに招待を送りました（10分間有効）。`, true); else f.refreshViews();
+    return true;
+  };
+  /** オンラインで、まだ参加しておらず、未招待のフレンド全員へ送る */
+  f.inviteOnlineAll = async function () {
+    if (f.sendingAll) return;
+    const code = ONW.net.code, inRoom = f.inRoomUids();
+    const targets = f.friends.filter((p) => f.online.has(p.uid) && !inRoom.has(p.uid) && !f.sent.has(`${code}:${p.uid}`) && !f.sending.has(p.uid));
+    if (!targets.length) return inviteSay("招待できるオンラインのフレンドがいません。", false);
+    f.sendingAll = true; f.refreshViews();
+    let ok = 0;
+    for (const p of targets) { if (await f.invite(p.uid, true)) ok++; }   // 連続送信の制限に当たらないよう1人ずつ
+    f.sendingAll = false;
+    inviteSay(ok ? `${ok}人に招待を送りました（10分間有効）。` : "招待できませんでした（連続で送りすぎかもしれません）。", !!ok);
+  };
+  f.inviteOnlineCount = () => f.friends.filter((p) => f.online.has(p.uid)).length;
+  f.inviteAllTargets = function () {
+    const code = ONW.net.code, inRoom = f.inRoomUids();
+    return f.friends.filter((p) => f.online.has(p.uid) && !inRoom.has(p.uid) && !f.sent.has(`${code}:${p.uid}`)).length;
   };
 
   // ---------------------------------------------------------
@@ -269,16 +308,32 @@ window.ONW = window.ONW || {};
       ${out ? `<h2>送った申請</h2>${out}` : ""}`;
   };
 
+  /** 招待画面の行: 名前を押してもプロフィールは開かない（招待画面の裏に開いてしまうため） */
+  const whoPlain = (p, status) => `${ONW.account.avatarHtml(p.display_name, { uid: p.uid, v: ONW.account.avatarVersion(p) }, "av--sm")}
+    <span class="fr-name">${esc(p.display_name)}<small>@${esc(p.user_id)} <span class="inv-st inv-st--${status.cls}">${status.text}</span></small></span>`;
+
   /** ロビーの「フレンドを招待」リスト */
   f.inviteListHtml = function () {
     const code = ONW.net.code;
     if (!f.friends.length) return `<p class="night-step__hint">フレンドがいません。タイトル画面の「アカウント」から追加できます。</p>`;
-    const rows = [...f.friends].sort((a, b) => (f.online.has(b.uid) ? 1 : 0) - (f.online.has(a.uid) ? 1 : 0)).map((p) => {
-      const sent = f.sent.has(`${code}:${p.uid}`);
-      return `<div class="fr-row">${dot(f.online.has(p.uid))}${who(p)}
-        <span class="fr-btns"><button class="btn ${sent ? "" : "btn--primary"}" onclick="ONW.friends.invite('${esc(p.uid)}')">${sent ? "再招待" : "招待"}</button></span></div>`;
+    const q = f.inviteQuery.trim().toLowerCase(), inRoom = f.inRoomUids();
+    const rank = (p) => inRoom.has(p.uid) ? 0 : f.online.has(p.uid) ? 1 : 2;
+    const list = f.friends
+      .filter((p) => !q || p.display_name.toLowerCase().includes(q) || String(p.user_id || "").toLowerCase().includes(q))
+      .sort((a, b) => rank(a) - rank(b) || a.display_name.localeCompare(b.display_name, "ja"));
+    if (!list.length) return `<p class="night-step__hint">「${esc(f.inviteQuery.trim())}」に合うフレンドがいません。</p>`;
+    return list.map((p) => {
+      const on = f.online.has(p.uid), joined = inRoom.has(p.uid), sent = f.sent.has(`${code}:${p.uid}`), sending = f.sending.has(p.uid);
+      const status = joined ? { cls: "in", text: "参加中" } : on ? { cls: "on", text: "オンライン" } : { cls: "off", text: "オフライン" };
+      const btn = joined
+        ? `<button class="btn inv-btn inv-btn--in" disabled>参加中</button>`
+        : sending
+          ? `<button class="btn inv-btn" disabled>送信中…</button>`
+          : sent
+            ? `<button class="btn inv-btn inv-btn--sent" title="もう一度招待する" aria-label="${esc(p.display_name)}さんにもう一度招待する" onclick="ONW.friends.invite('${esc(p.uid)}')">招待済み ✓</button>`
+            : `<button class="btn btn--primary inv-btn${on ? "" : " inv-btn--off"}" onclick="ONW.friends.invite('${esc(p.uid)}')">招待</button>`;
+      return `<div class="fr-row inv-row${on || joined ? "" : " inv-row--off"}">${dot(on || joined)}${whoPlain(p, status)}${btn}</div>`;
     }).join("");
-    return rows;
   };
 
   /** 表示中の一覧だけを差し替える（入力欄を壊さない） */
@@ -286,7 +341,17 @@ window.ONW = window.ONW || {};
     const a = document.getElementById("friends-body");
     if (a) a.innerHTML = f.friendsHtml();
     const b = document.getElementById("inv-list");
-    if (b) b.innerHTML = f.inviteListHtml();
+    if (b) {
+      const top = b.scrollTop;   // オンライン状態の変化で作り直しても、スクロール位置を戻さない
+      b.innerHTML = f.inviteListHtml();
+      b.scrollTop = top;
+    }
+    const t = document.getElementById("inv-title");
+    if (t) t.textContent = `フレンドを招待（オンライン${f.inviteOnlineCount()}人）`;
+    const all = document.getElementById("inv-all");
+    if (all) all.disabled = f.sendingAll || !f.inviteAllTargets();
+    const m = document.getElementById("inv-msg");
+    if (m) { m.textContent = f.inviteMsg; m.className = "acct-msg inv-msg" + (f.inviteMsgOk ? " ok" : ""); }
   };
 
   // 画面を開くたびに最新化したいとき用

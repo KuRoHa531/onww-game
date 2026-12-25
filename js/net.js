@@ -419,9 +419,11 @@ window.ONW = window.ONW || {};
     });
     const chKeys = new Set([...Object.keys(a.asgChance || {}), ...Object.keys(b.asgChance || {})]);
     chKeys.forEach((r) => { const arrA = (a.asgChance || {})[r] || [], arrB = (b.asgChance || {})[r] || [], n = Math.max(arrA.length, arrB.length); for (let k = 0; k < n; k++) { const x = arrA[k] ?? 100, y = arrB[k] ?? 100; if (x !== y) lines.push([`asgChance:${r}:${k}`, `アサイン ${rn(r)} ${CIRC[k] || k + 1}出る確率: ${y}%`]); } });
-    // CPUの名前（空に戻したら初期名）
-    const cnN = Math.max((a.cpuNames || []).length, (b.cpuNames || []).length);
-    for (let i = 0; i < cnN; i++) { const x = (a.cpuNames || [])[i] || "", y = (b.cpuNames || [])[i] || ""; if (x !== y) lines.push([`cpuName:${i}`, `CPU${i + 1}の名前: ${y || `CPU${i + 1}`}`]); }
+    // CPUの名前（空に戻したら初期名）。CPU人数が変わったときは、名前の詰まり直しを名前変更として知らせず、CPU人数の通知だけにする
+    if (a.cpu === b.cpu) {
+      const cnN = Math.max((a.cpuNames || []).length, (b.cpuNames || []).length);
+      for (let i = 0; i < cnN; i++) { const x = (a.cpuNames || [])[i] || "", y = (b.cpuNames || [])[i] || ""; if (x !== y) lines.push([`cpuName:${i}`, `CPU${i + 1}の名前: ${y || `CPU${i + 1}`}`]); }
+    }
     // 人狼モードのルール設定
     const wwBool = [["comm", "内通"], ["selfBite", "自襲撃"], ["noBite", "噛みなし"], ["repeatGuard", "連続護衛"], ["runoff", "決選投票"], ["runoffSpeech", "決選弁明"], ["voteReason", "投票理由タイム"], ["voteReveal", "投票先開示"]];
     wwBool.forEach(([k, label]) => { if (a.ww[k] !== b.ww[k]) lines.push([`ww:${k}`, `${label}: ${b.ww[k] ? "ON" : "OFF"}`]); });
@@ -2455,6 +2457,15 @@ window.ONW = window.ONW || {};
     persist(); broadcastLobby();
   };
   const cpuName = (g, i) => (g.cpuNames && g.cpuNames[i]) || `CPU${i + 1}`;
+  /** CPUを1人外す（ホストだけ。CPU人数が自動で減り、名前・装備実績もその席の分だけ詰める） */
+  net.removeCpu = function (i) {
+    const g = G();
+    if (!net.isHost || g.inGame || !(i >= 0 && i < (g.cpuCount || 0))) return;
+    const names = [...(g.cpuNames || [])]; if (i < names.length) names.splice(i, 1); g.cpuNames = names;
+    const achv = [...(g.cpuLobbyAchv || [])]; if (i < achv.length) achv.splice(i, 1); g.cpuLobbyAchv = achv;
+    g.cpuCount = Math.max(0, (g.cpuCount || 0) - 1);
+    persist(); broadcastLobby();
+  };
 
   net.toggleFake = function () {
     if (!net.isHost) return;

@@ -327,7 +327,7 @@ window.ONW = window.ONW || {};
     if (g.invOpen && ONW.friends) ONW.friends.reload();
   };
   ui.closeInviteOverlay = function () { const w = document.getElementById("invite-overlay"); if (w) w.remove(); };
-  /** フレンド招待はロビーに重ねて開く（背景透過）。ロビー本体を再描画しないので、開閉で画面がずれない */
+  /** フレンド招待はロビーに下から出るシートで重ねて開く。ロビー本体を再描画しないので、開閉で画面がずれない */
   ui.syncInviteOverlay = function () {
     const g = ONW.game, can = !!(g && g.phase === ONW.PHASE.LOBBY && g.invOpen && ONW.net && ONW.net.isHost && ONW.account && ONW.account.activeUser && ONW.account.activeUser());
     if (!can) { ui.closeInviteOverlay(); return; }
@@ -335,10 +335,15 @@ window.ONW = window.ONW || {};
     const w = document.createElement("div");
     w.id = "invite-overlay";
     w.onclick = (e) => { if (e.target === w) ui.toggleInvite(false); };
-    w.innerHTML = `<div class="invite-card" role="dialog" aria-modal="true">
-      <div class="lobby-chat-head"><span>フレンドを招待</span><button class="pf-x" aria-label="閉じる" onclick="ONW.ui.toggleInvite(false)">×</button></div>
+    if (ONW.friends && ONW.friends.resetInviteView) ONW.friends.resetInviteView();
+    w.innerHTML = `<div class="invite-card" role="dialog" aria-modal="true" aria-label="フレンドを招待">
+      <div class="lobby-chat-head invite-head"><span id="inv-title">フレンドを招待（オンライン${ONW.friends ? ONW.friends.inviteOnlineCount() : 0}人）</span><button class="invite-x" aria-label="閉じる" onclick="ONW.ui.toggleInvite(false)">×</button></div>
+      <div class="invite-tools">
+        <input id="inv-search" class="onw-input invite-search" type="search" placeholder="名前で検索" autocomplete="off" oninput="ONW.friends.setInviteQuery(this.value)">
+        <button id="inv-all" class="btn invite-all" onclick="ONW.friends.inviteOnlineAll()"${ONW.friends && ONW.friends.inviteAllTargets() ? "" : " disabled"}>オンライン全員</button>
+      </div>
       <div id="inv-list">${ONW.friends ? ONW.friends.inviteListHtml() : ""}</div>
-      <p id="inv-msg" class="acct-msg"></p>
+      <p id="inv-msg" class="acct-msg inv-msg" aria-live="polite"></p>
     </div>`;
     document.body.appendChild(w);
     ui.fitInvite();
@@ -1013,7 +1018,8 @@ window.ONW = window.ONW || {};
         <h2>参加者 ${total}/${size}</h2>
         <div class="lobby-scroll">
         <div class="lobby-list">${players.map((p) => `<div class="result-role">${lobbyName(p)}<span>${badge(p.status)}</span></div>`).join("")}
-        ${Array.from({ length: game.cpuCount || 0 }, (_, i) => { const cn = (game.cpuNames && game.cpuNames[i]) || `CPU${i + 1}`; return `<div class="result-role"><span class="pl">${A.avatarHtml(cn, {}, "av--sm")}${ONW.achievements && ONW.achievements.lobbyNameHtml ? ONW.achievements.lobbyNameHtml(esc(cn), (game.cpuLobbyAchv || [])[i] || null) : esc(cn)}</span><span>${isHost ? `<button class="btn tf-chip" onclick="ONW.net.renameCpu(${i})">名前変更</button> ` : ""}<span class="st st-cpu">CPU</span></span></div>`; }).join("")}</div>
+        ${Array.from({ length: game.cpuCount || 0 }, (_, i) => { const cn = (game.cpuNames && game.cpuNames[i]) || `CPU${i + 1}`; const inner = `${A.avatarHtml(cn, {}, "av--sm")}${ONW.achievements && ONW.achievements.lobbyNameHtml ? ONW.achievements.lobbyNameHtml(esc(cn), (game.cpuLobbyAchv || [])[i] || null) : esc(cn)}`; return `<div class="result-role"><span class="pl"><span class="pf-link" role="button" tabindex="0" onclick="ONW.ui.openCpuMenu(${i})">${inner}</span></span><span><span class="st st-cpu">CPU</span></span></div>`; }).join("")}
+        ${isHost && total < size ? Array.from({ length: size - total }, () => `<div class="result-role cpu-add-row"><button type="button" class="cpu-add" onclick="ONW.net.changeSetting('cpuCount',1)" aria-label="CPUを追加" title="CPUを追加"><span class="cpu-add__plus" aria-hidden="true">＋</span></button><span><span class="st st-cpu">CPU</span></span></div>`).join("") : ""}</div>
         </div>
         <h2 class="${specs.length ? "" : "spec-none"}">観戦者 ${specs.length}</h2><div class="lobby-scroll spec-scroll"><div class="lobby-list">${specs.map((p) => `<div class="result-role">${lobbyName(p)}<span class="st st-spec">観戦</span></div>`).join("")}</div></div>
         <p class="night-step__hint">ルール: ${summary}</p>
@@ -1032,17 +1038,45 @@ window.ONW = window.ONW || {};
 
   // ---- ロビー: 名前を押したときの操作メニュー（ホストだけ。#app の外に重ねるので、ロビーが再描画されても閉じない）----
   let pmName = null;   // メニューを開いている人の名前（人数や並びが変わっても同じ人を指すため、番号ではなく名前で覚える）
+  let pmCpu = null;   // メニューを開いているCPUの番号（0始まり）。人間と同時には開かない
   const pmIndex = () => (ONW.game.lobbyPlayers || []).findIndex((p) => p.name === pmName);
   ui.openPlayerMenu = function (idx) {
     const g = ONW.game, p = (g.lobbyPlayers || [])[idx];
     if (g.phase !== ONW.PHASE.LOBBY || !p) return;
     if ((idx === g.meIndex || !ONW.net.isHost) && !(p.uid && ONW.account && ONW.account.activeUser && ONW.account.activeUser())) return;   // 自分・ホスト以外は、プロフィールを見られる相手のときだけ（ゲストモード中は見られない）
-    pmName = p.name;
+    pmName = p.name; pmCpu = null;
     ui.refreshPlayerMenu();
   };
-  ui.closePlayerMenu = function () { pmName = null; const w = document.getElementById("pm-overlay"); if (w) w.remove(); };
+  // ロビー: CPUの名前を押したときのメニュー。参加者・ホストとも装備実績（実績名と、その実績の役職）が見れる。
+  // ホストだけ、ここで名前変更とCPU外しができる（名前変更はここだけ。外すとCPU人数が自動で減る）
+  ui.openCpuMenu = function (i) {
+    const g = ONW.game;
+    if (g.phase !== ONW.PHASE.LOBBY || !(i >= 0 && i < (g.cpuCount || 0))) return;
+    pmName = null; pmCpu = i;
+    ui.refreshPlayerMenu();
+  };
+  ui.closePlayerMenu = function () { pmName = null; pmCpu = null; const w = document.getElementById("pm-overlay"); if (w) w.remove(); };
   /** 開いているメニューを最新のロビーの状態で描き直す（相手が抜けた / 試合が始まったら閉じる） */
   ui.refreshPlayerMenu = function () {
+    if (pmCpu !== null) {
+      const g = ONW.game, i = pmCpu;
+      if (g.phase !== ONW.PHASE.LOBBY || !(i < (g.cpuCount || 0))) { ui.closePlayerMenu(); return; }
+      let w = document.getElementById("pm-overlay");
+      if (!w) {
+        w = document.createElement("div");
+        w.id = "pm-overlay";
+        w.onclick = (e) => { if (e.target === w) ui.closePlayerMenu(); };
+        document.body.appendChild(w);
+      }
+      const cn = (g.cpuNames && g.cpuNames[i]) || `CPU${i + 1}`;
+      w.innerHTML = `<div class="pm-card" role="dialog" aria-modal="true">
+      <div class="pm-title">${esc(cn)}</div><button class="x-close" type="button" aria-label="閉じる" title="閉じる" onclick="ONW.ui.closePlayerMenu()">✕</button>
+      ${ONW.achievements && ONW.achievements.menuHtml ? ONW.achievements.menuHtml((g.cpuLobbyAchv || [])[i] || null) : ""}
+      ${ONW.net.isHost ? `<button class="btn pm-btn" onclick="ONW.ui.pmCpuRename()">名前変更</button>
+      <button class="btn pm-btn pm-btn--danger" onclick="ONW.ui.pmCpuRemove()">CPUを外す</button>` : ""}
+    </div>`;
+      return;
+    }
     if (pmName === null) return;
     const g = ONW.game, idx = pmIndex(), p = (g.lobbyPlayers || [])[idx];
     const host = ONW.net.isHost, canProf = !!(p && p.uid && ONW.account && ONW.account.activeUser && ONW.account.activeUser());
@@ -1089,6 +1123,18 @@ window.ONW = window.ONW || {};
     if (!p) return;
     ui.closePlayerMenu();
     ONW.profile.open(p.uid, p.name);
+  };
+  ui.pmCpuRename = function () {
+    if (pmCpu === null || !ONW.net.isHost) return;
+    ONW.net.renameCpu(pmCpu);   // メニューは開いたまま（配布し直しで新しい名前・実績に描き直る）
+  };
+  ui.pmCpuRemove = function () {
+    const g = ONW.game, i = pmCpu;
+    if (i === null || !ONW.net.isHost || !(i < (g.cpuCount || 0))) return;
+    const cn = (g.cpuNames && g.cpuNames[i]) || `CPU${i + 1}`;
+    if (!window.confirm(`「${cn}」を外しますか？（CPUの人数が1人減ります）`)) return;
+    ui.closePlayerMenu();
+    ONW.net.removeCpu(i);
   };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") ui.closePlayerMenu(); });
 
