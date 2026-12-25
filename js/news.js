@@ -228,7 +228,7 @@ window.ONW = window.ONW || {};
     N.closePatchNotes();
     const days = (ONW.patchNotes || []).slice().reverse();
     const body = days.map((d) => {
-      const items = (d.sections || []).flatMap((s) => s.items || []).slice().reverse();
+      const items = (d.items || []).slice().reverse();
       return `
       <section class="pn-day">
         <h3 class="pn-date">${esc(d.date)}<span class="pn-ver">（${esc(d.ver)}）</span></h3>
