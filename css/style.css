@@ -421,6 +421,19 @@ body.is-title .credits-link {
 .na-list { margin: 0; font-size: 14px; line-height: 2; }
 .na-list .news-role-link { text-decoration: none; font-weight: 400; }
 
+/* パッチノート（お知らせの「お知らせ」文字の横のボタンから開く。新しい日付順・日付の中も新しい順） */
+.news-head__left { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.news-patch-btn { padding: 6px 12px; font-size: 13px; }
+#news-patch-overlay { position: fixed; inset: 0; z-index: 2300; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8,9,14,.6); overscroll-behavior: contain; }
+.pn-intro { margin: 0 0 6px; font-size: 12.5px; line-height: 1.6; opacity: .85; }
+.pn-day { padding: 12px 0 4px; border-top: 1px solid var(--line); }
+.pn-day:first-of-type { border-top: none; }
+.pn-date { margin: 0 0 4px; font-family: var(--font-display); font-size: 15px; letter-spacing: .04em; color: var(--gold); }
+.pn-ver { font-size: 12px; letter-spacing: 0; opacity: .85; }
+.pn-list { list-style: none; margin: 0; padding: 0; }
+.pn-item { position: relative; padding: 2px 0 2px 14px; font-size: 13.5px; line-height: 1.65; }
+.pn-item::before { content: "・"; position: absolute; left: 0; }
+
 /* ---- 汎用パーツ ---- */
 
 .panel {

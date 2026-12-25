@@ -12,6 +12,9 @@
  * 無いものを「新着」とする。新着がある間は、一覧のその件に NEW バッジが付き、
  * バナーに未読件数のバッジが出る。モーダルを開くと、その時点で載っている全件が
  * 既読になり、NEW とバナーのバッジは消える（端末ごとの扱いで、アカウントとは連動しない）。
+ * ただし、あとから過去の日付で付けたお知らせには未読マークを付けない（作者指示
+ * 2026-12-25）: noUnread: true の件と、既読にした一番新しい日付より古い日付の件は
+ * 新着にしない。
  *
  * 役職リンク: 本文中の〈役職名〉は、wiki役職データ（window.ONW_WIKI_ROLES。
  * index.html が wiki/js/wiki-data.js を読み込む）に同名の役職があれば、その役職の
@@ -30,7 +33,8 @@ window.ONW = window.ONW || {};
   const SEEN_KEY = "onw.newsSeen.v1";   // localStorage: 既読にしたお知らせの id の配列
 
   /* お知らせのデータ（新しい順＝配列の順。新しいお知らせは先頭に足す。docs/news.md）
-     id: 一度使った id は再利用しない（既読判定のキー）。date: "YYYY-MM-DD"。text: 本文 */
+     id: 一度使った id は再利用しない（既読判定のキー）。date: "YYYY-MM-DD"。text: 本文
+     noUnread: あとから過去の日付で付けた件に付ける（未読マークを付けない） */
   N.ITEMS = [
     { id: "20261225-cinderella", date: "2026-12-25", text: "ベータ役職に第三陣営〈シンデレラ〉を追加しました。" },
     { id: "20261217-nezumi-girl", date: "2026-12-17", text: "ベータ役職に第三陣営〈ねずみ娘〉を追加しました。" },
@@ -47,16 +51,23 @@ window.ONW = window.ONW || {};
     { id: "20261210-kitsune-wolf", date: "2026-12-10", text: "ベータ役職に人狼陣営〈狐狼〉を追加しました。" },
     { id: "20261209-lucky-block", date: "2026-12-09", text: "ベータ役職に第三陣営〈ラッキーブロック〉を追加しました。" },
     { id: "20261209-hakamori", date: "2026-12-09", text: "ベータ役職に村人陣営〈墓守〉を追加しました。" },
-    { id: "20261126-mc-port-complete", date: "2026-11-26", text: "マイクラ版の〈全役職〉の移植が完了しました。" },
-    { id: "20261003-mc-port-start", date: "2026-10-03", text: "マイクラ版の役職の移植を開始しました。" },
-    { id: "20261003-web-dev-start", date: "2026-10-03", text: "Web版の開発を正式に開始しました。" },
+    { id: "20261126-mc-port-complete", date: "2026-11-26", text: "マイクラ版の〈全役職〉の移植が完了しました。", noUnread: true },
+    { id: "20261003-mc-port-start", date: "2026-10-03", text: "マイクラ版の役職の移植を開始しました。", noUnread: true },
+    { id: "20261003-web-dev-start", date: "2026-10-03", text: "Web版の開発を正式に開始しました。", noUnread: true },
   ];
 
   const esc = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const seenIds = () => { try { const a = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
 
-  /** そのお知らせが新着（未読）か */
-  N.isNew = (item) => !seenIds().includes(item.id);
+  /** そのお知らせが新着（未読）か。あとから過去の日付で付けた件（noUnread）と、
+   *  既読にした一番新しい日付より古い日付の件は未読にしない（作者指示 2026-12-25） */
+  N.isNew = (item) => {
+    if (!item || item.noUnread) return false;
+    const seen = seenIds();
+    if (seen.includes(item.id)) return false;
+    const latestSeenDate = N.ITEMS.filter((it) => seen.includes(it.id)).reduce((m, it) => (it.date > m ? it.date : m), "");
+    return !(latestSeenDate && item.date < latestSeenDate);
+  };
   /** 未読の件数 */
   N.unreadCount = () => N.ITEMS.filter((it) => N.isNew(it)).length;
   /** 未読が1件でもあるか */
@@ -113,7 +124,7 @@ window.ONW = window.ONW || {};
     wrap.className = "news-overlay";
     wrap.innerHTML = `
       <div class="news-box" role="dialog" aria-modal="true" aria-label="お知らせ">
-        <div class="news-head"><span class="news-title">お知らせ</span><button type="button" class="btn" onclick="ONW.news.close()">閉じる</button></div>
+        <div class="news-head"><span class="news-head__left"><span class="news-title">お知らせ</span><button type="button" class="btn news-patch-btn" onclick="ONW.news.openPatchNotes()">パッチノート</button></span><button type="button" class="btn" onclick="ONW.news.close()">閉じる</button></div>
         <div class="news-list">${items || `<p class="news-text">お知らせはまだありません。</p>`}</div>
       </div>`;
     wrap.addEventListener("click", (e) => {
@@ -126,6 +137,7 @@ window.ONW = window.ONW || {};
     N.markAllSeen();   // 開いたら全件既読（このモーダル内の NEW 表示は開いた時点のまま残す）
   };
   N.close = () => {
+    if (N.closePatchNotes) N.closePatchNotes();
     const w = document.getElementById("news-overlay");
     if (w && w.parentNode) w.parentNode.removeChild(w);
   };
@@ -209,6 +221,27 @@ window.ONW = window.ONW || {};
     document.body.appendChild(wrap);
   };
   N.closeAllRoles = () => { const w = document.getElementById("news-allroles-overlay"); if (w) w.remove(); };
+  /* パッチノート（お知らせの「お知らせ」文字の横のボタンから開く。作者指示 2026-12-25）。
+     データ（js/patchnotes.js の ONW.patchNotes）は古い順に書いてあり、表示は
+     【仕様追加】【バグ修正】で分けず、新しい日付順・日付の中も新しい順で出す */
+  N.openPatchNotes = () => {
+    N.closePatchNotes();
+    const days = (ONW.patchNotes || []).slice().reverse();
+    const body = days.map((d) => {
+      const items = (d.sections || []).flatMap((s) => s.items || []).slice().reverse();
+      return `
+      <section class="pn-day">
+        <h3 class="pn-date">${esc(d.date)}<span class="pn-ver">（${esc(d.ver)}）</span></h3>
+        <ul class="pn-list">${items.map((it) => `<li class="pn-item">${esc(it)}</li>`).join("")}</ul>
+      </section>`;
+    }).join("");
+    const wrap = document.createElement("div");
+    wrap.id = "news-patch-overlay";
+    wrap.innerHTML = `<div class="nr-box pn-box" role="dialog" aria-modal="true" aria-label="パッチノート"><div class="nr-head"><span class="nr-title">パッチノート</span><button type="button" class="btn nr-close" onclick="ONW.news.closePatchNotes()">閉じる</button></div><div class="nr-body pn-body"><p class="pn-intro">全役職移植完了の2026年11月26日以降の仕様追加・バグ修正です。</p>${body}</div></div>`;
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) N.closePatchNotes(); });
+    document.body.appendChild(wrap);
+  };
+  N.closePatchNotes = () => { const w = document.getElementById("news-patch-overlay"); if (w) w.remove(); };
   N.closeRole = () => {
     const w = document.getElementById("news-role-overlay");
     if (w) w.remove();
@@ -220,6 +253,7 @@ window.ONW = window.ONW || {};
     if (e.key === "Escape" && document.getElementById("cand-overlay")) return;
     if (e.key === "Escape" && document.getElementById("news-role-overlay")) { N.closeRole(); e.stopImmediatePropagation(); }
     else if (e.key === "Escape" && document.getElementById("news-allroles-overlay")) { N.closeAllRoles(); e.stopImmediatePropagation(); }
+    else if (e.key === "Escape" && document.getElementById("news-patch-overlay")) { N.closePatchNotes(); e.stopImmediatePropagation(); }
   }, true);
   // 役職リンクをキーボード（Enter / Space）でも開けるようにする（一覧モーダルの中のリンクだけ。
   // バナーの中のリンクは、キー操作でも通常のボタンのクリック＝一覧を開く、に流す）

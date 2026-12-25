@@ -947,10 +947,10 @@ window.ONW = window.ONW || {};
             ${isHost ? `<button class="btn" onclick="ONW.net.toggleOpt('actionDoneBtn')">${game.actionDoneBtn ? "ON" : "OFF"}</button>` : `<span>${game.actionDoneBtn ? "ON" : "OFF"}</span>`}
           </div>
           <p class="night-step__hint">ON: 夜・朝・夕（投票）が無限時間になり、生きている全員が「行動完了」を押したら次のフェーズへ進みます（昼の議論は今までどおりタイマー。何もする行動がなくても押してください。死亡した人は押さなくてよく、CPUはすぐ完了扱いです。誰が完了したかは他の人に見えません）。OFF: 今までどおりタイマーで進みます。</p>`}
-          <div class="field-row"><label>中継サーバー</label>
-            ${isHost ? `<button class="btn" onclick="ONW.net.toggleTurnRelay()">${game.turnRelay === "metered" ? "Metered" : "Cloudflare"}</button>` : `<span>${game.turnRelay === "metered" ? "Metered" : "Cloudflare"}</span>`}
+          ${isHost && (game.debugOn || (ONW.debug && ONW.debug.allowed())) ? `<div class="field-row"><label>中継サーバー</label>
+            <button class="btn" onclick="ONW.net.toggleTurnRelay()">${game.turnRelay === "metered" ? "Metered" : "Cloudflare"}</button>
           </div>
-          <p class="night-step__hint">直接つながらない相手同士をつなぐ中継サーバーです。Cloudflare は無料枠が大きく推奨（資格情報が取れないときは自動で Metered に落ちます）。切り替えは、新しくつなぐ接続と再接続から効きます。</p>
+          <p class="night-step__hint">直接つながらない相手同士をつなぐ中継サーバーです。Cloudflare は無料枠が大きく推奨（資格情報が取れないときは自動で Metered に落ちます）。切り替えは、新しくつなぐ接続と再接続から効きます。</p>` : ""}
           ${ONW.sound ? `<div class="field-row"><label>サウンド</label>
             <button class="btn" onclick="ONW.sound.toggleMute()">${ONW.sound.muted() ? "ミュート中" : "ON"}</button>
           </div>

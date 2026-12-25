@@ -410,7 +410,6 @@ window.ONW = window.ONW || {};
     adnA.forEach((id) => { if (!adnB.has(id)) lines.push([`adn:${id}`, `ベータ役職 ${adnName(id)}: OFF`]); });
     const bool = (key, label) => { if (a[key] !== b[key]) lines.push([key, `${label}: ${b[key] ? "ON" : "OFF"}`]); };
     bool("reveal", "変化公開"); bool("revm", "手動配役を変化公開に表示"); bool("wlf", "勝利の乗っ取り演出"); bool("cand", "変化候補表示"); bool("fake", "狂人昇格"); bool("acd", "行動完了ボタン"); bool("bub", "吹き出しチャット"); bool("smkA", "煙幕で能力対象を隠す"); bool("smkV", "煙幕で投票対象を隠す"); bool("asg", "アサイン設定"); bool("dbg", "デバッグモード");
-    if (a.turn !== b.turn) lines.push(["turn", `中継サーバー: ${b.turn === "metered" ? "Metered" : "Cloudflare"}`]);
     if (a.mode !== b.mode) lines.push(["mode", `ゲームモード: ${b.mode === "ww" ? "人狼モード" : "ワンナイト人狼"}`]);
     // アサイン設定: 陣営ごとの最少・最大人数と、役職の札ごとの出る確率
     [["village", "村人陣営"], ["wolf", "人狼陣営"], ["third", "第三陣営"]].forEach(([t, name]) => {
