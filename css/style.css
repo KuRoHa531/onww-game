@@ -1848,7 +1848,8 @@ body.menu-fit { height: 100vh; height: var(--app-h, 100dvh); min-height: 0; over
 html:has(body.menu-fit) { overflow: hidden; overscroll-behavior: none; }
 body.menu-fit .onw-app { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 body.menu-fit .onw-app > * { flex: 0 0 auto; zoom: var(--mk, 1); }
-body.menu-tight .onw-footer { display: none; }
+body.menu-tight .onw-footer { padding: 5px 14px calc(5px + env(safe-area-inset-bottom, 0px)); font-size: 11px; }   /* ロビー下のバージョン表示は隠さず、小さくして残す（作者報告 2026-12-25） */
+body.menu-tight.is-title .credits-link { margin-bottom: 2px; padding: 0 10px; }
 body.menu-tight .onw-header { padding: 6px 10px 6px 40px; gap: 8px; }
 body.menu-tight .onw-header__title { font-size: 15px; }
 body.menu-tight .onw-header__title-sub { display: none; }
