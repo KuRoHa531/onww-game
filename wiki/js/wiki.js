@@ -82,7 +82,10 @@
   ];
   const candSets = new Map();   // 変化役職ID -> 候補の役職ID Set（読み込み後に埋まる）
   let candLoaded = false;
-  const isCandidateOf = (defId, role) => candLoaded && candSets.has(defId) && candSets.get(defId).has(role.id);
+  // コピリストだけ wiki-data の id が copyist でゲーム内IDが copylist（synergy.js と同じ対応）。
+  // 吸収しないと候補バッジ・絞り込み・候補リストからコピリストだけ漏れる。
+  const gameIdOf = (role) => (role.id === "copyist" ? "copylist" : role.id);
+  const isCandidateOf = (defId, role) => candLoaded && candSets.has(defId) && candSets.get(defId).has(gameIdOf(role));
   const isShuffleCandidate = (role) => isCandidateOf("shuffler", role);
   const isMimicCandidate = (role) => isCandidateOf("mimic_wolf", role);
   const isCosplayCandidate = (role) => isCandidateOf("cosplayer", role);
@@ -99,15 +102,18 @@
       const html = await res.text();
       const srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])
         .filter((src) => /^(js\/(state|roleorder|utils|roles|candlist)\.js|js\/roles\/)/.test(src));
-      for (const src of srcs) {
-        await new Promise((resolve, reject) => {
-          const el = document.createElement("script");
-          el.src = "../" + src;
-          el.onload = resolve;
-          el.onerror = reject;
-          document.head.appendChild(el);
-        });
-      }
+      // 役職ファイルは200本近くある。1本ずつ順番に待つとスマホ回線では
+      // バッジが出るまで20秒以上かかり、出ていないように見える（作者報告 2026-12-25）。
+      // async=false で並行ダウンロードしつつ、実行順は index.html の並びのまま保つ。
+      // 1本失敗しても全体を諦めず、読めた分で候補を出す。
+      await Promise.all(srcs.map((src) => new Promise((resolve) => {
+        const el = document.createElement("script");
+        el.async = false;
+        el.src = "../" + src;
+        el.onload = resolve;
+        el.onerror = resolve;
+        document.head.appendChild(el);
+      })));
       const ONW = window.ONW || {};
       if (ONW.addons) ONW.game = { addonsOn: ONW.addons.betaRoles().map((r) => "beta:" + r) };
       for (const d of TRANSFORM_DEFS) {
@@ -181,7 +187,7 @@
     if (!def) return;
     const ov = ensureCandOverlay();
     const set = candSets.get(key) || new Set();
-    const list = sortRoles(roles.filter((r) => set.has(r.id)));
+    const list = sortRoles(roles.filter((r) => set.has(gameIdOf(r))));
     ov.querySelector(".cand-title").textContent = `${def.label}（${list.length}）`;
     ov.querySelector(".cand-body").innerHTML = ["village", "wolf", "third"].map((t) => {
       const rs = list.filter((r) => r.team === t);
