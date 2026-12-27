@@ -1954,6 +1954,7 @@ button.pf-chip:hover { background: rgba(217, 196, 143, .12); }
 .pf-fav-item__main { flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
 .pf-fav-item__main small { display: block; color: var(--ink-dim); font-size: 11px; }
 .pf-fav-item .btn { flex: none; padding: 6px 10px; }
+.pf-fav-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pf-fav-item--pending { opacity: .75; border-style: dashed; }
 .pf-fav-title-in { display: block; width: 100%; max-width: none; margin-top: 5px; padding: 5px 8px; font-size: 13px; }
 /* 保存した試合（お気に入り・直近の戦い）のリザルト。プロフィール（950）の上、チャット（985）の下 */

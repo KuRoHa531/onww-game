@@ -4332,6 +4332,17 @@ window.ONW = window.ONW || {};
       if (ONW.agent && ONW.agent.isSilent(g, id)) { send(id, { t: "agentnote" }); return; }   // 代行者: 静観の指令の人はCO・結果開示ができない
       const text = String(d.text || "").trim().slice(0, 120);
       if (!text) return;
+      { // 通常占いでその姿のまま見えない役職（狐狼・狼憑き・狐憑き・黒狐・黒子の狂人・白狼・姫君・ペルソナ・シンデレラ）の占い結果開示は、気まぐれな占い師の開示だけ受け付ける（作者確認 2026-12-27。クライアントの一覧でも消すが、古い画面・直接送信でも通らないようにする。怪盗・墓荒らし等の開示は本当の役職を言えるので対象外。忘却の人狼は占い結果がそのままなので受け付ける）
+        const chain0 = Array.isArray(d.chain) ? d.chain.filter((r) => typeof r === "string") : [];
+        const src0 = chain0.length ? chain0[chain0.length - 1] : (g.coState || {})[id];
+        if (src0 !== "whimsical_seer") {
+          const hidden = (r) => r === "persona" || !!(ONW.seerSees && r && ONW.seerSees(r) !== r);
+          const claimRoles = d.claim && d.claim.kind === "seer" ? [d.claim.role, ...(Array.isArray(d.claim.roles) ? d.claim.roles : [])] : [];
+          const graveNames = !d.claim && (d.disclose || d.hold) ? [...String(d.short || "").matchAll(/墓地\d+ →\s*([^、]+)/g)].map((m) => m[1].trim()) : [];
+          const graveHidden = graveNames.some((n) => ONW.roleIds && ONW.roleIds().some((r) => hidden(r) && ONW.roles.getInfo(r).name === n && !(g.players || []).some((pl) => pl.name === n)));
+          if (claimRoles.some(hidden) || graveHidden) { g.holdUntil = 0; return; }
+        }
+      }
       { // シンデレラの結果開示は気まぐれな占い師の開示だけ受け付ける（作者指示 2026-12-25。クライアントの一覧でも消すが、古い画面・直接送信でも通らないようにする）
         const chain = Array.isArray(d.chain) ? d.chain.filter((r) => typeof r === "string") : [];
         const claimHas = (v) => v === "cinderella" || (Array.isArray(v) && v.some(claimHas)) || (!!v && typeof v === "object" && Object.values(v).some(claimHas));

@@ -16,6 +16,9 @@ window.ONW = window.ONW || {};
   const whimClaim = () => { const g = G(); return ["whimsical_seer", "kogitsune"].includes(g.myRole) || ["whimsical_seer", "kogitsune"].includes(g.myCo); };   // 気まぐれな占い師・子狐を名乗っている（本物・騙り・思い込み）→ 結果開示に「失敗」の選択肢を出す（マイクラ版の結果開示と同じ。子狐も占いが半分失敗するので同じ扱い）
   const whimOnly = () => { const g = G(), pth = g.coPath || []; return g.myRole === "whimsical_seer" || g.myCo === "whimsical_seer" || pth[pth.length - 1] === "whimsical_seer"; };   // ケミカル2枚の結果開示は気まぐれな占い師だけ（作者指示 2026-12-17。子狐・他の占い師には出さない。連鎖で手にした場合も含む）
   const cinderellaOk = () => { const g = G(), pth = g.coPath || []; return (pth.length ? pth[pth.length - 1] : g.myCo) === "whimsical_seer"; };   // シンデレラを結果開示で選べるのは気まぐれな占い師の開示だけ（作者指示 2026-12-25。本当の役職ではなく名乗っている開示元で判定。連鎖は最後の役職）
+  // 通常の占い（占い師・偽占い師・狂った占い師・子狐）でその姿のまま見えない役職は、占い結果の開示一覧に出さない（作者確認 2026-12-27。狐狼は妖狐、狼憑き・黒狐・黒子の狂人は人狼、狐憑きは妖狐、白狼・姫君・シンデレラは村人、ペルソナは仮面の姿で見えるため）。本当の初期役職が見える気まぐれな占い師の開示だけ全部出る。忘却の人狼・狼夢人は占い結果がその役職のままなので出す。蜃気狼もランダム結果で出うるので出す
+  const seerHiddenRole = (r) => r === "persona" || !!(ONW.seerSees && ONW.seerSees(r) !== r);
+  const seerListSkip = (kind) => (kind === "seer" && !cinderellaOk() ? (ONW.roleIds ? ONW.roleIds().filter(seerHiddenRole) : []) : []);   // cinderellaOk = 開示元が気まぐれな占い師か（連鎖は最後の役職で判定）
 
   // 役職COのあとに結果開示が必要な役職 → 結果開示の種類。各役職ファイルの coResult.kind(狂った占い師は like で占い師と同じ形)
   const coOf = (role) => { const d = ONW.roleDef(role); return d && d.coResult ? d.coResult : null; };
@@ -151,7 +154,8 @@ window.ONW = window.ONW || {};
     const cur = G().co || {};
     const inCand = ["candteam", "candkind", "candlist"].includes(cur.step);   // 入れ子で開いたときは、元の候補画面へ戻れるよう積んでおく（選んだときは一番元の開示画面へ戻る）
     const narrow = apply === "poetRole" ? "poet" : apply === "dragonRole" ? "dragon_madman" : null;
-    const poolRoles = apply === "roleCo" ? p.roles.filter((r) => !["merlin", "finger_reader", "vanity", "amnesia", "chemical", "cinderella"].includes(r)) : p.roles.filter((r) => r !== "cinderella" || cinderellaOk());   // 役職COの候補では、CO禁止（マーリン・指読み・記憶喪失）・保安官でCOするヴァニティ・配役時のみCOできるケミカルを出さない。結果開示の候補でもシンデレラは気まぐれな占い師以外出さない
+    const seerSkip = (apply === "pickRole" || apply === "graveRole") && (inCand ? (cur.backState || {}).kind : cur.kind) === "seer" ? seerListSkip("seer") : [];   // 入れ子候補では元の開示画面（backState）の種類で判定する   // 占い結果の候補（シャッフル/コスプレ/ラッキーブロック候補）でも、通常占いで見えない姿の役職は出さない。怪盗・墓荒らし等の開示では本当の役職を言えるので出る
+    const poolRoles = apply === "roleCo" ? p.roles.filter((r) => !["merlin", "finger_reader", "vanity", "amnesia", "chemical", "cinderella"].includes(r)) : p.roles.filter((r) => (r !== "cinderella" || cinderellaOk()) && !seerSkip.includes(r));   // 役職COの候補では、CO禁止（マーリン・指読み・記憶喪失）・保安官でCOするヴァニティ・配役時のみCOできるケミカルを出さない。結果開示の候補でもシンデレラは気まぐれな占い師以外出さない
     const base = { pool: key, label: p.label, note: p.note, roles: narrow ? candNarrow(poolRoles, narrow) : poolRoles, apply, backState: inCand ? cur.backState : cur, candStack: inCand ? [...(cur.candStack || []), cur] : [], query: "" };
     set({ ...base, step: key === "shuffle" ? "candteam" : "candlist" });   // シャッフル候補は陣営ごとに分かれる（マイクラ版と同じ: 陣営 → 人狼陣営は人狼系/狂人系 → 役職）
   };
@@ -603,10 +607,10 @@ co.poetPick = function (id) {
       body = `<p class="night-step__hint">${picked.length ? "2つ目の役職" : "1つ目の役職"}</p>` + roleBtns("pickRole") + candBtns("pickRole") + btn("戻る", "ONW.co.chemBack()");
     } else if (s.step === "prole") {
       title = "結果開示";
-      body = `<p class="night-step__hint">${pn(nameOf(s.target))} ${(hookOfKind(s.kind) || {}).roleHint || "の結果役職"}を選んでください。</p>` + (((hookOfKind(s.kind) || {}).optionList) ? hookOfKind(s.kind).optionList().map((o) => btn(`<span class="t-${o.team}">${esc(o.label)}</span>`, `ONW.co.pickRole('${o.id}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : ((hookOfKind(s.kind) || {}).roleList) ? hookOfKind(s.kind).roleList().filter((r) => r !== "cinderella" || cinderellaOk()).map((r) => btn(rc(r), `ONW.co.pickRole('${r}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : roleBtns("pickRole", (s.kind === "seer" && whimOnly() && chemInDeck() ? btn(rc("chemical"), "ONW.co.pickRole('chemical')") : "") + btn("伏せる", "ONW.co.pickRole('hide')"))) + (whimClaim() ? btn("失敗", "ONW.co.pickRole('fail')") : "") + (s.kind === "shuffler" ? nestedCandBtns("shuffle", "pickRole") : candBtns("pickRole")) + back;   // roleList: 配役ではなく、その役職固有の一覧から選ぶ結果開示（シャッフラーの山札）。気まぐれな占い師を名乗っているときは「失敗」も選べる。ケミカルは気まぐれな占い師だけ（選んでから2役職選べる。作者指示 2026-12-17）。シャッフラーは候補プール自体が結果の一覧なので候補ボタンは付けない（コスプレ候補＝シャッフルできない役職が混ざるため。2026-11-29 作者報告）
+      body = `<p class="night-step__hint">${pn(nameOf(s.target))} ${(hookOfKind(s.kind) || {}).roleHint || "の結果役職"}を選んでください。</p>` + (((hookOfKind(s.kind) || {}).optionList) ? hookOfKind(s.kind).optionList().map((o) => btn(`<span class="t-${o.team}">${esc(o.label)}</span>`, `ONW.co.pickRole('${o.id}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : ((hookOfKind(s.kind) || {}).roleList) ? hookOfKind(s.kind).roleList().filter((r) => (r !== "cinderella" || cinderellaOk()) && !seerListSkip(s.kind).includes(r)).map((r) => btn(rc(r), `ONW.co.pickRole('${r}')`)).join("") + btn("伏せる", "ONW.co.pickRole('hide')") : roleBtns("pickRole", (s.kind === "seer" && whimOnly() && chemInDeck() ? btn(rc("chemical"), "ONW.co.pickRole('chemical')") : "") + btn("伏せる", "ONW.co.pickRole('hide')"), seerListSkip(s.kind))) + (whimClaim() ? btn("失敗", "ONW.co.pickRole('fail')") : "") + (s.kind === "shuffler" ? nestedCandBtns("shuffle", "pickRole") : candBtns("pickRole")) + back;   // roleList: 配役ではなく、その役職固有の一覧から選ぶ結果開示（シャッフラーの山札）。気まぐれな占い師を名乗っているときは「失敗」も選べる。ケミカルは気まぐれな占い師だけ（選んでから2役職選べる。作者指示 2026-12-17）。シャッフラーは候補プール自体が結果の一覧なので候補ボタンは付けない（コスプレ候補＝シャッフルできない役職が混ざるため。2026-11-29 作者報告）
     } else if (s.step === "grole") {
       title = "結果開示";
-      body = `<p class="night-step__hint">墓地${s.sel[s.k] + 1} の役職を選んでください。</p>` + roleBtns("graveRole") + candBtns("graveRole") + back;
+      body = `<p class="night-step__hint">墓地${s.sel[s.k] + 1} の役職を選んでください。</p>` + roleBtns("graveRole", "", seerListSkip(s.kind)) + candBtns("graveRole") + back;   // 墓地占いも通常占いと同じ見え方（狐狼・狼憑き・ペルソナ等は出ない。気まぐれな占い師だけ全部出る）
     } else if (s.step === "rgrave") {
       title = "結果開示";
       body = `<p class="night-step__hint">交換した墓地を選んでください。</p>` + Array.from({ length: G().graveCount || 0 }, (_, i) => btn(`墓地${i + 1}`, `ONW.co.pickRelicGrave(${i})`)).join("") + lockBtn(s.kind) + back;

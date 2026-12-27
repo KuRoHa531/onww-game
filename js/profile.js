@@ -317,7 +317,7 @@ window.ONW = window.ONW || {};
     const recent = st.recent.map((r) => {
       const inner = `${r.won ? "勝" : "負"}<small>${esc(rn(r.final_role || r.initial_role))}</small>`;
       const cls = `pf-chip ${r.won ? "win" : "lose"}`;
-      return mine && r.match_key && !fav.error
+      return mine && r.match_key
         ? `<button type="button" class="${cls} pf-chip--btn" title="${esc(rn(r.final_role || r.initial_role))}" onclick="ONW.profile.openMatch('${favKey(r.match_key)}')">${inner}</button>`
         : `<span class="${cls}" title="${esc(rn(r.final_role || r.initial_role))}">${inner}</span>`;
     }).join("");
@@ -388,8 +388,10 @@ window.ONW = window.ONW || {};
         : full ? `<button class="btn" disabled>上限です</button>`
         : `<button class="btn" onclick="ONW.profile.addFav('${favKey(r.match_key)}',${i})">追加</button>`;
       const titleIn = canAdd ? `<input id="fav-title-${i}" class="onw-input pf-fav-title-in" maxlength="${ONW.replay.FAV_TITLE_MAX}" placeholder="タイトル（任意・${ONW.replay.FAV_TITLE_MAX}文字まで）">` : "";
+      // お気に入りする前でも、役職名を押せばその試合のリザルトが見れる（保存がある分だけ。作者確認 2026-12-27）
+      const head = `<b class="${r.won ? "pf-win" : "pf-lose"}">${r.won ? "勝" : "負"}</b> ${esc(rn(r.final_role || r.initial_role))}<small>${esc(fmtDate(r.played_at))}・${r.players || "?"}人</small>`;
       return `<div class="pf-fav-item">
-        <span class="pf-fav-item__main"><b class="${r.won ? "pf-win" : "pf-lose"}">${r.won ? "勝" : "負"}</b> ${esc(rn(r.final_role || r.initial_role))}<small>${esc(fmtDate(r.played_at))}・${r.players || "?"}人</small>${titleIn}</span>
+        <span class="pf-fav-item__main">${has && r.match_key ? `<button type="button" class="pf-fav-open" title="リザルトを見る" onclick="ONW.profile.openMatch('${favKey(r.match_key)}')">${head}</button>` : head}${titleIn}</span>
         ${btn}</div>`;
     }).join("");
     shell(`<h2>お気に入りを追加</h2>
