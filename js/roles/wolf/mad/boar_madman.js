@@ -12,8 +12,8 @@
 * ONW.boarMadman.applyForcing が得票数を組み替える（結果表示の swappedTarget も同じ最終先を返す）。
 * 妖狐投票も tally を使うので、マイクラ版（妖狐投票も effectiveVoteRecords を使う）と同じく強制が働く。
 * 魔界公爵会議は effectiveVoteRecords を使わないので対象外（馬の狂人の投票ロックと同じ）。
-* ・強制の無効条件（マイクラ版の record.invalid の再計算と同じ）: 突進先が死亡している場合はその票は無効になる
-* （元の投票先が死亡していて無効だった票も、突進先が生きていれば有効な票として数え直される）。
+* ・突進先が投票前に死亡していた場合は強制が働かず、自由に投票できる（作者仕様 2026-12-28。未投票でも自動投票にならない）。
+* 元の投票先が死亡していて無効だった票も、突進先が生きていれば有効な票として数え直される。
 * 突進先が番犬の飼い主の場合は、番犬の無効化（tally の guardedIds）があとから効くので結果として無効になる。
 * 票の重み（メイヤーなど）は投票者のもののまま。猪の狂人が投票していない・票の重みが0のときは何も起きない。
 * ・封印されている猪の狂人は、夜に選べず、投票の強制も働かない（マイクラ版: sealed の猪は effectiveVoteRecords の対象外。
@@ -77,7 +77,8 @@ function activePairs(g) { return pairs(g).filter(([b]) =>!(ONW.seal && ONW.seal.
 /** その投票者の票が強制される先（強制されなければ null）。結果表示の swappedTarget が使う */
 function forcedTarget(g, voterId) {
 const hit = activePairs(g).find(([b]) => b === voterId);
-return hit? hit[1]: null;
+if (!hit || (g.deadIds || []).includes(hit[1])) return null; // 突進先が投票前に死亡していたら自由投票
+return hit[1];
 }
 
 /** 突進先を決める（夜・朝のうち共通）。holderId = 猪の狂人のカードの持ち主 */
@@ -93,7 +94,7 @@ const coShort = (name) => `突進先: ${name}`;
 * vote.js の tally が、ペンギンの滑り・交換者の入れ替えを反映した counts に対して、番犬の無効化より前に呼ぶ。
 * counts はその場で書き換える（戻り値も同じ counts）。
 * ・猪の狂人の現在の実効先（ペンギン→交換者を反映した先）から票の重みを引いて、突進先に足し直す。
-* ・突進先が死亡していれば足さない（＝その票は無効。マイクラ版の invalidTarget と同じ再計算）。
+* ・突進先が投票前に死亡していたら強制せず、選んだ投票先のままにする（作者仕様 2026-12-28）。
 * 突進先が番犬の飼い主のときは、このあとの番犬の無効化で消える（マイクラ版の protectedOwnerIds と同じ結果）。
 * ・猪の狂人が投票していないときは、突進先へ自動で投票したことになる（作者仕様 2026-11-29。マイクラ版の「record が無い＝何もしない」から変更）。投票済みで票の重みが0のときは何もしない。
 */
@@ -114,10 +115,10 @@ setTarget(game, p.id, pool[Math.floor(Math.random() * pool.length)].id);
 });
 activePairs(game).forEach(([b, t]) => {
 if ((game.deadIds || []).includes(b)) return; // 昼中に死んだ猪は投票できない
+if ((game.deadIds || []).includes(t)) return; // 突進先が投票前に死亡していたら自由投票（未投票でも自動投票しない。作者仕様 2026-12-28）
 if (game.votes[b] == null) { // 突進したのに未投票なら、突進先へ自動で投票したことになる（天秤で突進先を選べなかった場合も同じ。作者仕様 2026-11-29）
 let w = ONW.vote.weightOf(game, b);
 if (!(w > 0)) w = 1;
-if ((game.deadIds || []).includes(t)) return; // 突進先が死亡していれば、その票は無効になる
 counts[t] = (counts[t] || 0) + w;
 return;
 }
@@ -126,7 +127,6 @@ if (!(w > 0)) return;
 let cur = eff[b];
 swaps.forEach((e) => { if (cur === e.a) cur = e.b; else if (cur === e.b) cur = e.a;}); // 交換者は強制より先（マイクラ版の順）
 if (cur && counts[cur]) { const left = counts[cur] - w; if (left > 0) counts[cur] = left; else delete counts[cur];}
-if ((game.deadIds || []).includes(t)) return; // 突進先が死亡していれば、その票は無効になる
 counts[t] = (counts[t] || 0) + w;
 });
 return counts;
@@ -182,7 +182,7 @@ if (g.nightLogsAll) g.nightLogsAll.push(`猪の狂人 ${p.name} は ${nm(g, t)} 
 function resultData(g, nm2) {
 if (!g ||!ONW.vote) return null;
 const list = activePairs(g)
-.filter(([b, t]) => !(g.deadIds || []).includes(b) && ((g.votes || {})[b] != null ? ONW.vote.weightOf(g, b) > 0 : !(g.deadIds || []).includes(t)))
+.filter(([b, t]) => !(g.deadIds || []).includes(b) && !(g.deadIds || []).includes(t) && ((g.votes || {})[b] != null ? ONW.vote.weightOf(g, b) > 0 : true))
 .map(([b, t]) => ({ byId: b, by: nm2(b), toId: t, to: nm2(t)}));
 return list.length? { list}: null;
 }
@@ -232,7 +232,7 @@ n.nn(rid);
 
 ONW.defineRole(ID, {
 info: { observe: "player", sealTarget: true, deck: 154, name: "猪の狂人", team: ONW.TEAM.WOLF, wakeOrder: 12, sort: 1.7006,
-desc: "人狼が誰かは分かりません。夜に自分以外の1人を選びます（突進先）。朝、猪の狂人から見て選んだ相手のカードが🐗でめくれます。投票では、どこに投票しても必ず突進先への票になります（御乱心や羊の狂人の書き換え・ペンギンの滑り・交換者の入れ替えでも変わりません）。突進先が死亡していると、その票は無効になります。封印されている間は、夜に選べず投票の強制も働きません。夜に選べなかった場合は、昼の始まりにランダムな相手が突進先になります。役職が入れ替わると、突進先の判定もカードについていきます（上書きされると消えます）。"},
+desc: "人狼が誰かは分かりません。夜に自分以外の1人を選びます（突進先）。朝、猪の狂人から見て選んだ相手のカードが🐗でめくれます。投票では、どこに投票しても必ず突進先への票になります（御乱心や羊の狂人の書き換え・ペンギンの滑り・交換者の入れ替えでも変わりません）。突進先が投票前に死亡していた場合は、自由に投票できます。封印されている間は、夜に選べず投票の強制も働きません。夜に選べなかった場合は、昼の始まりにランダムな相手が突進先になります。役職が入れ替わると、突進先の判定もカードについていきます（上書きされると消えます）。"},
 groups: { mad: 3.007, "transform:dark_avatar": 36}, // 狂人系（人狼判定には数えない）・闇の化身の変化先。並びは ROLE_ORDER（wiki の order 119）で決まる
 achievements,
 uiNight: {

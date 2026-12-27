@@ -42,7 +42,7 @@
    *  行き先は票の最終的な行き先で判定する: 御乱心・羊の狂人・エルフリンデ・ペンギン（effectiveVotes）のあと、
    *  猪の強制（swappedTarget）を通した相手（交換者は通常投票のみなので妖狐投票では入れ替わらない）。付け替わった先が狐系なら狩りが働き、
    *  狐系から付け替わって外れたら働かない。票数が0のキツネ狩り（盗賊・罠師など）は働かない。
-   *  妖精さんのバリア・番犬の無効化で相手の得票数が0になった場合は resolve 側で除く */
+   *  妖精さんのバリアで相手の得票数が0になった場合は resolve 側で除く（番犬の無効化は通常投票のみなので妖狐投票では効かない） */
   function huntVotes(g) {
     if (!ONW.kitsuneHunter) return [];
     const eff = ONW.vote.effectiveVotes ? ONW.vote.effectiveVotes(g) : (g.votes || {});
@@ -61,13 +61,13 @@
    *  subs: 身代わりの記録 [{ servant, master }] / huntIds: 「狩猟」で死ぬ人（キツネ狩りの1票で吊られ、最多得票ではなかった狐系）/
    *  huntBy: { 狩猟の席ID: [キツネ狩りの席ID] } / success: { キツネ狩りの席ID: 追放できた狐系の席ID } */
   function resolve(g) {
-    const prevKind = g.voteKind; g.voteKind = "fox";   // ギャンブラーの票数は妖狐投票用に別々に引いた分で数える。交換者・煽動者は通常投票のみなので、この間は機能しない（キツネ狩りの行き先判定まで妖狐投票のままにする）
+    const prevKind = g.voteKind; g.voteKind = "fox";   // ギャンブラーの票数は妖狐投票用に別々に引いた分で数える。交換者・煽動者・御乱心・羊の狂人・番犬・犬の狂人は通常投票のみなので、この間は機能しない（キツネ狩りの行き先判定まで妖狐投票のままにする）
     const counts = ONW.vote.tally(g);
     const max = Math.max(0, ...Object.values(counts));
     const topIds = max > 0 ? Object.keys(counts).filter((id) => counts[id] === max) : [];
     const alive = new Set(living(g)), foxTop = topIds.filter((id) => alive.has(id));
     // キツネ狩り: 最多得票でなくても、投票先の狐系（子狐含む）を1票で追放できる。
-    // ただし最終的な得票数が0の相手（妖精さんのバリアで防がれた・番犬の飼い主で無効化された）は追放できない
+    // ただし最終的な得票数が0の相手（妖精さんのバリアで防がれた場合）は追放できない
     const hunts = huntVotes(g).filter((h) => (counts[h.target] || 0) > 0);
     const huntTargets = [...new Set(hunts.map((h) => h.target))];
     const pre = [...foxTop, ...huntTargets.filter((id) => !foxTop.includes(id))];

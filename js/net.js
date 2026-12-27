@@ -4201,7 +4201,7 @@ window.ONW = window.ONW || {};
       if (g.phase === PH().ONLINE_DAY && !res.failed) ONW.watcher.touch(g, id, players);   // 昼に酔いが覚めて使った能力も、静観者の「能力を使われた」に数える（夜・朝のうちは observeNote が数える）
       g.morningDone[id] = true;
       if (mc.after && !res.failed) mc.after(c, res);   // 昼に墓地と交換した先の役職にも能力があれば、続けて1回使える（墓荒らし・ドッペルゲンガー）
-      const lines = res.lines, reveal = res.reveal || null, nextChain = res.nextChain || (g.phase === PH().ONLINE_DAY && !res.failed ? ONW.carmen.nextNight(g, id) : null);   // カルメン: 追加の1回が残っていればもう一度開ける
+      const lines = res.lines, reveal = res.reveal || null, nextChain = res.nextChain || (g.phase === PH().ONLINE_DAY ? ONW.carmen.nextNight(g, id) : null);   // カルメン: 追加の1回が残っていればもう一度開ける（1回目が草むら・ロック等で失敗しても追加分は残る。昼能力の失敗ゲートと同じ扱い）
       if (reveal && ONW.mimic.eff(g, id) === ONW.ROLE.MUZZLE_MADMAN && ONW.mimic.beforeEff(before, id) !== ONW.ROLE.MUZZLE_MADMAN && !ONW.hiddenDrunk(g, id)) reveal.muzzle = ONW.muzzle.assign(g, id);   // 朝のうちの連鎖(墓荒らし・ドッペル)で口封じの狂人を取ったとき: 取ったと分かったあと、ターゲットのカードがミュートマークでめくれる
       (g.morningAck = g.morningAck || {})[id] = lines;   // 再入室したときに朝の結果を復元するため
       if (g.phase === PH().ONLINE_DAY) { if (reveal) reveal.day = true; (g.soberLines[id] = g.soberLines[id] || []).push(...lines); }   // 昼に使った（酔いが覚めた人）: 演出なし、結果は文章だけ

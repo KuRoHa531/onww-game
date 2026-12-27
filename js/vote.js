@@ -208,12 +208,13 @@ window.ONW = window.ONW || {};
    */
   vote.goranshinRun = function goranshinRun(game) {
     const base = ONW.elfrinde ? ONW.elfrinde.shiftVotes(game, game.votes || {}) : (game.votes || {});   // エルフリンデ（侵食）: 投票先のずれが一番先（マイクラ版 baseVotes の加工順）。元の game.votes は書き換えない
+    if (!vote.mainVote(game)) return { votes: { ...base }, list: [] };   // 御乱心は通常投票のみ（妖狐投票・魔界公爵追放会議では書き換えない。作者仕様 2026-12-28）
     return ONW.goranshin ? ONW.goranshin.run(game, base) : { votes: { ...base }, list: [] };
   };
   /** 羊の狂人の投票先ランダム化（御乱心の直後・ペンギンより前。マイクラ版 effectiveVoteRecords の加工順: 御乱心 → 羊の狂人 → エルフリンデ → ペンギン。エルフリンデのずれは goranshinRun の中ですでに一番先に入っている） */
   vote.sheepRun = function sheepRun(game) {
     const base = vote.goranshinRun(game);
-    if (!ONW.sheepMadman) return base;
+    if (!ONW.sheepMadman || !vote.mainVote(game)) return base;   // 羊の狂人は通常投票のみ（妖狐投票・魔界公爵追放会議では書き換えない。作者仕様 2026-12-28）
     const r = ONW.sheepMadman.applyToVotes(game, base.votes);
     return { votes: r.votes, list: r.list };
   };
@@ -327,7 +328,7 @@ window.ONW = window.ONW || {};
     if (ca > 0) out[b] = ca; else delete out[b];
     return out;
   };
-  /** 通常投票か（交換者・煽動者は通常投票のみ機能する。妖狐投票・魔界公爵追放会議では機能しない） */
+  /** 通常投票か（交換者・煽動者・御乱心・羊の狂人・番犬・犬の狂人は通常投票のみ機能する。妖狐投票・魔界公爵追放会議では機能しない） */
   vote.mainVote = function mainVote(game) { return !game || (game.voteKind !== "fox" && game.voteKind !== "duke"); };
   /** 得票数を集計する（メイヤーの1票は、設定した票数ぶんとして数える）。raw:true ならペンギンが滑ったあと・交換者の入れ替えをする前の得票数 / pre:true なら御乱心のあと・ペンギンが滑らせる前の得票数 / orig:true なら御乱心の前（元の投票）の得票数 */
   vote.tally = function tally(game, opts) {
@@ -356,6 +357,7 @@ window.ONW = window.ONW || {};
   };
   /** 番犬の飼い主として票が無効になる人（最終盤面で番犬を持っていて酔いが覚めている人の飼い主）。番犬の役職ファイルがない場合は空 */
   vote.guardedIds = function guardedIds(game) {
+    if (!vote.mainVote(game)) return [];   // 番犬の飼い主への票の無効化は通常投票のみ（妖狐投票では数える。作者仕様 2026-12-28。犬の狂人の守り・噛殺はもともと通常投票の解決でだけ働く）
     return ONW.watchdog ? ONW.watchdog.protectedIds(game) : [];
   };
   /** 交換者の入れ替えの途中経過: [入れ替え前の得票数, 1つ目を入れ替えた後, 2つ目を入れ替えた後, ...]（結果発表の演出用。最後の要素は vote.tally と同じ） */
@@ -1307,7 +1309,7 @@ window.ONW = window.ONW || {};
       const vanityWin = ONW.vanity ? ids.filter((id) => role(id) === R.VANITY && !lostLover(id) && !shotLoseIds.includes(id) && ONW.vanity.wins(game, id, teams, w)) : [];
       vanityWin.forEach((id) => w.add(id));
       if (vanityWin.length && !teams.includes("ヴァニティ")) teams.push("ヴァニティ");
-      // 乞食（js/roles/neutral/beggar.js・追加勝利）: 役職を盗めずに乞食のまま死亡した人は、どの結果でも追加で勝利する。ただし保安官・ヴァニティの執行（死因 "shot"）や道化の爆弾魔の爆殺で死んだ場合は勝てない（マイクラ版 beggarDeathBlocksWin）。盗んだ人は取った役職として通常どおり判定される
+      // 乞食（js/roles/neutral/beggar.js・追加勝利）: 役職を盗めずに乞食のまま死亡した人は、どの結果でも追加で勝利する。ただし保安官・ヴァニティの執行（死因 "shot"）や道化の爆弾魔の爆殺、道化の怨霊の恨殺で死んだ場合は勝てない（マイクラ版 beggarDeathBlocksWin＋作者仕様 2026-12-28）。盗んだ人は取った役職として通常どおり判定される
       const beggarWin = ONW.beggar ? ids.filter((id) => role(id) === R.BEGGAR && dead.has(id) && !lostLover(id) && ONW.beggar.staysBeggarWin(game, id, dead)) : [];
       beggarWin.forEach((id) => w.add(id));
       if (beggarWin.length && !teams.includes("乞食")) teams.push("乞食");

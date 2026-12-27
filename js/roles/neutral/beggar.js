@@ -4,14 +4,16 @@
  * ・誰かが死亡したとき、生存している乞食は（1回だけ）その死者の役職と自分の役職（乞食）を交換する。
  *   交換した相手（死者）は村人になる。乞食は取った役職の人として、そのままその役職の勝敗で判定される。
  * ・取れない役職（生存または死亡が勝利条件に含まれる役職・本物の人狼・妖狐など。EXCLUDED_ROLES と構造的な除外）はスルーする。
+ *   ただし昼中に死亡した人（g.dayDeathIds。昼議論中に net.killPlayer で死んだ人）からは、どの役職でも盗める（作者仕様 2026-12-28）。
+ *   夜に死んで朝に分かった人・投票で死んだ人は従来どおり取れない役職をスルーする。ねずみ娘の単独保護も昼中死亡の対象には効かない。
  * ・魔法少女は、闇堕ちしている場合のみ取れない（マイクラ版 isBeggarSwapExcludedTarget が magicalGirlDarkFallenIds にいる人だけを
  *   対象外にしているのと同じ。2026-11-25 の作者決定で乞食側をマイクラ版に合わせて修正）。闇堕ちの判定は昼開始時点
  *   （Web版では待機時間の開始）なので、朝の即時交換の時点ではまだ誰も闇堕ちしておらず、夜に死んだ魔法少女は取れる。
  *   昼開始後に闇堕ちした魔法少女が昼中・投票で死亡した場合は取れない。
  * ・交換の試行は1回だけ（失敗しても消費する。マイクラ版 beggarUsedIds）。
  * ・昼中に死んだ人からは、その場で交換する（即時交換）。投票で死んだ人からは、投票の解決中（連鎖が確定したあと・猫の解決より前）に交換する。
- * ・乞食のまま死亡した場合は追加勝利する。ただし保安官・ヴァニティの執行（死因 "shot"）や道化の爆弾魔の爆殺で死んだ場合は勝てない
- *   （マイクラ版 beggarDeathBlocksWin: 死因 sheriff / sheriff_failure / bomb、または爆弾魔自身の自爆）。
+ * ・乞食のまま死亡した場合は追加勝利する。ただし保安官・ヴァニティの執行（死因 "shot"）や道化の爆弾魔の爆殺、道化の怨霊の恨殺で死んだ場合は勝てない
+ *   （マイクラ版 beggarDeathBlocksWin: 死因 sheriff / sheriff_failure / bomb、または爆弾魔自身の自爆。恨殺は作者仕様 2026-12-28）。
  *
  * g.beggarResults = [{ by, target, role, when } | { by, target?, failed, when }]（試行した順。net.startGame が [] に戻す）
  *   when: "day"（昼中・朝の即時交換）| "vote"（投票の解決中の交換）
@@ -49,10 +51,13 @@
     "lawyer", "jester_bomber", "jester_ghost", "god", "shuffler", "martyr", "demon_duke",
     "fox", "tenacious_madman", "jester_madman",
   ];
-  /** その人（死者）の役職が取れるか。マイクラ版 isBeggarSwapExcludedTarget: 実効役職で判定する */
+  /** 昼中に死亡した人か（昼議論中に死んだ人。net.js の killPlayer が ONLINE_DAY のときだけ g.dayDeathIds に記録する） */
+  const daytimeDead = (g, id) => ((g && g.dayDeathIds) || []).includes(id);
+  /** その人（死者）の役職が取れるか。マイクラ版 isBeggarSwapExcludedTarget: 実効役職で判定する。昼中に死亡した人からはどの役職でも盗める（作者仕様 2026-12-28） */
   function excludedTarget(g, targetId) {
     const r = eff(g, targetId);
     if (!r) return true;
+    if (daytimeDead(g, targetId)) return false;
     if (EXCLUDED_ROLES.includes(r)) return true;
     if (r === "magical_girl" && ONW.magicalGirl && ONW.magicalGirl.isDark(g, targetId)) return true;   // 魔法少女は闇堕ちしている場合のみ取れない（マイクラ版: magicalGirlDarkFallenIds にいる人だけ除外。闇堕ち判定は昼開始時点なので、朝の即時交換では未確定＝取れる）
     if ((ONW.WOLF_KIND || []).includes(r)) return true;                       // 本物の人狼の役職は取れない
@@ -105,7 +110,7 @@
     if (!voteMode && ONW.keymaster && ONW.keymaster.aaBlocks(g, target)) return fail("aa_blocked", target);
     const lockedT = ONW.keymaster ? (voteMode ? ONW.keymaster.locked(g, target) : ONW.keymaster.lockBlocked(g, target)) : false;
     if (lockedT) return fail("target_locked", target);
-    if (ONW.nezumiGirl && ONW.nezumiGirl.protects(g, target, R().VILLAGER)) return fail("nezumi", target);   // ねずみ娘: 死んだ単独第三の役職をいただく（対象を村人に上書きする）のは守られて失敗する（作者仕様 2026-12-17）
+    if (!daytimeDead(g, target) && ONW.nezumiGirl && ONW.nezumiGirl.protects(g, target, R().VILLAGER)) return fail("nezumi", target);   // ねずみ娘: 死んだ単独第三の役職をいただく（対象を村人に上書きする）のは守られて失敗する（作者仕様 2026-12-17）。昼中に死亡した人はどの役職でも盗めるので保護も効かない（2026-12-28）
     return doSwap(g, beggarId, target, when);
   }
 
@@ -181,6 +186,7 @@
   function deathBlocksWin(g, id) {
     if ((g.deadKind || {})[id] === "shot") return true;                    // 保安官・ヴァニティの執行（Web版は執行も誤爆も "shot"）
     if ((g.chainKind || {})[id] === "bomb") return true;                   // 道化の爆弾魔の爆殺
+    if ((g.chainKind || {})[id] === "grudge") return true;                 // 道化の怨霊の恨殺（作者仕様 2026-12-28: 乞食は恨殺でも負け）
     if ((g.bombs || []).some((x) => x.bomber === id)) return true;         // 爆弾魔自身の自爆
     return false;
   }
@@ -241,7 +247,7 @@
       pickRoleOnly: (role, K) => [K.rn(role) + "になりました。", { kind: "beggar", role }, null, "disclose", K.rn(role) + "になった"] },
 
     info: { sealTarget: true, deck: 120, name: "乞食", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 48,
-      desc: "夜の能力はありません。最初に誰かが死亡したとき、生きている乞食はその人の役職を盗みます（自分の役職と交換し、盗まれた人は村人になります）。交換は1回だけで、失敗しても終わります。盗んだあとは、その役職の人として勝敗が決まります。人狼・妖狐・恋人・生存や死亡が勝利条件に含まれる役職などは盗めません。誰の役職も盗めずに乞食のまま死亡した場合は追加で勝利しますが、保安官やヴァニティに撃たれて死んだ場合と、道化の爆弾魔に爆殺された場合は勝利できません。最終的に乞食を持っている人が対象です。" },
+      desc: "夜の能力はありません。最初に誰かが死亡したとき、生きている乞食はその人の役職を盗みます（自分の役職と交換し、盗まれた人は村人になります）。交換は1回だけで、失敗しても終わります。盗んだあとは、その役職の人として勝敗が決まります。人狼・妖狐・恋人・生存や死亡が勝利条件に含まれる役職などは盗めません。誰の役職も盗めずに乞食のまま死亡した場合は追加で勝利しますが、勝利条件を失わせる能力での死亡の場合は勝利条件を満たせません。最終的に乞食を持っている人が対象です。" },
     groups: { "transform:silver_shadow": 20 },   // 銀色の影の変化先（第三陣営の役職は必ず入れる）
 
     // 昼の即時交換の演出（stage.js の flashes("late") が g.beggarFlash を渡す。本人だけに届く "beggarnews" で積まれる）:
