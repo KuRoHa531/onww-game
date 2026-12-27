@@ -49,7 +49,7 @@
     const out = [];
     (g.players || []).forEach((p) => {
       if ((g.deadIds || []).includes(p.id) || !ONW.kitsuneHunter.active(g, p.id)) return;
-      if (!(ONW.vote.weightOf(g, p.id) > 0)) return;
+      if (!(ONW.vote.weightOf(g, p.id, "fox") > 0)) return;   // ギャンブラーは妖狐投票用の票数で見る
       const t = (ONW.vote.swappedTarget ? ONW.vote.swappedTarget(g, p.id) : null) || eff[p.id] || (g.votes || {})[p.id];
       if (t && t !== p.id && aliveSeat(g, t) && ONW.kitsuneHunter.isTarget(g, t)) out.push({ hunter: p.id, target: t });
     });
@@ -61,7 +61,9 @@
    *  subs: 身代わりの記録 [{ servant, master }] / huntIds: 「狩猟」で死ぬ人（キツネ狩りの1票で吊られ、最多得票ではなかった狐系）/
    *  huntBy: { 狩猟の席ID: [キツネ狩りの席ID] } / success: { キツネ狩りの席ID: 追放できた狐系の席ID } */
   function resolve(g) {
+    const prevKind = g.voteKind; g.voteKind = "fox";   // ギャンブラーの票数は妖狐投票用に別々に引いた分で数える
     const counts = ONW.vote.tally(g);
+    g.voteKind = prevKind;
     const max = Math.max(0, ...Object.values(counts));
     const topIds = max > 0 ? Object.keys(counts).filter((id) => counts[id] === max) : [];
     const alive = new Set(living(g)), foxTop = topIds.filter((id) => alive.has(id));

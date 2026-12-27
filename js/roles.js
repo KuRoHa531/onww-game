@@ -139,8 +139,12 @@ window.ONW = window.ONW || {};
    * 調整値 0〜10（既定8）。調整値×10%（既定80%、最大100%）の「当選確率」を候補ごとに持つ。
    * 抽選は、まず候補ごとに各自の確率で当選判定し、当選した候補のうち確率が一番高いものの中から1つ選ぶ。
    * 既定80%の候補がいても、100%が複数あれば必ずその中の1つが出る。全部外れたときは候補から完全ランダム。
-   * 旧方式（-9〜+9の重み倍率）の保存値はそのまま読み替え、負の値は0%になる。未設定は既定の80%。
-   * 出なくなるのは有無設定のOFFだけ。
+   * 旧方式（-9〜+9の重み倍率。既定0、+側は出やすく-側は出にくい）の保存値は、そのまま%に読み替えると
+   * +2（出やすくした）が20%・-3が0%と逆向きになってしまうため、保存データ側で一度だけ
+   * 既定80%を中心に読み替える（sanitizeTfWeights の legacy。+1→90%、+2以上→100%、-1→70%…-8以下→0%、0→既定）。
+   * 読み替え済みかどうかは保存データの tfwv:2 で区別し、二重に読み替えない（作者報告 2026-12-27）。未設定は既定の80%。
+   * 2026-12-27作者指示で旧方式も残し、新方式（%）／旧方式（重み）を試合ごとに切り替えられる。
+   * 設定値は方式ごとに別々に持ち、切り替えても互いの調整は消えない。出なくなるのは有無設定のOFFだけ。
    */
   roles.TF_WEIGHT_BASES = ["light_apostle", "dark_avatar", "silver_shadow"];
   roles.TF_DEFAULT_ADJ = 8;   // 既定80%
@@ -150,6 +154,22 @@ window.ONW = window.ONW || {};
   };
   /** その候補の当選確率（0〜1）。調整値×10% */
   roles.tfChance = (game, base, target) => roles.tfAdj(game, base, target) / 10;
+  /** 変化率の方式: "new"=%方式（既定） / "old"=旧方式（-9〜+9の重み） */
+  roles.tfMode = (game) => game && game.transformWeightMode === "old" ? "old" : "new";
+  /** 旧方式の調整値（-9〜+9、既定0） */
+  roles.tfOldAdj = function tfOldAdj(game, base, target) {
+    const v = game && game.transformWeightsOld ? game.transformWeightsOld[`${base}:${target}`] : undefined;
+    return Number.isFinite(v) ? Math.max(-9, Math.min(9, Math.trunc(v))) : 0;
+  };
+  /** 旧方式の重み倍率: +1で2倍、+9で10倍、-1で1/2、-9で1/10 */
+  roles.tfOldWeight = (adj) => adj >= 0 ? adj + 1 : 1 / (1 - adj);
+  /** 旧方式で、その候補がON候補全体の中で占める割合（0〜1）。表示用の実際の抽選確率 */
+  roles.tfOldShare = function tfOldShare(game, base, target) {
+    if ((game.transformOff || []).includes(`${base}:${target}`)) return 0;
+    const list = roles.enabledTargets(game, base);
+    const total = list.reduce((n, t) => n + roles.tfOldWeight(roles.tfOldAdj(game, base, t)), 0);
+    return total > 0 && list.includes(target) ? roles.tfOldWeight(roles.tfOldAdj(game, base, target)) / total : 0;
+  };
   /**
    * 変化候補ごとの最大人数（光の使徒・闇の化身・銀色の影だけ。2026-12-25作者指示）:
    * 候補の役職ごとに x1〜x10・x∞（上限なし）の上限を持てる。既定は x1（1人まで）。
@@ -181,8 +201,12 @@ window.ONW = window.ONW || {};
     }
     return out;
   };
-  /** 保存・ルールコード・通信から来た調整値を安全な形にする（対象は光・闇・銀だけ。既定の8は持たず、0%は明示して持つ。旧方式の負の値は0%になる） */
-  roles.sanitizeTfWeights = function sanitizeTfWeights(raw) {
+  /**
+   * 保存・ルールコード・通信から来た調整値を安全な形にする（対象は光・闇・銀だけ。既定の8は持たず、0%は明示して持つ）。
+   * legacy=true は旧方式（-9〜+9の重み、既定0）の保存値で、既定80%を中心に読み替える（+1→90%、-1→70%）。
+   * 旧方式かどうかは呼び出し側が保存データの tfwv で判定する（通信・メモリ上の値は常に新方式）。
+   */
+  roles.sanitizeTfWeights = function sanitizeTfWeights(raw, legacy) {
     const out = {};
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
     for (const [k, v] of Object.entries(raw)) {
@@ -190,8 +214,33 @@ window.ONW = window.ONW || {};
       if (i < 0 || !Number.isFinite(v)) continue;
       const base = k.slice(0, i), target = k.slice(i + 1);
       if (!roles.TF_WEIGHT_BASES.includes(base) || !(ONW.TRANSFORM_GROUPS[base] || []).includes(target)) continue;
-      const adj = Math.max(0, Math.min(10, Math.trunc(v)));
+      const adj = legacy
+        ? Math.max(0, Math.min(10, roles.TF_DEFAULT_ADJ + Math.trunc(v)))
+        : Math.max(0, Math.min(10, Math.trunc(v)));
       if (adj !== roles.TF_DEFAULT_ADJ) out[k] = adj;
+    }
+    return out;
+  };
+  /** 旧方式（-9〜+9、既定0）の調整値を安全な形にする。既定の0は持たない */
+  roles.sanitizeTfWeightsOld = function sanitizeTfWeightsOld(raw) {
+    const out = {};
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+    for (const [k, v] of Object.entries(raw)) {
+      const i = typeof k === "string" ? k.indexOf(":") : -1;
+      if (i < 0 || !Number.isFinite(v)) continue;
+      const base = k.slice(0, i), target = k.slice(i + 1);
+      if (!roles.TF_WEIGHT_BASES.includes(base) || !(ONW.TRANSFORM_GROUPS[base] || []).includes(target)) continue;
+      const adj = Math.max(-9, Math.min(9, Math.trunc(v)));
+      if (adj !== 0) out[k] = adj;
+    }
+    return out;
+  };
+  /** 新方式の保存値から、旧方式の初期値を寄せる（80%→0、100%→+2、0%→-8）。方式ごとの保存が無い旧データの移行用 */
+  roles.tfOldFromNew = function tfOldFromNew(raw) {
+    const out = {};
+    for (const [k, v] of Object.entries(roles.sanitizeTfWeights(raw))) {
+      const adj = Math.max(-9, Math.min(9, v - roles.TF_DEFAULT_ADJ));
+      if (adj !== 0) out[k] = adj;
     }
     return out;
   };
@@ -203,6 +252,12 @@ window.ONW = window.ONW || {};
   roles.pickTf = function pickTf(game, base, list) {
     const opts = (list || []).filter(Boolean);
     if (!opts.length) return null;
+    if (roles.tfMode(game) === "old") {
+      // 旧方式: 調整値の重み倍率で重み付き抽選（+1で2倍、-1で半分）
+      let roll = Math.random() * opts.reduce((n, t) => n + roles.tfOldWeight(roles.tfOldAdj(game, base, t)), 0);
+      for (const t of opts) { roll -= roles.tfOldWeight(roles.tfOldAdj(game, base, t)); if (roll < 0) return t; }
+      return opts[opts.length - 1];
+    }
     const winners = opts.filter((t) => Math.random() < roles.tfChance(game, base, t));
     const top = winners.length ? Math.max(...winners.map((t) => roles.tfAdj(game, base, t))) : -1;
     const pool = winners.length ? winners.filter((t) => roles.tfAdj(game, base, t) === top) : opts;
@@ -269,11 +324,12 @@ window.ONW = window.ONW || {};
         const fresh2 = list.filter((t) => !recent.has(t)), fresh3 = all.filter((t) => !recent.has(t));
         if (fresh2.length) list = fresh2; else if (fresh3.length) list = fresh3;
       }
-      // 既定より上げた役職（90%・100%）は、被り回避・直近回避で候補から外れていても候補に戻す。
-      // 当選確率はそのまま効く（100%なら盤面にいても直近で出ていても必ず当選する）。
+      // 既定より上げた役職（新方式90%・100%／旧方式+1以上）は、被り回避・直近回避で候補から外れていても候補に戻す。
+      // 確率はそのまま効く（新方式100%なら盤面にいても直近で出ていても必ず当選する）。
       // 調整していない役職は従来どおり回避の対象。シナジーはこのあと従来どおり優先して置き換える。
       all.forEach((t) => {
-        if (roles.tfAdj(game, base, t) <= roles.TF_DEFAULT_ADJ) return;
+        const boosted = roles.tfMode(game) === "old" ? roles.tfOldAdj(game, base, t) > 0 : roles.tfAdj(game, base, t) > roles.TF_DEFAULT_ADJ;
+        if (!boosted) return;
         if (!list.includes(t)) list = [...list, t];
       });
       // 候補ごとの最大人数: 盤面（配役＋変化済み）で上限に達した候補は外す。全部上限なら上限を無視する

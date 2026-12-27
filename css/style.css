@@ -3516,6 +3516,13 @@ body.smoke-on .onw-app .timer-display { position: relative; z-index: 3; display:
 .tf-list__toggle { flex: 1; min-height: 32px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .tf-list__val { flex: 1; text-align: center; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 .tf-list__val.is-adj { color: var(--gold); font-weight: 700; }
+.tf-list__pct { margin-left: 4px; font-size: 10px; color: var(--ink-dim); font-weight: 400; }
+.tf-list__val.is-adj .tf-list__pct { color: var(--gold); }
+.tf-mode { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.tf-mode__label { font-size: 13px; font-weight: 700; color: var(--ink-dim); }
+.tf-mode__btn { flex: 1; min-height: 36px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, .04); color: var(--ink-dim); font: inherit; font-size: 13px; font-weight: 700; text-align: center; cursor: pointer; }
+.tf-mode__btn.is-on { background: var(--gold); border-color: var(--gold); color: #17130a; }
+span.tf-mode__btn { cursor: default; display: flex; align-items: center; justify-content: center; }
 @media (min-width: 820px) { .tf-list__name { white-space: nowrap; overflow-wrap: normal; } }   /* 広い画面では役職名を改行しない（作者指示 2026-12-25） */
 @media (min-width: 1000px) { .rm-card[data-kind="tf"] { width: min(920px, calc((100vw - 28px) / 1.3)); } }   /* PCは列を広げる（zoom 1.3 ぶん割り戻して画面内に収める） */
 /* スマホ（iPhone幅）: 3列だとステッパーが押しにくいので1列にし、役職名・最大人数・確率を1行に並べる */

@@ -31,10 +31,11 @@
     [...(g.foxChainSettle || []), ...(g.tanukiChainSettle || []), ...(g.madChainSettle || [])].forEach((e) => { if (e && e.id) s.add(e.id); });
     return s;
   }
-  /** いま煙幕を焚ける煙幕の狂人（最終盤面で持っている・模倣の人狼の模倣先でもよい・酔いが覚めている・封印されていない・昼のはじめに死なない） */
+  /** いま煙幕を焚ける煙幕の狂人（最終盤面で持っている・模倣の人狼の模倣先でもよい・ケミカルのもう1枚でもよい・酔いが覚めている・封印されていない・昼のはじめに死なない） */
   function holders(g) {
     const dead = doomed(g);
-    return (g.players || []).filter((p) => ONW.mimic.eff(g, p.id) === R_() && !ONW.hiddenDrunk(g, p.id) && !(ONW.seal && ONW.seal.is(g, p.id)) && !dead.has(p.id));
+    const has = (id) => ONW.chemical && ONW.chemical.hasEff ? ONW.chemical.hasEff(g, id, R_()) : ONW.mimic.eff(g, id) === R_();
+    return (g.players || []).filter((p) => has(p.id) && !ONW.hiddenDrunk(g, p.id) && !(ONW.seal && ONW.seal.is(g, p.id)) && !dead.has(p.id));
   }
   const TEXT = "煙幕の狂人に煙幕を投げられたため、変化公開以外の昼の通知や演出が見えなくなりました。";
   /** 煙幕中に隠す待機時間の通知（settleMsg フックの役職ID）。マイクラ版 announceDayStartNotificationsInOrder が煙幕で出さない昼通知に対応する:

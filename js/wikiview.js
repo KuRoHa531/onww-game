@@ -83,21 +83,29 @@ window.ONW = window.ONW || {};
       { b: "silver_shadow", label: "", list: usable(TG.silver_shadow) },
     ].filter((x) => x.list && x.list.length);   // ラッキーブロックは確率・最大人数の設定が無いので、ガイドの変化候補には出さない（作者指示 2026-12-25）
     // ガイドの変化候補は、陣営ごとに3列で「役職名 x1, 80%」と羅列する形（作者指示 2026-12-25。設定画面の変化候補一覧とは別で、こちらは見るだけ）。
-    // 並びは%の高い順・同じ%はwiki順、OFFは0%で一番下。%ごとの区切り見出しはガイドだけに入れる（作者指示 2026-12-25）
+    // 並びは値の高い順・同じ値はwiki順、OFFは一番下。値ごとの区切り見出しはガイドだけに入れる（作者指示 2026-12-25）
+    const tfOldMode = ONW.roles.tfMode(g) === "old";
+    const tfShareText = (share) => { const pct = share * 100; return `${pct >= 10 ? pct.toFixed(1) : pct.toFixed(2)}%`; };
+    const tfValOf = (b, r) => off.includes(`${b}:${r}`) ? (tfOldMode ? -999 : 0) : tfOldMode ? ONW.roles.tfOldAdj(g, b, r) : ONW.roles.tfAdj(g, b, r);
+    const tfValText = (b, r) => {
+      if (off.includes(`${b}:${r}`)) return tfOldMode ? "OFF" : "0%";
+      if (!tfOldMode) return `${ONW.roles.tfAdj(g, b, r) * 10}%`;
+      const adj = ONW.roles.tfOldAdj(g, b, r);
+      return `${adj > 0 ? "+" : ""}${adj} (${tfShareText(ONW.roles.tfOldShare(g, b, r))})`;
+    };
     const tfRow = (b, r) => {
       const on = !off.includes(`${b}:${r}`);
-      const pct = on ? ONW.roles.tfAdj(g, b, r) : 0;
       const mx = ONW.roles.tfMax(g, b, r);
-      return `<div class="gd-tf__row${pct > 0 ? "" : " is-off"}"><span class="t-${info(r).team}">${esc(info(r).name)}</span> <span class="gd-tf__val">x${mx === Infinity ? "∞" : mx}, ${pct * 10}%</span></div>`;
+      return `<div class="gd-tf__row${on ? "" : " is-off"}"><span class="t-${info(r).team}">${esc(info(r).name)}</span> <span class="gd-tf__val">x${mx === Infinity ? "∞" : mx}, ${tfValText(b, r)}</span></div>`;
     };
     const tfSub = (b, label, list) => {
-      const pct = (r) => off.includes(`${b}:${r}`) ? 0 : ONW.roles.tfAdj(g, b, r);
-      const sorted = list.slice().sort((x, y) => pct(y) - pct(x) || ONW.roleRank(x) - ONW.roleRank(y));
-      let prevPct = null;
+      const sorted = list.slice().sort((x, y) => tfValOf(b, y) - tfValOf(b, x) || ONW.roleRank(x) - ONW.roleRank(y));
+      let prev = null;
       const rows = sorted.map((r) => {
-        const p = pct(r);
-        const head = p === prevPct ? "" : `<div class="gd-tf__pct">-${p * 10}%-</div>`;
-        prevPct = p;
+        const p = tfValOf(b, r);
+        const headText = tfOldMode ? (p === -999 ? "OFF" : `${p > 0 ? "+" : ""}${p}`) : `${p * 10}%`;
+        const head = p === prev ? "" : `<div class="gd-tf__pct">-${headText}-</div>`;
+        prev = p;
         return head + tfRow(b, r);
       }).join("");
       return `${label ? `<div class="gd-tf__sub">-${label}-</div>` : ""}${rows}`;
@@ -121,7 +129,7 @@ window.ONW = window.ONW || {};
       ${sec("役職設定（アサイン設定）", asgLines(g))}
       ${sec("役職設定（詳細設定）", line("占い師が占える墓地の枚数", `${seerMax}枚`) + line("偽占い師が占える墓地の枚数", `${fakeSeerMax}枚`) + line("狂った占い師が占える墓地の枚数", `${madSeerMax}枚`) + line("メイヤーの投票数", `${g.mayorVoteCount ?? 2}票`) + line("狂ったメイヤーの投票数", `${g.madMayorVoteCount ?? 2}票`) + line("煙幕: 能力対象のプレイヤー名を隠す", onoff(g.smokeHideAbility === true)) + line("煙幕: 投票対象のプレイヤー名を隠す", onoff(g.smokeHideVote === true)))}
       ${sec("システム設定", line("狂人昇格", onoff(g.fakeWolfWhenNoWolf)) + line("変化公開", onoff(g.revealTransforms)) + line("手動配役を変化公開に表示", onoff(g.revealManualRoles)) + line("勝利の乗っ取り演出", onoff(g.winLadderFx !== false)) + line("吹き出しチャット", onoff(g.bubbleChat === true)) + line("行動完了ボタン", onoff(g.actionDoneBtn === true)) + line("CPU AI議論(β版)", onoff(g.cpuAi === true)) + line("デバッグモード", onoff(g.debugOn)))}
-      <section class="gd-sec gd-sec--tf"><h3 class="gd-h">変化候補一覧</h3>${tf}</section>`;
+      <section class="gd-sec gd-sec--tf"><h3 class="gd-h">変化候補一覧（変化率: ${tfOldMode ? "旧方式" : "新方式"}）</h3>${tf}</section>`;
   }
 
   // ---------------------------------------------------------

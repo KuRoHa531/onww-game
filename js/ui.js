@@ -413,6 +413,18 @@ window.ONW = window.ONW || {};
     if (none) { none.hidden = !(q && shown === 0); none.textContent = `「${tfQuery.trim()}」に当てはまる変化先がありません。`; }
   };
   ui.setTfSearch = function (v) { tfQuery = String(v || ""); applyTfSearch(); };
+  /** 変化率の方式切替（新方式%／旧方式の重み）。設定値は方式ごとに別々に残る */
+  const tfModeHtml = (game, isHost) => {
+    const mode = ONW.roles.tfMode(game);
+    const btn = (m, label) => isHost
+      ? `<button type="button" class="tf-mode__btn ${mode === m ? "is-on" : ""}" onclick="ONW.net.setTfWeightMode('${m}')" aria-pressed="${mode === m}">${label}</button>`
+      : `<span class="tf-mode__btn ${mode === m ? "is-on" : ""}">${label}</span>`;
+    return `<div class="tf-mode" role="group" aria-label="変化率の方式"><span class="tf-mode__label">変化率</span>${btn("new", "新方式（%）")}${btn("old", "旧方式（重み）")}</div>`;
+  };
+  const tfShareText = (share) => {
+    const pct = share * 100;
+    return `${pct >= 10 ? pct.toFixed(1) : pct.toFixed(2)}%`;
+  };
   /** 変化先のON/OFFのカード（変化役 b が変化できる役職 list）。2列グリッドで、役職名の行を押すとON/OFF、下の行が確率調整 */
   const tfChipsHtml = (game, isHost, b, list) => {
     const offList = game.transformOff || [];
@@ -425,10 +437,14 @@ window.ONW = window.ONW || {};
       const head = isHost ? `<button type="button" class="tf-card__head" onclick="ONW.net.toggleTarget('${b}','${t}')" aria-pressed="${on}">${headInner}</button>` : `<span class="tf-card__head">${headInner}</span>`;
       const tfName = esc(ONW.roles.getInfo(t).name.toLowerCase());
       if (!weighted) return `<div class="tf-card tf-item ${on ? "" : "tf-card--off"}" data-tf-name="${tfName}">${head}</div>`;
-      const adj = ONW.roles.tfAdj(game, b, t);
-      const val = `<span class="tf-adj__val ${adj !== ONW.roles.TF_DEFAULT_ADJ ? "is-adj" : ""}">${adj * 10}%</span>`;   // その候補自身の当選確率（既定80%、最大100%）。他の候補とは独立
+      const oldMode = ONW.roles.tfMode(game) === "old";
+      const adj = oldMode ? ONW.roles.tfOldAdj(game, b, t) : ONW.roles.tfAdj(game, b, t);
+      const val = oldMode
+        ? `<span class="tf-adj__val ${adj !== 0 ? "is-adj" : ""}">${adj > 0 ? "+" : ""}${adj}<span class="tf-adj__pct">${on ? tfShareText(ONW.roles.tfOldShare(game, b, t)) : "0%"}</span></span>`   // 旧方式: 調整値と、ON候補全体での実際の割合
+        : `<span class="tf-adj__val ${adj !== ONW.roles.TF_DEFAULT_ADJ ? "is-adj" : ""}">${adj * 10}%</span>`;   // 新方式: その候補自身の当選確率（既定80%、最大100%）
+      const lo = oldMode ? -9 : 0, hi = oldMode ? 9 : 10;
       const stepper = isHost
-        ? `<div class="tf-adj"><button type="button" class="tf-adj__btn" ${adj <= 0 ? "disabled" : ""} onclick="ONW.net.changeTfWeight('${b}','${t}',-1)" aria-label="${name}の確率を下げる">−</button>${val}<button type="button" class="tf-adj__btn" ${adj >= 10 ? "disabled" : ""} onclick="ONW.net.changeTfWeight('${b}','${t}',1)" aria-label="${name}の確率を上げる">＋</button></div>`
+        ? `<div class="tf-adj"><button type="button" class="tf-adj__btn" ${adj <= lo ? "disabled" : ""} onclick="ONW.net.changeTfWeight('${b}','${t}',-1)" aria-label="${name}の${oldMode ? "重み" : "確率"}を下げる">−</button>${val}<button type="button" class="tf-adj__btn" ${adj >= hi ? "disabled" : ""} onclick="ONW.net.changeTfWeight('${b}','${t}',1)" aria-label="${name}の${oldMode ? "重み" : "確率"}を上げる">＋</button></div>`
         : `<div class="tf-adj tf-adj--ro">${val}</div>`;
       const mx = ONW.roles.tfMax(game, b, t);
       const mxVal = `<span class="tf-adj__val ${mx !== ONW.roles.tfDefaultMax(t) ? "is-adj" : ""}">x${mx === Infinity ? "∞" : mx}</span>`;   // 候補ごとの最大人数（既定x1、名探偵・双子・共有者はx2）
@@ -438,7 +454,13 @@ window.ONW = window.ONW || {};
       return `<div class="tf-card tf-item ${on ? "" : "tf-card--off"}" data-tf-name="${tfName}">${head}${stepper}${mxStepper}</div>`;
     }).join("")}</div>`;
   };
-  const TF_HINT = `<p class="night-step__hint">役職名を押すとON/OFFできます。OFFの役職には変化せず、COの候補にも出ません。全部OFFだとこの変化役は変化しません。<br>−／＋は出る確率の調整です（既定80%、10%刻みで0〜100%）。候補ごとにその確率で判定し、当たった候補のうち確率が一番高いものの中から1つに変化します。100%の候補が複数あれば、必ずその中の1つになります。どれも当たらなかったときは、ONの候補から完全ランダムです。既定のままの候補は、現世にすでにいる役職や直近4試合で出た役職を避けることがあります。<br>x1はその候補の最大人数です（既定は1人まで。名探偵・双子・共有者は既定で2人までのx2）。盤面にいる人数で数えるので、配役に最初からいる分も含みます。x∞にすると上限がなくなります。x2以降は、出るときに2人出るのではなく、最大2人まで出るようにするという意味です。シナジーによって必ず2人出る可能性はあります。</p>`;
+  const tfHintHtml = (game, isHost) => {
+    const oldMode = ONW.roles.tfMode(game) === "old";
+    const rate = oldMode
+      ? "−／＋は出やすさの重みです（既定0、-9〜+9）。+1で2倍、+9で10倍、-1で半分、-9で10分の1になり、ONの候補全体で重み付き抽選します。調整値の横は、その候補が選ばれる実際の割合です。"
+      : "−／＋は出る確率の調整です（既定80%、10%刻みで0〜100%）。候補ごとにその確率で判定し、当たった候補のうち確率が一番高いものの中から1つに変化します。100%の候補が複数あれば、必ずその中の1つになります。どれも当たらなかったときは、ONの候補から完全ランダムです。";
+    return `${tfModeHtml(game, isHost)}<p class="night-step__hint">役職名を押すとON/OFFできます。OFFの役職には変化せず、COの候補にも出ません。全部OFFだとこの変化役は変化しません。<br>${rate}既定より上げた候補は、現世にすでにいる役職や直近4試合で出た役職でも候補に戻ります。<br>x1はその候補の最大人数です（既定は1人まで。名探偵・双子・共有者は既定で2人までのx2）。盤面にいる人数で数えるので、配役に最初からいる分も含みます。x∞にすると上限がなくなります。x2以降は、出るときに2人出るのではなく、最大2人まで出るようにするという意味です。シナジーによって必ず2人出る可能性はあります。</p>`;
+  };
   const hint = (t) => `<p class="night-step__hint">${t}</p>`;
   /** ON/OFFを切り替える1行（ホストはボタン・ほかの人は表示のみ）。key は net.toggleOpt が受け付ける設定名 */
   const onoffRow = (isHost, game, label, key, dflt) => { const on = dflt ? game[key] !== false : game[key] === true; return `<div class="field-row"><label>${label}</label>${isHost ? `<button class="btn" onclick="ONW.net.toggleOpt('${key}')">${on ? "ON" : "OFF"}</button>` : `<span>${on ? "ON" : "OFF"}</span>`}</div>`; };
@@ -450,9 +472,9 @@ window.ONW = window.ONW || {};
     mayor: (g, h) => setRow(h, g, "投票数", "mayorVoteCount", 2) + hint("メイヤーが昼の投票で持つ票数です（2〜10票）。最終盤面でメイヤーを持っている人の1票が、この票数ぶんとして数えられます。"),
     mad_mayor: (g, h) => setRow(h, g, "投票数", "madMayorVoteCount", 2) + hint("狂ったメイヤーが昼の投票で持つ票数です（2〜10票。メイヤーとは別の設定）。最終盤面で狂ったメイヤーを持っている人の1票が、この票数ぶんとして数えられます。"),
     smoke_madman: (g, h) => onoffRow(h, g, "能力対象のプレイヤー名も隠す", "smokeHideAbility") + hint("ON: 煙幕のあいだ、昼の能力対象（酔いが覚めたあとの夜能力・昼能力）のプレイヤー名が「？？？」になります。煙幕がもくもくしたあと、名前が「？？？」に変わって席がシャッフルされ、能力を選ぶたびにも席がランダムに入れ替わります。OFF（初期値）: 名前はそのまま見えます。") + onoffRow(h, g, "投票対象のプレイヤー名も隠す", "smokeHideVote") + hint("ON: 煙幕のあいだ、投票対象のプレイヤー名が「？？？」になります。投票の開始時にも席がシャッフルされ、昼のあいだとは別の並びになります。OFF（初期値）: 名前はそのまま見えます。能力対象とは別々に設定できます。"),
-    light_apostle: (g, h) => `<h3 class="set-sub">変化先の有無</h3>${tfSearchHtml()}${TF_HINT}${tfChipsHtml(g, h, "light_apostle", ONW.TRANSFORM_GROUPS.light_apostle)}`,
-    dark_avatar: (g, h) => { const L = roleLists(); return `<h3 class="set-sub">変化先の有無（人狼系）</h3>${tfSearchHtml()}${TF_HINT}${tfChipsHtml(g, h, "dark_avatar", L.wolfLike)}<h3 class="set-sub">変化先の有無（狂人系）</h3>${tfChipsHtml(g, h, "dark_avatar", L.madLike)}`; },
-    silver_shadow: (g, h) => `<h3 class="set-sub">変化先の有無</h3>${tfSearchHtml()}${TF_HINT}${tfChipsHtml(g, h, "silver_shadow", ONW.TRANSFORM_GROUPS.silver_shadow)}`,
+    light_apostle: (g, h) => `<h3 class="set-sub">変化先の有無</h3>${tfSearchHtml()}${tfHintHtml(g, h)}${tfChipsHtml(g, h, "light_apostle", ONW.TRANSFORM_GROUPS.light_apostle)}`,
+    dark_avatar: (g, h) => { const L = roleLists(); return `<h3 class="set-sub">変化先の有無（人狼系）</h3>${tfSearchHtml()}${tfHintHtml(g, h)}${tfChipsHtml(g, h, "dark_avatar", L.wolfLike)}<h3 class="set-sub">変化先の有無（狂人系）</h3>${tfChipsHtml(g, h, "dark_avatar", L.madLike)}`; },
+    silver_shadow: (g, h) => `<h3 class="set-sub">変化先の有無</h3>${tfSearchHtml()}${tfHintHtml(g, h)}${tfChipsHtml(g, h, "silver_shadow", ONW.TRANSFORM_GROUPS.silver_shadow)}`,
     lucky_block: (g, h) => `<h3 class="set-sub">変化先の有無</h3>${tfSearchHtml()}${hint("押すと、ラッキーブロックの変化先にする役職をON/OFFできます。OFFの役職には変化しません。")}${tfChipsHtml(g, h, "lucky_block", ONW.luckyBlock ? ONW.luckyBlock.candidates() : [])}`,
   };
   // ---- 役職設定 > アサイン設定（js/assign.js / docs/assign.md）----
@@ -520,13 +542,17 @@ window.ONW = window.ONW || {};
   function tfListPage(game, isHost) {
     const offList = game.transformOff || [], L = roleLists();
     const usable = (list) => (list || []).filter((t) => (!ONW.addons || ONW.addons.roleEnabled(game, t)) && rmHit(t));
+    const oldMode = ONW.roles.tfMode(game) === "old";
     const row = (b, t) => {
-      const on = !offList.includes(`${b}:${t}`), name = esc(ONW.roles.getInfo(t).name), adj = ONW.roles.tfAdj(game, b, t), mx = ONW.roles.tfMax(game, b, t);
-      const pctVal = `<span class="tf-list__val ${on && adj !== ONW.roles.TF_DEFAULT_ADJ ? "is-adj" : ""}">${on ? adj * 10 : 0}%</span>`;   // OFFの候補は0%表示（作者指示 2026-12-25）
+      const on = !offList.includes(`${b}:${t}`), name = esc(ONW.roles.getInfo(t).name), adj = oldMode ? ONW.roles.tfOldAdj(game, b, t) : ONW.roles.tfAdj(game, b, t), mx = ONW.roles.tfMax(game, b, t);
+      const pctVal = oldMode
+        ? `<span class="tf-list__val ${on && adj !== 0 ? "is-adj" : ""}">${adj > 0 ? "+" : ""}${adj}<span class="tf-list__pct">${on ? tfShareText(ONW.roles.tfOldShare(game, b, t)) : "0%"}</span></span>`
+        : `<span class="tf-list__val ${on && adj !== ONW.roles.TF_DEFAULT_ADJ ? "is-adj" : ""}">${on ? adj * 10 : 0}%</span>`;   // OFFの候補は0%表示（作者指示 2026-12-25）
       const mxVal = `<span class="tf-list__val ${mx !== ONW.roles.tfDefaultMax(t) ? "is-adj" : ""}">x${mx === Infinity ? "∞" : mx}</span>`;   // x1/x2は候補ごとの最大人数（既定x1、名探偵・双子・共有者はx2）
       if (!isHost) return `<div class="tf-list__row ${on ? "" : "is-off"}"><button type="button" class="tf-list__name" onclick="ONW.news.openRole('${name}',{back:true})">${name}</button><span class="tf-list__ctl tf-list__ctl--ro">${mxVal}</span><span class="tf-list__ctl tf-list__ctl--ro">${pctVal}</span></div>`;
-      // 確率: −／＋で10%刻み。OFFのとき＋を押すとONに戻る（元の確率のまま）。%の数字を押すとON/OFF
-      const pctCtl = `<span class="tf-list__ctl"><button type="button" class="tf-list__btn" ${!on || adj <= 0 ? "disabled" : ""} onclick="ONW.net.changeTfWeight('${b}','${t}',-1)" aria-label="${name}の確率を下げる">−</button><button type="button" class="tf-list__toggle" onclick="ONW.net.toggleTarget('${b}','${t}')" aria-pressed="${on}" title="${on ? "押すとOFF（0%）" : "押すとONに戻す"}">${pctVal}</button><button type="button" class="tf-list__btn" ${on && adj >= 10 ? "disabled" : ""} onclick="${on ? `ONW.net.changeTfWeight('${b}','${t}',1)` : `ONW.net.toggleTarget('${b}','${t}')`}" aria-label="${on ? `${name}の確率を上げる` : `${name}をONに戻す`}">＋</button></span>`;
+      // 確率／重み: −／＋で調整。OFFのとき＋を押すとONに戻る（元の値のまま）。数字を押すとON/OFF
+      const lo = oldMode ? -9 : 0, hi = oldMode ? 9 : 10, rateName = oldMode ? "重み" : "確率";
+      const pctCtl = `<span class="tf-list__ctl"><button type="button" class="tf-list__btn" ${!on || adj <= lo ? "disabled" : ""} onclick="ONW.net.changeTfWeight('${b}','${t}',-1)" aria-label="${name}の${rateName}を下げる">−</button><button type="button" class="tf-list__toggle" onclick="ONW.net.toggleTarget('${b}','${t}')" aria-pressed="${on}" title="${on ? `押すとOFF${oldMode ? "" : "（0%）"}` : "押すとONに戻す"}">${pctVal}</button><button type="button" class="tf-list__btn" ${on && adj >= hi ? "disabled" : ""} onclick="${on ? `ONW.net.changeTfWeight('${b}','${t}',1)` : `ONW.net.toggleTarget('${b}','${t}')`}" aria-label="${on ? `${name}の${rateName}を上げる` : `${name}をONに戻す`}">＋</button></span>`;
       const mxCtl = `<span class="tf-list__ctl"><button type="button" class="tf-list__btn" ${mx <= 1 ? "disabled" : ""} onclick="ONW.net.changeTfMax('${b}','${t}',-1)" aria-label="${name}の最大人数を下げる">−</button>${mxVal}<button type="button" class="tf-list__btn" ${mx === Infinity ? "disabled" : ""} onclick="ONW.net.changeTfMax('${b}','${t}',1)" aria-label="${name}の最大人数を上げる">＋</button></span>`;
       return `<div class="tf-list__row ${on ? "" : "is-off"}"><button type="button" class="tf-list__name" onclick="ONW.news.openRole('${name}',{back:true})">${name}</button>${mxCtl}${pctCtl}</div>`;
     };
@@ -538,7 +564,7 @@ window.ONW = window.ONW || {};
       const body = groups.map(([sub, list]) => { const u = sorted(list); return u.length ? `${sub ? `<div class="tf-list__sub">${sub}</div>` : ""}${u.map((t) => row(base, t)).join("")}` : ""; }).join("");
       return `<section class="tf-list__col t-${team}"><h3 class="tf-list__head">${title}</h3><div class="tf-list__base">${esc(ONW.roles.getInfo(base).name)}<span class="rg-count"> ON ${onN}/${all.length}</span></div>${body || hint("候補がありません。")}</section>`;
     };
-    return `<p class="night-step__hint">変化候補の出る確率と最大人数の一覧です（既定80%・最大x1、名探偵・双子・共有者はx2。OFFの候補は0%）。役職名を押すと役職情報が見られます。−／＋で確率と最大人数をその場で変えられます（%の数字を押すとON/OFF）。<br>x2以降は、出るときに2人出るのではなく、最大2人まで出るようにするという意味です。シナジーによって必ず2人出る可能性はあります。</p>
+    return `${tfModeHtml(game, isHost)}<p class="night-step__hint">${oldMode ? "変化候補の重みと最大人数の一覧です（既定0、-9〜+9。+1で2倍、-1で半分。調整値の横はON候補全体での実際の割合です）。" : "変化候補の出る確率と最大人数の一覧です（既定80%、OFFの候補は0%）。"}最大人数は既定x1、名探偵・双子・共有者はx2です。役職名を押すと役職情報が見られます。−／＋で${oldMode ? "重み" : "確率"}と最大人数をその場で変えられます（数字を押すとON/OFF）。方式を切り替えても、もう一方の設定は残ります。<br>x2以降は、出るときに2人出るのではなく、最大2人まで出るようにするという意味です。シナジーによって必ず2人出る可能性はあります。</p>
       <div class="tf-list">
         ${col("village", "村人陣営", "light_apostle", [["", ONW.TRANSFORM_GROUPS.light_apostle]])}
         ${col("wolf", "人狼陣営", "dark_avatar", [["人狼系", L.wolfLike], ["狂人系", L.madLike]])}
@@ -922,7 +948,7 @@ window.ONW = window.ONW || {};
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('deck')"><span>配役設定</span><span class="rg-count">${have}/${need}枚</span><span class="set-tab__go">›</span></button>
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('detail')"><span>詳細設定</span><span class="rg-count">役職ごとの設定</span><span class="set-tab__go">›</span></button>
           <button class="set-tab" onclick="ONW.ui.openRoleMenu('assign')"><span>アサイン設定</span><span class="rg-count">${game.assignOn ? "ON" : "OFF"}</span><span class="set-tab__go">›</span></button>
-          <button class="set-tab" onclick="ONW.ui.openRoleMenu('tf')"><span>変化候補一覧</span><span class="rg-count">光・闇・銀の候補・確率・最大人数</span><span class="set-tab__go">›</span></button>
+          <button class="set-tab" onclick="ONW.ui.openRoleMenu('tf')"><span>変化候補一覧</span><span class="rg-count">光・闇・銀の候補・変化率・最大人数</span><span class="set-tab__go">›</span></button>
           <p class="night-step__hint">試合が始まる前に、現在の配役を画像にして保存・共有できます。</p>
           ${deckPngBtns()}`)}
         ${sec("secTimer", "タイマー設定", `夜${game.timers.night}秒・昼${game.timers.day}秒`, game.gameMode === "ww" ? timersWw : timers)}

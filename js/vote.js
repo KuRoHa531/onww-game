@@ -142,21 +142,22 @@ window.ONW = window.ONW || {};
   };
 
   /**
-   * 1人の投票が何票ぶんか。最終盤面でメイヤーを持っている人は、ルーム設定の票数（2〜10票）ぶん。狂ったメイヤーは別の設定（狂ったメイヤーの投票数。2〜10票）ぶん。それ以外は1票。ギャンブラーは試合ごとに0〜3票（g.gamblerWeights）。
+   * 1人の投票が何票ぶんか。最終盤面でメイヤーを持っている人は、ルーム設定の票数（2〜10票）ぶん。狂ったメイヤーは別の設定（狂ったメイヤーの投票数。2〜10票）ぶん。それ以外は1票。ギャンブラーは妖狐投票・通常投票・魔界公爵追放会議それぞれで別々に0〜3票（g.gamblerWeights）。
    * キツネ狩りは、狐系への妖狐投票に成功した場合（g.kitsuneHunterHunt.success）、通常投票で2票になる
    * （妖狐投票そのものの集計では2票にしないため、妖狐投票が完了したあとだけ効かせる。メイヤー等と重なったら大きいほう）。
    * 酔いが覚めていない酔っ払いは、まだ自分の役職の能力を使えないので1票（新聞配達員・チキンの逆転と同じ扱い）。
    * モーゼスは元の票数が0で、能力を使われた回数ぶんの票（封印中・酔い中は1票）。
    */
-  vote.weightOf = function weightOf(game, voterId, foxVote) {   // foxVote: 妖狐投票時点の票数（結果の妖狐投票欄用。キツネ狩りの成功で増える2票は通常投票からなので数えない）
+  vote.weightOf = function weightOf(game, voterId, kind) {   // kind: "fox" 妖狐投票 / "duke" 魔界公爵追放会議 / 省略時は game.voteKind（妖狐投票の集計中は "fox"）か通常投票。true は旧呼び出しで妖狐投票。キツネ狩りの成功で増える2票は通常投票からなので妖狐投票では数えない
+    const voteKind = kind === true ? "fox" : (kind || game.voteKind || "main"), foxVote = voteKind === "fox";
     if (ONW.fanatic && ONW.fanatic.lostBy(game, voterId) && !ONW.hiddenDrunk(game, voterId)) return 0; if (ONW.blasphemer && ONW.blasphemer.lostBy(game, voterId) && !ONW.hiddenDrunk(game, voterId)) return 0;   // 発狂死する冒涜者も投票権を失う   // 鍵師のロックで狂人になれなかった背徳者: 投票権を失う
     if (ONW.trapMaster && ONW.trapMaster.noVote(game, voterId)) return 0;   // 罠師の罠を踏んだ人: 投票権を失う（マイクラ版 noVoteIds。妖狐投票も同じ weightOf を使うため無効になる）
     // 盗賊（js/roles/village/thief.js）: 元の票数に、盗んだ分(+)と盗まれた分(−)を反映する（下限0）。マイクラ版 vote.js の盗賊と同じ
     // イカロス（js/roles/village/icarus.js）: 盗賊の増減を反映したあとで、分け与えられた票数を足す（マイクラ版 vote.js: 盗賊のあとで icarusVoteBonus を足す）。メイヤー・ギャンブラーなど全ての票数に足される。投票権を失った人（背徳者）は上で 0 を返す
     const ic = ONW.icarus ? ONW.icarus.bonusOf(game, voterId) : 0;
     const thief = (w) => (ONW.thief ? ONW.thief.adjust(game, voterId, w) : w) + ic;
-    // ギャンブラー（js/roles/village/gambler.js）: 最終盤面で持っていて酔いが覚めている人は、試合開始時に引いた0〜3票（人についた票数）。封印は見ない（マイクラ版 vote.js と同じ）
-    if (ONW.gambler && ONW.gambler.active(game, voterId)) return thief(ONW.gambler.of(game, voterId));
+    // ギャンブラー（js/roles/village/gambler.js）: 最終盤面で持っていて酔いが覚めている人は、試合開始時に投票の種類ごとに引いた0〜3票（人についた票数）。封印は見ない（マイクラ版 vote.js と同じ）
+    if (ONW.gambler && ONW.gambler.active(game, voterId)) return thief(ONW.gambler.of(game, voterId, voteKind));
     // モーゼス（js/roles/village/moses.js）: 元の票数は0。能力を使われた回数ぶんの票（役職＝カードに付属）。封印中・酔いが覚めていない酔っ払いは1票。盗賊の増減・イカロスの分は他の役職と同じく足される
     if (game.currentRoles && hasE(game, voterId, ONW.ROLE.MOSES) && ONW.moses && !ES(game, voterId).some((r) => [ONW.ROLE.MAYOR, ONW.ROLE.MAD_MAYOR].includes(r))) return thief(ONW.moses.weight(game, voterId));
     { const ws = [];
