@@ -639,7 +639,7 @@
     black_fox: { kinds: ["blackfox"], n: 1, ok: () => ({ t: "blackfoxok", on: true }), text: (g, A) => `${A} に黒魔術を使いました。` },   // 黒狐を思い込んだ人: 偽の黒魔術画面・偽の結果文（盤面・死亡は何も起きない）   // ヴァニティを思い込んだ人: 本人は保安官だと思い込んでいる（shownRole でも保安官に見える）ので、保安官と同じ偽の撃つ画面・偽の結果文
     thief: { kinds: ["steal"], n: 1, ok: () => ({ t: "thiefok", on: true }), text: (g, A) => `${A} の票数を1票分盗みました。` },
     fairy: { kinds: ["barrier"], n: 1, ok: () => ({ t: "fairyok", on: true }), text: (g, A) => `${A} にバリアを付与しました。` },
-    icarus: { kinds: ["icarus"], n: 1, repeat: true, ok: () => ({ t: "icarusok", on: true, max: 1 }), text: (g, A) => `${A} に票を分け与えました。` },
+    icarus: { kinds: ["icarus"], n: 1, repeat: true, ok: (f, g, id) => ({ t: "icarusok", on: true, max: ONW.carmen ? ONW.carmen.dayUses(g, id) : 1 }), text: (g, A) => `${A} に票を分け与えました。` },
     goranshin: { kinds: ["goranshin"], n: 1, ok: () => ({ t: "goranshinok", on: true }), text: (g, A) => `${A} の投票先をランダムにしました。` },
     rat_madman: { kinds: ["hide"], n: 1, ok: () => ({ t: "ratok", on: true }), text: (g, A) => `${A} に逃げ込みました。` },   // 鼠の狂人を思い込んだ人: 逃げ込む相手を1人選ぶ（マイクラ版の偽の通知「鼠の狂人通知: 〇〇に逃げ込みました。」）
     sheep_madman: { kinds: ["sheep"], n: 1, ok: () => ({ t: "sheepok", on: true }), text: (g, A) => `${A}を迷える子羊状態にしました。` },   // 羊の狂人を思い込んだ人: 迷える子羊にする相手を1人選ぶ（マイクラ版の偽の通知「羊の狂人通知: 〇〇を迷える子羊状態にしました。」）
@@ -680,11 +680,13 @@
     /** 偽の昼能力の結果の文（再入室で戻す用） */
     dayLogOf: (g, id) => (g.hackDayLog || {})[id] || [],
     /** 昼能力ボタンを押したときに返す「使える」メッセージ（偽の昼能力）。使えない（昼能力のない偽の役職・使用済み・ハッキングされていない）ときは null */
+    dayLimit(g, id, f) { if (f === "agent") return 1; const base = f === "ren" ? 3 : 1; return base + ((ONW.carmen && ONW.carmen.dayUses(g, id) > 1) ? 1 : 0); },   // 偽の昼能力も本物と同じ回数（レン3回・カルメンで+1回。代行者は昼能力ではないのでカルメンでも1回）
+    dayUsedCount(g, id) { const v = (g.hackDayUsed || {})[id]; return typeof v === "number" ? v : v ? 1 : 0; },
     dayOk(g, id) {
       if (!H.isFakeUi(g, id)) return null;
       if ((g.hackRole || {})[id] === "black_fox") return null;   // 黒狐と思い込んでいる場合は昼能力は絶対なし（黒魔術ボタンが出ない。作者指示 2026-12-12）
       const f = H.actOf(g, id), e = DAY[f];
-      if (!e || ((g.hackDayUsed || {})[id] && !e.repeat)) return null;
+      if (!e || (!e.repeat && H.dayUsedCount(g, id) >= H.dayLimit(g, id, f))) return null;
       const ok = e.ok(f, g, id);
       if ((g.hackRole || {})[id] === "proxy_agent" && ok) ok.proxy = true;   // 代行として開く（見出しが「○○（代行）の昼能力」になる）
       return ok;
@@ -707,18 +709,17 @@
         return { predsaved: true, names: ids.map(nm), text, close: !!d.close };
       }
       if (f === "hokma") {   // 対象なし: 1回だけ。効果はない（タイマーは動かない）。文はマイクラ版の偽通知「昼時間を10秒縮めました。」
-        if (g.hackDayUsed[id]) return null;
-        g.hackDayUsed[id] = true;
+        if (H.dayUsedCount(g, id) >= 1) return null;   // 偽ホクマーは従来どおり1回だけ
+        g.hackDayUsed[id] = H.dayUsedCount(g, id) + 1;
         const text = e.text(g);
         ((g.hackDayLog = g.hackDayLog || {})[id] = g.hackDayLog[id] || []).push(text);
         return { text };
       }
       if (f === "medium") {   // 対象は死亡した人（本物と同じ候補: 昼議論中に死んだ自分以外の人・呪殺で死んだ人は除く）。1回だけ。効果はない（文はマイクラ版の偽通知「霊媒通知: 〇〇の役職は△△でした。」から通知名を除いた形）
-        if (g.hackDayUsed[id]) return null;
         const t = d.target;
         const okT = typeof t === "string" && t !== id && (g.deadIds || []).includes(t) && (g.dayDeathIds || []).includes(t) && !(ONW.medium && ONW.medium.isCurseDeath && ONW.medium.isCurseDeath(g, t));
         if (!okT) return null;
-        g.hackDayUsed[id] = true;
+        g.hackDayUsed[id] = H.dayUsedCount(g, id) + 1;
         const text = e.text(g, nameOf(g, t));
         ((g.hackDayLog = g.hackDayLog || {})[id] = g.hackDayLog[id] || []).push(text);
         return { text };
@@ -734,7 +735,7 @@
       if (f === "mitsuki_nanoka") {   // 偽の写真: 本物と同じく📷→📸の演出を本人だけに出す（hostFakeDay が photoday を送る）
         const t = d.target;
         if (!valid(t)) return null;
-        g.hackDayUsed[id] = true;
+        g.hackDayUsed[id] = H.dayUsedCount(g, id) + 1;
         const key = pick(["village", "wolf", "third"]);
         const text = `写真: ${nameOf(g, t)} は${{ village: "村人陣営", wolf: "人狼陣営", third: "第三陣営" }[key]}の気配でした。`;
         ((g.hackDayLog = g.hackDayLog || {})[id] = g.hackDayLog[id] || []).push(text);
@@ -743,7 +744,7 @@
       if (f === "mind_wolf" || f === "sense_seer") {   // 心眼の人狼・感覚の占い師を思い込んだ人: 本物と同じく対象のカードがめくれる演出を本人だけに出す（めくれる中身は文と同じ偽の結果にする）
         const t = d.target;
         if (!valid(t)) return null;
-        g.hackDayUsed[id] = true;
+        g.hackDayUsed[id] = H.dayUsedCount(g, id) + 1;
         let text, extra;
         if (f === "mind_wolf") { const rk = rnd(g); text = ONW.mindWolf && ONW.mindWolf.resultText ? ONW.mindWolf.resultText(nameOf(g, t), roleName(rk)) : `${nameOf(g, t)} の最終役職は「${roleName(rk)}」でした。`; extra = { mind: { target: t, role: rk } }; }
         else { const ks = Object.keys((ONW.senseSeer && ONW.senseSeer.FEEL) || { village: 1, wolf: 1, third: 1 }); const key = pick(ks); text = ONW.senseSeer && ONW.senseSeer.resultText ? ONW.senseSeer.resultText(nameOf(g, t), key) : `${nameOf(g, t)} から村人の気配を感じました。`; extra = { sense: { target: t, key } }; }
@@ -752,8 +753,8 @@
       }
       const ids = e.n === 2 ? [d.a, d.b] : [d.target];
       if (!ids.every(valid) || new Set(ids).size !== ids.length) return null;
-      if (f === "icarus") { g.hackIcarus = g.hackIcarus || {}; const u = (g.hackIcarus[id] = g.hackIcarus[id] || []); if (u.includes(ids[0])) return null; u.push(ids[0]); }
-      else g.hackDayUsed[id] = true;
+      if (f === "icarus") { g.hackIcarus = g.hackIcarus || {}; const u = (g.hackIcarus[id] = g.hackIcarus[id] || []); if (u.filter((x) => x === ids[0]).length >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1)) return null; u.push(ids[0]); }
+      else g.hackDayUsed[id] = H.dayUsedCount(g, id) + 1;
       const text = e.text(g, ...ids.map((x) => nameOf(g, x)));
       ((g.hackDayLog = g.hackDayLog || {})[id] = g.hackDayLog[id] || []).push(text);
       return { text };

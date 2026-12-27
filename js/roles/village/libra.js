@@ -41,6 +41,8 @@
   };
   /** 天秤が使われたか（使った時点で昼は終わるので、試合に1回） */
   const used = (g) => !!(g && g.libra);
+  const limitUses = (g, id) => (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);
+  const usedCount = (g, id) => (g && g.libra && g.libra.by === id ? (g.libra.uses || 1) : 0);
 
   /** 選べる人（生きている人。自分も含む） */
   function targets(g, id) {
@@ -57,6 +59,18 @@
     if (!roleOf(g, id)) return false;
     if (ONW.seal && ONW.seal.dayBlocked(g, id)) return false;   // 封印の狂人に封印されている: 昼能力は使えない
     if (ONW.hiddenDrunk(g, id) || dead(g, id) || used(g)) return false;
+    if ((ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0) >= limitUses(g, id)) return false;
+    return targets(g, id).length >= 2;
+  }
+  /** カルメンで2回使える天秤: 投票中（通常投票のカウントダウン中）に、使った本人がもう一度2人を選び直せる（マイクラ版と同じ特殊処理） */
+  function canReselect(g, id) {
+    if (!g || !g.libra || g.libra.by !== id || g.allDeadSkip || g.dictator) return false;
+    if (g.phase !== ONW.PHASE.ONLINE_VOTE || g.voteClosed) return false;
+    if ((g.foxVote && g.foxVote.active) || (g.dukeMeeting && g.dukeMeeting.active) || (g.cinderellaVote && g.cinderellaVote.active)) return false;
+    if (!roleOf(g, id)) return false;
+    if (ONW.seal && ONW.seal.dayBlocked(g, id)) return false;
+    if (ONW.hiddenDrunk(g, id) || dead(g, id)) return false;
+    if (usedCount(g, id) + (ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0) >= limitUses(g, id)) return false;
     return targets(g, id).length >= 2;
   }
   /**
@@ -67,7 +81,15 @@
     if (!canUse(g, id) || !a || !b || a === b) return null;
     const ok = targets(g, id);
     if (!ok.includes(a) || !ok.includes(b)) return null;
-    g.libra = { by: id, a, b, role: roleOf(g, id) };
+    g.libra = { by: id, a, b, role: roleOf(g, id), uses: 1 };
+    return g.libra;
+  }
+  /** 投票中の選び直し: 制限する2人を上書きする（2つの制限が同時にかかるのではない） */
+  function applyReselect(g, id, a, b) {
+    if (!canReselect(g, id) || !a || !b || a === b) return null;
+    const ok = targets(g, id);
+    if (!ok.includes(a) || !ok.includes(b)) return null;
+    g.libra = { ...g.libra, a, b, role: roleOf(g, id), uses: usedCount(g, id) + 1 };
     return g.libra;
   }
 
@@ -176,7 +198,7 @@
     return wolfSide ? 0.2 : -0.6;
   }
 
-  ONW.libra = { roleOf, used, targets, canUse, apply, limit, ok, voteTargets, view, actText, noticeText, doneText, specLine, achievements };
+  ONW.libra = { roleOf, used, usedCount, limitUses, targets, canUse, canReselect, apply, applyReselect, limit, ok, voteTargets, view, actText, noticeText, doneText, specLine, achievements };
 
   ONW.defineRole("libra", {
     info: { sealTarget: true, deck: 88, name: "天秤", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 17.991,

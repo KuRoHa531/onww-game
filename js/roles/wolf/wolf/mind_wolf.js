@@ -34,7 +34,9 @@
   /** この人（能力を使った人）が見抜いた相手のID（まだ使っていなければ null） */
   const targetOf = (g, id) => (g.mindWolfTarget || {})[id] || null;
   /** もう使ったか（1人1回） */
-  const used = (g, id) => !!targetOf(g, id);
+  const logOf = (g, id) => (g.mindWolfLog || []).filter((e) => e.by === id);
+  const usedCount = (g, id) => Math.max(logOf(g, id).length, targetOf(g, id) ? 1 : 0);
+  const used = (g, id) => usedCount(g, id) + (ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0) >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);   // 村人陣営として囁かれたあと心眼の人狼になった人も2回（人ごとの記録）
   /** 見抜ける相手（生きている自分以外） */
   function targets(g, id) { const list = (g.players || []).map((p) => p.id).filter((x) => x !== id && !dead(g, x)); return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, list) : list; }
   /** 昼能力を使えるか（心眼の人狼のカードを持つ・酔いが覚めている・生きている・未使用・昼の議論中でタイマーが動いている・独裁処刑や全員死亡スキップ中でない・相手がいる） */
@@ -72,6 +74,7 @@
     const role = seenRole(g, target);
     g.mindWolfTarget = g.mindWolfTarget || {}; g.mindWolfSeen = g.mindWolfSeen || {};
     g.mindWolfTarget[id] = target; g.mindWolfSeen[id] = role;
+    (g.mindWolfLog = g.mindWolfLog || []).push({ by: id, target, role });
     const me = c.byId(id), tp = c.byId(target), text = resultText(tp.name, c.rn(role));
     (g.dayLogsAll = g.dayLogsAll || []).push(`${c.rn("mind_wolf")} ${me.name} は ${tp.name} の最終役職を見抜いていました。`);
     c.hold(id, text);   // CPUも人間と同じ文を情報確認に残す
@@ -83,14 +86,17 @@
   }
   /** 再入室(resync)で本人に戻す結果の文（使っていなければ null）。apply が本人に出した文と完全に同じ。ID は能力を使った人なので、使ったあとにカードを手放した人にも戻る */
   function doneText(g, id, nameOf, rn) {
+    const log = logOf(g, id);
+    if (log.length) return log.map((e) => resultText(nameOf(e.target), rn(e.role))).join("\n");
     const t = targetOf(g, id), r = (g.mindWolfSeen || {})[id];
     return t && r ? resultText(nameOf(t), rn(r)) : null;
   }
   /** 観戦者の「昼の行動」欄（specInfo）: 見抜いた順に { by, target, role }（名前と最終役職のID）。観戦者は全員の役職が見えるので、使った事実だけ出す */
   function specLines(g, nm) {
+    if ((g.mindWolfLog || []).length) return g.mindWolfLog.map((e) => ({ by: nm(e.by), target: nm(e.target), role: e.role || null }));
     return Object.entries(g.mindWolfTarget || {}).map(([by, t]) => ({ by: nm(by), target: nm(t), role: (g.mindWolfSeen || {})[by] || null }));
   }
-  ONW.mindWolf = { canUse, targets, used, targetOf, seenRole, apply, resultText, coText, coHideText, doneText, specLines };
+  ONW.mindWolf = { canUse, targets, used, usedCount, logOf, targetOf, seenRole, apply, resultText, coText, coHideText, doneText, specLines };
 
     /** 実績（マイクラ版 stats.js の判定に合わせる） */
   function achievements(g, id, won) {
@@ -105,8 +111,9 @@
     const wolfPartners = (pid) => players.filter((q) => q.id !== pid && (teamOfP(q.id) === "wolf" || (g.promotedWolfIds || []).includes(q.id))).map((q) => q.id);
     const voteTeam = () => { const t = (g.votes || {})[id]; return t ? teamOfP(t) : null; };
     const chainTargets = (pid) => Object.keys(g.chainBy || {}).filter((v) => (g.chainBy || {})[v] === pid && (g.chainKind || {})[v] === "tomo");
-    if (fin === "mind_wolf" && (g.mindWolfTarget || {})[id]) out.push("mind_wolf_find_" + teamOfP((g.mindWolfTarget || {})[id]));
-    if (Object.values(g.mindWolfTarget || {}).includes(id)) out.push("seen_by_mind_wolf_" + teamOfP(id));   // 心眼に視られた側（役職ゲートなし）
+    if (fin === "mind_wolf") logOf(g, id).forEach((e) => out.push("mind_wolf_find_" + teamOfP(e.target)));
+    if (fin === "mind_wolf" && !logOf(g, id).length && (g.mindWolfTarget || {})[id]) out.push("mind_wolf_find_" + teamOfP((g.mindWolfTarget || {})[id]));
+    if ((g.mindWolfLog || []).some((e) => e.target === id) || Object.values(g.mindWolfTarget || {}).includes(id)) out.push("seen_by_mind_wolf_" + teamOfP(id));   // 心眼に視られた側（役職ゲートなし）
     return out;
   }
 

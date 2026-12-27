@@ -119,13 +119,13 @@ out.push({ by: nm(p.id), text: `${nm(p.id)} の指令は『${t? nm(t): "？"}を
 }
 return out;
 },
-/** 昼能力（指令対象の再確認）が使えるか: 最終役職が代行者で、指令が「対象を守れ」で、まだ使っていないこと（マイクラ版の昼アクション） */
+/** 指令対象の再確認が使えるか（昼能力ではない）: 最終役職が代行者で、指令が「対象を守れ」で、まだ使っていないこと（マイクラ版の昼アクション） */
 canUse(g, id) {
-if (!g ||!id || g.phase !== ONW.PHASE.ONLINE_DAY || g.dayStartId === id || g.allDeadSkip || g.dictator || g.libraFlashing) return false;
+if (!g ||!id || g.phase !== ONW.PHASE.ONLINE_DAY || g.dayStartId || g.allDeadSkip || g.dictator || g.libraFlashing) return false;
 if (!g.players ||!g.players.some((p) => p.id === id) || (g.deadIds || []).includes(id)) return false;
 if (!g.currentRoles || g.currentRoles[id]!== "agent") return false;
 if (A.commandOf(g, id)!== "protect") return false;
-if ((g.agentDayUsed || {})[id]) return false;
+if (Math.max((g.agentDayLog || []).filter((x) => x === id).length, (g.agentDayUsed || {})[id] ? 1 : 0) >= 1) return false; // 代行者は昼能力ではないので、カルメンに囁かれても再確認は1回だけ（作者指示 2026-12-28）
 if (ONW.hiddenDrunk && ONW.hiddenDrunk(g, id)) return false;
 if (ONW.seal && ONW.seal.dayBlocked(g, id)) return false;
 return true;

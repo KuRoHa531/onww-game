@@ -131,7 +131,7 @@
   function dayGate(g, id, targets) {
     const h = hiddenOf(g);
     if (!h) return 0;
-    if (((g.rabbitDayFails || []).filter((e) => e.by === id)).length) return 1;
+    if (((g.rabbitDayFails || []).filter((e) => e.by === id)).length >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1)) return 1;   // カルメンで2回使える人は、1回失敗しても2回目を使える
     if (!(targets || []).includes(h)) return 0;
     (g.rabbitDayFails = g.rabbitDayFails || []).push({ by: id, targets: (targets || []).slice() });
     return 2;

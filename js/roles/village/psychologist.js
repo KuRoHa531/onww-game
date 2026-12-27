@@ -93,6 +93,7 @@
     }
     const role = fin(g, id);
     if (role === "wolf_marked" || role === "black_wolf_madman") return "wolf";
+    if (ONW.vote && ONW.vote.updatePromotion) ONW.vote.updatePromotion(g);   // 昇格は昼の議論中は未計算のことがある（感覚の占い師と同じ。2026-12-28）
     if ((g.promotedWolfIds || []).includes(id)) return "wolf";
     if (role === "fox" || role === "fox_marked" || role === "fanatic") return "fox";
     const team = role ? (ONW.roles.getInfo(role) || {}).team : null;
@@ -113,7 +114,7 @@
     const me = (g.players || []).find((p) => p.id === id);
     if (!me || (g.deadIds || []).includes(id)) return false;
     if (eff(g, id) !== ID) return false;
-    if (usedCount(g, id) >= limit(g, id)) return false;
+    if (usedCount(g, id) + (ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0) >= limit(g, id)) return false;
     if (ONW.seal && ONW.seal.dayBlocked && ONW.seal.dayBlocked(g, id)) return false;   // 封印中は使えない
     if (ONW.hiddenDrunk && ONW.hiddenDrunk(g, id)) return false;                        // 酔い未覚醒
     return true;

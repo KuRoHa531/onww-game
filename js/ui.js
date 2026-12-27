@@ -132,7 +132,9 @@ window.ONW = window.ONW || {};
     let html = specDeal ? ui.renderSpecDeal(game) : hostWatching ? ui.renderHostSpectate(game) : renderer ? renderer(game) : "<p>未知のフェーズです。</p>";
     if (!specDeal && (hostWatching || [P.ONLINE_DAY, P.ONLINE_VOTE, P.ONLINE_SPECTATE].includes(game.phase))) {
       const coBtn = (!hostWatching && game.phase === P.ONLINE_DAY)
-        ? `<div id="co-panel"></div><div class="co-bar"><button class="btn" onclick="ONW.ui.openInfo()">情報確認</button> <button class="btn" onclick="ONW.co.open()"${game.muzzled || game.isDead ? " disabled" : ""}>${game.muzzled ? "🤐 COボタン" : "COボタン"}</button> <button id="ab-day-btn" class="btn${ui.abilityHl(game).day ? ' btn--hl' : ''}" onclick="ONW.ui.useAbility('day')">昼能力</button> <button id="ab-night-btn" class="btn${ui.abilityHl(game).night ? ' btn--hl' : ''}" onclick="ONW.ui.useAbility('night')">夜能力</button></div>` : "";
+        ? `<div id="co-panel"></div><div class="co-bar"><button class="btn" onclick="ONW.ui.openInfo()">情報確認</button> <button class="btn" onclick="ONW.co.open()"${game.muzzled || game.isDead ? " disabled" : ""}>${game.muzzled ? "🤐 COボタン" : "COボタン"}</button> <button id="ab-day-btn" class="btn${ui.abilityHl(game).day ? ' btn--hl' : ''}" onclick="ONW.ui.useAbility('day')">昼能力</button> <button id="ab-night-btn" class="btn${ui.abilityHl(game).night ? ' btn--hl' : ''}" onclick="ONW.ui.useAbility('night')">夜能力</button></div>`
+        : (!hostWatching && game.phase === P.ONLINE_VOTE && game.libraAgain && !game.isDead && !game.isSpectator)
+        ? `<div class="co-bar"><button id="ab-day-btn" class="btn btn--hl" onclick="ONW.ui.useAbility('day')">昼能力</button></div>` : "";   // カルメン天秤: 投票中にもう一度選び直せる本人だけ
       html += `<div class="co-dock">${coBtn}<div id="co-board" class="co-board"></div></div>`;
     }
     // 議論・投票・観戦中は画面を縦に固定し、チャット本文だけをスクロールさせる
@@ -458,7 +460,7 @@ window.ONW = window.ONW || {};
       const adj = oldMode ? ONW.roles.tfOldAdj(game, b, t) : ONW.roles.tfAdj(game, b, t);
       const val = oldMode
         ? `<span class="tf-adj__val ${adj !== 0 ? "is-adj" : ""}">${adj > 0 ? "+" : ""}${adj}<span class="tf-adj__pct">${on ? tfShareText(ONW.roles.tfOldShare(game, b, t)) : "0%"}</span></span>`   // 旧方式: 調整値と、ON候補全体での実際の割合
-        : `<span class="tf-adj__val ${adj !== ONW.roles.TF_DEFAULT_ADJ ? "is-adj" : ""}">${adj * 10}%</span>`;   // 新方式: その候補自身の当選確率（既定80%、最大100%）
+        : `<span class="tf-adj__val ${on && adj !== ONW.roles.TF_DEFAULT_ADJ ? "is-adj" : ""}">${on ? adj * 10 : 0}%</span>`;   // 新方式: その候補自身の当選確率（既定80%、最大100%）。OFFの候補は0%表示（候補一覧・ガイドと揃える。作者報告 2026-12-28）
       const lo = oldMode ? -9 : 0, hi = oldMode ? 9 : 10;
       const stepper = isHost
         ? `<div class="tf-adj"><button type="button" class="tf-adj__btn" ${adj <= lo ? "disabled" : ""} onclick="ONW.net.changeTfWeight('${b}','${t}',-1)" aria-label="${name}の${oldMode ? "重み" : "確率"}を下げる">−</button>${val}<button type="button" class="tf-adj__btn" ${adj >= hi ? "disabled" : ""} onclick="ONW.net.changeTfWeight('${b}','${t}',1)" aria-label="${name}の${oldMode ? "重み" : "確率"}を上げる">＋</button></div>`
@@ -1888,7 +1890,7 @@ window.ONW = window.ONW || {};
   const closeDayPanels = (g) => { DAY_OPEN_KEYS.forEach((k) => { g[k] = false; }); g.chemDayPick = null; };
   ui.useAbility = function (kind) {   // kind: "day" | "night"。夜能力: 酔いが覚めたあとの最終役職の夜能力（押すとカードを選べて、確定/キャンセルが出る。もう一度押すと閉じる）
     const g = ONW.game;
-    if (g.phase !== ONW.PHASE.ONLINE_DAY || g.isDead || g.isSpectator) return;
+    if ((g.phase !== ONW.PHASE.ONLINE_DAY && !(g.phase === ONW.PHASE.ONLINE_VOTE && g.libraAgain)) || g.isDead || g.isSpectator) return;
     if (kind === "day") {   // 昼能力: ホストに確認し、使える人にだけカード選択が開く（使えない人は押しても何も起きない = 誰が独裁者か透けない）。もう一度押すと閉じる
       if (DAY_OPEN_KEYS.some((k) => g[k]) || g.chemDayPick) { closeDayPanels(g); g.nightSel = { players: [], graves: [] }; ONW.stage.sync(g); ui.render(g); return; }
       // ケミカルで昼能力と夜能力（昼に使う連鎖）を持つ場合: 夜能力の操作欄と選択を閉じてから昼能力へ切り替える（両方開くと選択とスロットが混ざる）
@@ -4152,6 +4154,7 @@ window.ONW = window.ONW || {};
         <p class="lede">${game.cinderellaVotePicker ? `上のテーブルで、<strong>シンデレラだと思う人のカードを押して</strong>ください。当てるとシンデレラとあなたが追加で勝利します。` : `上のテーブルで、追放したい人の<strong>カードを押して</strong>ください。`}もう一度押すと未投票に戻ります。${game.actWaitKind ? "全員が「行動完了」を押した時に" : "タイマーが終わった時に"}、選んでいる人に投票されます。</p>
         ${game.dukeIds ? `<p class="night-step__hint">魔界公爵追放会議です。<strong>魔界公爵だと思う人</strong>のカードを押してください（生存者のみ・1人1票。妖狐投票で狐系を当てたキツネ狩りは2票です。自分にも投票できます。投票しなくてもかまいません）。最多得票の人が魔界公爵なら処刑され、そうでなければ魔界公爵の勝利です。</p>` : ""}${libraNote}
         <p class="night-step__hint vote-now">${sel ? `現在の投票先: <strong>${esc(nmv(sel.id, sel.name))}</strong>` : "現在: 未投票"}</p>
+        ${ui.libraBlock(game)}
         ${ui.actDoneBlock(game)}
         ${log}
       </section>`;

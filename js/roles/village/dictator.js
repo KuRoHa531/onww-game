@@ -20,8 +20,13 @@
   const isDead = (g, id) => (g.deadIds || []).includes(id);
 
   /** 独裁者の昼能力を使える人か（最終盤面の役職が独裁者・酔いが覚めている・生きている・まだ誰も独裁していない・昼の議論中でタイマーが動いている） */
+  const limit = (g, id) => (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);
+  const pendingOf = (g) => (g && g.dictatorPending) || null;
   function canUse(g, id) {
     if (!g || g.dictator || g.allDeadSkip) return false;
+    const pend = pendingOf(g);
+    if (pend && pend.by !== id) return false;   // 1人目を宣言済みで2人目待ちの間、別の独裁者は使えない
+    if ((pend ? 1 : 0) + (ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0) >= limit(g, id)) return false;
     if (g.phase !== ONW.PHASE.ONLINE_DAY || g.dayStartId) return false;   // 昼のタイマーが動き出す前（変化公開・新聞・麻婆豆腐・暴露の紙を出している間）は使えない
     if (!g.currentRoles || ONW.mimic.actRole(g, id, g.currentRoles[id]) !== R().DICTATOR) return false;   // 模倣の人狼が独裁者を模倣していても使える
     if (ONW.seal && ONW.seal.dayBlocked(g, id)) return false;   // 封印の狂人に封印されている: 昼能力は使えない（2of4）
@@ -30,7 +35,9 @@
   }
   /** 独裁で処刑できる人（生きている自分以外） */
   function targets(g, id) {
-    return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x))) : (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x));
+    const pend = pendingOf(g), chosen = pend && pend.by === id ? (pend.chosenList || []) : [];
+    const list = (g.players || []).map((p) => p.id).filter((x) => x !== id && !isDead(g, x) && !chosen.includes(x));   // 2人目は1人目と別の人
+    return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, list) : list;
   }
   /**
    * 独裁を宣言する（g.dictator を決め、独裁者→対象の1票を入れる）。通信・画面の処理は net.js 側。
@@ -39,12 +46,29 @@
   function declare(g, id, target) {
     const cp = ONW.rebel ? ONW.rebel.coupFor(g, id, target) : null;   // 反逆の狂人がいればクーデター（独裁の反転）
     const forced = cp ? cp.forced : target;                           // 実際に処刑される人: 通常は選んだ相手 / クーデターなら独裁者本人
-    g.dictator = { by: id, target: forced, chosen: target, coup: !!cp, rebels: cp ? cp.ids.slice() : [] };
-    g.votes = { [id]: forced };   // マイクラ版: game.votes[独裁者] = 対象（クーデターのときは処刑される人 = 独裁者本人。追放の集計は votes を見るため）。ほかの人の票は入らない（議論を打ち切るので投票は行われない）
+    const pend = pendingOf(g);
+    // カルメンで2回使える独裁者: クーデターでなければ1人目を記録して議論を続け、もう1人選べる（マイクラ版 dictatorForcedTargetIds）
+    if (!pend && !cp && limit(g, id) > 1 + (ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0)) {
+      g.dictatorPending = { by: id, targets: [forced], chosenList: [target], rebels: [] };
+      return { ...g.dictatorPending, pending: true, target: forced, chosen: target, coup: false };
+    }
+    const targets = [...new Set([...(pend ? pend.targets : []), forced])];
+    const chosenList = [...(pend ? pend.chosenList : []), target];
+    g.dictatorPending = null;
+    g.dictator = { by: id, target: targets[0], targets, chosen: chosenList[0], chosenList, coup: !!cp, rebels: cp ? cp.ids.slice() : [] };
+    g.votes = { [id]: targets[0] };   // 2人目は vote.resolveElimination が g.dictator.targets から追放対象に加える
+    return g.dictator;
+  }
+  /** 昼が終わる時点で2人目が未選択なら、1人目だけで独裁を確定する */
+  function finalizePending(g) {
+    const pend = pendingOf(g); if (!pend) return null;
+    g.dictatorPending = null;
+    g.dictator = { by: pend.by, target: pend.targets[0], targets: pend.targets.slice(), chosen: pend.chosenList[0], chosenList: pend.chosenList.slice(), coup: false, rebels: [] };
+    g.votes = { [pend.by]: pend.targets[0] };
     return g.dictator;
   }
 
-  ONW.dictator = { canUse, targets, declare };
+  ONW.dictator = { canUse, targets, declare, finalizePending, pendingOf, limit };
 
     /** 実績（マイクラ版 stats.js の判定に合わせる） */
   function achievements(g, id, won) {
@@ -78,13 +102,13 @@
         const d = R.res.dictator;
         if (!d || d.coup) return false;   // クーデターのときは反逆の狂人の役職ファイル（rebel_madman.js）の open が演出する
         const { P, later, setCap, esc, paint, G, up, gx, badge } = R;
-        const k = P(d.byId), tk = P(d.targetId), t0 = R.t;
+        const k = P(d.byId), tks = (d.targetIds && d.targetIds.length ? d.targetIds : [d.targetId]).map(P), t0 = R.t;
         const h = R.res.history.find((q) => q.id === d.byId), role = (h && h.role) || d.role || "dictator";
         later(() => { setCap(`<div class="res-cap__t t-village">独裁者</div><div>${esc(d.by)} のカードがめくれる…</div>`); up[k] = role; paint(G()); }, t0);
         later(() => { setCap(`<div class="res-cap__t t-village">独裁宣言!</div><div>${esc(d.by)} が議論を打ち切った</div>`); gx[k] = "dictdecree"; badge[k] = "独裁!"; dcBurst(R, k); paint(G()); }, t0 + 1300);
         later(() => { setCap(`<div class="res-cap__t t-wolf">独裁処刑</div><div>${esc(d.by)} → ${esc(d.target)}</div>`); }, t0 + 2600);
-        later(() => { gx[tk] = "dicttarget"; badge[tk] = "処刑対象"; dcBurst(R, tk); paint(G()); }, t0 + 3300);
-        later(() => { delete gx[k]; delete gx[tk]; delete badge[tk]; badge[k] = "独裁"; paint(G()); }, t0 + 4500);
+        later(() => { tks.forEach((tk) => { gx[tk] = "dicttarget"; badge[tk] = "処刑対象"; dcBurst(R, tk); }); paint(G()); }, t0 + 3300);
+        later(() => { delete gx[k]; tks.forEach((tk) => { delete gx[tk]; delete badge[tk]; }); badge[k] = "独裁"; paint(G()); }, t0 + 4500);
         R.t = t0 + 4800;
         return true;
       } },
@@ -92,9 +116,11 @@
         const d = R.res.dictator;
         if (!d || d.coup) return;   // クーデターのときは反逆の狂人の役職ファイル(rebel_madman.js)の skip と、履歴の「クーデター」の札に任せる
         R.badge[`p:${d.byId}`] = "独裁";
-        const h = R.res.history.find((q) => q.id === d.targetId);
-        const subbed = (R.res.servantSubs || []).some((x) => x.masterId === d.targetId);   // 従者が身代わりになったご主人は、処刑対象の札を残さない（従者に「身代わり」が付く）
-        if (h && !h.dead && !subbed && !R.badge[`p:${d.targetId}`]) R.badge[`p:${d.targetId}`] = "処刑対象";
+        (d.targetIds && d.targetIds.length ? d.targetIds : [d.targetId]).forEach((tid) => {
+          const h = R.res.history.find((q) => q.id === tid);
+          const subbed = (R.res.servantSubs || []).some((x) => x.masterId === tid);
+          if (h && !h.dead && !subbed && !R.badge[`p:${tid}`]) R.badge[`p:${tid}`] = "処刑対象";
+        });
       },
       clear(R) { document.querySelectorAll(".dc-burst").forEach((e) => e.remove()); if (R && R.gx) Object.keys(R.gx).forEach((k) => { if (/^dictdecree|^dicttarget/.test(R.gx[k])) delete R.gx[k]; }); },
     },

@@ -48,7 +48,7 @@ const hideTargetOf = (g, id) => (g && g.ratHideTarget && g.ratHideTarget[id]) ||
 /** 判定に使う逃げ先（自分自身を対象にした場合は誰にも隠れていない扱い。エージェント代行でクライアント自身を選んだ場合） */
 const hideOf = (g, id) => { const t = hideTargetOf(g, id); return t && t !== id ? t : null; };
 /** この人が（もう）逃げたか（カルメンに囁かれた人は2回まで。2回目は逃げ先の上書き） */
-const used = (g, id) => (g.ratHideLog || []).filter((e) => e.by === id).length >= (ONW.carmen? ONW.carmen.dayUses(g, id): 1);
+const used = (g, id) => (g.ratHideLog || []).filter((e) => e.by === id).length + (ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0) >= (ONW.carmen? ONW.carmen.dayUses(g, id): 1);
 /** 鼠の狂人の昼能力を使える人か（最終盤面の役職が鼠の狂人・酔いが覚めている・生きている・まだ使っていない・昼の議論中でタイマーが動いている・選べる人がいる） */
 function canUse(g, id) {
 if (!g || g.allDeadSkip || g.dictator) return false;

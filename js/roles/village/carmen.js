@@ -3,6 +3,8 @@
  *   ・夜に自分以外のプレイヤー1人を選んで「囁く」。囁く相手は、囁いた「時点」の相手のカード（陣営）で決まる。
  *       - 村人陣営の人に囁くと: その人は待機時間に「カルメンに囁かれた」ことだけが分かる（従者がいる演出と同じ作り。2of4）。
  *         その人が夜能力の役職なら夜能力を昼に1回使える／昼能力の役職なら昼能力を昼に2回使える（3of4）。
+ *         対象がエージェントのクライアントの場合は対象本人には知らされず、追加能力はエージェント側に届く。
+ *         エージェントには「カルメン／調和開拓者によりクライアントへの追加能力が依頼されました。」のバナーが出る（2026-12-28作者仕様）。
  *         酔っ払いのときは、酔いが覚めてから「囁かれた」演出が入る。夜能力があれば昼に2回使える（3of4・4of4）。
  *       - 村人陣営以外（人狼陣営・第三陣営）の人に囁くと: 待機時間に、その人の画面でカルメンの人のカードが「カルメン」としてめくれる（2of4）。
  *       - 同じ人に複数の演出があるときは、ほかの演出のカードが裏に戻ってから、スターなどと同じタイミングでめくれる（2of4）。
@@ -85,6 +87,20 @@
   const srcOf = (g, holder) => ((g.currentRoles || {})[holder] === ONW.ROLE.TRAILBLAZER ? "harmony" : "carmen");
   /** 村人陣営として囁かれた人への文 */
   const noticeText = (src) => `あなたは${srcName(src)}に囁かれました。`;
+  /** 村人陣営のクライアントが囁かれたとき、エージェントへ出す文（クライアント本人には知らされない。追加能力はエージェント側に届く） */
+  const agentNoticeText = (src) => `${srcName(src)}によりクライアントへの追加能力が依頼されました。`;
+  /** クライアント席 → 代行中のエージェント席（孤児・非クライアントは null） */
+  function agentOfClient(g, id) {
+    const P = ONW.proxyAgent;
+    if (!P || !P.isClient(g, id)) return null;
+    const agent = P.agentOf(g, id);
+    return agent && P.active(g, agent) ? agent : null;
+  }
+  /** 村人陣営の囁きの通知先: クライアントならエージェント（孤児なら誰にも出さない＝null）。それ以外は本人 */
+  function villageRecipient(g, target) {
+    if (ONW.proxyAgent && ONW.proxyAgent.isClient(g, target)) return agentOfClient(g, target);
+    return target;
+  }
   /** 村人陣営以外として囁かれた人への文（囁いた人のカードがめくれる。調和開拓者のときは開拓者のカードが運命「調和」の枠付きでめくれる） */
   const outsiderText = (g, by, src) => `${srcName(src)}の ${nm(g, by)} に囁かれました。`;
   /** 囁いた人のカードの演出用: 調和開拓者なら 開拓者のカード＋運命の枠("fate:harmony")、カルメンなら カルメンのカード */
@@ -92,19 +108,28 @@
   const playerOf = (g, id) => g.players.find((q) => q.id === id);
   /** 配る相手: 酔いが覚めていて、まだ知らされていない（told でない）人。CPUは知らされた扱いにして（発言は4of4）送らない */
   function pendingFx(g, when) {
-    return (g.carmenFx || []).filter((f) => !f.told && (when === "day" ? true : f.when !== "day") && !ONW.hiddenDrunk(g, f.target) && playerOf(g, f.target));
+    return (g.carmenFx || []).filter((f) => {
+      if (f.told || (when !== "day" && f.when === "day") || ONW.hiddenDrunk(g, f.target) || !playerOf(g, f.target)) return false;
+      const to = f.kind === "village" ? villageRecipient(g, f.target) : f.target;
+      return !to || !ONW.hiddenDrunk(g, to);   // クライアントが囁かれた分は、エージェントが酔い覚めるまでバナーを出さない
+    });
   }
   /** 待機時間に出す内容を作る（朝のうち／夜に使った分。酔っ払いの相手は酔いが覚めてから＝昼に出す）。何度呼んでも同じ（知らせた記録 told で重複を防ぐ） */
   function buildSettle(c) {
     const g = c.g, set = (g.carmenSettle = g.carmenSettle || {});
     pendingFx(g, "settle").forEach((f) => {
       f.told = true;
-      const tp = playerOf(g, f.target);
-      if (tp.isCpu) return;
-      const e = (set[f.target] = set[f.target] || { logs: [], banner: false, cards: [] });
-      if (f.kind === "village") { e.logs.push(noticeText(f.src)); e.banner = f.src === "harmony" ? noticeText(f.src) : (e.banner || true); }   // 通常のカルメンは true（従来どおり）/ 調和開拓者のときだけ文を渡す
+      const to = f.kind === "village" ? villageRecipient(g, f.target) : f.target;   // クライアントが囁かれた分はエージェントへ（本人には出さない）
+      if (!to) return;
+      const tp = playerOf(g, to);
+      if (!tp || tp.isCpu) return;
+      const e = (set[to] = set[to] || { logs: [], banner: false, cards: [] });
+      if (f.kind === "village") {
+        const nt = to === f.target ? noticeText(f.src) : agentNoticeText(f.src);
+        e.logs.push(nt); e.banner = to !== f.target || f.src === "harmony" ? nt : (e.banner || true);   // 通常のカルメンは true（従来どおり）/ 調和開拓者・エージェント宛のときだけ文を渡す
+      }
       else { e.logs.push(outsiderText(g, f.by, f.src)); if (!e.cards.some((x) => x.id === f.by)) e.cards.push({ id: f.by, ...(f.src === "harmony" ? { role: "trailblazer", mimic: "fate:harmony" } : {}) }); }
-      c.hold(f.target, e.logs[e.logs.length - 1]);   // 再入室したときは、朝のログとして同じ内容が戻る
+      c.hold(to, e.logs[e.logs.length - 1]);   // 再入室したときは、朝のログとして同じ内容が戻る
     });
   }
   /** 昼に新しく出る囁き（昼に酔いが覚めたカルメンが使った・酔いが覚めた相手・昼に役職が動いた）: その場で相手に知らせる。 */
@@ -112,17 +137,21 @@
     const g = c.g;
     if (g.phase !== ONW.PHASE.ONLINE_DAY) return;
     pendingFx(g, "day").forEach((f) => {
-      if (c.isDead(f.target)) return;
+      const to = f.kind === "village" ? villageRecipient(g, f.target) : f.target;   // クライアントが囁かれた分はエージェントへ（本人には出さない）
+      if (c.isDead(f.target) || (to && to !== f.target && c.isDead(to))) return;
       f.told = true;
-      const tp = playerOf(g, f.target);
-      if (tp.isCpu) return;
-      if (f.kind === "village") { const nt = noticeText(f.src); c.hold(f.target, nt); c.send(f.target, { t: "carmenday", text: nt }); }
-      else { const text = outsiderText(g, f.by, f.src), cd = cardOf(f.src); c.hold(f.target, text); c.send(f.target, { t: "jobday", id: f.by, text, role: cd.role, ...(cd.fate ? { mimic: cd.fate } : {}) }); }   // カルメンの人のカードが「カルメン」でめくれる（jobday = 就職先に届く演出と同じ作り）
+      if (!to) return;
+      const tp = playerOf(g, to);
+      if (!tp || tp.isCpu) return;
+      if (f.kind === "village") { const nt = to === f.target ? noticeText(f.src) : agentNoticeText(f.src); c.hold(to, nt); c.send(to, { t: "carmenday", text: nt }); }
+      else { const text = outsiderText(g, f.by, f.src), cd = cardOf(f.src); c.hold(to, text); c.send(to, { t: "jobday", id: f.by, text, role: cd.role, ...(cd.fate ? { mimic: cd.fate } : {}) }); }   // カルメンの人のカードが「カルメン」でめくれる（jobday = 就職先に届く演出と同じ作り）
     });
   }
   // ---- 昼に使える能力（3of4）----
-  /** 昼能力を昼に使える回数: ふつう1回。村人陣営としてカルメンに囁かれた人は2回（人ごとの記録なので、役職が動いても、墓荒らし・ドッペル・酔い覚め経由でも同じ） */
+  /** 昼能力を昼に使える回数: ふつう1回。村人陣営として囁かれた人は2回（人ごとの記録）。人外の昼能力が2回になるのは、囁かれたとき村人陣営で後から人外になった場合だけ。エージェント代行も、村人陣営のクライアント側が囁かれたときだけ2回（実行席=クライアントで判定する）。代行者の再確認は昼能力ではないので対象外 */
   const dayUses = (g, id) => 1 + ((g && g.carmenVillage && g.carmenVillage[id]) ? 1 : 0);
+  /** 昼能力の失敗（兎の草むら・罠師）で消費した回数。成功記録と合わせて数え、失敗した1回ぶんだけ消費して2回目を使えるようにする */
+  const dayFails = (g, id) => ((g && g.rabbitDayFails) || []).filter((e) => e.by === id).length + ((g && g.trapDayFails) || []).filter((e) => e.by === id).length;
   /** 夜能力の役職（昼に酔い覚め・墓荒らしと同じ「朝の連鎖」で使える役職）なら、その役職。そうでなければ null */
   function nightRole(g, id) {
     const fa = ONW.mimic.actRole(g, id, (g.currentRoles || {})[id]);
@@ -130,20 +159,21 @@
   }
   /** 村人陣営として囁かれた夜能力の人に、夜能力を昼にもう1回使えるようにする（g.carmenNight[id] = 残りの追加回数）。付けるのは1人1回だけ。
    *  酔っ払い中は付けない（酔いが覚めたとき daySober で付く。酔い覚めの1回＋この1回で、昼に合計2回）。CPUは昼に夜能力を使わないので付けない。
-   *  まだ使える「朝の連鎖」が残っていないときは、ここで新しく開けて本人へ知らせる（carmenact） */
+   *  まだ使える「朝の連鎖」が残っていないときは、ここで新しく開けて使う人へ知らせる（carmenact）。
+   *  クライアントの追加能力はエージェント側に届く（実行席はクライアントのまま、開く画面と再入室の記録はエージェント）。 */
   function grantNight(c, id) {
     const g = c.g;
     if (g.phase !== ONW.PHASE.ONLINE_DAY || !g.carmenVillage || !g.carmenVillage[id]) return;
     g.carmenNight = g.carmenNight || {};
     if (g.carmenNight[id] !== undefined) return;
-    const p = playerOf(g, id), ar = nightRole(g, id);
-    if (!p || p.isCpu || !ar || ONW.hiddenDrunk(g, id) || c.isDead(id)) return;
+    const to = villageRecipient(g, id), p = to && playerOf(g, to), ar = nightRole(g, id);
+    if (!to || !p || p.isCpu || !ar || ONW.hiddenDrunk(g, id) || ONW.hiddenDrunk(g, to) || c.isDead(id) || c.isDead(to)) return;
     g.carmenNight[id] = 1;
     g.morningAct = g.morningAct || {}; g.morningDone = g.morningDone || {};
     if (g.morningAct[id] && !g.morningDone[id]) return;   // 酔い覚めなどの使える連鎖がすでに開いている: その後に1回ぶん追加（nextNight）
     g.carmenNight[id] = 0; g.morningAct[id] = ar; g.morningDone[id] = false;
-    c.send(id, { t: "carmenact", role: ONW.shownRole(g.currentRoles[id]), chain: ar, draw: ONW.roleDef(ar) && ONW.roleDef(ar).chainDraw ? ONW.roleDef(ar).chainDraw(c, id) : null });
-    g.carmenNightOpen = g.carmenNightOpen || {}; g.carmenNightOpen[id] = true;
+    c.send(to, { t: "carmenact", role: to === id ? ONW.shownRole(g.currentRoles[id]) : null, chain: ar, ...(to !== id ? { chainSlot: "proxy:main" } : {}), draw: ONW.roleDef(ar) && ONW.roleDef(ar).chainDraw ? ONW.roleDef(ar).chainDraw(c, id) : null });
+    g.carmenNightOpen = g.carmenNightOpen || {}; g.carmenNightOpen[to] = true;   // 再入室で開き直す画面は使う人（クライアントならエージェント）側
   }
   /** 昼に夜能力を1回使い終えたとき、追加の1回が残っていれば、もう一度開けてその役職を返す（なければ null）。net.js の mchain が呼ぶ */
   function nextNight(g, id) {
@@ -176,7 +206,7 @@
     out.push(won ? "win_carmen" : "carmen_loss");
     return out;
   }
-  ONW.carmen = { coText, claimOf, achievements, dayUses, nightRole, grantNight, nextNight, NOTICE_TEXT, noticeText, srcName, srcOf, outsiderText, buildSettle, deliverDay, apply, whisperNight, resolvePending, isVillageNow, lineOf, targetOf, whisperedBy, PENDING_STAGE };
+  ONW.carmen = { coText, claimOf, achievements, dayUses, dayFails, nightRole, grantNight, nextNight, NOTICE_TEXT, noticeText, agentNoticeText, villageRecipient, srcName, srcOf, outsiderText, buildSettle, deliverDay, apply, whisperNight, resolvePending, isVillageNow, lineOf, targetOf, whisperedBy, PENDING_STAGE };
 
   // ---- CPUの夜の行動: 自分以外の1人をランダムに選んで囁く（デバッグの能力先指定があればその人） ----
   function cpuRun(n, p, label, cur, rid) {
@@ -194,7 +224,7 @@
 
   ONW.defineRole("carmen", {
     info: { observe: "player", sealTarget: true, deck: 114, name: "カルメン", team: ONW.TEAM.VILLAGE, wakeOrder: 74, sort: 16.97,
-      desc: "夜にプレイヤー1人へ囁きます。囁いた時点で対象が村人陣営なら、対象は待機時間に「カルメンに囁かれた」ことだけが分かり、夜能力の役職なら夜能力を昼にもう1回、昼能力の役職なら昼能力を昼にもう1回使えるようになります（誰が囁いたかは分かりません）。対象が村人陣営以外なら、待機時間にカルメンの人のカードが「カルメン」としてめくれ、対象にカルメンが誰か知られてしまいます。" },
+      desc: "夜にプレイヤー1人へ囁きます。囁いた時点で対象が村人陣営なら、対象は待機時間に「カルメンに囁かれた」ことだけが分かり、夜能力の役職なら夜能力を昼にもう1回、昼能力の役職なら昼能力を昼にもう1回使えるようになります（誰が囁いたかは分かりません）。対象が村人陣営以外なら、待機時間にカルメンの人のカードが「カルメン」としてめくれ、対象にカルメンが誰か知られてしまいます。対象がクライアントの場合は対象には知らされず、追加能力はエージェントに依頼されます。" },
     groups: { "transform:light_apostle": 52 },   // 光の使徒の変化先（村人系）。並びは ROLE_ORDER（wiki の order 50）で決まる（番号は所属を表すだけ）
     uiNight: {
       action(X) {

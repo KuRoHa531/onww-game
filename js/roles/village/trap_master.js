@@ -149,7 +149,7 @@
    */
   function dayGate(g, actorId, targetIds, opts) {
     if (!g) return 0;
-    if (!(opts && opts.multi) && (g.trapDayFails || []).some((e) => e.by === actorId)) return 1;
+    if (!(opts && opts.multi) && (g.trapDayFails || []).filter((e) => e.by === actorId).length >= (ONW.carmen ? ONW.carmen.dayUses(g, actorId) : 1)) return 1;   // カルメンで2回使える人は、1回失敗しても2回目を使える
     for (const targetId of targetIds || []) {
       if (!targetId) continue;
       const trapper = trapperOf(g, targetId);

@@ -2424,6 +2424,9 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .tb-front.tb-team-avenger { border-color: #e0455a; }
 .tb-front .tb-wolfmark.tb-avenger { flex-direction: column; justify-content: space-evenly; font-size: calc(var(--cw) * .36); filter: drop-shadow(0 0 7px rgba(224,69,90,.95)); }
 .tb-front .tb-wolfmark.tb-avenger small { font-size: max(8px, calc(var(--cw) * .2)); font-weight: 700; color: #ffb3bd; line-height: 1.1; letter-spacing: -.02em; }
+/* ---- 傭兵: 護衛対象の印（朝、傭兵本人の画面で、選んだ対象のカードが🛡️でめくれる） ---- */
+.tb-front .tb-wolfmark.tb-shield { flex-direction: column; justify-content: space-evenly; font-size: calc(var(--cw) * .36); filter: drop-shadow(0 0 7px rgba(150,190,255,.95)); }
+.tb-front .tb-wolfmark.tb-shield small { font-size: max(8px, calc(var(--cw) * .18)); font-weight: 700; color: #cfe2ff; line-height: 1.1; letter-spacing: -.02em; white-space: nowrap; }
 .tb-front.tb-team-jester { border-color: #9aa7e8; }
 .tb-front .tb-wolfmark.tb-jester { flex-direction: column; justify-content: space-evenly; font-size: calc(var(--cw) * .36); filter: drop-shadow(0 0 7px rgba(255,196,86,.95)); }
 .tb-front .tb-wolfmark.tb-jester small { font-size: max(8px, calc(var(--cw) * .2)); font-weight: 700; color: #ffe1a8; line-height: 1.1; letter-spacing: -.02em; }
@@ -3392,7 +3395,7 @@ body.duke-meeting::before, body.dk-result::before { content: ""; position: fixed
 .result-sheet .rs-tag-reverse { color: #6fc3ff; }   /* 反転者: 「(+反転1)」 */
 
 .servant-banner.lawyer-banner { top: 30%; }
-.servant-banner.carmen-banner { top: 24%; }   /* カルメン: 囁かれた村人陣営の人に出る。従者・弁護士のバナーと重ならない */   /* 弁護士: 従者バナーと重ならない */
+.servant-banner.carmen-banner { top: 24%; width: max-content; max-width: min(94vw, 820px); white-space: normal; text-align: center; text-wrap: balance; border-radius: 24px; line-height: 1.35; font-size: clamp(15px, 3.6vw, 23px); }   /* エージェント宛の長い文でもスマホで溢れない */   /* カルメン: 囁かれた村人陣営の人に出る。従者・弁護士のバナーと重ならない */   /* 弁護士: 従者バナーと重ならない */
 
 /* 勝利の貼り重ね（docs/win-ladder.md）: 新しい勝利が上から貼り付けられ、前の勝利は重ねられて小さく・薄く・取り消し線になる */
 .res-cap .rs-under { font-size: 16px; opacity: .5; text-decoration: line-through; text-decoration-thickness: 2px; filter: saturate(.6); }

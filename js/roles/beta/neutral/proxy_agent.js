@@ -19,11 +19,11 @@
   const ID = "proxy_agent";
   const P = (ONW.proxyAgent = {});
 
-  // 昼能力を持つ役職（net.js の dictopen が開ける役職と一致させる。自動発動だけの役職は含めない）
+  // 昼能力を持つ役職（net.js の dictopen が開ける役職と一致させる。自動発動だけの役職は含めない。代行者の指令対象再確認は昼能力ではないので含めない）
   const DAY_ABILITY = [
     "dictator", "exchanger", "mad_exchanger", "sheriff", "vanity", "black_fox", "thief", "fairy",
     "icarus", "goranshin", "freeter", "mind_wolf", "sense_seer", "mitsuki_nanoka", "libra",
-    "predictor", "yomi", "hokma", "agent", "rat_madman", "sheep_madman", "medium", "counselor", "ren",
+    "predictor", "yomi", "hokma", "rat_madman", "sheep_madman", "medium", "counselor", "ren",
     "psychologist", "wagerer",
   ];
   P.DAY_ABILITY = DAY_ABILITY;

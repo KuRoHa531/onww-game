@@ -37,7 +37,7 @@ const ID = "vanity";
 const isDead = (g, id) => (g.deadIds || []).includes(id);
 
 /** この人が（もう）撃ったか */
-const used = (g, id) => (g.vanityShots || []).filter((e) => e.by === id).length >= (ONW.carmen? ONW.carmen.dayUses(g, id): 1); // カルメンに囁かれた人は昼能力を2回使える（保安官と同じ）
+const used = (g, id) => (g.vanityShots || []).filter((e) => e.by === id).length + (ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0) >= (ONW.carmen? ONW.carmen.dayUses(g, id): 1); // カルメンに囁かれた人は昼能力を2回使える（保安官と同じ）
 /** ヴァニティの昼能力を使える人か（最終盤面の役職がヴァニティ・酔いが覚めている・生きている・まだ撃っていない・昼の議論中でタイマーが動いている・撃てる人がいる。保安官の canUse と同じ条件） */
 function canUse(g, id) {
 if (!g || g.allDeadSkip || g.dictator) return false;

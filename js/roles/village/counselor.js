@@ -62,7 +62,7 @@
   const nameOf = (g, id) => ((g.players || []).find((q) => q.id === id) || {}).name || "?";
 
   const targetOf = (g, id) => (g && g.counselorTarget && g.counselorTarget[id]) || null;
-  const used = (g, id) => (g.counselorLog || []).filter((e) => e.by === id).length >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);
+  const used = (g, id) => (g.counselorLog || []).filter((e) => e.by === id).length + (ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0) >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);
   /** 更生できるか: 対象の「最終役職」が狂人系か（マイクラ版 isMadRole(finalRoles[target])。思い込み・模倣は見ない） */
   const isMadFinal = (g, target) => (ONW.MAD_KIND || []).includes((g.currentRoles || {})[target]);
   /** 昼能力を使えるか（羊の狂人・霊媒師と同じ条件。封印されていると開けない） */
@@ -85,6 +85,7 @@
     g.currentRoles[target] = "villager";
     // 役職に紐づく記録は消す（少佐の overwrite と同じ一覧。口封じの対象の記録もここで消える）
     ["seerTarget", "senseSeerTarget", "mindWolfTarget", "fingerReaderTargets", "visitorTargets", "majorTargets", "mimicRole", "cloneThoughtRole", "watchdogOwners", "dogMadmanOwners", "boarMadmanTarget", "mercenaryTarget", "chesedTarget", "chesedRecipient", "keyTargets", "breakerTargets", "muzzleTargets", "carmenTarget", "carmenVillage", "carmenOutsider", "exposeTargets", "exposeBy", "sealTargets", "sealIntent", "elfrindeTarget", "keyLocks", "servantMasters", "execTargets", "avengerTargets", "loveTargets", "pureLoverTargets", "freeterTargets", "akujoHonmei", "akujoKeep", "emObserved", "formerQueens", "crownShield", "crownPending", "coffeeMute", "threadPair", "threadPairNo", "matthiasDaughters", "nanokaMode", "nanokaLongNightTarget", "nanokaLoveTarget", "bartenderTarget", "cocktailDrunk", "ratHideTarget", "sheepTarget", "boarMadmanAuto", "agitatorTarget", "lookoutTarget", "lookoutBy", "dragonTok", "agentCommand", "agentProtectTarget", "personaMaskRole", "personaFakeMask", "hackRole", "hackTarget", "hackSource", "hackView", "hackCos", "hackSub"].forEach((k) => { if (g[k]) delete g[k][target]; });
+    if (g.senseSeerLog) g.senseSeerLog = g.senseSeerLog.filter((e) => e.by !== target);   // 感覚の占い師の使用記録（カルメン2回分）も消す
     if (g.promotedWolfIds) g.promotedWolfIds = g.promotedWolfIds.filter((x) => x !== target);   // 昇格した狂人の更生: 昇格は解ける（マイクラ版 clearWolfBadgesForMajorConversion + updatePromotedWolfId）
     if (ONW.major && ONW.major.clearOverlaps) ONW.major.clearOverlaps(g, target);   // 恋人・シャッフラー・反転の状態解除（マイクラ版 clearMajorRescueOverlapRoles と同じ）
     if (ONW.fixServants) ONW.fixServants(g);

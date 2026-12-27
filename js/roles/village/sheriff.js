@@ -47,7 +47,7 @@
   const isDead = (g, id) => (g.deadIds || []).includes(id);
 
   /** この人が（もう）撃ったか */
-  const used = (g, id) => (g.sheriffShots || []).filter((e) => e.by === id).length >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);   // カルメンに囁かれた人は昼能力を2回使える（docs/carmen.md）
+  const used = (g, id) => (g.sheriffShots || []).filter((e) => e.by === id).length + (ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0) >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);   // カルメンに囁かれた人は昼能力を2回使える（docs/carmen.md）
   /** 保安官の昼能力を使える人か（最終盤面の役職が保安官・酔いが覚めている・生きている・まだ撃っていない・昼の議論中でタイマーが動いている・撃てる人がいる） */
   function canUse(g, id) {
     if (!g || g.allDeadSkip || g.dictator) return false;

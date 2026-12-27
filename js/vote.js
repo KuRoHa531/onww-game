@@ -449,6 +449,7 @@ window.ONW = window.ONW || {};
       return game.eliminated;
     }
     game.eliminated = Object.keys(counts).filter((id) => counts[id] === maxVotes);
+    if (game.dictator && Array.isArray(game.dictator.targets)) game.dictator.targets.forEach((id) => { if (!game.eliminated.includes(id)) game.eliminated.push(id); });   // カルメン独裁の2人目（票は1人目にだけ入っている）
     // 牛の狂人（マイクラ版 executedIdsFromVotes）: 同数最多の中に牛の狂人がいれば、同数最多の全員が1/2の確率で生き延びる競り合いになり、
     //   game.eliminated は「死亡した人」だけになる。同数最多にタフガイがいれば競り合いは起きず、タフガイ以外が押し切りになる。
     //   このあとのタフガイ・人狼王の elimination フックが、決まった追放者に対して従来どおり働く（マイクラ版 applyToughGuyAndWolfKingToExecuted と同じ位置）。
@@ -484,7 +485,7 @@ window.ONW = window.ONW || {};
     //   クーデター（反逆の狂人が独裁を跳ね返して独裁者本人が処刑される）は従来どおり身代わりなし（docs/rebel-madman.md）。
     // 騎士（js/roles/village/knight.js・マイクラ版 applyKnightProtection）: 追放が決まった人（投票・独裁処刑・クーデター）を死から守る。従者・少佐の身代わりより【先】に働く（守られたご主人には身代わりが起きない）。
     //   身代わりのあとにもう一度働き、身代わりで追放される従者・少佐（kind: "sub"）も守る。守られた人は game.eliminated から外れ、結果発表の 🛡️ 演出は game.knightGuards（net.js の res.knights）が持つ。
-    const kindOf = (id) => (game.dictator && game.dictator.target === id ? (game.dictator.coup ? "coup" : "dictator") : "exec");
+    const kindOf = (id) => (game.dictator && (game.dictator.targets || [game.dictator.target]).includes(id) ? (game.dictator.coup && id === game.dictator.by ? "coup" : "dictator") : "exec");
     ONW.vote.applyMercenaryGuard(game, null, kindOf);   // 傭兵（js/roles/neutral/mercenary.js・マイクラ版 applyMercenaryProtection）: 護衛対象が追放されそうなら、騎士より先に守る
     ONW.vote.applyKnightGuard(game, null, kindOf);
     // 鼠の狂人（マイクラ版 applyRatAndDogMadmanProtection の位置 = 護衛のあと・身代わりより前）: 逃げ込んでいる鼠は、逃げ込んだ先が死なない限り追放されない（呪殺は貫通）

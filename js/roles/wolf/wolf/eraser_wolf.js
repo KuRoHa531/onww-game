@@ -68,6 +68,7 @@
     g.currentRoles[t] = role;
     if (ONW.threadSpinner) ONW.threadSpinner.losePair(g, t);   // 抹消された人が糸紡ぎなら、そのペアも消える（持ち主は敗北扱い。マイクラ版の役職変更時の owner_lost）
     ["akujoHonmei", "akujoKeep", "cupidPair", "breakerTargets", "keyTargets", "watchdogOwners", "pureLoverTargets", "loveTargets", "freeterTargets", "visitorTargets", "muzzleTargets", "gremlinPicks", "mimicRole", "mindWolfTarget", "mindWolfSeen", "senseSeerTarget", "senseSeerSeen", "reverserTarget", "mosesBonus"].forEach((k) => { if (g[k]) delete g[k][t]; });
+    if (g.senseSeerLog) g.senseSeerLog = g.senseSeerLog.filter((e) => e.by !== t);   // 感覚の占い師の使用記録（カルメン2回分）も消す
     if (g.reverserTarget) Object.keys(g.reverserTarget).forEach((h) => { if (g.reverserTarget[h] === t) delete g.reverserTarget[h]; });   // 対象についていた (+反転) も消える（反転者の持ち主の記録のうち、対象に付けたもの。docs/reverser.md）
     if (g.shufflerMarks) delete g.shufflerMarks[card];   // シャッフラーの印も消える
     const hadDrunk = !!(g.drunkOverlay && g.drunkOverlay[t] && !(g.drunkRevealed && g.drunkRevealed[t]));   // 未覚醒の酔っ払い: 待機時間に抹消後の役職として目覚める（作者仕様 2026-12-13。酔っ払いタイマーも出ない）

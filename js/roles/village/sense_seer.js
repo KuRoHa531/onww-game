@@ -43,7 +43,7 @@
     if (role === "elfrinde" && ONW.elfrinde) return ONW.elfrinde.corrupted(g, id) ? "third" : "village";   // エルフリンデ: 侵食されていれば第三陣営の気配、いなければ村人の気配（マイクラ版 senseSeerMessage）
     if (role === "hotaru") return "village";
     if (role === "cinderella") return "village";   // シンデレラ: 感覚結果も村人（作者指定 2026-12-25）   // ホタル: 変身していないホタルは村人の気配（マイクラ版 senseSeerMessage。サムは WOLF_ROLES で人狼の気配）
-    if (id && (g.promotedWolfIds || []).includes(id) && MAD_ROLES.has(role)) return "wolf";
+    if (id && MAD_ROLES.has(role)) { if (ONW.vote && ONW.vote.updatePromotion) ONW.vote.updatePromotion(g); if ((g.promotedWolfIds || []).includes(id)) return "wolf"; }   // 昇格は投票判定まで未計算のことがある（昼の議論中は promotedWolfIds が空）。感じる前に確定させる（2026-12-28）
     if (WOLF_ROLES.has(role)) return "wolf";
     if (MAD_ROLES.has(role)) return "mad";
     const info = ONW.ROLE_INFO[role];
@@ -97,8 +97,13 @@
   const dead = (g, id) => (g.deadIds || []).includes(id) || (g.foxCursed || []).includes(id);
   /** この人（能力を使った人）が感じ取った相手のID（まだ使っていなければ null）。使用済みは「人」についている（心眼の人狼と同じ） */
   const targetOf = (g, id) => (g.senseSeerTarget || {})[id] || null;
-  /** もう使ったか（1人1回） */
-  const used = (g, id) => !!targetOf(g, id);
+  /** 使った記録（使った順）。カルメンに囁かれた人は2回使えるので配列で持つ（senseSeerTarget/Seen は直近1件。旧記録だけのときはそれを1件と数える） */
+  const logOf = (g, id) => { const log = (g.senseSeerLog || []).filter((e) => e.by === id); if (log.length) return log; const t = targetOf(g, id); return t ? [{ by: id, target: t, key: (g.senseSeerSeen || {})[id] || null }] : []; };
+  const usedCount = (g, id) => logOf(g, id).length;
+  /** もう使ったか */
+  const used = (g, id) => usedCount(g, id) > 0;
+  /** 使える回数: ふつう1回。村人陣営としてカルメンに囁かれた人は2回 */
+  const limit = (g, id) => (ONW.carmen && ONW.carmen.dayUses) ? ONW.carmen.dayUses(g, id) : 1;
   /** 感じ取れる相手（生きている自分以外） */
   function targets(g, id) { const list = (g.players || []).map((p) => p.id).filter((x) => x !== id && !dead(g, x)); return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, list) : list; }
   /** 昼能力を使えるか（感覚の占い師のカードを持つ・酔いが覚めている・生きている・未使用・昼の議論中でタイマーが動いている・独裁処刑や全員死亡スキップ中でない・相手がいる） */
@@ -107,7 +112,7 @@
     if (g.phase !== ONW.PHASE.ONLINE_DAY || g.dayStartId) return false;   // 昼のタイマーが動き出す前（変化公開・新聞などの紙が出ている間）は使えない
     if (!g.currentRoles || ONW.mimic.actRole(g, id, g.currentRoles[id]) !== R_().SENSE_SEER) return false;   // 模倣の人狼が感覚の占い師を模倣していても使える
     if (ONW.seal && ONW.seal.dayBlocked(g, id)) return false;   // 封印の狂人に封印されている: 昼能力は使えない
-    if (ONW.hiddenDrunk(g, id) || dead(g, id) || used(g, id)) return false;
+    if (ONW.hiddenDrunk(g, id) || dead(g, id) || usedCount(g, id) + (ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0) >= limit(g, id)) return false;
     return targets(g, id).length > 0;
   }
   /**
@@ -123,6 +128,7 @@
     const j = judge(g, target);   // 蜃気狼のランダムは、ここで1回だけ引く
     g.senseSeerTarget = g.senseSeerTarget || {}; g.senseSeerSeen = g.senseSeerSeen || {};
     g.senseSeerTarget[id] = target; g.senseSeerSeen[id] = j.key;
+    (g.senseSeerLog = g.senseSeerLog || []).push({ by: id, target, key: j.key });   // 2回目も昼行動結果・観戦・再入室に残す
     const me = c.byId(id), tp = c.byId(target), text = resultText(tp.name, j.key);
     (g.dayLogsAll = g.dayLogsAll || []).push(`${c.rn("sense_seer")} ${me.name} は ${tp.name} を占い、${FEEL[j.key] || FEEL.village}を感じ取っていました。`);   // 結果発表の昼行動結果: 誰を占い、どんな気配だったか（夜行動結果の占いと同じく、結果発表なので結果も出す）
     c.hold(id, text);   // CPUも人間と同じ文を情報確認に残す
@@ -134,11 +140,13 @@
   }
   /** 再入室(resync)で本人に戻す結果の文（使っていなければ null）。apply が本人に出した文と完全に同じ */
   function doneText(g, id, nameOf) {
-    const t = targetOf(g, id), k = (g.senseSeerSeen || {})[id];
-    return t && k ? resultText(nameOf(t), k) : null;
+    const log = logOf(g, id).filter((e) => e.target && e.key);
+    return log.length ? log.map((e) => resultText(nameOf(e.target), e.key)).join("\n") : null;
   }
   /** 観戦者の「昼の行動」欄（specInfo）: 使った順に { by, target, key }（名前と気配の種類） */
   function specLines(g, nm) {
+    const log = g.senseSeerLog || [];
+    if (log.length) return log.map((e) => ({ by: nm(e.by), target: nm(e.target), key: e.key || null }));
     return Object.entries(g.senseSeerTarget || {}).map(([by, t]) => ({ by: nm(by), target: nm(t), key: (g.senseSeerSeen || {})[by] || null }));
   }
 
@@ -172,7 +180,7 @@
     return out.filter((x, k) => out.indexOf(x) === k);
   }
 
-  ONW.senseSeer = { achievements, FEEL, classify, realKey, judge, resultText, feelLabel, coText, coHideText, coOptions, canUse, targets, used, targetOf, apply, doneText, specLines };
+  ONW.senseSeer = { achievements, FEEL, classify, realKey, judge, resultText, feelLabel, coText, coHideText, coOptions, canUse, targets, used, usedCount, limit, logOf, targetOf, apply, doneText, specLines };
 
   ONW.defineRole("sense_seer", {
     info: { sealTarget: true, deck: 86, name: "感覚の占い師", team: ONW.TEAM.VILLAGE, wakeOrder: null, sort: 17.98,

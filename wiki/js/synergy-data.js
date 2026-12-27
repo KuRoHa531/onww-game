@@ -1567,6 +1567,48 @@ window.ONW_WIKI_SYNERGY = {
   "unlessLover": false
  },
  {
+  "trigger": "nezumi_girl",
+  "always": false,
+  "label": "単独第三陣営（現世）",
+  "anyOf": [
+   "prankster",
+   "wagerer",
+   "shuffler",
+   "watcher",
+   "detective",
+   "predictor",
+   "demon_duke",
+   "bounty_hunter",
+   "balancer",
+   "tanner",
+   "love_tanner",
+   "executioner",
+   "thread_spinner",
+   "god",
+   "lawyer",
+   "yokai_tanuki",
+   "fox"
+  ],
+  "min": 1,
+  "max": null,
+  "force": false,
+  "early": false,
+  "unlessLover": false
+ },
+ {
+  "trigger": "cinderella",
+  "always": false,
+  "label": "村人（現世）",
+  "anyOf": [
+   "villager"
+  ],
+  "min": 1,
+  "max": null,
+  "force": false,
+  "early": false,
+  "unlessLover": false
+ },
+ {
   "trigger": "oracle",
   "always": false,
   "label": "単独勝利の可能性がある第三陣営",
@@ -1710,6 +1752,7 @@ window.ONW_WIKI_SYNERGY = {
  "countNotes": {
   "単独勝利の可能性がある第三陣営": "天啓者が出る闇鍋には、単独勝利の可能性がある第三陣営の役職が1人以上必ず出現する（墓地・現世は問わない）。",
   "妖狐（現世）": "冒涜者が出る闇鍋には、妖狐が必ず現世にいる（占い師は妖狐のシナジーで付いてくる）。",
+  "単独第三陣営（現世）": "ねずみ娘が現世に出る闇鍋には、単独第三陣営も必ず現世にいる。",
   "村人（現世）": "シンデレラが現世に出る闇鍋には、村人も必ず現世にいる。",
   "占い系の役職": "蜃気狼が出る闇鍋には、占い系の役職（占い師・偽占い師・感覚の占い師・指読み・気まぐれな占い師）のどれかを最低1枚出す（占われてランダムな役職に見えるのが活きる盤面）。",
   "役職を変える役職": "後覚者は「最終的な役職」を知る役職なので、役職を動かす役職がちょうど2枚出る（合計2枚以上・2枚まで）。",

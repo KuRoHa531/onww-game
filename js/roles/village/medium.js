@@ -40,7 +40,7 @@
 
   const targetOf = (g, id) => (g && g.mediumTarget && g.mediumTarget[id]) || null;
   const resultOf = (g, id) => (g && g.mediumResult && g.mediumResult[id]) || null;
-  const used = (g, id) => (g.mediumLog || []).filter((e) => e.by === id).length >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);
+  const used = (g, id) => (g.mediumLog || []).filter((e) => e.by === id).length + (ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0) >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);
   /** 呪殺で死亡した人か（マイクラ版の死因 curse 相当。Web版の昼の呪殺は deadKind "fox" で記録される） */
   const isCurseDeath = (g, id) => (g.deadKind || {})[id] === "fox";
   /** 昼能力を使えるか（羊の狂人・鼠の狂人と同じ条件。封印されていると開けない） */

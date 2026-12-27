@@ -252,7 +252,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     if (g.phase === ONW.PHASE.ONLINE_DAY && g.blackFoxOpen) return { type: "blackfox" };   // 黒狐の昼能力（黒魔術）: 対象のカードを押して選ぶ（生きている自分以外の1人）
     if (g.phase === ONW.PHASE.ONLINE_DAY && g.exchOpen) return { type: "exchange" };   // 交換者の昼能力: 票数を入れ替える2人のカードを押して選ぶ（生きている人。自分も選べる）
     if (g.phase === ONW.PHASE.ONLINE_DAY && g.predOpen) return { type: "predict" };   // 予想屋の昼能力: 最終的に死亡すると思う人のカードを押して選ぶ（死亡した人も含めて何人でも。自分も。もう一度押すと解除。タップのたびに保存）
-    if (g.phase === ONW.PHASE.ONLINE_DAY && g.libraOpen) return { type: "libra" };   // 天秤の昼能力: 投票対象にする2人のカードを押して選ぶ（生きている人。自分も選べる）
+    if ((g.phase === ONW.PHASE.ONLINE_DAY || (g.phase === ONW.PHASE.ONLINE_VOTE && g.libraAgain)) && g.libraOpen) return { type: "libra" };   // 天秤の昼能力（カルメン時は投票中の選び直しも）
     if (g.phase === ONW.PHASE.ONLINE_DAY && g.mindOpen) return { type: "mind" };   // 心眼の人狼の昼能力: 最終役職を見抜く相手のカードを押して選ぶ（生きている自分以外の1人）
     if (g.phase === ONW.PHASE.ONLINE_DAY && g.rejobOpen) return { type: "rejob" };   // フリーターの昼能力: 再就職先のカードを押して選ぶ（生きている自分以外の1人）
     if (g.phase === ONW.PHASE.ONLINE_VOTE && g.strawPick) return { type: "straw" };   // わら人形: めくれた瞬間に、道連れにする相手を選ぶ

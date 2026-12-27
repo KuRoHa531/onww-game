@@ -12,13 +12,20 @@
 (function (ONW) {
   const ROLE_ID = "muzzle_madman";
   const nameOf = (g, id) => (g.players.find((q) => q.id === id) || {}).name || "?";
-  const isMuzzler = (g, id) => ONW.mimic.eff(g, id) === ROLE_ID && !ONW.hiddenDrunk(g, id) && !ONW.seal.is(g, id);   // 模倣の人狼が口封じの狂人を模倣していても口封じする（9of9）
+  // 対象の記録は役職カードについて動く（ROLE_BOUND_KEYS）。ケミカルのもう1枚が口封じの狂人のときは、記録がもう1枚側（chemicalOverlay の bound）にあり、通常の盤面では g.muzzleTargets に出てこないので、両方読む
+  const targetOf = (g, id) => {
+    const t = (g.muzzleTargets || {})[id];
+    if (t) return t;
+    const o = g.chemicalOverlay && g.chemicalOverlay[id];
+    return (o && o.bound && o.bound.muzzleTargets) || null;
+  };
+  const isMuzzler = (g, id) => (ONW.chemical && ONW.chemical.hasEff ? ONW.chemical.hasEff(g, id, ROLE_ID) : ONW.mimic.eff(g, id) === ROLE_ID) && !ONW.hiddenDrunk(g, id) && !ONW.seal.is(g, id);   // 模倣の人狼が口封じの狂人を模倣していても口封じする（9of9）。ケミカルのもう1枚でも口封じする（優先カードしか見ないと、チャット・COの判定で効かなかった）
 
   ONW.muzzle = {
     /** この口封じの狂人(ID)の対象を決める(すでにあればそのまま)。自分を含む全員からランダム。戻り値: 対象のID */
     assign(g, id, force) {
       g.muzzleTargets = g.muzzleTargets || {};
-      const cur = g.muzzleTargets[id];
+      const cur = targetOf(g, id);
       if (!force && cur && g.players.some((q) => q.id === cur)) return cur;
       if (!g.players.length) return null;
       const f = ONW.debug && ONW.debug.randTarget ? ONW.debug.randTarget(g, "muzzle", id) : null;   // デバッグ: 口封じ先の指定（自分自身も可。いなければランダムに戻す）
@@ -35,7 +42,7 @@
       g.muzzleTargets = g.muzzleTargets || {};
       g.players.forEach((p) => {
         if (!isMuzzler(g, p.id)) return;
-        const had = g.muzzleTargets[p.id] && g.players.some((q) => q.id === g.muzzleTargets[p.id]);
+        const had = targetOf(g, p.id) && g.players.some((q) => q.id === targetOf(g, p.id));
         if (had) return;
         out.push({ from: p.id, to: ONW.muzzle.ensureOne(g, p.id) });
       });
@@ -43,7 +50,7 @@
     },
     /** 対象がまだ決まっていない口封じの狂人(ID)の対象を決め、夜ログ(GM用)に残す(CPUがドッペル/墓荒らしで手にした・酔いが覚めた、など本人への通知を通らない経路用)。決まっていればそのまま。戻り値: 対象のID */
     ensureOne(g, id) {
-      const had = (g.muzzleTargets || {})[id] && g.players.some((q) => q.id === g.muzzleTargets[id]);
+      const had = targetOf(g, id) && g.players.some((q) => q.id === targetOf(g, id));
       const t = ONW.muzzle.assign(g, id);
       if (!had && t) {
         const me = g.players.find((q) => q.id === id) || {};
@@ -53,17 +60,15 @@
     },
     /** 口封じされている人のID一覧(重複なし)。口封じの狂人が最終盤面で口封じの狂人のままで、酔いが覚めている分だけ */
     mutedIds(g) {
-      const t = g.muzzleTargets || {};
-      return [...new Set(g.players.filter((p) => isMuzzler(g, p.id)).map((p) => t[p.id]).filter((x) => x && g.players.some((q) => q.id === x)))];
+      return [...new Set(g.players.filter((p) => isMuzzler(g, p.id)).map((p) => targetOf(g, p.id)).filter((x) => x && g.players.some((q) => q.id === x)))];
     },
     isMuzzled(g, id) { return ONW.muzzle.mutedIds(g).includes(id); },
     /** 結果画面用: 最終盤面で口封じの狂人になっている人(酔いが覚めている)と、その口封じの対象の [[持ち主ID, 対象ID], ...] */
     pairs(g) {
-      const t = g.muzzleTargets || {};
-      return g.players.filter((p) => isMuzzler(g, p.id) && t[p.id] && g.players.some((q) => q.id === t[p.id])).map((p) => [p.id, t[p.id]]);
+      return g.players.filter((p) => isMuzzler(g, p.id) && targetOf(g, p.id) && g.players.some((q) => q.id === targetOf(g, p.id))).map((p) => [p.id, targetOf(g, p.id)]);
     },
     /** 口封じの狂人本人が、自分の対象を知るための文章 */
-    lineOf(g, id) { const t = (g.muzzleTargets || {})[id]; return t ? `あなたは ${nameOf(g, t)} を口封じしました。` : ""; },
+    lineOf(g, id) { const t = targetOf(g, id); return t ? `あなたは ${nameOf(g, t)} を口封じしました。` : ""; },
   };
 
     /** 実績（マイクラ版 stats.js の判定に合わせる） */
@@ -106,7 +111,7 @@
       const g = c.g;
       g.players.forEach((p) => {
         if (ONW.mimic.actRole(g, p.id, g.initialRoles[p.id]) !== ROLE_ID || ONW.hiddenDrunk(g, p.id)) return;
-        const had = (g.muzzleTargets || {})[p.id];
+        const had = targetOf(g, p.id);
         const t = ONW.muzzle.assign(g, p.id);
         if (!had && t) g.nightLogsAll.push(`${c.rn(ROLE_ID)} ${p.name} は ${nameOf(g, t)} を口封じしました。`);
       });
@@ -182,7 +187,7 @@
     /** 酔いが覚めた口封じの狂人の演出: 対象のカードがめくれてミュートマーク(自分が対象のときは出さない) */
     soberPeek(c, id, fin) {
       const g = c.g; ONW.muzzle.ensureOne(g, id);
-      return { muzzle: g.muzzleTargets[id] };
+      return { muzzle: targetOf(g, id) };
     },
     stageSober: { list: { order: 95, run(sp, list, SK) { if (sp.muzzle) list.push([`p:${sp.muzzle}`, SK.MUTE_MARK, true]); } } },
     /** 酔いが覚めた口封じの狂人: 対象が決まっていなければ決めて、本人に伝える */

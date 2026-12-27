@@ -153,7 +153,7 @@
   function pairFails(g, [sh, th, , self], w, dead) {
     const asg = g.currentRoles[th];
     if (asg === ONW.ROLE.WINNER) return !self && (dead.has(sh) || dead.has(th));   // 勝ち組: 対象は必ず勝つ。シャッフラーだけが死亡条件を見る
-    const allowDeath = (DEATH_WIN().includes(asg) || (asg === ONW.ROLE.AGENT && ONW.agent && ONW.agent.commandOf(g, th) === "die")) && w.has(th);   // 死の指令の代行者も「死んで勝った」扱い（マイクラ版 shuffler.js の代行者の特例）
+    const allowDeath = (DEATH_WIN().includes(asg) && w.has(th)) || ((asg === ONW.ROLE.AGENT && ONW.agent && ONW.agent.commandOf(g, th) === "die") || asg === ONW.ROLE.MARTYR) && dead.has(th);   // 死の指令の代行者は追加勝利が後で足されるため、勝者集合に入る前でも「死んで勝った」扱い
     if (self) return dead.has(th) && !allowDeath;
     if ([ONW.TEAM.VILLAGE, ONW.TEAM.WOLF].includes(teamOfRole(asg)) && dead.has(sh)) return true;
     return dead.has(th) && !allowDeath;

@@ -37,7 +37,7 @@
   const ZODIAC_MADMEN = ["rat_madman", "ox_madman", "tiger_madman", "rabbit_madman", "dragon_madman", "snake_madman", "horse_madman", "monkey_madman", "rooster_madman", "dog_madman", "boar_madman"];
 
   const targetOf = (g, id) => (g && g.sheepTarget && g.sheepTarget[id]) || null;
-  const used = (g, id) => (g.sheepLog || []).filter((e) => e.by === id).length >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);
+  const used = (g, id) => (g.sheepLog || []).filter((e) => e.by === id).length + (ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0) >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);
   /** 昼能力を使えるか（御乱心・鼠の狂人と同じ条件。封印されていると開けない） */
   function canUse(g, id) {
     return !!(g && g.phase === ONW.PHASE.ONLINE_DAY && !g.dayStartId && !g.dictator && !g.allDeadSkip && !isDead(g, id) && act(g, id) === ID && !used(g, id) && !ONW.seal.dayBlocked(g, id) && !ONW.hiddenDrunk(g, id));

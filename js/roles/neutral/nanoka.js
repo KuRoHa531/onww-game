@@ -112,7 +112,9 @@ if (role === RASETSU &&!(g.nanokaLoveTarget || {})[id]) { const t = randomOther(
 // ---------------------------------------------------------
 // 三月なのかの昼能力「写真撮影」（感覚の占い師・心眼の人狼と入口を共用する。net.js の dictopen / hostMind / cpuMind から呼ばれる）
 // ---------------------------------------------------------
-const photoUsed = (g, id) => (g.nanokaPhotoTarget || {})[id]!== undefined;
+const photoLogOf = (g, id) => (g.nanokaPhotoLog || []).filter((e) => e.by === id);
+const photoUsedCount = (g, id) => Math.max(photoLogOf(g, id).length, (g.nanokaPhotoTarget || {})[id]!== undefined ? 1 : 0);
+const photoUsed = (g, id) => photoUsedCount(g, id) + (ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0) >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1); // 村人陣営として囁かれたあと三月なのかになった人も2回。追加勝利は最後の写真で判定
 function photoTargets(g, id) { const list = (g.players || []).map((p) => p.id).filter((x) => x!== id &&!(g.deadIds || []).includes(x)); return ONW.proxyAgent ? ONW.proxyAgent.adjustTargets(g, id, list) : list;}   // 代行: エージェントは撮れず、クライアント本人は撮れる
 function photoCanUse(g, id) {
 if (!g || g.dictator || g.allDeadSkip) return false;
@@ -134,6 +136,7 @@ if (!photoCanUse(g, id) ||!photoTargets(g, id).includes(target)) return null;
 const key = photoTeamKey(g, target);
 ONW.setRoleBound(g, "nanokaPhotoTarget", id, target);
 (g.nanokaPhotoSeen = g.nanokaPhotoSeen || {})[id] = key;
+(g.nanokaPhotoLog = g.nanokaPhotoLog || []).push({ by: id, target, key });
 const me = c.byId(id), tp = c.byId(target), text = photoText(g, id);
 (g.dayLogsAll = g.dayLogsAll || []).push(`${rn(MITSUKI)} ${me.name} は ${tp.name} を写真撮影し、${TEAM_LABEL[key]}の気配を写していました。`); // 結果発表の昼行動結果
 c.hold(id, text); // CPUも人間と同じ文を情報確認に残す（感覚の占い師と同じ）
@@ -144,9 +147,9 @@ else if (ONW.cpu && ONW.cpu.kit) { const ci = ONW.cpu.kit.infoOf(g, seat); ci.se
 return { target, key};
 }
 /** 再入室(resync)で本人に戻す写真の文（使っていなければ null）。photoApply が本人に出した文と完全に同じ */
-function photoDoneText(g, id) { return photoUsed(g, id)? photoText(g, id): null;}
+function photoDoneText(g, id) { const log = photoLogOf(g, id); if (log.length) return log.map((e) => `写真: ${nm(g, e.target)} は${TEAM_LABEL[e.key || "village"]}の気配でした。`).join("\n"); return (g.nanokaPhotoTarget || {})[id]!== undefined ? photoText(g, id) : null;}
 /** 観戦者向け: 誰が誰を撮影して何の気配だったか */
-function photoSpecLines(g, nmf) { return Object.entries(g.nanokaPhotoTarget || {}).map(([by, t]) => ({ by: nmf(by), target: nmf(t), key: (g.nanokaPhotoSeen || {})[by] || null}));}
+function photoSpecLines(g, nmf) { if ((g.nanokaPhotoLog || []).length) return g.nanokaPhotoLog.map((e) => ({ by: nmf(e.by), target: nmf(e.target), key: e.key || null })); return Object.entries(g.nanokaPhotoTarget || {}).map(([by, t]) => ({ by: nmf(by), target: nmf(t), key: (g.nanokaPhotoSeen || {})[by] || null}));}
 const photo = { canUse: photoCanUse, targets: photoTargets, apply: photoApply};
 
 // ---------------------------------------------------------

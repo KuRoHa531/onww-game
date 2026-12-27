@@ -46,7 +46,7 @@
   const TOLD = ["seal", "drunk", "amnesia", "forget", "dream", "hack", "reversal", "shuffler", "lover"];
 
   /** この人が（もう）使ったか */
-  const used = (g, id) => (g.yomiCuts || []).filter((e) => e.by === id).length >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);   // カルメンに囁かれた人は昼能力を2回使える（docs/carmen.md）
+  const used = (g, id) => (g.yomiCuts || []).filter((e) => e.by === id).length + (ONW.carmen && ONW.carmen.dayFails ? ONW.carmen.dayFails(g, id) : 0) >= (ONW.carmen ? ONW.carmen.dayUses(g, id) : 1);   // カルメンに囁かれた人は昼能力を2回使える（docs/carmen.md）
   /** 黄泉の昼能力を使える人か（最終盤面の役職が黄泉・酔いが覚めている・生きている・まだ使っていない・昼の議論中でタイマーが動いている） */
   function canUse(g, id) {
     if (!g || g.allDeadSkip || g.dictator) return false;

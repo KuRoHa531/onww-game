@@ -62,6 +62,7 @@
     const card = ONW.cardAt(g, t), changed = g.currentRoles[t] !== role;
     g.currentRoles[t] = role;
     ["akujoHonmei", "akujoKeep", "cupidPair", "breakerTargets", "keyTargets", "watchdogOwners", "pureLoverTargets", "loveTargets", "freeterTargets", "visitorTargets", "muzzleTargets", "gremlinPicks", "mimicRole", "mindWolfTarget", "mindWolfSeen", "senseSeerTarget", "senseSeerSeen", "lawyerClient", "lawyerClientRole", "mosesBonus"].forEach((k) => { if (g[k]) delete g[k][t]; });
+    if (g.senseSeerLog) g.senseSeerLog = g.senseSeerLog.filter((e) => e.by !== t);   // 感覚の占い師の使用記録（カルメン2回分）も消す
     g.promotedWolfIds = (g.promotedWolfIds || []).filter((x) => x !== t);
     if (changed) {
       const tr = (g.roleTrail = g.roleTrail || {});
