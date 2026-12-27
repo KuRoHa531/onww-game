@@ -2295,7 +2295,6 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       if (!cur) { gunBusy = false; return; }
       const seat = gunSeat(cur.target);
       if (!seat) { next(); return; }
-      if (ONW.sound) ONW.sound.se("expose");
       const box = document.createElement("div");
       box.className = "tb-gun-reveal";
       box.innerHTML = gunFace(cur);

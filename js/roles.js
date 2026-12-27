@@ -157,6 +157,7 @@ window.ONW = window.ONW || {};
    * 数え方は盤面全体（配役に最初からいる枚数＋変化で出た枚数）。上限に達した候補は抽選から外れる。
    * 全部の候補が上限に達していたら、上限を無視して従来どおり引く（変化しないままにはしない）。
    * シナジーの置き換えは従来どおり優先で、上限を超えることがある。
+   * デバッグで指定した席（固定役が変化役の席・変化後まで指定した席）は上限を無視する（作者指示 2026-12-27）。
    */
   roles.TF_MAX_STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, Infinity];
   roles.TF_MAX_TWO = ["detective", "twins", "mason"];   // 既定が x2 の候補（名探偵・双子・共有者）
@@ -248,7 +249,9 @@ window.ONW = window.ONW || {};
     const recent = new Set(roles.loadTfHistory().flat());   // 直近の試合で変化して出た役職
     game.players.forEach((p) => { const r = game.initialRoles[p.id]; if (!G[r]) mark(r); });
     game.center.forEach((r) => { if (!G[r]) mark(r); });
-    const pickTarget = (base) => {
+    // デバッグでその席に変化役を指定しているか（変化後まで指定した席は forced 側で上限を無視する）
+    const debugFixed = (key, before) => !!(game.debugOn && game.dbg && (game.dbg.roles || {})[key] === before);
+    const pickTarget = (base, ignoreMax) => {
       const all = pool(base);
       let list = all;
       if (base === ONW.ROLE.DARK_AVATAR || base === ONW.ROLE.SILVER_SHADOW) {
@@ -274,10 +277,13 @@ window.ONW = window.ONW || {};
         if (!list.includes(t)) list = [...list, t];
       });
       // 候補ごとの最大人数: 盤面（配役＋変化済み）で上限に達した候補は外す。全部上限なら上限を無視する
-      const capped = (t) => (used[t] || 0) >= roles.tfMax(game, base, t);
-      const uncapped = list.filter((t) => !capped(t));
-      if (uncapped.length) list = uncapped;
-      else { const u = all.filter((t) => !capped(t)); if (u.length) list = u; }
+      // デバッグで指定した席は最大人数を無視して引く（作者指示 2026-12-27）
+      if (!ignoreMax) {
+        const capped = (t) => (used[t] || 0) >= roles.tfMax(game, base, t);
+        const uncapped = list.filter((t) => !capped(t));
+        if (uncapped.length) list = uncapped;
+        else { const u = all.filter((t) => !capped(t)); if (u.length) list = u; }
+      }
       const t = roles.pickTf(game, base, list);
       mark(t);
       return t;
@@ -287,7 +293,7 @@ window.ONW = window.ONW || {};
       const forced = ONW.debug ? ONW.debug.forcedTransform(game, p.id, before) : null;
       if (!G[before] || (!pool(before).length && !forced)) return;
       if (forced) lockedKeys.add(`p:${p.id}`);
-      const after = forced || pickTarget(before);
+      const after = forced || pickTarget(before, debugFixed(p.id, before));   // 変化後を指定した席は抽選を通らないので最大人数に止められない
       if (forced) mark(forced);
       game.transformFrom[p.id] = before;
       game.initialRoles[p.id] = after; game.currentRoles[p.id] = after;
@@ -298,7 +304,7 @@ window.ONW = window.ONW || {};
       game.centerTransformFrom[i] = before;
       if (forced) lockedKeys.add(`c:${i}`);
       if (forced) { mark(forced); return forced; }
-      return pickTarget(before);
+      return pickTarget(before, debugFixed(`center:${i}`, before));
     });
     ONW.roles.applySynergy(game, lockedKeys);
     roles.recordTfHistory(game);
