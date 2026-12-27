@@ -36,6 +36,7 @@ window.ONW = window.ONW || {};
      id: 一度使った id は再利用しない（既読判定のキー）。date: "YYYY-MM-DD"。text: 本文
      noUnread: あとから過去の日付で付けた件に付ける（未読マークを付けない） */
   N.ITEMS = [
+    { id: "20261227-gunman", date: "2026-12-27", text: "ベータ役職に村人陣営〈ガンマン〉を追加しました。" },
     { id: "20261225-cinderella", date: "2026-12-25", text: "ベータ役職に第三陣営〈シンデレラ〉を追加しました。" },
     { id: "20261217-nezumi-girl", date: "2026-12-17", text: "ベータ役職に第三陣営〈ねずみ娘〉を追加しました。" },
     { id: "20261213-whisper-madman", date: "2026-12-13", text: "ベータ役職に人狼陣営〈囁やく狂人〉を追加しました。" },
@@ -198,7 +199,7 @@ window.ONW = window.ONW || {};
   };
   /* マイクラ版の全役職（移植完了時点。ベータ役職はWeb版追加なので除く。
      重複役職の恋人・酔っ払いは含む。作者指示 2026-12-25） */
-  const BETA_IDS = ["hakamori","lucky_block","kitsune_wolf","kogitsune","amnesia","chemical","kitsune_hunter","black_fox","proxy_agent","twins","blasphemer","oracle","whisper_madman","nezumi_girl","cinderella"];
+  const BETA_IDS = ["hakamori","lucky_block","kitsune_wolf","kogitsune","amnesia","chemical","kitsune_hunter","black_fox","proxy_agent","twins","blasphemer","oracle","whisper_madman","nezumi_girl","cinderella","gunman"];
   // 配役に入らない内部・形態役職（サム・死霊・羅刹・三月なのか・長夜月・娘ちゃん）は一覧に入れない（作者指示 2026-12-25）
   const INTERNAL_IDS = ["sam","wraith","rasetsu","mitsuki_nanoka","long_night_moon","daughter"];
   N.mcRoles = () => (window.ONW_WIKI_ROLES || []).filter((r) => !BETA_IDS.includes(r.id) && !INTERNAL_IDS.includes(r.id));

@@ -221,7 +221,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       const s = e.target.closest(".tb-seat[data-k]"); if (!s) return;
       const k = s.dataset.k, now = Date.now(), g = G();
       if (k.startsWith("p:") && ONW.net.isHost && g.debugOn && g.phase === ONW.PHASE.ONLINE_DAY) {
-        if (dtK === k && now - dtAt < 450) { dtK = null; if (ONW.net.debugSober(k.slice(2))) return; } else { dtK = k; dtAt = now; }
+        if (dtK === k && now - dtAt < 450) { dtK = null; if (ONW.net.debugSober(k.slice(2))) return; if (ONW.net.debugGunman && ONW.net.debugGunman(k.slice(2))) return; } else { dtK = k; dtAt = now; }   // デバッグ: ガンマンの人のカードをダブルタップすると開示が即発動する
       }
       stage.click(k);
     };
@@ -2256,6 +2256,53 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
     g.newsPending = true; g.newsForce = !!late; if (late) g.newsSkip = false;
     newsTimers.push(setTimeout(() => { const gg = G(); if (gg.newsPending && !document.querySelector(".tfp-wrap")) { gg.newsForce = true; runNews(); } }, 3000));   // 変化公開の紙が何かの都合で出ないときの保険
     runNews();
+  };
+
+
+  // ---------------------------------------------------------
+  // ガンマン: 朝の狙撃演出（自身だけ）と、昼の0.5秒だけの開示（全員・情報欄に残らない）
+  // ---------------------------------------------------------
+  let gunQueue = [], gunBusy = false;
+  const gunSeat = (id) => { const el = $t(); return el ? el.querySelector(`.tb-seat[data-k="p:${id}"]`) : null; };
+  stage.gunmanScope = function (target) {
+    const seat = gunSeat(target); if (!seat) return;
+    seat.querySelectorAll(".tb-gun-scope").forEach((n) => n.remove());
+    const box = document.createElement("div");
+    box.className = "tb-gun-scope";
+    box.innerHTML = `<span class="tb-gun-cross"></span><span class="tb-gun-cap">狙撃</span>`;
+    seat.appendChild(box);
+    setTimeout(() => box.remove(), 1700);
+  };
+  function gunFace(d) {
+    const roles = (d.roles || []).filter((r) => ONW.ROLE_INFO[r]);
+    if (!roles.length) return "";
+    const half = (r, cls) => { const info = ONW.ROLE_INFO[r]; return `<div class="tb-gun-half ${cls} tb-gun-t-${info.team}">${ONW.ui.roleIcon(r, "role-icon--face")}<b>${esc(info.name)}</b></div>`; };
+    const badges = (d.badges || []).length ? `<div class="tb-gun-badges">${d.badges.map((b) => `<span>${esc(b)}</span>`).join("")}</div>` : "";
+    const chips = (d.chips || []).length ? `<div class="tb-gun-chips">${d.chips.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : "";
+    if (roles.length > 1) {
+      // ケミカル: 1枚のカードで半分反転（優先度が高い方が上・下は180度回転。反転時はカードごと逆）
+      return `<div class="tb-gun-card tb-gun-chem${d.reversed ? " tb-gun-rev" : ""}">${half(roles[0], "tb-gun-top")}${half(roles[1], "tb-gun-bottom")}${badges}${chips}</div>`;
+    }
+    const info = ONW.ROLE_INFO[roles[0]];
+    return `<div class="tb-gun-card${d.reversed ? " tb-gun-rev" : ""}"><div class="tb-gun-half tb-gun-t-${info.team}">${ONW.ui.roleIcon(roles[0], "role-icon--face")}<b>${esc(info.name)}</b></div>${badges}${chips}</div>`;
+  }
+  stage.gunmanReveal = function (d) {
+    gunQueue.push(d);
+    if (gunBusy) return;
+    gunBusy = true;
+    const next = () => {
+      const cur = gunQueue.shift();
+      if (!cur) { gunBusy = false; return; }
+      const seat = gunSeat(cur.target);
+      if (!seat) { next(); return; }
+      if (ONW.sound) ONW.sound.se("expose");
+      const box = document.createElement("div");
+      box.className = "tb-gun-reveal";
+      box.innerHTML = gunFace(cur);
+      seat.appendChild(box);
+      setTimeout(() => { box.remove(); next(); }, 500);   // 0.5秒だけ
+    };
+    next();
   };
 
   // ---------------------------------------------------------

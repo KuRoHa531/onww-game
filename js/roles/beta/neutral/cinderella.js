@@ -48,7 +48,7 @@
     if (!g) return false;
     if (everHolders(g).length) return true;
     if ((g.center || []).includes(ID) || (g.initialCenter || []).includes(ID)) return true;
-    if ((g.centerTrail || []).some((t) => (t || []).includes(ID))) return true;
+    if (Object.values(g.centerTrail || {}).some((t) => (t || []).includes(ID))) return true;   // centerTrail は墓地番号をキーにしたオブジェクト（配列ではない。配列扱いするとシンデレラ不在の試合で例外になり朝が終わらなくなる）
     if ((g.deck || []).some((x) => (typeof x === "string" ? x : x && x.r) === ID)) return true;
     return false;
   }

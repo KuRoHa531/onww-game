@@ -317,6 +317,7 @@
       if (fake === "pure_lover") return a ? { text: `${A} を恋人に選びました。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: "__love" }] } } : t(null);   // 本物と同じ: 選んだ人のカードがハートでめくれる
       if (fake === "reverser") return t(`${A} を反転させました。`);
       if (fake === "exposed_madman") return t(`${A} を暴露の対象に選びました。`);
+      if (fake === "gunman") return t(`${A} を狙撃しました。`);
       if (fake === "eraser_wolf") return t(`${A} を抹消対象にしました。`);
       if (fake === "visitor") return t(`${A} を訪問しました。`);
       if (fake === "watchdog") return a ? { text: `${A} を飼い主にしました。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: "__bone" }] } } : t(null);   // 本物と同じ: 飼い主のカードが🦴でめくれる
@@ -432,6 +433,7 @@
             }
             const r = H.result(g, p.id, ui, sel);
             H.fakeExpose(g, p.id, ui, sel);
+            if (ui === "gunman" && ((sel || {}).players || [])[0] && ONW.gunman) ONW.gunman.fakeRecord(g, p.id, sel.players[0]);   // 偽のガンマン: 本人の画面にだけ偽の開示が出る
             if (r.text) r.text.split("\n").forEach((x) => h.hold(p.id, x));
             if (r.rev) { if (!h.rev[p.id]) h.rev[p.id] = r.rev; else if (h.rev[p.id].kind === "peek" && r.rev.kind === "peek") h.rev[p.id] = { ...h.rev[p.id], items: [...(h.rev[p.id].items || []), ...(r.rev.items || [])] }; }
             H.fakeChain(g, p.id, ui, r.newRole, r.chainRole);
