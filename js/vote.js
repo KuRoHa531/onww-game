@@ -316,7 +316,7 @@ window.ONW = window.ONW || {};
     const orig = game.votes && game.votes[voterId];
     if (!orig) return null;
     let t = vote.effectiveVotes(game)[voterId] || orig;   // ペンギンの滑りが先（ペンギン → 交換者の順）
-    (game.exchanges || []).filter((e) => vote.exchangeLive(game, e)).forEach((e) => { if (t === e.a) t = e.b; else if (t === e.b) t = e.a; });
+    if (vote.mainVote(game)) (game.exchanges || []).filter((e) => vote.exchangeLive(game, e)).forEach((e) => { if (t === e.a) t = e.b; else if (t === e.b) t = e.a; });   // 交換者は通常投票のみ（妖狐投票・魔界公爵追放会議では入れ替えない）
     if (ONW.boarMadman) { const f = ONW.boarMadman.forcedTarget(game, voterId); if (f) t = f; }   // 猪の狂人: 投票先の強制が一番最後（マイクラ版 effectiveVoteRecords と同じ順）
     return t !== orig ? t : null;
   };
@@ -327,6 +327,8 @@ window.ONW = window.ONW || {};
     if (ca > 0) out[b] = ca; else delete out[b];
     return out;
   };
+  /** 通常投票か（交換者・煽動者は通常投票のみ機能する。妖狐投票・魔界公爵追放会議では機能しない） */
+  vote.mainVote = function mainVote(game) { return !game || (game.voteKind !== "fox" && game.voteKind !== "duke"); };
   /** 得票数を集計する（メイヤーの1票は、設定した票数ぶんとして数える）。raw:true ならペンギンが滑ったあと・交換者の入れ替えをする前の得票数 / pre:true なら御乱心のあと・ペンギンが滑らせる前の得票数 / orig:true なら御乱心の前（元の投票）の得票数 */
   vote.tally = function tally(game, opts) {
     let counts = {};
@@ -338,11 +340,11 @@ window.ONW = window.ONW || {};
     if (opts && (opts.pre || opts.orig)) return counts;   // pre: 御乱心・羊の狂人のあと・ペンギンが滑らせる前の得票数 / orig: 御乱心の前（元の投票）の得票数（結果発表の最初に出す票数。ペンギンがいなければ raw と同じ）
     if (pen.slides.length) (game.deadIds || []).forEach((id) => { delete counts[id]; });   // 滑った先が昼中に死亡している人なら、その票は無効（交換者と同じ扱い）
     if (opts && opts.raw) return counts;   // ペンギンが滑ったあと・交換者の入れ替え前の得票数
-    // 交換者: 使った順に1つずつ、2人の得票数を入れ替える。入れ替わった先が昼中に死亡している人なら、その票は無効（マイクラ版: 死亡した相手への票は無効）
-    (game.exchanges || []).filter((e) => vote.exchangeLive(game, e)).forEach((e) => { counts = vote.swapCounts(counts, e.a, e.b); });   // 対象が死亡した交換はキャンセル（入れ替えない）
-    if ((game.exchanges || []).length || pen.slides.length) (game.deadIds || []).forEach((id) => { delete counts[id]; });
-    // 煽動者: 煽られた人が得る票が1票増える（マイクラ版 effectiveVoteRecords の疑似票。ペンギン・交換者を通ったあとの疑似票の動きは ONW.agitator.applyVotes の中で再現する。このあとの猪の強制は実票だけ、番犬の無効化・妖精さんのバリアは疑似票にも実票と同じく効く。js/roles/village/agitator.js）
-    if (ONW.agitator) ONW.agitator.applyVotes(game, counts);
+    // 交換者: 使った順に1つずつ、2人の得票数を入れ替える。入れ替わった先が昼中に死亡している人なら、その票は無効（マイクラ版: 死亡した相手への票は無効）。通常投票のみ（妖狐投票では入れ替えない）
+    if (vote.mainVote(game)) (game.exchanges || []).filter((e) => vote.exchangeLive(game, e)).forEach((e) => { counts = vote.swapCounts(counts, e.a, e.b); });   // 対象が死亡した交換はキャンセル（入れ替えない）
+    if (((game.exchanges || []).length && vote.mainVote(game)) || pen.slides.length) (game.deadIds || []).forEach((id) => { delete counts[id]; });
+    // 煽動者: 煽られた人が得る票が1票増える（マイクラ版 effectiveVoteRecords の疑似票。ペンギン・交換者を通ったあとの疑似票の動きは ONW.agitator.applyVotes の中で再現する。このあとの猪の強制は実票だけ、番犬の無効化・妖精さんのバリアは疑似票にも実票と同じく効く。js/roles/village/agitator.js）。通常投票のみ
+    if (ONW.agitator && vote.mainVote(game)) ONW.agitator.applyVotes(game, counts);
     // 猪の狂人: 投票先の強制（マイクラ版 effectiveVoteRecords の一番最後。ペンギン・交換者でも変わらない。番犬の無効化より前に働く＝突進先が飼い主なら、このあとの無効化で消える。js/roles/wolf/mad/boar_madman.js）
     if (ONW.boarMadman) ONW.boarMadman.applyForcing(game, counts);
     // 番犬: 飼い主への票は無効（最終盤面の番犬の飼い主は追放されない。入れ替え後の得票数で見る＝マイクラ版 protectedOwnerIds と同じ）
@@ -361,13 +363,13 @@ window.ONW = window.ONW || {};
     let counts = vote.tally(game, { raw: true });
     const guard = vote.guardedIds(game), shown = (c) => { const o = { ...c }; guard.forEach((id) => { delete o[id]; }); return o; };   // 番犬の飼い主への票は表示から外す（入れ替えは無効になる前の票で行う）
     const steps = [shown(counts)];
-    (game.exchanges || []).filter((e) => vote.exchangeLive(game, e)).forEach((e) => {   // vote.tally と同じ（キャンセルされた交換は途中経過にも出さない）
+    if (vote.mainVote(game)) (game.exchanges || []).filter((e) => vote.exchangeLive(game, e)).forEach((e) => {   // vote.tally と同じ（キャンセルされた交換は途中経過にも出さない。通常投票のみ）
       counts = vote.swapCounts(counts, e.a, e.b);
       counts = { ...counts }; (game.deadIds || []).forEach((id) => { delete counts[id]; });   // vote.tally と同じ（死亡した人への票は無効）
       steps.push(shown(counts));
     });
     // 煽動者: 加算で得票数が変わるときは、交換者のあとの段として足す（vote.tally の最終形と揃える。counts 自体も加算後の形に進める＝このあとの猪の強制の段も加算を含んだ形になる）
-    if (ONW.agitator) {
+    if (ONW.agitator && vote.mainVote(game)) {
       counts = ONW.agitator.applyVotes(game, { ...counts });
       const ac = shown(counts);
       if (JSON.stringify(ac) !== JSON.stringify(steps[steps.length - 1])) steps.push(ac);

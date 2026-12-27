@@ -1156,7 +1156,7 @@ window.ONW_WIKI_ROLES = [
     "name": "交換者",
     "team": "village",
     "order": 25,
-    "desc": "昼能力で2人を選び、その2人の票数を入れ替えます。",
+    "desc": "昼能力で2人を選び、通常投票でその2人の票数を入れ替えます。",
     "achievements": [
       {
         "id": "exchanger_swap_vote",
@@ -2012,7 +2012,7 @@ window.ONW_WIKI_ROLES = [
     "name": "煽動者",
     "team": "village",
     "order": 61,
-    "desc": "夜に煽るプレイヤーを1人選択します。\n煽られたプレイヤーは投票される票数が1票加算されます。",
+    "desc": "夜に煽るプレイヤーを1人選択します。\n煽られたプレイヤーは通常投票で投票される票数が1票加算されます。",
     "achievements": [
       {
         "id": "agitator_loss",
@@ -2544,7 +2544,7 @@ window.ONW_WIKI_ROLES = [
     "name": "狂った交換者",
     "team": "wolf",
     "order": 103,
-    "desc": "昼能力で2人を選び、その2人の票数を入れ替えます。狂人系として扱われます。",
+    "desc": "昼能力で2人を選び、通常投票でその2人の票数を入れ替えます。狂人系として扱われます。",
     "achievements": [
       {
         "id": "mad_exchanger_swap_vote",
@@ -3739,7 +3739,7 @@ window.ONW_WIKI_ROLES = [
     "name": "狂った煽動者",
     "team": "wolf",
     "order": 120,
-    "desc": "夜に煽るプレイヤーを1人選択します。\n煽られたプレイヤーは投票される票数が1票加算されます。",
+    "desc": "夜に煽るプレイヤーを1人選択します。\n煽られたプレイヤーは通常投票で投票される票数が1票加算されます。",
     "achievements": [
       {
         "id": "mad_agitator_loss",

@@ -416,10 +416,27 @@ window.ONW = window.ONW || {};
   /** 変化率の方式切替（新方式%／旧方式の重み）。設定値は方式ごとに別々に残る */
   const tfModeHtml = (game, isHost) => {
     const mode = ONW.roles.tfMode(game);
-    const btn = (m, label) => isHost
-      ? `<button type="button" class="tf-mode__btn ${mode === m ? "is-on" : ""}" onclick="ONW.net.setTfWeightMode('${m}')" aria-pressed="${mode === m}">${label}</button>`
-      : `<span class="tf-mode__btn ${mode === m ? "is-on" : ""}">${label}</span>`;
-    return `<div class="tf-mode" role="group" aria-label="変化率の方式"><span class="tf-mode__label">変化率</span>${btn("new", "新方式（%）")}${btn("old", "旧方式（重み）")}</div>`;
+    // 調整値は方式ごとに別々に残るので、今見ている方式が全部初期値でも、もう一方に調整が残っていることがある。
+    // 内部と表示が食い違って見えないよう、方式ごとに調整件数をボタンへ出す（作者報告 2026-12-27）
+    const newN = Object.keys(game.transformWeights || {}).length;
+    const oldN = Object.keys(game.transformWeightsOld || {}).length;
+    const btn = (m, label, n) => {
+      const text = n ? `${label}（調整${n}件）` : label;
+      return isHost
+        ? `<button type="button" class="tf-mode__btn ${mode === m ? "is-on" : ""}" onclick="ONW.net.setTfWeightMode('${m}')" aria-pressed="${mode === m}">${text}</button>`
+        : `<span class="tf-mode__btn ${mode === m ? "is-on" : ""}">${text}</span>`;
+    };
+    // 今の方式でも、ベータOFFの役職など一覧に出ていない候補の調整は見えないので、その件数も出す
+    const curKeys = Object.keys((mode === "old" ? game.transformWeightsOld : game.transformWeights) || {});
+    const hiddenN = curKeys.filter((k) => {
+      const i = k.indexOf(":"), base = k.slice(0, i), target = k.slice(i + 1);
+      return i < 0 || !(ONW.TRANSFORM_GROUPS[base] || []).includes(target) || (ONW.addons && !ONW.addons.roleEnabled(game, target));
+    }).length;
+    const note = hiddenN ? `<span class="tf-mode__note">表示されていない候補の調整${hiddenN}件</span>` : "";
+    // 内部に残った旧方式の調整値も含め、新旧両方の確率調整をデフォルトに戻せる（作者指示 2026-12-27）。調整が無いときは出さない
+    const reset = isHost && (newN > 0 || oldN > 0)
+      ? `<button type="button" class="tf-mode__reset" onclick="ONW.net.resetTfWeights()">確率をデフォルトに戻す</button>` : "";
+    return `<div class="tf-mode" role="group" aria-label="変化率の方式"><span class="tf-mode__label">変化率</span>${btn("new", "新方式（%）", newN)}${btn("old", "旧方式（重み）", oldN)}${reset}${note}</div>`;
   };
   const tfShareText = (share) => {
     const pct = share * 100;
@@ -459,7 +476,7 @@ window.ONW = window.ONW || {};
     const rate = oldMode
       ? "−／＋は出やすさの重みです（既定0、-9〜+9）。+1で2倍、+9で10倍、-1で半分、-9で10分の1になり、ONの候補全体で重み付き抽選します。調整値の横は、その候補が選ばれる実際の割合です。"
       : "−／＋は出る確率の調整です（既定80%、10%刻みで0〜100%）。候補ごとにその確率で判定し、当たった候補のうち確率が一番高いものの中から1つに変化します。100%の候補が複数あれば、必ずその中の1つになります。どれも当たらなかったときは、ONの候補から完全ランダムです。";
-    return `${tfModeHtml(game, isHost)}<p class="night-step__hint">役職名を押すとON/OFFできます。OFFの役職には変化せず、COの候補にも出ません。全部OFFだとこの変化役は変化しません。<br>${rate}既定より上げた候補は、現世にすでにいる役職や直近4試合で出た役職でも候補に戻ります。<br>x1はその候補の最大人数です（既定は1人まで。名探偵・双子・共有者は既定で2人までのx2）。盤面にいる人数で数えるので、配役に最初からいる分も含みます。x∞にすると上限がなくなります。x2以降は、出るときに2人出るのではなく、最大2人まで出るようにするという意味です。シナジーによって必ず2人出る可能性はあります。</p>`;
+    return `${tfModeHtml(game, isHost)}<p class="night-step__hint">役職名を押すとON/OFFできます。OFFの役職には変化せず、COの候補にも出ません。全部OFFだとこの変化役は変化しません。<br>${rate}既定より上げた候補は、現世にすでにいる役職や直近4試合で出た役職でも候補に戻ります。「確率をデフォルトに戻す」で新方式・旧方式の調整を両方消せます（ON/OFFと最大人数はそのままです）。<br>x1はその候補の最大人数です（既定は1人まで。名探偵・双子・共有者は既定で2人までのx2）。盤面にいる人数で数えるので、配役に最初からいる分も含みます。x∞にすると上限がなくなります。x2以降は、出るときに2人出るのではなく、最大2人まで出るようにするという意味です。シナジーによって必ず2人出る可能性はあります。</p>`;
   };
   const hint = (t) => `<p class="night-step__hint">${t}</p>`;
   /** ON/OFFを切り替える1行（ホストはボタン・ほかの人は表示のみ）。key は net.toggleOpt が受け付ける設定名 */
@@ -564,7 +581,7 @@ window.ONW = window.ONW || {};
       const body = groups.map(([sub, list]) => { const u = sorted(list); return u.length ? `${sub ? `<div class="tf-list__sub">${sub}</div>` : ""}${u.map((t) => row(base, t)).join("")}` : ""; }).join("");
       return `<section class="tf-list__col t-${team}"><h3 class="tf-list__head">${title}</h3><div class="tf-list__base">${esc(ONW.roles.getInfo(base).name)}<span class="rg-count"> ON ${onN}/${all.length}</span></div>${body || hint("候補がありません。")}</section>`;
     };
-    return `${tfModeHtml(game, isHost)}<p class="night-step__hint">${oldMode ? "変化候補の重みと最大人数の一覧です（既定0、-9〜+9。+1で2倍、-1で半分。調整値の横はON候補全体での実際の割合です）。" : "変化候補の出る確率と最大人数の一覧です（既定80%、OFFの候補は0%）。"}最大人数は既定x1、名探偵・双子・共有者はx2です。役職名を押すと役職情報が見られます。−／＋で${oldMode ? "重み" : "確率"}と最大人数をその場で変えられます（数字を押すとON/OFF）。方式を切り替えても、もう一方の設定は残ります。<br>x2以降は、出るときに2人出るのではなく、最大2人まで出るようにするという意味です。シナジーによって必ず2人出る可能性はあります。</p>
+    return `${tfModeHtml(game, isHost)}<p class="night-step__hint">${oldMode ? "変化候補の重みと最大人数の一覧です（既定0、-9〜+9。+1で2倍、-1で半分。調整値の横はON候補全体での実際の割合です）。" : "変化候補の出る確率と最大人数の一覧です（既定80%、OFFの候補は0%）。"}最大人数は既定x1、名探偵・双子・共有者はx2です。役職名を押すと役職情報が見られます。−／＋で${oldMode ? "重み" : "確率"}と最大人数をその場で変えられます（数字を押すとON/OFF）。方式を切り替えても、もう一方の設定は残ります。「確率をデフォルトに戻す」で新方式・旧方式の調整を両方消せます（ON/OFFと最大人数はそのままです）。<br>x2以降は、出るときに2人出るのではなく、最大2人まで出るようにするという意味です。シナジーによって必ず2人出る可能性はあります。</p>
       <div class="tf-list">
         ${col("village", "村人陣営", "light_apostle", [["", ONW.TRANSFORM_GROUPS.light_apostle]])}
         ${col("wolf", "人狼陣営", "dark_avatar", [["人狼系", L.wolfLike], ["狂人系", L.madLike]])}

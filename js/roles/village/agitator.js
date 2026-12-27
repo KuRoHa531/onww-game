@@ -109,10 +109,11 @@
    * 投票への加算（vote.js の tally が、交換者の入れ替えのあと・番犬の無効化より前に呼ぶ。counts はその場で書き換える）。
    * ・煽った人の現在の役職・生死は問わない（マイクラ版: 疑似票の投票者は noVoteIds / deadIds の対象にならない）。
    * ・最終先が昼中に死亡していれば足さない（マイクラ版 invalidTarget）。番犬の飼い主への加算は、このあとの番犬の無効化で消える。
-   * ・妖狐投票も同じ tally を使うため、そのまま加算される（マイクラ版も妖狐投票は countVotes で数える）。
+   * ・通常投票のみ加算される（妖狐投票・魔界公爵追放会議では加算されない。作者仕様 2026-12-27）。
    */
   function applyVotes(g, counts) {
     if (!g || !g.currentRoles) return counts;
+    if (g.voteKind === "fox" || g.voteKind === "duke") return counts;   // 煽動者は通常投票のみ
     settleBackground(g);
     Object.entries(g.agitatorTarget || {}).forEach(([, t0]) => {
       if (!t0) return;
@@ -187,7 +188,7 @@
 
   ONW.defineRole(ID, {
     info: { observe: "player", sealTarget: true, deck: 161, count: 0, name: "煽動者", team: ONW.TEAM.VILLAGE, wakeOrder: 40, sort: 23.7,
-      desc: "夜に煽るプレイヤーを1人選択します。煽られたプレイヤーは投票される票数が1票加算されます。" },
+      desc: "夜に煽るプレイヤーを1人選択します。煽られたプレイヤーは通常投票で投票される票数が1票加算されます。" },
     groups: { "transform:light_apostle": 61 },   // 光の使徒の変化先（村人系）のみ。並びは ROLE_ORDER で決まる（番号は所属を表すだけ）
     achievements,
     uiNight: {

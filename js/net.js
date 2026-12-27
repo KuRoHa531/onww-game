@@ -2370,6 +2370,16 @@ window.ONW = window.ONW || {};
     persist(); broadcastLobby(); if (ONW.ui) { ONW.ui.refreshRoleMenu(); ONW.ui.refreshRoleSet(); }   // 一覧・詳細設定の表示もその場で切り替える
   };
 
+  /** 変化率をデフォルトに戻す: 新方式・旧方式の確率調整を両方消す（内部に残った旧方式の値も消える。ON/OFFと最大人数はそのまま。作者指示 2026-12-27） */
+  net.resetTfWeights = function () {
+    if (!net.isHost) return;
+    const g = G();
+    if (!Object.keys(g.transformWeights || {}).length && !Object.keys(g.transformWeightsOld || {}).length) return;
+    if (!confirm("変化候補の確率をデフォルトに戻しますか？\n新方式・旧方式の調整が両方消えます（ON/OFFと最大人数はそのままです）。")) return;
+    g.transformWeights = {}; g.transformWeightsOld = {};
+    persist(); broadcastLobby(); if (ONW.ui) { ONW.ui.refreshRoleMenu(); ONW.ui.refreshRoleSet(); }
+  };
+
   /** 変化先の確率調整（光の使徒・闇の化身・銀色の影だけ）: 今の方式の調整値を ±1（新方式0〜10＝0〜100%・既定8／旧方式-9〜+9・既定0。既定に戻ったら差分から消す） */
   net.changeTfWeight = function (base, target, delta) {
     if (!net.isHost || !ONW.roles || !ONW.roles.TF_WEIGHT_BASES.includes(base)) return;
@@ -5190,8 +5200,7 @@ window.ONW = window.ONW || {};
     const pn = (id) => (g.players.find((p) => p.id === id) || {}).name || "?";
     const pgv = ONW.penguin.view(g, pn);   // ペンギン: 妖狐投票でも、ペンギンに投票した人の票は滑る（vote.tally が滑ったあとの票で数える）。票数が出たあとにペンギンが滑る演出を、追放の演出より先に流す
     const pg = pgv.length ? { slides: pgv, steps: ONW.vote.penguinSteps(g).steps.map((st) => Object.entries(st).map(([id, c]) => ({ id, c }))) } : null;
-    const exv = ONW.exchanger.view(g, pn);   // 交換者: 妖狐投票でも、使った交換の入れ替えは票数に入る（vote.tally）。ペンギンのあとに入れ替わる演出を流す
-    const exs = exv.length ? { exchanges: exv, steps: ONW.vote.tallySteps(g).map((st) => Object.entries(st).map(([id, c]) => ({ id, c }))) } : null;
+    const exs = null;   // 交換者は通常投票のみ（妖狐投票では入れ替えも演出もない）
     const fa = ONW.fairy ? ONW.fairy.resultData(g, pn) : null;   // 妖精さん: 妖狐投票でも、バリアがついた人の票は1票防がれる（vote.tally が引いたあとの票で数える）。交換者のあとに🧚が来て票を1減らす演出を流す（本投票の結果発表と同じ ONW.fairy.run）
     const go = ONW.goranshin ? ONW.goranshin.resultData(g, pn) : null;   // 御乱心: 妖狐投票でも、使った人の投票先はランダムに変わる（vote.tally が書き換えたあとの票で数える）。票数が出たあと、ペンギンより先に票が動く演出を流す（本投票の結果発表と同じ ONW.goranshin.run2）
     const sh = ONW.sheepMadman ? ONW.sheepMadman.resultData(g, pn) : null;   // 羊の狂人: 妖狐投票でも、迷える子羊の投票先はランダムに変わる。御乱心のあとに 🐏 で票が動く演出を流す（本投票の結果発表と同じ ONW.sheepMadman.run2）
