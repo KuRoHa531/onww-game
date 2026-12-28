@@ -208,8 +208,8 @@ window.ONW = window.ONW || {};
       return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp}</span><b></b></div>` + xw;   // 変化の素は、その役職のまま試合が終わることはあり得ないので経験のみ（作者決定 2026-11-29）。酔っ払い・記憶喪失・ケミカルも経験だけ（作者指示 2026-12-14）
     if (r === "doppelganger" || r === "loser" || r === "nanoka")
       return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${ls}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>` + xw;   // ドッペルゲンガーのままでは勝てない／負け組は最終役職だと必ず敗北するので、勝利は出さない（作者決定 2026-11-29）。なのかも、なのかのまま勝つことはないので同じ扱い（作者指示 2026-12-08）
-    if (r === "winner")
-      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${wn}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>` + xw;   // 勝ち組は最終役職だと必ず追加勝利するので、敗北は出さない（作者決定 2026-11-29）
+    if (r === "winner" || r === "lucky_block")
+      return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${wn}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>` + xw;   // 勝ち組は最終役職だと必ず追加勝利するので、敗北は出さない（作者決定 2026-11-29）。ラッキーブロックも敗北は出さない（作者指示 2026-12-29「ラキブロのままだと勝てるからね」）
     return `<div class="pf-row"><span class="${cls}">${esc(name)}</span><span>${xp} ・ ${wn} ・ ${ls}</span><b>${pct(rateOf(x.w, x.fin))}</b></div>` + xw;   // それ以外の役職は0回でも全部出す（作者決定 2026-11-29）
   };
   const sum = (list) => list.reduce((a, [, x]) => ({ n: a.n + (x.fin || 0), w: a.w + (x.w || 0) }), { n: 0, w: 0 });
@@ -226,6 +226,7 @@ window.ONW = window.ONW || {};
       if (k === "xwin") return;   // xwin_* 自体は行にせず、元の役の下に出す
       if (k === "dup" && !DUP_NAMES[r]) return;   // 恋・酔・記・ケ以外の重複（旧カウンタのクライアント・反転・シャッフラー・キープ）は出さない
       if (r !== "dup_lover" && k === "dup") x = { play: x.play || 0, fin: 0, w: 0 };   // 酔っ払い・記憶喪失・ケミカルは経験だけ（旧カウンタの勝利・敗北も数えない。タブ合計にも入れない）
+      if (r === "lucky_block") x = { play: x.play || 0, fin: x.w || 0, w: x.w || 0 };   // ラッキーブロックは敗北を記録しない（作者指示 2026-12-29。旧カウンタの敗北分も行・タブ合計に入れない）
       groups[k].push([r, x]);
     });
     Object.values(groups).forEach((g) => g.sort((a, b) => (b[1].fin || 0) - (a[1].fin || 0) || (b[1].play || 0) - (a[1].play || 0) || ONW.roleRank(a[0]) - ONW.roleRank(b[0])));

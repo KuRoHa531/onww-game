@@ -32,6 +32,7 @@ window.ONW = window.ONW || {};
       out[r] = typeof x.fin === "number"
         ? { play: x.play || 0, fin: x.fin || 0, w: x.w || 0 }
         : { play: x.n || 0, fin: x.n || 0, w: x.w || 0 };
+      if (r === "lucky_block") out[r].fin = out[r].w;   // ラッキーブロックは敗北を記録しない（作者指示 2026-12-29「ラキブロのままだと勝てるからね」。旧カウンタの敗北分も数えない）
     });
     return out;
   };
@@ -162,7 +163,7 @@ window.ONW = window.ONW || {};
         x.play++;
       });
       const f = r.final_role || r.initial_role;
-      if (f && !hasX) { const x = (roles[f] = roles[f] || { play: 0, fin: 0, w: 0 }); x.fin++; if (r.won) x.w++; }   // xwin の試合は、最終役職には経験（play）だけ（勝利にも敗北にも入れない）
+      if (f && !hasX && !(f === "lucky_block" && !r.won)) { const x = (roles[f] = roles[f] || { play: 0, fin: 0, w: 0 }); x.fin++; if (r.won) x.w++; }   // xwin の試合は、最終役職には経験（play）だけ（勝利にも敗北にも入れない）。ラッキーブロックの敗北も経験だけ（作者指示 2026-12-29）
       became.filter((role) => role === "dup_lover").forEach((role) => { const x = roles[role]; x.fin++; if (r.won && !hasX) x.w++; });   // 恋人だけ「その状態だった試合数」が fin。酔っ払い・記憶喪失・ケミカルは経験だけ（勝利・敗北なし）。xwin の試合の勝利は専用カウンタ側で数えるので dup には付けない
     });
     return {
