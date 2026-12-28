@@ -2382,7 +2382,9 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .result-sheet .rs-tag-client { color: #4fd1a5; background: transparent; }   /* ケミカル: 「役職＆役職(+ケミカル)」 */
 .result-sheet .rs-tag-keep { color: #ff9ec9; }   /* 悪女のキープ: 「(+キープ)」（恋人ではないので恋人より淡いピンク） */
 .result-sheet .rs-tag-shuffler { color: #c4c9e0; }   /* シャッフラー: 山札から置かれたカードの「(+シャッフラー)」 */
-.result-sheet .rs-tag-thread { color: #f5f5ff; }   /* 糸紡ぎ: ペアのメンバーの「(+ペア)」（白い糸の色） */
+.result-sheet .rs-tag-thread { color: #f5f5ff; }
+.result-sheet .rs-tag-blackbirdmapo { color: #ff8a5c; }   /* 黒鳥の狂人: 「(+麻婆豆腐)」 */
+.result-sheet .rs-tag-blackbirdpenguin { color: #9fd8ff; }   /* 黒鳥の狂人: 「(+ペンギン)」 */   /* 糸紡ぎ: ペアのメンバーの「(+ペア)」（白い糸の色） */
 .result-sheet .rs-tag-hackvillage { color: #55ff55; }   /* 銀狼のハッキング: 思い込んでいた役職「(+メイヤー)」を、その役職の陣営の色で */
 .result-sheet .rs-tag-hackwolf { color: #ff5555; }
 .result-sheet .rs-tag-hackthird { color: #aaaaaa; }
@@ -2999,6 +3001,15 @@ body.chat-mode .chat-log:not(.result-chat) { min-height: 40px; }
 .pg-peng { position: absolute; left: 0; top: 0; width: 64px; height: 34px; opacity: 0; will-change: transform; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
 .pg-peng svg, .pg-peng img { width: 100%; height: 100%; display: block; }
 .pg-fly { position: absolute; left: 0; top: 0; min-width: 28px; padding: 2px 9px; border-radius: 999px; background: #1d4f7a; border: 1px solid #8fd3ff; color: #fff; font-size: clamp(12px, 1vw, 16px); font-weight: 700; text-align: center; white-space: nowrap; opacity: 0; box-shadow: 0 0 14px rgba(120,200,255,.95), 0 0 4px rgba(255,255,255,.8); will-change: transform; }
+/* 黒鳥の狂人: 結果発表で票数が出る前に、渡される人のカードの上に現れるペンギン（手を振る）/ 麻婆豆腐 */
+.bb-fx { position: fixed; z-index: 9998; pointer-events: none; transform: translate(-50%,-100%); }
+.bb-fx__peng { width: 72px; height: 40px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); transform-origin: 50% 90%; animation: bb-pop .45s ease-out, bb-wave .55s ease-in-out .45s 3; }
+.bb-fx__peng svg { width: 100%; height: 100%; display: block; }
+.bb-fx__mapo { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: #5a1408; border: 2px solid #ff8a5c; color: #fff; font-weight: 700; font-size: clamp(13px, 1.1vw, 17px); white-space: nowrap; box-shadow: 0 0 16px rgba(255,110,60,.85); animation: bb-pop .45s ease-out, bb-bob .7s ease-in-out .45s 2; }
+.bb-fx__mapo em { font-style: normal; font-size: 1.25em; }
+@keyframes bb-pop { 0% { opacity: 0; transform: translateY(18px) scale(.3); } 60% { opacity: 1; transform: translateY(-8px) scale(1.12); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes bb-wave { 0%,100% { transform: rotate(-9deg) translateY(0); } 50% { transform: rotate(10deg) translateY(-5px); } }
+@keyframes bb-bob { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-6px) scale(1.05); } }
 .pg-puff { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #f4fbff; box-shadow: 0 0 6px 2px rgba(170,225,255,.9); animation: pg-puff .7s ease-out both; }
 @keyframes pg-puff { 0% { transform: scale(0); opacity: 0; } 30% { transform: scale(1.3); opacity: .95; } 100% { transform: scale(.3) translateY(-6px); opacity: 0; } }
 .pg-ring { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 2px solid rgba(190,230,255,.95); box-shadow: 0 0 10px rgba(120,200,255,.9); animation: pg-ring .75s ease-out both; }

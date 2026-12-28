@@ -318,6 +318,8 @@
       if (fake === "reverser") return t(`${A} を反転させました。`);
       if (fake === "exposed_madman") return t(`${A} を暴露の対象に選びました。`);
       if (fake === "gunman") return t(`${A} を狙撃しました。`);
+      if (fake === "black_bird") return t(`${A} を選びました。`);
+      if (fake === "crazy_wolf") return t(`${A} を狂わせました。`);
       if (fake === "eraser_wolf") return t(`${A} を抹消対象にしました。`);
       if (fake === "visitor") return t(`${A} を訪問しました。`);
       if (fake === "watchdog") return a ? { text: `${A} を飼い主にしました。`, rev: { kind: "peek", items: [{ k: "p:" + a, role: "__bone" }] } } : t(null);   // 本物と同じ: 飼い主のカードが🦴でめくれる

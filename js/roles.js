@@ -1279,7 +1279,8 @@ window.ONW = window.ONW || {};
     { trigger: ONW.ROLE.FANATIC,        required: [ONW.ROLE.FOX, ONW.ROLE.SEER] },               // 背徳者が出る闇鍋には、ご主人の妖狐と占い師も最低1枚ずつ出す（妖狐を呪殺できる占い師がいる盤面にする）
     { trigger: ONW.ROLE.KITSUNE_WOLF,   required: [ONW.ROLE.FOX] },                              // 狐狼が出る闇鍋には、妖狐も最低1枚出す（狐狼が「妖狐が誰か分かる」能力の相手がいる盤面にする。作者指定 2026-12-10）
     { trigger: ONW.ROLE.KOGITSUNE,      required: [ONW.ROLE.FOX] },                              // 子狐が出る闇鍋には、妖狐も最低1枚出す（現世にいるとは限らない＝通常の必須役職ルールどおり。作者指定 2026-12-10）
-    { trigger: "black_fox",            required: [ONW.ROLE.SEER, ONW.ROLE.WEREWOLF] },          // 黒狐が出る闇鍋には、占い師と人狼も最低1枚ずつ出す（占い師は気まぐれな占い師にのみ呪殺されるため。30%気まぐれ置換・気まぐれでの充足は既存作法どおりで、偽占い師の例外には当たらない。作者指定 2026-12-11、人狼追加は2026-12-12。役職ファイルが後から読み込まれるので trigger は文字列）
+    { trigger: "black_fox",            required: [ONW.ROLE.SEER, ONW.ROLE.WEREWOLF] },
+    { trigger: "crazy_wolf",           required: [ONW.ROLE.MADMAN, ONW.ROLE.SEER] },          // 狂った狼が出る闇鍋には、狂人と占い師も最低1枚ずつ出す（現世・墓地は問わない。作者指定 2026-12-28。占い師は30%気まぐれ置換・気まぐれでの充足は既存作法どおり。役職ファイルが後から読み込まれるので trigger は文字列）          // 黒狐が出る闇鍋には、占い師と人狼も最低1枚ずつ出す（占い師は気まぐれな占い師にのみ呪殺されるため。30%気まぐれ置換・気まぐれでの充足は既存作法どおりで、偽占い師の例外には当たらない。作者指定 2026-12-11、人狼追加は2026-12-12。役職ファイルが後から読み込まれるので trigger は文字列）
     { trigger: ONW.ROLE.PRINCESS,       required: [ONW.ROLE.VILLAGER, ONW.ROLE.QUEEN], priority: [ONW.ROLE.VILLAGER] },   // 姫君が出る闇鍋には、村人（自認村人の相方）と女王も最低1枚ずつ出す（マイクラ版 YAMINABE の姫君シナジー。昇格する相手・夜に姫君を知る女王がいる盤面）
     { trigger: ONW.ROLE.MAD_PRIEST,     required: [ONW.ROLE.GOD] },                              // 狂った神官が出る闇鍋にも、銀色の影から変化した神を最低1枚出す（マイクラ版 ensureSilverGodForPriest は PRIEST・MAD_PRIEST の両方が対象）
     { trigger: ONW.ROLE.PRIEST,         required: [ONW.ROLE.GOD] },                              // 神官が出る闇鍋には、銀色の影から変化した神も最低1枚出す（神官は神がいてこそ働く。マイクラ版 YAMINABE の ensureSilverGodForPriest）

@@ -47,7 +47,7 @@
     if (baseRole === "hotaru") return false;   // ホタル（変身前）は村人の気配
     if ((ONW.MAD_KIND || []).includes(baseRole)) return (g.promotedWolfIds || []).includes(targetId);   // 狂人系は昇格した人だけ人狼
     if (baseRole === "magical_girl") return (g.mgDarkFallen || []).includes(targetId);   // 魔法少女は闇堕ちした人だけ人狼
-    if (baseRole === "white_wolf" || baseRole === "princess") return false;
+    if (baseRole === "white_wolf" || baseRole === "princess" || baseRole === "crazy_wolf") return false;   // 狂った狼: 見習い結果は白（作者指定 2026-12-28）
     if (baseRole === "wolf_marked") return true;
     if (baseRole === "fox_marked") return false;
     if (baseRole === "mimic_wolf") {

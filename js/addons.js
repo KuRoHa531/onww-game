@@ -79,4 +79,6 @@ window.ONW = window.ONW || {};
   A.registerBetaRole("nezumi_girl");   // ねずみ娘（ベータ役職14つ目。js/roles/beta/neutral/nezumi_girl.js）
   A.registerBetaRole("cinderella");   // シンデレラ（ベータ役職15つ目。js/roles/beta/neutral/cinderella.js）
   A.registerBetaRole("gunman");   // ガンマン（ベータ役職16つ目。js/roles/beta/village/gunman.js）
+  A.registerBetaRole("black_bird");   // 黒鳥の狂人（ベータ役職17つ目。js/roles/beta/wolf/mad/black_bird.js）
+  A.registerBetaRole("crazy_wolf");   // 狂った狼（ベータ役職18つ目。js/roles/beta/wolf/wolf/crazy_wolf.js）
 })(window.ONW);

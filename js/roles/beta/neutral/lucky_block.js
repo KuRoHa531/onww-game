@@ -133,6 +133,8 @@
    *  変化した本人の見え方は自認どおりになる（ヴァニティ→保安官、偽占い師→占い師、呪われし者・忘却の人狼→村人、狼夢人→人狼）。
    *  同じく自認が異なる狼憑き・狐憑き・姫君は、占い結果/呪殺の別カテゴリでも除外されるため、ここには入れない（カテゴリ判定はORのまま） */
   const SHOWN_ALLOWED = ["cursed_one", "forgetful_wolf", "wolf_dreamer", "vanity", "fake_seer"];
+  /** 占い結果カテゴリの明示的な解除（作者指定 2026-12-28）: 黒鳥の狂人（占い結果は人狼）・狂った狼（占い結果は狂人）は占い結果が実際と異なってもラッキーブロック候補に入れる */
+  const SEER_ALLOWED = ["black_bird", "crazy_wolf"];
 
   /** カテゴリ除外の判定（役職定義から機械的に決める）: "seer"=占い結果が実際と異なる / "shown"=自認が実際と異なる / "curse"=占われると呪殺される */
   function categoryOf(r) {
@@ -146,7 +148,7 @@
     return (ONW.roleIds ? ONW.roleIds() : Object.keys(ONW.ROLE_INFO || {})).filter((r) => {
       if (r === ID || NAMED_EXCLUDED.includes(r) || INTERNAL.includes(r)) return false;
       const cat = categoryOf(r);
-      return !cat || (cat === "shown" && SHOWN_ALLOWED.includes(r));
+      return !cat || (cat === "shown" && SHOWN_ALLOWED.includes(r)) || (cat === "seer" && SEER_ALLOWED.includes(r));
     });
   }
   /** 試合中のプール（ベータOFFの役職と、この部屋で変化先OFFにされた役職を除く） */

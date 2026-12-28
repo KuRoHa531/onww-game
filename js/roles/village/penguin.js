@@ -141,6 +141,13 @@
     const dead = ONW.vote && ONW.vote.deadSet ? ONW.vote.deadSet(g) : new Set(g.deadIds || []);
     const players = g.players || [];
     if (fin === "penguin" && (g.votes || {})[id] && Object.values(g.votes || {}).some((t) => t === id)) out.push(won ? "penguin_slide_win" : "penguin_slide_loss");
+    // ペンギンに喧嘩を売った者の末路（作者指定 2026-12-28）: ペンギンに投票したうえで追放された人。
+    // 投票先がペンギン（本物・ケミカルの2枚目・黒鳥の狂人にペンギンを付与された人）で、本人が追放されていること
+    const voted = (g.votes || {})[id];
+    const votedPenguin = !!voted && (roleOf(voted) === "penguin"
+      || (ONW.chemical && ONW.chemical.rolesOf(g, voted).includes("penguin"))
+      || (ONW.blackBird && ONW.blackBird.hasPenguin(g, voted)));
+    if (votedPenguin && exiled(id)) out.push("penguin_fight_exiled");
     return out;
   }
 

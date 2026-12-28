@@ -21,6 +21,15 @@
   }
 
   ONW.defineRole("madman", {
+    // 結果開示(COボタン): 狂った狼がいる場合だけ「狂わされて狂人COさせられました。」を選べる（作者指定 2026-12-28。意図的に狂人をCOした場合も選べる）
+    coResult: { kind: "madman", form: "options", optionHint: "結果を選んでください。",
+      optionList: () => {
+        const g = ONW.game || {};
+        const inDeck = (g.deck || []).some((x) => (typeof x === "string" ? x : x.r) === "crazy_wolf" && !(typeof x === "object" && x.cand));
+        const inTf = ((g.tfView && g.tfView.pairs) || []).some((pr) => pr && (pr.a === "crazy_wolf" || pr.b === "crazy_wolf"));
+        return inDeck || inTf ? [{ id: "crazy", label: "狂わされて狂人COさせられました。", team: "wolf" }] : [];
+      },
+      pickOption: () => ["狂わされて狂人COさせられました。", { kind: "madman_crazy" }, null, "disclose", "狂わされて狂人CO"] },
     achievements,   // 実績
     info: { deck: 4, name: "狂人", team: ONW.TEAM.WOLF, wakeOrder: null, sort: 1.6,
       desc: "夜の能力はなく、人狼が誰かも分かりません。人狼を勝たせるのが目的です。" },

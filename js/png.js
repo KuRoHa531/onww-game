@@ -52,7 +52,7 @@ window.ONW = window.ONW || {};
     sep(); head("役職履歴");
     res.history.forEach((h) => {
       const segs = [T(h.name + " ", C.ink)];
-      const tagColor = (t) => t.k === "love" ? "#ff77dd" : t.k === "keep" ? "#ff9ec9" : t.k === "thread" ? "#f5f5ff" : t.k === "cat" ? C.third : t.k === "mgdark" ? C.wolf : t.k === "mgvillage" ? C.village : t.k === "hackvillage" ? C.village : t.k === "hackwolf" ? C.wolf : t.k === "hackthird" ? C.third : t.k === "personavillage" ? C.village : t.k === "personawolf" ? C.wolf : t.k === "personathird" ? C.third : t.k === "reverse" ? "#6fc3ff" : t.k === "shuffler" ? "#c4c9e0" : t.k === "twins" ? C.village : t.k === "chemical" ? "#c792ff" : t.k === "amnesia" ? "#b8c4e8" : "#ffaa00";
+      const tagColor = (t) => t.k === "love" ? "#ff77dd" : t.k === "keep" ? "#ff9ec9" : t.k === "thread" ? "#f5f5ff" : t.k === "blackbirdmapo" ? "#ff8a5c" : t.k === "blackbirdpenguin" ? "#9fd8ff" : t.k === "cat" ? C.third : t.k === "mgdark" ? C.wolf : t.k === "mgvillage" ? C.village : t.k === "hackvillage" ? C.village : t.k === "hackwolf" ? C.wolf : t.k === "hackthird" ? C.third : t.k === "personavillage" ? C.village : t.k === "personawolf" ? C.wolf : t.k === "personathird" ? C.third : t.k === "reverse" ? "#6fc3ff" : t.k === "shuffler" ? "#c4c9e0" : t.k === "twins" ? C.village : t.k === "chemical" ? "#c792ff" : t.k === "amnesia" ? "#b8c4e8" : "#ffaa00";
       h.segs.forEach((s, i) => {
         if (i) segs.push(T(" → ", C.dim));
         // 札は付いている役のすぐ後ろ（画面の役職履歴と同じ並び。作者指摘 2026-12-13: 魔法少女(+村人)＆双子）。

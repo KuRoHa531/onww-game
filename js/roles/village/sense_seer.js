@@ -42,6 +42,7 @@
     if (role === "magical_girl" && ONW.magicalGirl) return ONW.magicalGirl.isDark(g, id) ? "wolf" : "village";   // 魔法少女: 闇堕ちしていれば人狼の気配、いなければ村人の気配（マイクラ版 senseSeerMessage）
     if (role === "elfrinde" && ONW.elfrinde) return ONW.elfrinde.corrupted(g, id) ? "third" : "village";   // エルフリンデ: 侵食されていれば第三陣営の気配、いなければ村人の気配（マイクラ版 senseSeerMessage）
     if (role === "hotaru") return "village";
+    if (role === "crazy_wolf") return "mad";   // 狂った狼: 感覚結果は狂っている気配（作者指定 2026-12-28）
     if (role === "cinderella") return "village";   // シンデレラ: 感覚結果も村人（作者指定 2026-12-25）   // ホタル: 変身していないホタルは村人の気配（マイクラ版 senseSeerMessage。サムは WOLF_ROLES で人狼の気配）
     if (id && MAD_ROLES.has(role)) { if (ONW.vote && ONW.vote.updatePromotion) ONW.vote.updatePromotion(g); if ((g.promotedWolfIds || []).includes(id)) return "wolf"; }   // 昇格は投票判定まで未計算のことがある（昼の議論中は promotedWolfIds が空）。感じる前に確定させる（2026-12-28）
     if (WOLF_ROLES.has(role)) return "wolf";
@@ -73,7 +74,7 @@
       const d = ONW.persona.displayFor(g, target);
       if (d) {
         if (d === "mirage_wolf") return { key: classify(g, ONW.mirage.dayRole(g), null), mirage: false };
-        const key = WOLF_ROLES.has(d) ? "wolf" : MAD_ROLES.has(d) ? "mad" : ((ONW.ROLE_INFO[d] || {}).team === ONW.TEAM.THIRD ? "third" : "village");
+        const key = d === "crazy_wolf" ? "mad" : WOLF_ROLES.has(d) ? "wolf" : MAD_ROLES.has(d) ? "mad" : ((ONW.ROLE_INFO[d] || {}).team === ONW.TEAM.THIRD ? "third" : "village");
         return { key, mirage: false };
       }
     }

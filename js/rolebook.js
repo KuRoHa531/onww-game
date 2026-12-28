@@ -1,7 +1,7 @@
 /**
  * rolebook.js ── 役職確認ボタン(📕・役職ガイドの📖の左)
  * ------------------------------------------------------------
- * 自分が「知った」役職の、配布時の説明(ONW.roleDesc)を、夜・朝・待機時間・昼にいつでも見返せる重ね画面。
+ * 自分が「知った」役職の、配布時の説明(ONW.roleDesc)を、配布結果が出たあと・夜・朝・待機時間・昼にいつでも見返せる重ね画面。
  *   ・自身の役職(自認): 配られた役職(変化前→変化後)→ 墓荒らし/怪盗/ドッペル等で手にした役職 → 酔い覚め・後覚者の最終役職 …の流れ
  *   ・能力結果: 占い・詩人・墓地の覗き見など、自分の能力で得た情報に「表示された」役職
  * 自認なので、あとからいたずらされて本当の役職が変わっていても載らない（忘却の占い師は「村人」と自認する）。
@@ -158,10 +158,17 @@
     return (g.rbSelf || []).filter((e) => !e.late || !held);
   };
 
-  /** ボタンを出してよいフェーズか: 夜・朝・待機時間(朝のうち)・昼。観戦者・配布中・投票以降は出さない */
+  /** ボタンを出してよいフェーズか: 配布結果が出たあと・夜・朝・待機時間(朝のうち)・昼。観戦者・投票以降は出さない。
+   *  配布中は、結果と案内文が出る時刻(ui.renderOnlineRole が g.rbDealAt に入れる)までは出さない。
+   *  記憶喪失の配布は役職を伏せたままなので、配布中はボタンも出さない（案内文も出ない現行の伏せ方に合わせる） */
   rb.canShow = function () {
     const g = ONW.game, P = ONW.PHASE;
-    if (!g || g.isSpectator || !g.rbSelf) return false;   // g.inGame はホストの端末にしか立たない（参加者では常に false）ので見ない。フェーズが夜・朝・昼なら試合中
+    if (!g || g.isSpectator || !g.rbSelf) return false;   // g.inGame はホストの端末にしか立たない（参加者では常に false）ので見ない。フェーズが配布・夜・朝・昼なら試合中
+    if (g.phase === P.ONLINE_ROLE) {
+      if (g.hostSpec && g.inGame) return false;   // 観戦中のホストには自分の役職がない
+      if (g.myRole === "amnesia") return false;   // 記憶喪失（ケミカルで両方とも記憶喪失の場合も myRole が amnesia）: 配布では伏せたまま
+      return g.rbDealAt != null && Date.now() >= g.rbDealAt;
+    }
     return [P.ONLINE_NIGHT, P.ONLINE_MORNING, P.ONLINE_DAY].includes(g.phase);
   };
 

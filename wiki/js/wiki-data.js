@@ -469,6 +469,11 @@ window.ONW_WIKI_ROLES = [
         "desc": "ペンギンで票が滑った上で敗北する。"
       },
       {
+        "id": "penguin_fight_exiled",
+        "name": "ペンギンに喧嘩を売った者の末路",
+        "desc": "ペンギンに投票したうえで追放される。"
+      },
+      {
         "id": "first_penguin",
         "name": "氷上の一歩",
         "desc": "初めてペンギンになる。"
@@ -5879,5 +5884,62 @@ window.ONW_WIKI_ROLES = [
       }
     ],
     "kana": "がんまん"
+  },
+  {
+    "key": "BLACK_BIRD",
+    "id": "black_bird",
+    "name": "黒鳥の狂人",
+    "team": "wolf",
+    "order": 202,
+    "desc": "夜に1人を選びます。\n対象が人狼陣営なら麻婆豆腐を付与して票数を2票にし、村人陣営ならペンギンを付与します。\n対象の役職が変わった場合は、現時点の陣営に合わせた付与に切り替わります。\n第三陣営の場合は失敗が通知されます。\n渡せたかどうかは分からず、付与は投票後に届きます。\n通常投票でのみ動作します。",
+    "achievements": [
+      {
+        "id": "first_black_bird",
+        "name": "誰が調味料を変えた？",
+        "desc": "初めて黒鳥の狂人になる。"
+      },
+      {
+        "id": "win_black_bird",
+        "name": "上手にできました！",
+        "desc": "黒鳥の狂人で勝利する。"
+      },
+      {
+        "id": "lose_black_bird",
+        "name": "にがりのかけすぎ",
+        "desc": "黒鳥の狂人で敗北する。"
+      },
+      {
+        "id": "special_black_bird",
+        "name": "異物混入",
+        "desc": "麻婆豆腐かペンギンが既に付いている人に付与する。"
+      }
+    ],
+    "kana": "こくちょうのきょうじん"
+  },
+  {
+    "key": "CRAZY_WOLF",
+    "id": "crazy_wolf",
+    "name": "狂った狼",
+    "team": "wolf",
+    "order": 203,
+    "desc": "占い結果は狂人。\n夜に1人を選びます。\n対象がCOボタンを押すと狂人COになります。\n口頭やチャットでのCOや結果開示は構いません。\n狂った狼がいる場合、狂人の結果開示で「狂わされて狂人COさせられました。」を選べます。",
+    "achievements": [
+      {
+        "id": "first_crazy_wolf",
+        "name": "狂気の遠吠え",
+        "desc": "初めて狂った狼になる。"
+      },
+      {
+        "id": "win_crazy_wolf",
+        "name": "狂狼",
+        "desc": "狂った狼で勝利する。"
+      },
+      {
+        "id": "lose_crazy_wolf",
+        "name": "狂いすぎ",
+        "desc": "狂った狼で敗北する。"
+      }
+    ],
+    "kana": "くるったおおかみ"
   }
 ];

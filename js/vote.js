@@ -164,6 +164,7 @@ window.ONW = window.ONW || {};
       if (game.currentRoles && hasE(game, voterId, ONW.ROLE.MAYOR) && !ONW.hiddenDrunk(game, voterId) && !ONW.seal.is(game, voterId)) ws.push(ONW.mayorVotes(game));
       if (game.currentRoles && hasE(game, voterId, ONW.ROLE.MAD_MAYOR) && !ONW.hiddenDrunk(game, voterId) && !ONW.seal.is(game, voterId)) ws.push(ONW.madMayorVotes(game));
       if (game.currentRoles && hasE(game, voterId, ONW.ROLE.TOFU_WOLF) && !ONW.hiddenDrunk(game, voterId) && vote.mapoOn(game)) ws.push(2);
+      if (voteKind === "main" && ONW.blackBird && ONW.blackBird.hasMapo(game, voterId) && !ONW.hiddenDrunk(game, voterId)) ws.push(2);   // 黒鳥の狂人: 麻婆豆腐を付与された人は通常投票で2票（妖狐投票・魔界公爵追放会議では効かない）
       if (!foxVote && ONW.kitsuneHunter && game.foxVote && game.foxVote.completed && ONW.kitsuneHunter.hasSuccess(game, voterId) && ONW.kitsuneHunter.active(game, voterId)) ws.push(2);   // キツネ狩り: 狐系への妖狐投票に成功したら通常投票で2票（妖狐投票の完了後だけ。封印・酔い中は働かない）
       if (ws.length) return thief(Math.max(...ws));
     }
@@ -275,7 +276,9 @@ window.ONW = window.ONW || {};
    * 戻り値: { slides: [{ penguinId, toId, moves: [{ voterId, toId, w }], w: 滑った票数の合計 }], votes: 滑ったあとの投票先 { 投票者ID: 投票先ID } }（game.votes は書き換えない）
    */
   vote.penguinOn = function penguinOn(game, id) {
-    return !!game.currentRoles && E(game, id) === ONW.ROLE.PENGUIN && !ONW.hiddenDrunk(game, id) && !(ONW.seal && ONW.seal.is(game, id));
+    if (!game.currentRoles || ONW.hiddenDrunk(game, id) || (ONW.seal && ONW.seal.is(game, id))) return false;
+    if (E(game, id) === ONW.ROLE.PENGUIN) return true;
+    return vote.mainVote(game) && !!(ONW.blackBird && ONW.blackBird.hasPenguin(game, id));   // 黒鳥の狂人: ペンギンを付与された人は通常投票でのみ票が滑る
   };
   vote.penguinRun = function penguinRun(game) {
     const votes = vote.sheepRun(game).votes, slides = [];   // 御乱心 → 羊の狂人（投票先のランダム化）が先。そのあとにペンギンが滑らせる（マイクラ版 effectiveVoteRecords と同じ順）

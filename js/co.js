@@ -93,7 +93,11 @@ window.ONW = window.ONW || {};
     G().coCid = ++coCidSeq;   // ここから先の開示は1つの連鎖としてCO履歴にまとめる（作者指示 2026-11-29: 「墓荒らし→ドッペルゲンガー→占い師」の形で出す）
     if (["cosplayer", "doppelganger", "relic_robber", "mimic_wolf", "clone", "nanoka"].includes(my) && via && kindOf(via)) { G().coPath = [my, via]; return startResult(kindOf(via)); }
     if (my === "robber" && via && hasDayAbility(via) && kindOf(via)) { G().coPath = [my, via]; return startResult(kindOf(via)); }   // 怪盗で盗んだ昼能力持ちの役職は、昼能力を使ったあとに結果開示できる（昼能力持ちだけ）
-    if (kindOf(my)) { G().coPath = [my]; return startResult(kindOf(my)); }
+    if (kindOf(my)) {
+      const hk0 = coOf(my);
+      if (hk0 && hk0.form === "options" && hk0.optionList && !hk0.optionList().length) return set({ step: "msg", msg: "あなたがCOしている役職には結果開示が必要ありません。" });   // 狂人COの結果開示は狂った狼がいる場合だけ（madman.js）
+      G().coPath = [my]; return startResult(kindOf(my));
+    }
     G().coCid = 0;
     set({ step: "msg", msg: "あなたがCOしている役職には結果開示が必要ありません。" });
   };

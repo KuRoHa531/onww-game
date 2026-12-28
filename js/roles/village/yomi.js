@@ -40,7 +40,7 @@
     freeter: "フリーターの就職先", servant: "従者の主人", gremlin: "グレムリンの対象", fairy: "妖精さんの対象", seal: "封印", muzzle: "口封じ", mercenary: "傭兵の護衛対象",
     exchanger: "交換者の対象", goranshin: "御乱心の対象", icarus: "イカロスの対象", forget: "忘却の人狼状態", dream: "狼夢人状態", hack: "ハッキング状態",
     nanoka_love: "羅刹の愛する人", long_night: "長夜",
-    thread_pair: "ペア", thread_pair_owner: "ペア（糸紡ぎ）", telepathist: "テレパシー接続", copylist: "コピー",
+    thread_pair: "ペア", thread_pair_owner: "ペア（糸紡ぎ）", telepathist: "テレパシー接続", copylist: "コピー", black_bird: "黒鳥の狂人の付与",
   };
   /** 使われた人に「断ち切られた」と分かる状態（マイクラ版 tellParticipantById の「黄泉通知」が出るもの）。Web版: 封印の解除・酔いが覚める・思い出した系 + 反転・シャッフラー・恋人（作者決定 2026-12-08） */
   const TOLD = ["seal", "drunk", "amnesia", "forget", "dream", "hack", "reversal", "shuffler", "lover"];
@@ -144,6 +144,8 @@
     if (g.goranshinRandom && g.goranshinRandom[target] !== undefined) delete g.goranshinRandom[target];
     // イカロス: target に分け与えた票（記録ごと消えるので、その票は減る。同じ相手にもう一度使える）
     if ((g.icarusGrants || []).some((e) => e.target === target)) { g.icarusGrants = g.icarusGrants.filter((e) => e.target !== target); cuts.push("icarus"); }
+    // 黒鳥の狂人の付与: target に付いている (+麻婆豆腐) / (+ペンギン) を解除する（作者指定 2026-12-28。履歴は 人狼→人狼(+麻婆豆腐)→人狼）
+    if (ONW.blackBird && ONW.blackBird.cutByYomi(g, target)) cuts.push("black_bird");
     // 妖精さんのバリア: target に付与されたバリア、または target が付与したバリアを取り消す
     if ((g.fairyBarriers || []).some((e) => e.target === target || e.by === target)) { g.fairyBarriers = g.fairyBarriers.filter((e) => !(e.target === target || e.by === target)); cuts.push("fairy"); }
     // エルフリンデ: 本人・封印した相手のどちらを断ち切られても敗北する（マイクラ版 yomiCutStates）。封印の解除そのものは下の封印ブロックが共通で行うので、その前に敗北だけ記録する
