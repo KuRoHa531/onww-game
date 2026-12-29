@@ -130,7 +130,7 @@
   ONW.gunman = { record, payloadOf, fire, tick, flush, sendScopes, debugFire, fakeRecord, shots };
 
   ONW.defineRole(ID, {
-    info: { sealTarget: true, deck: 196, name: "ガンマン", team: ONW.TEAM.VILLAGE, wakeOrder: 44, sort: 79, desc: DESC },
+    info: { observe: "player", sealTarget: true, deck: 196, name: "ガンマン", team: ONW.TEAM.VILLAGE, wakeOrder: 44, sort: 79, desc: DESC },
     groups: { "transform:light_apostle": 196 },   // 光の使徒の変化候補○（作者決定 2026-12-27）
     uiNight: {
       action(X) {
