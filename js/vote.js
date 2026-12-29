@@ -1498,6 +1498,25 @@ window.ONW = window.ONW || {};
       if (ONW.copylist) { const cw = ONW.copylist.applyWinners(game, w, teams); if (cw.length) game.winTeams = teams; }
       // シンデレラ: ロックされたまま靴の拾い主が死亡したら、村人になれず敗北（作者仕様 2026-12-25）
       if (ONW.cinderella && ONW.cinderella.lockedLose) { const ll = ONW.cinderella.lockedLose(game); if (ll && w.has(ll)) { w.delete(ll); game.winDetail = `${game.winDetail}\n${nm([ll])} はロックされていたため村人になれず、敗北しました。`; } }
+      // 双子の勝利共有（作者決定 2026-12-29）: 双子で一目惚れなど、片方が何かの能力で勝ったら相方も勝つ。
+      //   上書きで全員同じ役職になって解散した元双子も含める。負け組の人だけは共有でも勝てない
+      if (ONW.twins && ONW.twins.winGroups) {
+        const twinAdded = [];
+        let twinChanged = true;
+        while (twinChanged) {
+          twinChanged = false;
+          ONW.twins.winGroups(game).forEach((gr) => {
+            if (!gr.some((id) => w.has(id))) return;
+            const baseWin = gr.some((id) => (game.winBaseIds || []).includes(id));
+            gr.forEach((id) => {
+              if (w.has(id) || loserRoleIds.includes(id) || !ids.includes(id)) return;
+              w.add(id); twinAdded.push(id); twinChanged = true;
+              if (baseWin && !(game.winBaseIds || []).includes(id)) (game.winBaseIds = game.winBaseIds || []).push(id);
+            });
+          });
+        }
+        if (twinAdded.length) game.winDetail = `${game.winDetail}\n双子のため ${nm(twinAdded)} も勝利しました。`;
+      }
       game.winnerIds = [...w];
       return game.winners;
     };

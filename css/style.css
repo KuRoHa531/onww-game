@@ -2472,9 +2472,12 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 /* .tb-table を足して詳細度を上げる: shot-fire（保安官に撃たれた瞬間）や bnt-by（賞金稼ぎ）など、
    後ろに書かれた同詳細度の animation に上書きされると、偶数席では名前だけ吹っ飛びになって
    時間・遅延・fill が元の演出のものになり、飛んだあとカードが戻ってきていた（作者報告 2026-12-18） */
-.tb-table .tb-seat.gx-blow .tb-card { animation: gx-blow 1.8s cubic-bezier(.4,0,.8,.5) forwards; }
+/* 主カードだけ飛ばす: 全席にあるケミカル2枚目（主カードの後ろに隠れた裏面・opacity:0）にも
+   animation が掛かると、keyframes の opacity:1 で裏面が現れて表と分かれて飛んでいた（作者報告 2026-12-29）。
+   ケミカルで2枚に分かれている席だけ、2枚とも表のまま並んで飛ぶ */
+.tb-table .tb-seat.gx-blow .tb-card:not(.tb-card2), .tb-table .tb-seat.gx-blow.chem-split .tb-card2 { animation: gx-blow 1.8s cubic-bezier(.4,0,.8,.5) forwards; }
 body:has(.gx-blow) { overflow-x: hidden; }   /* 画面の外へ飛ぶあいだ横スクロールを出さない */
-.tb-table .tb-seat.gx-blow:nth-child(even) .tb-card { animation-name: gx-blow2; }
+.tb-table .tb-seat.gx-blow:nth-child(even) .tb-card:not(.tb-card2), .tb-table .tb-seat.gx-blow.chem-split:nth-child(even) .tb-card2 { animation-name: gx-blow2; }
 /* カードがあった場所には、点々でカードの形だけ残す（プレイヤー名・札はそのまま） */
 .tb-seat.gx-blow::before { content: attr(data-ghost); position: absolute; top: 0; left: 50%; width: var(--cw); height: var(--ch); transform: translateX(-50%); box-sizing: border-box; border: 2px dotted rgba(217,196,143,.75); border-radius: 6px; pointer-events: none; display: flex; align-items: center; justify-content: center; text-align: center; white-space: pre; padding: 3px; font-size: calc(var(--cw) * .2); line-height: 1.2; color: rgba(217,196,143,.8); }   /* カードの真下に最初から置き、カードが飛んだらそのまま見える（一度何もない状態にならない） */
 .tb-seat.gx-blow.chem-wide::before { width: calc(var(--cw) * 2 + var(--chem-gap)); }

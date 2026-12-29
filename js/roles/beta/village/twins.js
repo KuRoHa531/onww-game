@@ -24,6 +24,16 @@
   }
   T.holders = holders;
   T.group = (g) => ((g && g.twinGroup) || []).slice();
+  /** 勝利を共有する組（作者決定 2026-12-29）: 双子で一目惚れなど、片方が何かの能力で勝ったら相方も勝つ。
+   *  上書きで全員同じ役職になって関係が解散した組も含める（元双子の一目惚れしてるてる等） */
+  T.winGroups = (g) => {
+    const out = [];
+    const cur = T.group(g);
+    if (cur.length >= 2) out.push(cur);
+    ((g && g.twinFormerGroups) || []).forEach((gr) => { if (gr && gr.length >= 2) out.push(gr.slice()); });
+    if (g && (g.twinMadGroup || []).length >= 2) out.push(g.twinMadGroup.slice());
+    return out;
+  };
   T.mates = (g, id) => T.group(g).filter((x) => x !== id);
   T.isMember = (g, id) => T.group(g).includes(id);
   /** 後追い対象（死亡した人の双子相方） */
@@ -299,6 +309,9 @@
       if (X) break;
     }
     if (X && X !== "proxy_agent") {
+      // 勝利共有用に、解散する組を残す（片方が能力で勝ったら相方も勝つ。作者決定 2026-12-29）
+      const former = [...new Set([...leavers, ...G])];
+      if (former.length >= 2) (g.twinFormerGroups = g.twinFormerGroups || []).push(former);
       G.forEach((id) => applyRole(g, id, X, leavers[0]));
       // 狂人系に上書きされた元双子は全員で昇格する（片方だけ (+人狼) にならない。作者仕様 2026-12-13）。
       // 関係は解散するので、昇格判定（vote.updatePromotion）用に元メンバーを記録しておく
@@ -483,7 +496,7 @@
    *  ケミカル2枚目）が現世にいてカードが墓地にある場合だけ寄せ直す */
   T.setup = function (g) {
     if (!g || !g.players || !g.currentRoles) return;
-    g.twinGroup = []; g.twinMax = 0; g.twinTold = {}; g.twinPending = {}; g.twinLoverExtra = []; g.twinReverserExtra = []; g.twinKeepExtra = []; g.twinThreadExtra = []; g.twinLoverTold = {}; g.twinMadGroup = [];
+    g.twinGroup = []; g.twinMax = 0; g.twinTold = {}; g.twinPending = {}; g.twinLoverExtra = []; g.twinReverserExtra = []; g.twinKeepExtra = []; g.twinThreadExtra = []; g.twinLoverTold = {}; g.twinMadGroup = []; g.twinFormerGroups = [];
     const total = g.players.filter((p) => FAMILY.has(g.currentRoles[p.id])).length + (g.center || []).filter((r) => FAMILY.has(r)).length;
     if (!total && !holders(g).length) return;
     gatherCards(g, {});
