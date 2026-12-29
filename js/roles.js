@@ -1145,6 +1145,45 @@ window.ONW = window.ONW || {};
         if (slot && foxRule) { cur = { kind: "req", rule: foxRule }; set(slot, SEER_ID); cur = null; }
       }
     }
+    // ---- 狂った狼の保証の安全網（作者報告 2026-12-29「狂った狼のシナジーが動いてません！」）----
+    // 通常の必要役職ルールだけでは、置ける変化枠が他のシナジーの必須役職で埋まっている盤面
+    // （例: 闇の化身の枠が狂った狼と、黒狐の必須の人狼だけ）や、変化枠の無い直接配役で
+    // 狂人・占い師を置けず、狂った狼だけが残ってしまう。作者指定は「狂った狼がいるとき
+    // 狂人と占い師も出る（現世・墓地は問わない）」なので、最後にここで保証する:
+    // 変化枠でその役職になれる枠 → 直接配役の素の枠 → その他の枠、の順に書き換える。
+    // 役職固定(locked)と狂った狼自身は動かさない。候補OFFの役職は無理に置かない。
+    {
+      const cwRule = RULES.find((r) => r.trigger === "crazy_wolf");
+      if (cwRule && has("crazy_wolf")) {
+        const reqBase = { madman: "dark_avatar", seer: "light_apostle" };
+        const reqActive2 = (role) => RULES.some((q) => q !== cwRule && has(q.trigger) && q.required.includes(role)
+          && slots.filter((s) => s.role === role).length <= q.required.filter((x) => x === role).length);
+        ["madman", SEER_ID].forEach((req) => {
+          const haveReq = req === SEER_ID ? (has(SEER_ID) || has(WHIM_ID)) : has(req);
+          if (haveReq) return;
+          if ((game.transformOff || []).includes(`${reqBase[req]}:${req}`)) return;   // 候補OFFは尊重する
+          const score = (slot) => {
+            if (locked.has(slot.key) || slot.role === "crazy_wolf") return 99;
+            if (slot.role === "madman" || slot.role === SEER_ID || slot.role === WHIM_ID) return 99;   // もう一方の必須を消さない
+            let sc = 0;
+            if (slot.from) sc += ONW.roles.enabledTargets(game, slot.from).includes(req) ? 0 : 6;   // その役職になれる変化枠を優先
+            else sc += (slot.role === "villager" || slot.role === "werewolf") ? 2 : 4;   // 直接配役は素の枠から
+            if (kept.has(slot.key)) sc += 2;
+            if (triggers.has(slot.role) || countTriggers.has(slot.role)) sc += 4;
+            if (reqActive2(slot.role)) sc += 8;   // 他のシナジーの必須を支える最後の1枚は最後の手段
+            if (inPair(slot)) sc += 8;
+            return sc;
+          };
+          const cands = slots.filter((s) => score(s) < 99);
+          if (!cands.length) return;
+          const min = Math.min(...cands.map(score));
+          const slot = pickSlot(cands.filter((s) => score(s) === min));
+          cur = { kind: "req", rule: cwRule };
+          set(slot, slot.from ? seerSubRole(cwRule, req, slot) : req);   // 占い師は変化枠なら30%気まぐれ置換（既存作法）
+          cur = null;
+        });
+      }
+    }
     // ---- 最終の盤面でシナジーを判定して記録する（デバッグモードの結果画面「シナジー情報」用）----
     const present = (r) => slots.filter((s) => s.role === r).length;
     const canMake = (list) => slots.some((s) => s.from && roles.enabledTargets(game, s.from).some((t) => list.includes(t)));

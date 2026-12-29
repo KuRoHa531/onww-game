@@ -361,7 +361,7 @@ window.ONW = window.ONW || {};
   const villageLikeResult = (g, ok) => pickResultRole(g, ["villager", "mason", "seer", "robber", "troublemaker", "insomniac"], (r) => ONW.roles.getInfo(r).team === "village" && !ONW.TRANSFORM_GROUPS[r] && !noLie(r, g) && (!ok || ok(r)));   // 村人側の結果は必ず村人陣営の役職から（候補が無いときに人狼などを言って自白しない）。思い込み系（狼夢人・狼憑き・忘却の人狼など）は本人が自覚できないので「〇〇になりました」と言わない（騙りの怪盗が「狼夢人を奪った」と言う不具合の修正）
   /** 占い結果として言ってよい役職か: 占い師に占われたとき「その役職のまま」見える役職だけ（白狼・姫君は村人、狼憑き・黒狼の狂人は人狼、狐憑きは妖狐と出る。蜃気狼はランダム）。
    *  白狼などを偽の占い結果で言うと、本物の占い師に見える結果と食い違ってすぐ嘘とバレる（「占い結果が白狼」の不具合の修正） */
-  const seerShowable = (r) => r !== "mirage_wolf" && r !== "persona" && (!ONW.seerSees || ONW.seerSees(r) === r);   // ペルソナは仮面の姿で見えるので占い結果では言わない（狐狼・狼憑き等は seerSees で除かれる。作者確認 2026-12-27）
+  const seerShowable = (r) => r !== "mirage_wolf" && r !== "persona" && r !== "crazy_wolf" && (!ONW.seerSees || ONW.seerSees(r) === r);   // ペルソナは仮面の姿で見えるので占い結果では言わない（狐狼・狼憑き等は seerSees で除かれる。作者確認 2026-12-27）
   /** 占い師の偽の結果で「人狼」と言うときの役職（見える人狼系が配役にいなければ、村人側の結果にする） */
   const seerWolfLikeResult = (g) => (WOLF_LIKE().some((r) => seerShowable(r) && setupRoles(g).includes(r))
     ? pickResultRole(g, WOLF_LIKE().filter(seerShowable), seerShowable) : villageLikeResult(g, seerShowable));

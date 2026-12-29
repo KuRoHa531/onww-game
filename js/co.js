@@ -16,8 +16,8 @@ window.ONW = window.ONW || {};
   const whimClaim = () => { const g = G(); return ["whimsical_seer", "kogitsune"].includes(g.myRole) || ["whimsical_seer", "kogitsune"].includes(g.myCo); };   // 気まぐれな占い師・子狐を名乗っている（本物・騙り・思い込み）→ 結果開示に「失敗」の選択肢を出す（マイクラ版の結果開示と同じ。子狐も占いが半分失敗するので同じ扱い）
   const whimOnly = () => { const g = G(), pth = g.coPath || []; return g.myRole === "whimsical_seer" || g.myCo === "whimsical_seer" || pth[pth.length - 1] === "whimsical_seer"; };   // ケミカル2枚の結果開示は気まぐれな占い師だけ（作者指示 2026-12-17。子狐・他の占い師には出さない。連鎖で手にした場合も含む）
   const cinderellaOk = () => { const g = G(), pth = g.coPath || []; return (pth.length ? pth[pth.length - 1] : g.myCo) === "whimsical_seer"; };   // シンデレラを結果開示で選べるのは気まぐれな占い師の開示だけ（作者指示 2026-12-25。本当の役職ではなく名乗っている開示元で判定。連鎖は最後の役職）
-  // 通常の占い（占い師・偽占い師・狂った占い師・子狐）でその姿のまま見えない役職は、占い結果の開示一覧に出さない（作者確認 2026-12-27。狐狼は妖狐、狼憑き・黒狐・黒子の狂人は人狼、狐憑きは妖狐、白狼・姫君・シンデレラは村人、ペルソナは仮面の姿で見えるため）。本当の初期役職が見える気まぐれな占い師の開示だけ全部出る。忘却の人狼・狼夢人は占い結果がその役職のままなので出す。蜃気狼もランダム結果で出うるので出す
-  const seerHiddenRole = (r) => r === "persona" || !!(ONW.seerSees && ONW.seerSees(r) !== r);
+  // 通常の占い（占い師・偽占い師・狂った占い師・子狐）でその姿のまま見えない役職は、占い結果の開示一覧に出さない（作者確認 2026-12-27。狐狼は妖狐、狼憑き・黒狐・黒子の狂人は人狼、狐憑きは妖狐、白狼・姫君・シンデレラは村人、狂った狼は狂人、ペルソナは仮面の姿で見えるため）。本当の初期役職が見える気まぐれな占い師の開示だけ全部出る。忘却の人狼・狼夢人は占い結果がその役職のままなので出す。蜃気狼もランダム結果で出うるので出す
+  const seerHiddenRole = (r) => r === "persona" || r === "crazy_wolf" || !!(ONW.seerSees && ONW.seerSees(r) !== r);
   const seerListSkip = (kind) => (kind === "seer" && !cinderellaOk() ? (ONW.roleIds ? ONW.roleIds().filter(seerHiddenRole) : []) : []);   // cinderellaOk = 開示元が気まぐれな占い師か（連鎖は最後の役職で判定）
 
   // 役職COのあとに結果開示が必要な役職 → 結果開示の種類。各役職ファイルの coResult.kind(狂った占い師は like で占い師と同じ形)

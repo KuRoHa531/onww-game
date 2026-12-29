@@ -4372,11 +4372,11 @@ window.ONW = window.ONW || {};
       const crazyForced = !!(d.setRole && d.setRole !== "madman" && ONW.crazyWolf && ONW.crazyWolf.isTarget(g, id));
       if (crazyForced) { d.setRole = "madman"; text = "狂人CO"; }
       if (d.claim && d.claim.kind === "madman_crazy" && !(ONW.crazyWolf && ONW.crazyWolf.present(g))) { g.holdUntil = 0; return; }   // 「狂わされて狂人COさせられました。」は狂った狼がいる場合だけ
-      { // 通常占いでその姿のまま見えない役職（狐狼・狼憑き・狐憑き・黒狐・黒子の狂人・白狼・姫君・ペルソナ・シンデレラ）の占い結果開示は、気まぐれな占い師の開示だけ受け付ける（作者確認 2026-12-27。クライアントの一覧でも消すが、古い画面・直接送信でも通らないようにする。怪盗・墓荒らし等の開示は本当の役職を言えるので対象外。忘却の人狼は占い結果がそのままなので受け付ける）
+      { // 通常占いでその姿のまま見えない役職（狐狼・狼憑き・狐憑き・黒狐・黒子の狂人・白狼・姫君・狂った狼・ペルソナ・シンデレラ）の占い結果開示は、気まぐれな占い師の開示だけ受け付ける（作者確認 2026-12-27。クライアントの一覧でも消すが、古い画面・直接送信でも通らないようにする。怪盗・墓荒らし等の開示は本当の役職を言えるので対象外。忘却の人狼は占い結果がそのままなので受け付ける）
         const chain0 = Array.isArray(d.chain) ? d.chain.filter((r) => typeof r === "string") : [];
         const src0 = chain0.length ? chain0[chain0.length - 1] : (g.coState || {})[id];
         if (src0 !== "whimsical_seer") {
-          const hidden = (r) => r === "persona" || !!(ONW.seerSees && r && ONW.seerSees(r) !== r);
+          const hidden = (r) => r === "persona" || r === "crazy_wolf" || !!(ONW.seerSees && r && ONW.seerSees(r) !== r);
           const claimRoles = d.claim && d.claim.kind === "seer" ? [d.claim.role, ...(Array.isArray(d.claim.roles) ? d.claim.roles : [])] : [];
           const graveNames = !d.claim && (d.disclose || d.hold) ? [...String(d.short || "").matchAll(/墓地\d+ →\s*([^、]+)/g)].map((m) => m[1].trim()) : [];
           const graveHidden = graveNames.some((n) => ONW.roleIds && ONW.roleIds().some((r) => hidden(r) && ONW.roles.getInfo(r).name === n && !(g.players || []).some((pl) => pl.name === n)));
