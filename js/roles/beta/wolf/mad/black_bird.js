@@ -205,14 +205,18 @@
     },
     /** 待機時間の判定（最終盤面で陣営を見る） */
     settlePre: { order: 65, run(c) { judgeAll(c.g); } },
-    /** 待機時間: 第三陣営で失敗した本人にだけ失敗を通知する */
+    /** 待機時間: 第三陣営で失敗した本人にだけ失敗を通知する。エージェント代行のときは結果はエージェントだけが得るので、通知もエージェント側へ出す（クライアントには出さない） */
     settleMsg: { order: 65, run(c, p) {
       const g = c.g;
       judgeAll(g);
       if (!p || p.isCpu) return {};
-      const failed = grants(g).some((x) => x.by === p.id && x.kind === "failed" && !x.told);
+      const P = ONW.proxyAgent;
+      if (P && P.agentOf(g, p.id) && P.active(g, P.agentOf(g, p.id))) return {};   // クライアント本人には出さない（エージェント側で出す）
+      const client = P && P.active(g, p.id) ? P.clientOf(g, p.id) : null;
+      const byIds = client ? [p.id, client] : [p.id];
+      const failed = grants(g).some((x) => byIds.includes(x.by) && x.kind === "failed" && !x.told);
       if (!failed) return {};
-      grants(g).forEach((x) => { if (x.by === p.id && x.kind === "failed") x.told = true; });
+      grants(g).forEach((x) => { if (byIds.includes(x.by) && x.kind === "failed") x.told = true; });
       return { logs: [FAIL_TEXT], blackBirdFail: true };   // 待機時間に本人へ失敗バナーも出す（作者指定 2026-12-28。情報欄の文も残す）
     } },
     cpuNight: {

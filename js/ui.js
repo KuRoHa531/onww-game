@@ -415,15 +415,17 @@ window.ONW = window.ONW || {};
     if (none) { none.hidden = !(q && shown === 0); none.textContent = `「${tfQuery.trim()}」に当てはまる変化先がありません。`; }
   };
   ui.setTfSearch = function (v) { tfQuery = String(v || ""); applyTfSearch(); };
-  /** 変化率の方式切替（新方式%／旧方式の重み）。設定値は方式ごとに別々に残る */
-  const tfModeHtml = (game, isHost) => {
+  let tfHelpOpen = false;   // 変化候補一覧の詳しい説明（「？」で開く。作者指示 2026-12-29。説明文が画面を占めないよう畳んでおく）
+  ui.toggleTfHelp = function () { tfHelpOpen = !tfHelpOpen; ui.refreshRoleMenu(); };
+  /** 変化率の方式切替（新方式%／旧方式の重み）。設定値は方式ごとに別々に残る。compact = 変化候補一覧用（横並びで小さく、リセットは下に小さく） */
+  const tfModeHtml = (game, isHost, compact) => {
     const mode = ONW.roles.tfMode(game);
     // 調整値は方式ごとに別々に残るので、今見ている方式が全部初期値でも、もう一方に調整が残っていることがある。
     // 内部と表示が食い違って見えないよう、方式ごとに調整件数をボタンへ出す（作者報告 2026-12-27）
     const newN = Object.keys(game.transformWeights || {}).length;
     const oldN = Object.keys(game.transformWeightsOld || {}).length;
     const btn = (m, label, n) => {
-      const text = n ? `${label}（調整${n}件）` : label;
+      const text = `<span class="tf-mode__main">${label}</span>${n ? `<span class="tf-mode__adj">調整${n}件</span>` : ""}`;
       return isHost
         ? `<button type="button" class="tf-mode__btn ${mode === m ? "is-on" : ""}" onclick="ONW.net.setTfWeightMode('${m}')" aria-pressed="${mode === m}">${text}</button>`
         : `<span class="tf-mode__btn ${mode === m ? "is-on" : ""}">${text}</span>`;
@@ -438,7 +440,7 @@ window.ONW = window.ONW || {};
     // 内部に残った旧方式の調整値も含め、新旧両方の確率調整をデフォルトに戻せる（作者指示 2026-12-27）。調整が無いときは出さない
     const reset = isHost && (newN > 0 || oldN > 0)
       ? `<button type="button" class="tf-mode__reset" onclick="ONW.net.resetTfWeights()">確率をデフォルトに戻す</button>` : "";
-    return `<div class="tf-mode" role="group" aria-label="変化率の方式"><span class="tf-mode__label">変化率</span>${btn("new", "新方式（%）", newN)}${btn("old", "旧方式（重み）", oldN)}${reset}${note}</div>`;
+    return `<div class="tf-mode${compact ? " tf-mode--compact" : ""}" role="group" aria-label="変化率の方式"><span class="tf-mode__label">変化率</span>${btn("new", "新方式（%）", newN)}${btn("old", "旧方式（重み）", oldN)}${reset}${note}</div>`;
   };
   const tfShareText = (share) => {
     const pct = share * 100;
@@ -581,9 +583,18 @@ window.ONW = window.ONW || {};
       // 設定画面の並びはwiki順で固定する。%を変えるたびに%順へ並び替えると、操作中の行が別の位置へ移ってしまうため（作者指示 2026-12-25。%ごとの分かれはガイドだけ）
       const sorted = (list) => usable(list).slice().sort((x, y) => ONW.roleRank(x) - ONW.roleRank(y));
       const body = groups.map(([sub, list]) => { const u = sorted(list); return u.length ? `${sub ? `<div class="tf-list__sub">${sub}</div>` : ""}${u.map((t) => row(base, t)).join("")}` : ""; }).join("");
-      return `<section class="tf-list__col t-${team}"><h3 class="tf-list__head">${title}</h3><div class="tf-list__base">${esc(ONW.roles.getInfo(base).name)}<span class="rg-count"> ON ${onN}/${all.length}</span></div>${body || hint("候補がありません。")}</section>`;
+      return `<section class="tf-list__col t-${team}"><h3 class="tf-list__head">${title}</h3><div class="tf-list__base">${esc(ONW.roles.getInfo(base).name)}<span class="rg-count"> ON ${onN}/${all.length}</span></div><div class="tf-list__cols" aria-hidden="true"><span>役職</span><span>最大人数</span><span>${oldMode ? "重み" : "確率"}</span></div>${body || hint("候補がありません。")}</section>`;
     };
-    return `${tfModeHtml(game, isHost)}<p class="night-step__hint">${oldMode ? "変化候補の重みと最大人数の一覧です（既定0、-9〜+9。+1で2倍、-1で半分。調整値の横はON候補全体での実際の割合です）。" : "変化候補の出る確率と最大人数の一覧です（既定80%、OFFの候補は0%）。"}最大人数は既定x1、名探偵・双子・共有者はx2です。役職名を押すと役職情報が見られます。−／＋で${oldMode ? "重み" : "確率"}と最大人数をその場で変えられます（数字を押すとON/OFF）。方式を切り替えても、もう一方の設定は残ります。「確率をデフォルトに戻す」で新方式・旧方式の調整を両方消せます（ON/OFFと最大人数はそのままです）。<br>x2以降は、出るときに2人出るのではなく、最大2人まで出るようにするという意味です。シナジーによって必ず2人出る可能性はあります。</p>
+    // 詳しい説明は「？」を押したときだけ開く（作者指示 2026-12-29。長い説明文が画面を占めていたため）
+    const help = tfHelpOpen ? `<div class="tf-help"><ul>
+        <li>${oldMode ? "重みは既定0、-9〜+9です。+1で2倍、-1で半分になり、調整値の横はON候補全体での実際の割合です。" : "確率は既定80%で、OFFの候補は0%です。"}</li>
+        <li>最大人数は既定x1、名探偵・双子・共有者はx2です。</li>
+        <li>x2以降は、出るときに2人出るのではなく、最大2人まで出るようにするという意味です。シナジーによって必ず2人出る可能性はあります。</li>
+        <li>役職名を押すと役職情報が見られます。数字を押すとON/OFFできます。</li>
+        <li>方式を切り替えても、もう一方の設定は残ります。</li>
+        <li>「確率をデフォルトに戻す」で新方式・旧方式の調整を両方消せます。ON/OFFと最大人数はそのままです。</li>
+      </ul></div>` : "";
+    return `${tfModeHtml(game, isHost, true)}<div class="tf-help-row"><button type="button" class="tf-help-btn" onclick="ONW.ui.toggleTfHelp()" aria-expanded="${tfHelpOpen}" aria-label="詳しい説明">？</button></div>${help}
       <div class="tf-list">
         ${col("village", "村人陣営", "light_apostle", [["", ONW.TRANSFORM_GROUPS.light_apostle]])}
         ${col("wolf", "人狼陣営", "dark_avatar", [["人狼系", L.wolfLike], ["狂人系", L.madLike]])}
@@ -744,7 +755,7 @@ window.ONW = window.ONW || {};
   // ---- 役職設定: 配役設定 / 詳細設定 / アサイン設定は、画面をずらさず上に重なるメニュー（#rm-overlay）で開く ----
   const RM_TITLE = { deck: "配役設定", detail: "詳細設定", assign: "アサイン設定", tf: "変化候補一覧" };
   ui.openRoleMenu = function (kind) { if (!RM_TITLE[kind]) return; const prev = rmKind; if (prev !== kind) rmQuery = ""; rmKind = kind; if (prev !== kind) { ui.closeRoleSet(); ui.closeRoleGroup(); } ui.refreshRoleMenu(); const c = document.querySelector("#rm-overlay .rm-card"); if (c) c.scrollTop = 0; };
-  ui.closeRoleMenu = function () { rmKind = null; rmQuery = ""; ui.closeRoleSet(); ui.closeRoleGroup(); const w = document.getElementById("rm-overlay"); if (w) w.remove(); };
+  ui.closeRoleMenu = function () { rmKind = null; rmQuery = ""; tfHelpOpen = false; ui.closeRoleSet(); ui.closeRoleGroup(); const w = document.getElementById("rm-overlay"); if (w) w.remove(); };
   /** 検索ボックスの入力: 中身（役職の一覧）だけを描き直す（入力ボックスは作り直さないので、日本語入力の途中でも切れない） */
   ui.setRoleSearch = function (v) { rmQuery = String(v || ""); ui.refreshRoleMenu(); };
   /** 開いているメニューを最新の設定で描き直す（設定を変えるたび・ロビーが描き直されるたびに呼ばれる。役職設定のページを離れたら閉じる） */
