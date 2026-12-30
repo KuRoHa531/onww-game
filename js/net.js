@@ -43,14 +43,16 @@ window.ONW = window.ONW || {};
     } catch (e) { done(); }
   }
   /** いま使う接続設定。ルーム設定が Metered のときと、Cloudflare の資格情報が無い/期限切れのときは Metered */
-  function peerOpts() {
+  function peerOpts(kind) {
     const g = ONW.game;
-    if (g && g.turnRelay === "metered") return METERED_OPTS;
+    if (kind === "metered") return METERED_OPTS;
+    if (kind === "cf" && cfIce && cfIce.exp > Date.now()) return { config: { iceServers: cfIce.servers } };
+    if (!kind && g && g.turnRelay === "metered") return METERED_OPTS;
     if (cfIce && cfIce.exp > Date.now()) return { config: { iceServers: cfIce.servers } };
     refreshTurn();
     return METERED_OPTS;
   }
-  net.__turn = { opts: peerOpts, refresh: refreshTurn };   // テスト用に公開
+  net.__turn = { opts: peerOpts, refresh: refreshTurn, hasCf: () => !!(cfIce && cfIce.exp > Date.now()) };   // テスト用に公開
   refreshTurn();
   // 夜に自分で操作する役職・朝に使える役職は js/roles/ の各役職ファイル(night 定義)から決まる。ここには役職名を書かない
   const isActive = (r) => ONW.roleIsActive(r);   // 夜に自分で操作する役職か
@@ -1173,7 +1175,7 @@ window.ONW = window.ONW || {};
   //    ホストが落ちたら、その人が同じルームコード(onww-XXXX)を取り直して新しいホストになる。
   //  ・元のホスト（ルームを作った人 / 譲渡された人）が同じ席で戻ってきたら、自動でホストを返す。
   // =====================================================================
-  const HB_MS = 3000, HB_DEAD_MS = 10000, REC_MAX_MS = 120000, REC_EXTEND_MS = 180000, LOBBY_GRACE_MS = 30000, RESULT_GRACE_MS = 120000, GONE_GIVEUP_MS = 30000;   // RESULT_GRACE_MS: 結果画面で切れていた人を、ロビーに戻ったあとも席に残しておく時間 / REC_EXTEND_MS: 引き継げる人の復帰予算の延長分（落ちたホストの古い登録が合図サーバーに残っている間は時間切れ失敗が続くため、その兆候がある間だけ REC_MAX_MS に足す）
+  const HB_MS = 1000, HB_DEAD_MS = 3000, REC_MAX_MS = 120000, REC_EXTEND_MS = 180000, LOBBY_GRACE_MS = 30000, RESULT_GRACE_MS = 120000, GONE_GIVEUP_MS = 30000;   /* 作者指示 2026-12-30: ホスト移行は即座に行う。短い接続切れで移行しても、元のホストがすぐ戻れば返却されるので問題ない。そのため生存確認は1秒ごと、3秒無応答で切れたものとして扱う */ /* RESULT_GRACE_MS: 結果画面で切れていた人を、ロビーに戻ったあとも席に残しておく時間 / REC_EXTEND_MS: 引き継げる人の復帰予算の延長分（落ちたホストの古い登録が合図サーバーに残っている間は時間切れ失敗が続くため、その兆候がある間だけ REC_MAX_MS に足す） */
   const randKey = () => {
     try { const a = new Uint8Array(18); crypto.getRandomValues(a); return Array.from(a, (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 32); }
     catch (e) { return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) + Date.now().toString(36); }
@@ -1216,7 +1218,7 @@ window.ONW = window.ONW || {};
       g.remain -= 1; tkOff++;
       ONW.ui.updateTimer();
     }
-    if (!stallShown && !net.rec && !bannerEl && silent > (flowing ? 3000 : 6500)) { stallShown = true; banner("ホストの応答を確認しています…"); }
+    if (!stallShown && !net.rec && !bannerEl && silent > (flowing ? 2000 : 3500)) { stallShown = true; banner("ホストの応答を確認しています…"); }
   }
   function onHostData(d) {   // ホストから何か届いたとき（接続ごとの data 受信の先頭で呼ぶ）
     if (stallShown) { stallShown = false; banner(null); }
@@ -1277,7 +1279,7 @@ window.ONW = window.ONW || {};
   }
   function scheduleSnap() {
     if (!net.isHost || snapTimer) return;
-    snapTimer = setTimeout(() => { snapTimer = null; flushSnap(); }, 800);
+    snapTimer = setTimeout(() => { snapTimer = null; flushSnap(); }, 300);
   }
   // ホスト端末の中にも進行状態を保存しておく（一人でCPUとデバッグしているときなど、後継者がいなくて接続が切れても / ページを開き直しても、CPUの情報・固定役・進行を引き継げる）
   const LOCAL_SNAP = "onw.hostSnap.v1", LOCAL_SNAP_MAX_MS = 12 * 3600 * 1000;
@@ -1867,7 +1869,7 @@ window.ONW = window.ONW || {};
       if (!net.isHost || !net.origHost || net.origHost.seat !== seat || net.xfer) return;
       if (net.handoffTo(seat, false)) return;   // 送れたら引き継ぎの応答待ち（失敗したら abortHandoff 側でやり直す）
       if (backTries < 10) { backTries++; maybeHandBack(seat); }   // 戻った直後は接続が不安定で送れないことがある: 諦めずに少し置いてやり直す
-    }, 1500);
+    }, 300);   /* 戻ってきた元のホストへの返却も即座に（作者指示 2026-12-30） */
   }
   /** ロビー表示順（lobbyMsg の players と同じ並び）の人間一覧。transferHost/setSpectateOf/kickPlayer の idx はこの順で解決する（g.players は試合開始時に席順シャッフルされるので、直接引くと1試合目以降は別の人を指してしまう。2026-11-29 作者報告「キックがたまにできない」の根本原因） */
   function lobbyHumans() {
@@ -1891,7 +1893,7 @@ window.ONW = window.ONW || {};
     const p = new Peer(PREFIX + code, peerOpts());
     let done = false;
     const fin = (ok, why) => { if (done) return; done = true; clearTimeout(to); if (!ok) { try { p.destroy(); } catch (e) {} } cb(ok ? p : null, why); };
-    const to = setTimeout(() => fin(false, "timeout"), 9000);
+    const to = setTimeout(() => fin(false, "timeout"), 2500);   /* 引き継ぎ登録の待ちも短く（作者指示 2026-12-30: 即座にホスト移行） */
     p.on("open", () => fin(true));
     p.on("error", (e) => fin(false, e.type));
   }
@@ -1900,7 +1902,7 @@ window.ONW = window.ONW || {};
   const SIGNAL_ERRS = ["network", "server-error", "socket-error", "socket-closed", "ssl-unavailable", "invalid-id", "invalid-key"];
   const whyOfPeerError = (t) => (t === "peer-unavailable" ? "peer-unavailable" : t === "webrtc" ? "ice" : SIGNAL_ERRS.includes(t) ? "signal" : t || "unknown");
   function dial(o, cb) {
-    const peer = new Peer(peerOpts());
+    const peer = new Peer(peerOpts(o.iceKind));
     let done = false, conn = null, sigOk = false;
     const fin = (ok, why) => { if (done) return; done = true; clearTimeout(to); if (!ok) { try { peer.destroy(); } catch (e) {} } cb(ok ? { peer, conn } : null, why); };
     const to = setTimeout(() => fin(false, sigOk ? "ice" : "signal"), o.dialMs || 10000);   // 仲介に届いていないなら signal、届いたのに繋がらないなら経路（ice）側。再接続中は o.dialMs で短くし、試行回数を稼ぐ（候補1対策）
@@ -1926,10 +1928,10 @@ window.ONW = window.ONW || {};
     const gen = net.gen, t0 = Date.now();
     net.rec = o.retry ? { t0 } : null;
     refreshTurn();   // 再接続で新しい接続を張る前に、Cloudflare の資格情報が古ければ取り直しておく
-    if (o.retry && !o.dialMs) o.dialMs = 4000;   // 再接続中は接続試行を短く打ち切る: 生きているホストなら数秒で開く。落ちたホストの古い登録が残っている間は毎回フルに待たされ、引き継ぎ試行の回数が予算に負ける（候補1対策 2026-12-08）
+    if (o.retry && !o.dialMs) o.dialMs = 2500;   // 再接続中は接続試行を短く打ち切る: 生きているホストなら数秒で開く。落ちたホストの古い登録が残っている間は毎回フルに待たされ、引き継ぎ試行の回数が予算に負ける（候補1対策 2026-12-08）
     const hosted = (peer) => {
       if (gen !== net.gen) { try { peer.destroy(); } catch (e) {} return; }
-      if (!becomeHost(peer, net.snapStr)) { try { peer.destroy(); } catch (e) {} setTimeout(loop, 1500); }
+      if (!becomeHost(peer, net.snapStr)) { try { peer.destroy(); } catch (e) {} setTimeout(loop, 300); }
     };
     let goneSince = 0;   // 「ルームが無い」と返され続けている時間の起点（通信できない・時間切れのときは数えない）
     let failSince = 0;   // 理由を問わず接続に失敗し続けている時間の起点（昇格の判断用）
@@ -1941,8 +1943,19 @@ window.ONW = window.ONW || {};
       // 引き継げる人（スナップショット持ちで順番内）が「応答なしの時間切れ（ice/timeout）」で失敗し続けている間は、落ちたホストの古い登録が残っている可能性が高い: 登録が消えるまで予算を延ばして粘る（候補1対策 2026-12-08）
       const maxMs = o.maxMs + ((lastWhy === "ice" || lastWhy === "timeout") && hasSnap && rank >= 0 ? REC_EXTEND_MS : 0);
       if (o.retry && el > maxMs) return o.onFail("gone");
-      if (planned) return tryRegister(o.code, (peer) => (peer ? hosted(peer) : setTimeout(loop, 700)));   // ホスト交代を頼まれた: すぐに新しいホストになる
-      dial(o, (res, why) => {
+      if (planned) return tryRegister(o.code, (peer) => (peer ? hosted(peer) : setTimeout(loop, 300)));   // ホスト交代を頼まれた: すぐに新しいホストになる
+      /* 作者指示 2026-12-30: ホスト移行は即座に行う。後継者は再接続を試して失敗を待ってからではなく、先に同じルームコードの登録を試す。
+         元のホストが生きていれば登録は失敗して、そのまま再接続へ進む（短い接続切れで移行しても、すぐ戻れば返却されるので問題ない）。
+         後継者同士の競合は登録が取れた1人だけがホストになり、取れなかった人は新しいホストへ再接続する */
+      if (o.retry && hasSnap && rank >= 0) {
+        return tryRegister(o.code, (peer) => {
+          if (gen !== net.gen) { if (peer) { try { peer.destroy(); } catch (e) {} } return; }
+          if (peer) return hosted(peer);
+          dialHost();
+        });
+      }
+      dialHost();
+      function dialHost() { dial(o, (res, why) => {
         if (gen !== net.gen) { if (res) { try { res.peer.destroy(); } catch (e) {} } return; }
         if (res) return adopt(res, o, gen);
         if (!o.retry) return o.onFail(why);
@@ -1950,13 +1963,10 @@ window.ONW = window.ONW || {};
         lastWhy = why || "";
         if (why === "peer-unavailable") { if (!goneSince) goneSince = Date.now(); } else goneSince = 0;
         if (goneSince && Date.now() - goneSince > GONE_GIVEUP_MS && !(hasSnap && rank >= 0)) return o.onFail("gone");   // ホストを引き継げない人は、ルームが無いまま長く「再接続しています…」を出し続けない
-        if (hasSnap && rank >= 0 && el >= 1500 + rank * 3500 && (why === "peer-unavailable" || why === "timeout" || why === "ice" || Date.now() - failSince > 10000)) {   // ホストがいない: 先に参加した人から順に引き継ぐ。失敗理由が上記以外でも、10秒以上つながらなければ引き継ぎを試す（2026-11-29）。経路の確立失敗(ice)もホスト不在と同じ扱い（2026-12-07）
-          return tryRegister(o.code, (peer) => (peer ? hosted(peer) : setTimeout(loop, 1000)));
-        }
-        setTimeout(loop, 1200);
-      });
+        setTimeout(loop, 300);   /* 次の周回ですぐ登録（引き継ぎ）を試し直す */
+      }); }
     };
-    setTimeout(loop, o.delay || 0);
+    { const rank0 = net.order.indexOf(net.selfSeat); setTimeout(loop, Math.max(o.delay || 0, o.retry && net.snapStr && rank0 > 0 ? rank0 * 300 : 0)); }   /* 後継者は参加順に300msずつずらして即座に引き継ぐ（全員同時の登録競合を避ける） */
   }
   function adopt(res, o, gen) {
     const { peer, conn } = res;
@@ -2002,7 +2012,7 @@ window.ONW = window.ONW || {};
     net.hostConn = null;
     stopClientWatch();
     banner("ホストとの接続が切れました。再接続しています…", { cancel: true });
-    clientStart({ code: net.code, name: net.myName, resume: net.selfSeat, retry: true, maxMs: REC_MAX_MS, delay: 800, onFail: (why) => recoveryFailed(why, onFail) });
+    clientStart({ code: net.code, name: net.myName, resume: net.selfSeat, retry: true, maxMs: REC_MAX_MS, delay: 0, onFail: (why) => recoveryFailed(why, onFail) });
   }
   function recoveryFailed(why, onFail) {
     const f = onFail || net.onFail;
@@ -2025,10 +2035,11 @@ window.ONW = window.ONW || {};
       if (c.open) { try { c.send({ t: "hb" }); } catch (e) {} }
       // スナップショットが20秒以上届いていなければ、ホストへ再送を頼む（引き継ぎの材料が無いままホストが落ちると部屋が守れない。要求は15秒に1回まで）
       if (c.open && Date.now() - (net.snapAt || 0) > 20000 && Date.now() - (net.snapReqAt || 0) > 15000) { net.snapReqAt = Date.now(); try { c.send({ t: "snapreq" }); } catch (e) {} }
-      if (Date.now() - (net.lastRx || 0) > HB_DEAD_MS) { try { c.close(); } catch (e) {} }   // ホストから何も届かない → 切れたものとして再接続
-    }, 4000);
+      if (Date.now() - (net.lastRx || 0) > HB_DEAD_MS) { try { c.close(); } catch (e) {} }   // ホストから何も届かない → 切れたものとして即座に再接続・引き継ぎへ
+    }, 500);
   }
   function stopClientWatch() { clearInterval(watchId); watchId = null; clearInterval(ltId); ltId = null; if (stallShown) { stallShown = false; banner(null); } }
+  net.__mig = { clientStart, onHostLost, hb: () => ({ HB_MS, HB_DEAD_MS }) };   // テスト用に公開（ホスト移行の即時性の検証）
   /** 再入室の記録（ログイン中のみ）を、ルームにいる間は5分ごとに更新する */
   function startTouch() {
     clearInterval(touchId);
@@ -2068,7 +2079,7 @@ window.ONW = window.ONW || {};
         net.connecting = false; onError(failText(why));
       };
       const to = setTimeout(() => retryOrFail("signal"), 9000);   // 合図サーバーから開通もエラーも返らないまま止まらない
-      try { peer = new Peer(PREFIX + code, peerOpts()); } catch (e) { retryOrFail("signal"); return; }
+      try { peer = new Peer(PREFIX + code, peerOpts(attempt === 1 ? "metered" : attempt === 2 ? "cf" : undefined)); } catch (e) { retryOrFail("signal"); return; }
       peer.on("open", () => {
         if (done) return;
         if (gen !== net.gen) { done = true; clearTimeout(to); try { peer.destroy(); } catch (e) {} return; }
@@ -2104,7 +2115,7 @@ window.ONW = window.ONW || {};
       const watchdog = setTimeout(() => {   // 接続は開いたのに welcome が返らないまま止まらない
         if (gen !== net.gen || !net.connecting) return;
         net.leave(); onError(failText("timeout"));
-      }, 15000);
+      }, 45000);
       const clearWatchdog = () => clearTimeout(watchdog);
       const joinFail = (why) => {
         clearWatchdog();
@@ -2113,7 +2124,21 @@ window.ONW = window.ONW || {};
         if (why === "peer-unavailable" && snap && snap.code === code) { net.hostResume = { code: snap.code, at: snap.at }; onError("ルームが見つかりませんでした。この端末にはこのルームのホスト記録が残っています。下の「前回のルームを再開」から、ホストとして復帰できます。"); return; }   // ホスト記録の案内は「部屋が無い」場合だけ（経路・接続サーバー側の失敗では部屋はあるので出さない。2026-12-07）
         onError(failText(why));
       };
-      clientStart({ code, name, resume: "", retry: false, onFail: joinFail });
+      let joinAttempt = 0;
+      const tryJoin = () => {
+        if (gen !== net.gen || !net.connecting) return;
+        const iceKind = joinAttempt === 1 ? "metered" : joinAttempt === 2 ? "cf" : undefined;
+        clientStart({ code, name, resume: "", retry: false, iceKind, onFail: (why) => {
+          // パソコンだけ経路・中継で失敗する形があるので、入室は中継を替えて最大3回まで試す（部屋が無い・満員・拒否は繰り返さない）
+          if ((why === "signal" || why === "ice" || why === "timeout" || why === "conn") && joinAttempt < 2 && gen === net.gen && net.connecting) {
+            joinAttempt++;
+            setTimeout(tryJoin, 700);
+            return;
+          }
+          joinFail(why);
+        } });
+      };
+      tryJoin();
       const iv = setInterval(() => { if (gen !== net.gen || !net.connecting) { clearInterval(iv); clearWatchdog(); } }, 500);
     });
   };
@@ -6201,7 +6226,7 @@ window.ONW = window.ONW || {};
         if (c && !c.open) { try { c.close(); } catch (e) {} }
         else if (c) {
           try { c.send({ t: "hb" }); } catch (e) {}
-          setTimeout(() => { if (net.hostConn === c && !net.isHost && !net.rec && (net.lastRx || 0) < back) { try { c.close(); } catch (e) {} } }, 3000);
+          setTimeout(() => { if (net.hostConn === c && !net.isHost && !net.rec && (net.lastRx || 0) < back) { try { c.close(); } catch (e) {} } }, 1000);
         }
       }
       return;

@@ -3,7 +3,7 @@
    index.html と version.json は HTTP キャッシュも迂回して必ずネットから取り直す
    （GitHub Pages の max-age で古い index.html が返ると、古い ?v= の JS/CSS が読まれて
      アプリ版で旧バージョンのまま開いてしまうため）。 */
-const CACHE = "onww-cache-v3";
+const CACHE = "onww-cache-v4";
 self.addEventListener("install", () => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {

@@ -80,7 +80,8 @@
         const serverVer = data && typeof data.v === "string" ? data.v : null;
         if (serverVer && verNewer(serverVer, myVer)) {
           const g = game(), net = ONW.net;
-          if (g && ONW.PHASE && g.phase === ONW.PHASE.TITLE && !(net && (net.peer || net.rec || net.connecting))) { checkFresh(); return; }   // 部屋を抜けてタイトルにいるなら、古い版のまま作成・入室を試させず新版へ寄せる
+          const typing = document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA");
+          if (g && ONW.PHASE && g.phase === ONW.PHASE.TITLE && !typing && !(net && (net.peer || net.rec || net.connecting))) { checkFresh(); return; }   // 部屋を抜けてタイトルにいるなら、古い版のまま作成・入室を試させず新版へ寄せる
           updateFound = true; syncBtn(); return;
         }
         if (serverVer) return;   // 版が取れて同じ／古いなら、index.html を見に行く必要はない
