@@ -1408,7 +1408,17 @@ window.ONW = window.ONW || {};
     if (Array.isArray(g.lobbyOrder)) g.lobbyOrder = g.lobbyOrder.filter((id) => !drop.has(id));
     ids.forEach((id) => { clearTimeout(dropTimers[id]); delete dropTimers[id]; delete net.conns[id]; delete net.meta[id]; delete net.keys[id]; delete net.rx[id]; if (g.specNames) delete g.specNames[id]; if (Array.isArray(g.spectators)) g.spectators = g.spectators.filter((x) => x !== id); if (Array.isArray(g.specRoster)) g.specRoster = g.specRoster.filter((x) => x.id !== id); });
   }
-  net.__join = { onJoin: (conn, d) => onJoin(conn, d), offlineSameNameSeats };   // テスト用に公開
+  /** 接続切れの枠は時間で消す（作者指示 2026-12-30: 消す形）。消すときは席キー・観戦側記録も一緒に消し、古い再入室記録で拒否され続けないようにする */
+  function scheduleDrop(seat, ms) {
+    clearTimeout(dropTimers[seat]);
+    dropTimers[seat] = setTimeout(() => {
+      delete dropTimers[seat];
+      const g = G(), p = g.players.find((q) => q.id === seat);
+      if (!net.isHost || g.inGame || !p || !p.off || (net.conns[seat] && net.conns[seat].open)) return;
+      removeSeat(seat);
+    }, ms);
+  }
+  net.__join = { onJoin: (conn, d) => onJoin(conn, d), offlineSameNameSeats, scheduleDrop, removeSeat: (seat) => removeSeat(seat) };   // テスト用に公開
 
   function onJoin(conn, d) {
     const g = G();
@@ -1478,7 +1488,7 @@ window.ONW = window.ONW || {};
     if (g.inGame && g.phase === PH().ONLINE_VOTE && g.ghostAsk && g.ghostAsk[seat] && !g.ghostAsk[seat].cpu) { clearTimeout(askDrop[seat]); askDrop[seat] = setTimeout(() => { try { ghostAuto(seat); } catch (e) { forceFinalize("切断時の自動推理で例外", e); } }, ASK_GRACE_MS); }   // 探偵の亡霊が推理している最中に切れた: 少し待って、戻らなければ自動   // 推理している最中に切れた: 少し待って、戻らなければ自動   // 選んでいる最中に切れた: 少し待って、戻らなければ自動
     if (!g.inGame) {                                  // ロビー: 少しの間は席を残して、戻ってきたら同じ席に戻す
       const p = g.players.find((q) => q.id === seat);
-      if (p && !net.xfer) { p.off = true; clearTimeout(dropTimers[seat]); delete dropTimers[seat]; }   // 接続切れの枠は時間では消さない（作者報告 2026-12-30: 同名で入り直していないのに枠が消えて戻れなくなった。同名参加・キック・退出のときだけ消す）
+      if (p && !net.xfer) { p.off = true; scheduleDrop(seat, 30000); }   // ロビーの接続切れ枠は30秒で消す（同名で入り直したら即座に消す）
       broadcastLobby();
     }                                                 // 試合中は残し、戻る時に整理する
     pushOrder(); scheduleSnap();
@@ -1644,7 +1654,7 @@ window.ONW = window.ONW || {};
     }
     else {                                            // ロビー: みんなが戻ってくるまで待ち、戻らなかった席は少ししたら外す
       g.phase = PH().LOBBY;
-      g.players.forEach((p) => { if (!p.isCpu && p.id !== net.selfSeat) { p.off = true; clearTimeout(dropTimers[p.id]); delete dropTimers[p.id]; } });   // 引き継ぎ直後の接続切れ枠も時間では消さない（戻ってくるまで残す）
+      g.players.forEach((p) => { if (!p.isCpu && p.id !== net.selfSeat) { p.off = true; scheduleDrop(p.id, 30000); } });   // 引き継ぎ直後の接続切れ枠も30秒で消す
     }
     // 結果が確定済みの試合は巻き戻さない: 手元のスナップショットが確定前（投票フェーズ等）のものでも、
     // この端末が既に見た確定結果（同じ試合＝dealStart が一致）があるなら、そちらを正として結果画面に固定する。
@@ -2034,19 +2044,15 @@ window.ONW = window.ONW || {};
     : "接続に失敗しました: " + why);
 
   async function readyForNewRoom(gen) {
-    // 退出直後の旧Peer破棄と再入室記録の削除が終わる前に新しい接続を張らない。
-    // 旧Peer・確認用Peer・削除処理が残ったまま作成／入室すると、合図サーバー側の古い接続と競合したり、
-    // 新しい部屋の再入室記録を古い削除処理が消したりして、抜けたあと作り直せない・入れない状態になる。
-    try { if (net.forgetP) await Promise.race([net.forgetP, new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}   // 記録削除が返らない通信でも作成・入室を止め続けない（削除は退出した部屋分だけに絞ってある）
-    if (pendingPeerDestroy.size) await new Promise((r) => setTimeout(r, 180));
-    destroyPendingPeers();
+    // 接続切れ枠・旧Peer・再入室記録の削除が残っていても、新しい部屋は立てられる（作者指示 2026-12-30）。
+    // 記録削除は退出した部屋・席・キーだけに絞ってあるので、遅れて届いても新しい部屋の記録は消さない。
+    // 旧Peerの破棄も待たず、bye送信のための遅延破棄に任せる（新しい部屋は別コードなので競合しない）。
     return gen === net.gen;
   }
   net.createRoom = function (name, onError, attempt) {
-    if (!attempt && net.connecting) return;   // 連打で接続試行を最初からやり直し続けない
     if (typeof Peer === "undefined") { onError("接続ライブラリを読み込めませんでした。ページを再読み込みしてください。"); return; }
     attempt = attempt || 0;
-    if (!attempt) net.leave();
+    if (!attempt) { net.leave(); net.rejoinInfo = null; net.hostResume = null; }   // 前の接続試行・接続切れ枠が残っていても、新しい部屋作成を止めない
     net.connecting = true;
     net.onFail = onError; net.myName = name; net.myKey = randKey();
     const gen = net.gen;
@@ -2326,7 +2332,7 @@ window.ONW = window.ONW || {};
       // 結果画面のあいだに接続が切れた人（別アプリを開いている・電波が弱いなど）: すぐには消さず、少し待つ。戻ってきたら元の席のままロビーに入れる。
       // 自分から抜けた人は席のキーが消えているので、これまでどおり外す
       if (!net.keys[p.id]) return false;
-      p.off = true; clearTimeout(dropTimers[p.id]); delete dropTimers[p.id];   // 結果画面で切れた人の枠も時間では消さない
+      p.off = true; scheduleDrop(p.id, 120000);   // 結果画面で切れた人の枠は120秒で消す
       return true;
     });
     g.players.forEach((p) => { if (p.id === HS()) p.status = "host"; if (here(p)) delete p.off; });
@@ -2340,7 +2346,7 @@ window.ONW = window.ONW || {};
       if (!open && !net.keys[id]) { g.spectators = g.spectators.filter((x) => x !== id); return; }   // 自分から抜けた観戦者は戻さない（プレイヤー側と同じ扱い）
       g.spectators = g.spectators.filter((x) => x !== id);
       const np = { id, name, isCpu: false, status: "result", spectate: true };
-      if (!open) { np.off = true; clearTimeout(dropTimers[id]); delete dropTimers[id]; }   // 結果画面のあいだに切れた観戦者の枠も時間では消さない
+      if (!open) { np.off = true; scheduleDrop(id, 120000); }   // 結果画面のあいだに切れた観戦者の枠も120秒で消す
       g.players.push(np);
     });
     g.hostSpec = false;

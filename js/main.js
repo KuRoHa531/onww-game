@@ -57,9 +57,8 @@ window.ONW = window.ONW || {};
   main.createRoom = function createRoom() {
     const { name } = readInputs();
     if (!name) return fail("名前を入力してください。");
-    if (ONW.net.connecting) return;
     game.error = "接続しています…"; rerender();
-    ONW.net.createRoom(name, fail);
+    ONW.net.createRoom(name, fail);   // 接続切れ枠や前の接続試行が残っていても、新しい部屋は立てられる
   };
 
   main.joinRoom = function joinRoom() {
