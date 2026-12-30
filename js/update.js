@@ -147,7 +147,7 @@
     const elapsed = Date.now() - startedAt;
     const giveUp = () => { clearInterval(timer); try { sessionStorage.removeItem(FLAG_KEY); } catch (e) {} };
     if (!net || !ONW.main) { if (elapsed > 30000) giveUp(); return; }
-    if (net.peer || net.rec) { giveUp(); return; }  // 既にどこかの部屋へ入っている
+    if (net.peer || net.rec || net.connecting) { giveUp(); return; }  // 既にどこかの部屋へ入っている
     const gate = document.getElementById("start-gate");
     if (gate && !gate.classList.contains("gate-done")) { if (elapsed > 120000) giveUp(); return; }  // 「ゲームを始める」を押すまでは待つ
     if (readyAt === null) readyAt = Date.now();
