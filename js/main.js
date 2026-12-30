@@ -26,8 +26,8 @@ window.ONW = window.ONW || {};
   // ---------------------------------------------------------
   main.goToTitle = function goToTitle() {
     stopDayTimer();
-    ONW.net.leave({ forget: true });   // 自分から退出したときだけ再入室の記録を消す
-    Object.assign(game, ONW.createInitialState()); game.error = "";
+    ONW.net.leave({ voluntary: true });   // 自分で抜けても、部屋が残っていれば再参加できる（部屋が無ければ表示も記録も消える）
+    Object.assign(game, ONW.createInitialState()); game.error = ""; game.titleStep = "menu";   // 退出後はタイトルの最初に戻す（再参加の表示が見える形に）
     rerender();
     ONW.net.checkRejoin();
     if (ONW.updateCheckFresh) ONW.updateCheckFresh();   // 部屋を抜けてタイトルに戻った時点で新版があれば、古いキャッシュのまま作成・入室を試させない

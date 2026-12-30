@@ -239,7 +239,7 @@ window.ONW = window.ONW || {};
     const hr = ONW.net && ONW.net.hostResume;
     // 自分がホストだった部屋は、再入室（参加者として入ってロビーになる）よりホスト復元（試合へ戻る）を優先する
     const rejoinBox = ri ? `<div class="rejoin-box"><p class="lede">参加中のルームがあります（コード ${roomCodeHtml("rejoin")}）</p><button class="btn btn--primary btn--wide" onclick="ONW.main.rejoin()">ルームに戻る</button></div>` : "";
-    const hostBox = hr && !ri ? `<div class="rejoin-box"><p class="lede">前回のルームを再開できます（コード ${roomCodeHtml("host")}）。CPU・固定役・進行を引き継ぎます。</p><button class="btn btn--primary btn--wide" onclick="ONW.main.resumeHost()">前回のルームを再開</button></div>` : "";
+    const hostBox = hr && !ri && !(ONW.net && ONW.net.rejoinCandidate) ? `<div class="rejoin-box"><p class="lede">前回のルームを再開できます（コード ${roomCodeHtml("host")}）。CPU・固定役・進行を引き継ぎます。</p><button class="btn btn--primary btn--wide" onclick="ONW.main.resumeHost()">前回のルームを再開</button></div>` : "";
     return `
       ${ONW.accountUi ? ONW.accountUi.bar() : ""}
       <section class="panel title-menu">

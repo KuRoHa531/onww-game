@@ -1230,10 +1230,10 @@ window.ONW = window.ONW || {};
   let hbId = null, snapTimer = null, snapPeriodic = null, watchId = null, touchId = null, backTimer = null, backTries = 0, lastOrder = "", dropTimers = {};
   const kickBlock = new Map();   // キックした相手のキー → ブロック期限（自動再接続で新規参加として戻ってくるのを防ぐ）
   net.rx = {};   // ホスト側: 席ごとの最後に受信した時刻
-  let checkSeq = 0, probePeer = null;   // 再入室確認の世代と確認用Peer（部屋を作る・入る操作が始まったら古い確認は捨てる）
+  let checkSeq = 0, probePeer = null, rejoinWatchId = null;   // 再入室確認の世代と確認用Peer（部屋を作る・入る操作が始まったら古い確認は捨てる）
   const pendingPeerDestroy = new Set();   // 退出直後に遅らせて壊す旧Peer（bye・引き継ぎ送信を流すため）
   function destroyPendingPeers() { pendingPeerDestroy.forEach((old) => { try { old.destroy(); } catch (e) {} }); pendingPeerDestroy.clear(); }
-  function cancelRoomCheck() { checkSeq++; if (probePeer) { try { probePeer.destroy(); } catch (e) {} probePeer = null; } }
+  function cancelRoomCheck() { checkSeq++; clearTimeout(rejoinWatchId); rejoinWatchId = null; net.rejoinCandidate = null; if (probePeer) { try { probePeer.destroy(); } catch (e) {} probePeer = null; } }
 
   net.leave = function (opt) {
     if (ONW.presence) ONW.presence.idle();   // Discord連携: 部屋を出たら idle を送る（js/presence.js）
@@ -1253,9 +1253,11 @@ window.ONW = window.ONW || {};
     connSeat.clear();
     banner(null);
     { const g0 = G(); if (g0) { g0.result = null; g0.viewResult = false; } }   // 部屋を出たら前回の結果も消す（別の部屋に「前回の結果を見る」が残らないように）
-    if (opt && opt.forget) clearLocalSnap();   // 自分から退出したときだけ、端末内の引き継ぎ記録も消す
-    if (opt && opt.forget && ONW.account && ONW.account.roomClear) net.forgetP = ONW.account.roomClear(net.code, net.selfSeat, net.myKey);   // 消し終わる前に checkRejoin が古い記録を拾わないよう待てるようにする
-    if (opt && opt.forget) { net.rejoinInfo = null; net.hostResume = null; }
+    if (opt && opt.voluntary && net.code && net.selfSeat && net.myKey) saveLocalRejoin(net.code, net.selfSeat, net.myKey, net.myName);   // 自分で抜けても、部屋が残っていれば再参加できるよう記録は残す（作者指示 2026-12-30）
+    if (opt && opt.voluntary) net.rejoinDelayUntil = Date.now() + 700;   // 退出直後の旧Peerが消える前に「部屋がある」と誤認して一瞬出さない
+    if (opt && (opt.forget || opt.voluntary)) clearLocalSnap();   // 自分で抜けた部屋を、無くなったあとにホスト記録から作り直してしまわない（再参加は部屋がある場合だけ）
+    if (opt && opt.forget) { clearLocalRejoin(net.code, net.selfSeat, net.myKey); if (ONW.account && ONW.account.roomClear) net.forgetP = ONW.account.roomClear(net.code, net.selfSeat, net.myKey); }
+    if (opt && (opt.forget || opt.voluntary)) { net.rejoinInfo = null; net.hostResume = null; }   // 部屋があると確かめるまでは再参加も出さない
     stallShown = false; tkOff = 0;
     Object.assign(net, { peer: null, connecting: false, conns: {}, hostConn: null, isHost: false, code: "", meta: {}, hostSeat: "host", selfSeat: "", keys: {}, origHost: null, order: [], myKey: "", myName: "", rec: null, xfer: null, frozen: false, snapStr: "", snapPlanned: false, snapAt: 0, snapReqAt: 0, pendingActs: [], origSeat: null, rx: {}, onFail: null });
   };
@@ -1299,6 +1301,36 @@ window.ONW = window.ONW || {};
   }
   const clearLocalSnap = () => { try { localStorage.removeItem(LOCAL_SNAP); } catch (e) {} };
   const loadLocalSnap = () => { try { const r = JSON.parse(localStorage.getItem(LOCAL_SNAP)); return r && r.snap && r.code && r.seat && r.key && Date.now() - r.at < LOCAL_SNAP_MAX_MS ? r : null; } catch (e) { return null; } };
+  /* 再参加の記録（端末内）: ログインしていなくても・自分で抜けても、部屋が残っていれば同じ席へ戻れる。
+     表示は checkRejoin が部屋の生存を確かめたときだけ（部屋が無ければ絶対に出さない。作者指示 2026-12-30） */
+  const LOCAL_REJOIN = "onw.rejoin.v1";
+  const guestModeNow = () => !!(ONW.account && ONW.account.isGuestMode && ONW.account.isGuestMode());
+  function saveLocalRejoin(code, seat, key, name) {
+    if (!code || !seat || !key) return;
+    try { localStorage.setItem(LOCAL_REJOIN, JSON.stringify({ code: String(code).toUpperCase(), seat: String(seat), key: String(key), name: String(name || ""), guest: guestModeNow(), at: Date.now() })); } catch (e) {}
+  }
+  function loadLocalRejoin() {
+    try {
+      const r = JSON.parse(localStorage.getItem(LOCAL_REJOIN));
+      if (!r || !r.code || !r.seat || !r.key || Date.now() - r.at >= LOCAL_SNAP_MAX_MS) return null;
+      if (!!r.guest !== guestModeNow()) return null;   // ゲストモードと通常モードの記録は混ぜない
+      return r;
+    } catch (e) { return null; }
+  }
+  function clearLocalRejoin(code, seat, key) {
+    try {
+      if (code || seat || key) {
+        const r = JSON.parse(localStorage.getItem(LOCAL_REJOIN));
+        if (r && ((code && r.code !== String(code).toUpperCase()) || (seat && r.seat !== String(seat)) || (key && r.key !== String(key)))) return;   // 別の部屋の新しい記録は消さない
+      }
+      localStorage.removeItem(LOCAL_REJOIN);
+    } catch (e) {}
+  }
+  function rememberRoom() {   // 部屋にいる記録を端末内とアカウントの両方へ（自分で抜けたあとの再参加用）
+    if (!net.code || !net.selfSeat || !net.myKey) return;
+    saveLocalRejoin(net.code, net.selfSeat, net.myKey, net.myName);
+    if (ONW.account && ONW.account.roomSave) ONW.account.roomSave(net.code, net.selfSeat, net.myKey);
+  }
   /** 1人へスナップショットを送る。送れたら true（送信例外は握り潰さず、呼び出し側が再送を予約できるよう失敗を返す） */
   function sendSnap(to, s) {
     const c = net.conns[to];
@@ -1427,7 +1459,7 @@ window.ONW = window.ONW || {};
       removeSeat(seat);
     }, ms);
   }
-  net.__join = { onJoin: (conn, d) => onJoin(conn, d), offlineSameNameSeats, scheduleDrop, removeSeat: (seat) => removeSeat(seat) };   // テスト用に公開
+  net.__join = { onJoin: (conn, d) => onJoin(conn, d), onBye: (seat, conn) => onBye(seat, conn), offlineSameNameSeats, scheduleDrop, removeSeat: (seat) => removeSeat(seat) };   // テスト用に公開
 
   function onJoin(conn, d) {
     const g = G();
@@ -1514,14 +1546,14 @@ window.ONW = window.ONW || {};
     delete net.conns[seat]; delete net.meta[seat]; delete net.keys[seat]; delete net.rx[seat];
     broadcastLobby(); pushOrder(); scheduleSnap();
   }
-  /** 参加者が自分から退出した */
+  /** 参加者が自分から退出した。ロビーでは席を即座に消すが、試合中の席はキーごと残し、部屋がある間は同じ席へ再参加できる（作者指示 2026-12-30） */
   function onBye(seat, conn) {
     const g = G();
     connSeat.delete(conn); delete net.conns[seat];
     g.spectators = g.spectators.filter((id) => id !== seat);
-    delete net.keys[seat];                            // 退出した席には戻れない
     if (g.inGame && g.strawAsk && g.strawAsk[seat]) autoAsk(seat);   // 選んでいる最中に退出: その場で自動
-    if (!g.inGame) removeSeat(seat); else { pushOrder(); scheduleSnap(); }
+    if (!g.inGame) removeSeat(seat);
+    else { const p = g.players.find((q) => q.id === seat); if (p) p.off = true; pushOrder(); scheduleSnap(); }
   }
 
   // ---------------------------------------------------------------------
@@ -1677,7 +1709,7 @@ window.ONW = window.ONW || {};
     banner(null);
     startHosting(peer);
     if (ONW.matchLog) ONW.matchLog.ensure(g, restore ? "host-restored" : "host-takeover");
-    if (ONW.account && ONW.account.roomSave) ONW.account.roomSave(net.code, net.selfSeat, net.myKey);
+    rememberRoom();
     resumeTimers(s);
     if (!g.inGame) broadcastLobby();
     else {
@@ -1764,7 +1796,7 @@ window.ONW = window.ONW || {};
         try { if (old && old !== peer) old.destroy(); } catch (e) {}
         banner(null);
         startHosting(peer);
-        if (ONW.account && ONW.account.roomSave) ONW.account.roomSave(net.code, net.selfSeat, net.myKey);
+        rememberRoom();
         pushOrder();
         const g = G();
         if (!g.inGame) broadcastLobby(); else rerender();
@@ -1993,7 +2025,7 @@ window.ONW = window.ONW || {};
       G().error = ""; net.selfSeat = d.seat; net.hostSeat = d.hostSeat; net.order = d.order || []; net.origSeat = d.orig || null; net.rec = null; net.connecting = false;
       banner(null);
       flushActs();   // 再接続中に溜まっていた自分の操作（CO・投票・能力など）を、新しいホストへ送り直す
-      if (ONW.account && ONW.account.roomSave) ONW.account.roomSave(net.code, net.selfSeat, net.myKey);
+      rememberRoom();
       startTouch();
       return;
     }
@@ -2029,9 +2061,9 @@ window.ONW = window.ONW || {};
   }
   function recoveryFailed(why, onFail) {
     const f = onFail || net.onFail;
-    if (why === "deny" && ONW.account && ONW.account.roomClear) ONW.account.roomClear(net.code, net.selfSeat, net.myKey);   // 席に戻れない記録は消す
+    if (why === "deny") { clearLocalRejoin(net.code, net.selfSeat, net.myKey); if (ONW.account && ONW.account.roomClear) ONW.account.roomClear(net.code, net.selfSeat, net.myKey); }   // 席に戻れない記録は消す
     net.leave();   // 再入室の情報は残す（トップ画面の「ルームに戻る」で再入室できる）
-    if (f) f((why === "gone" ? "ルームが見つかりませんでした。すでに終了している可能性があります。" : "ルームとの接続が切れました。") + (ONW.account && ONW.account.activeUser && ONW.account.activeUser() ? "トップ画面の「ルームに戻る」から再入室できる場合があります。" : ""));
+    if (f) f((why === "gone" ? "ルームが見つかりませんでした。すでに終了している可能性があります。" : "ルームとの接続が切れました。") + "部屋が残っていれば、トップ画面の「ルームに戻る」から再参加できます。");
   }
   net.cancelRecovery = function () {
     const f = net.onFail;
@@ -2056,7 +2088,7 @@ window.ONW = window.ONW || {};
   /** 再入室の記録（ログイン中のみ）を、ルームにいる間は5分ごとに更新する */
   function startTouch() {
     clearInterval(touchId);
-    touchId = setInterval(() => { if (net.code && net.selfSeat && net.myKey && ONW.account && ONW.account.roomSave) ONW.account.roomSave(net.code, net.selfSeat, net.myKey); }, 5 * 60 * 1000);
+    touchId = setInterval(() => { rememberRoom(); }, 5 * 60 * 1000);
   }
 
   const failText = (why) => (why === "peer-unavailable" ? "ルームが見つかりません。コードを確認してください。"
@@ -2106,7 +2138,7 @@ window.ONW = window.ONW || {};
         Object.assign(g, { players: [{ id: "host", name, isCpu: false, status: "host" }], inGame: false, spectators: [], specNames: {}, phase: PH().LOBBY });
         fitVillage();
         startHosting(peer);
-        if (ONW.account && ONW.account.roomSave) ONW.account.roomSave(code, "host", net.myKey);
+        rememberRoom();
         broadcastLobby(); pushOrder();
       });
       peer.on("error", (e) => {
@@ -2155,17 +2187,18 @@ window.ONW = window.ONW || {};
       const iv = setInterval(() => { if (gen !== net.gen || !net.connecting) { clearInterval(iv); clearWatchdog(); } }, 500);
     });
   };
-  /** トップ画面の「ルームに戻る」: ログイン中なら、記録しておいた席とキーで同じ席に再入室する */
+  /** トップ画面の「ルームに戻る」: 記録しておいた席とキーで同じ席に再参加する（自分で抜けた場合も含む） */
   net.rejoin = function (onError) {
     const row = net.rejoinInfo;
     if (!row || net.peer || net.rec || net.connecting) return;
     net.leave();
-    const name = (ONW.account && ONW.account.displayName) || "名無し";
+    const name = row.name || (ONW.account && ONW.account.displayName) || "名無し";
     net.onFail = onError; net.myName = name; net.myKey = row.key; net.selfSeat = row.seat; net.code = row.code;
     banner(`ルーム ${row.code} に再入室しています…`, { cancel: true });
     clientStart({ code: row.code, name, resume: row.seat, retry: true, maxMs: 30000, onFail: () => {
       const snap = loadLocalSnap();   // 自分がホストだった部屋なら、参加者として入れなくてもホスト復元で試合へ戻る（ロビーに戻さない）
       if (snap && snap.code === row.code) { net.rejoinInfo = null; net.leave(); net.hostResume = { code: snap.code, at: snap.at }; net.resumeHost(onError); return; }
+      clearLocalRejoin(row.code, row.seat, row.key);
       if (ONW.account && ONW.account.roomClear) ONW.account.roomClear(row.code, row.seat, row.key);
       net.rejoinInfo = null; net.leave();
       onError("ルームが見つかりませんでした。すでに終了している可能性があります。");
@@ -2176,7 +2209,7 @@ window.ONW = window.ONW || {};
     return new Promise((resolve) => {
       let peer = null, done = false;
       const fin = (v) => { if (done) return; done = true; clearTimeout(to); if (probePeer === peer) probePeer = null; try { if (peer) peer.destroy(); } catch (e) {} resolve(v); };
-      const to = setTimeout(() => fin("unknown"), 9000);
+      const to = setTimeout(() => fin("unknown"), 4000);   // リアルタイム確認用: 長く待たず、確かめられなければ出さない
       try {
         peer = new Peer(peerOpts()); probePeer = peer;
         peer.on("error", (e) => fin(e && e.type === "peer-unavailable" ? "gone" : "unknown"));
@@ -2189,34 +2222,76 @@ window.ONW = window.ONW || {};
       } catch (e) { fin("unknown"); }
     });
   }
-  /** タイトル画面を開いたとき: 参加中のルームの記録があるか調べる（通常モードでログイン中のみ。ゲストモード中は出さない） */
+  /* タイトル画面の再参加表示は、部屋が今あると確かめられたときだけ出す（作者指示 2026-12-30:
+     自分で抜けた時も部屋がある場合は再参加。ただしそのコードの部屋が無い場合は絶対に出さず、リアルタイムで認識する）。
+     確認はタイトルにいる間繰り返し、部屋が消えたら表示もすぐ消す。ホスト交代の最中（一時的にコードが無い）でも表示は消し、
+     部屋が戻ってきたらまた出す。表示が変わったときだけ再描画する（名前・コード入力を消さないため） */
+  function setRejoinShown(row) {
+    const cur = net.rejoinInfo;
+    const same = (!cur && !row) || (cur && row && cur.code === row.code && cur.seat === row.seat && cur.key === row.key);
+    net.rejoinInfo = row;
+    if (!same && G().phase === PH().TITLE) rerender();
+  }
   net.checkRejoin = async function () {
     const seq = ++checkSeq;
+    clearTimeout(rejoinWatchId); rejoinWatchId = null;
     net.checkLocalHost();   // ログインしていなくても、この端末で自分がホストだったルームがあれば「再開」を出す
     const A = ONW.account;
     const stale = () => seq !== checkSeq || net.peer || net.rec || net.connecting;
-    if (!A || !A.activeUser || !A.activeUser() || !A.roomLoad || stale()) { if (!stale()) { net.rejoinInfo = null; if (G().phase === PH().TITLE) rerender(); } return; }   // ログアウト・ゲストモードでは、再入室ボタンもすぐ消す
-    let row = null;
-    net.rejoinInfo = null;   // 調べ終わるまでは出さない（前回調べた結果を残さない）
+    if (stale()) return;
+    setRejoinShown(null);   // 調べ終わるまでは出さない（前回調べた結果を残さない）
     try { if (net.forgetP) await net.forgetP; } catch (e) {}
     if (stale()) return;
     net.forgetP = null;
-    try { row = await A.roomLoad(); } catch (e) {}
-    if (stale()) return;
-    // 記録があっても、ルーム自体がもう無い（アプリを強制終了したあとにホストも落ちた・全員退出した）ことがある。
-    // 実際にそのルームがあるか確かめてから「参加中のルームがあります」を出す（無ければ記録を消す）
-    if (row) {
-      let st = await probeRoom(row.room_code, seq);
+    // 候補は端末内の記録とアカウントの記録のうち新しい方（ゲスト・自分で抜けた場合は端末内だけにある）
+    let cand = loadLocalRejoin();
+    if (A && A.activeUser && A.activeUser() && A.roomLoad) {
+      let row = null;
+      try { row = await A.roomLoad(); } catch (e) {}
       if (stale()) return;
-      if (st === "gone") { await new Promise((r) => setTimeout(r, 2500)); if (stale()) return; st = await probeRoom(row.room_code, seq); }   // ホスト交代の最中かもしれないので、少し待ってもう一度
-      if (stale()) return;
-      if (st === "gone") { try { await A.roomClear(row.room_code, row.seat_id, row.resume_key); } catch (e) {} if (stale()) return; row = null; }
-      else if (st !== "alive") row = null;   // 通信できず確かめられなかったときも出さない（記録は消さず、次にタイトルを開いたときに調べ直す）
+      if (row) {
+        const accAt = new Date(row.updated_at).getTime() || 0;
+        if (!cand || accAt >= (cand.at || 0)) cand = { code: row.room_code, seat: row.seat_id, key: row.resume_key, name: (A.displayName || ""), at: accAt };
+      }
     }
-    net.rejoinInfo = row ? { code: row.room_code, seat: row.seat_id, key: row.resume_key } : null;
-    if (G().phase === PH().TITLE) rerender();
+    if (stale()) return;
+    net.rejoinCandidate = cand;   // 確認中はホスト再開の表示も止める（部屋があるのに作り直し案内が出ないように）
+    if (!cand) { if (G().phase === PH().TITLE) rerender(); return; }
+    let goneSince = 0;
+    const watch = async () => {
+      const delayMs = (net.rejoinDelayUntil || 0) - Date.now();
+      if (delayMs > 0) { rejoinWatchId = setTimeout(watch, delayMs); return; }
+      if (stale() || G().phase !== PH().TITLE) return;
+      const st = await probeRoom(cand.code, seq);
+      if (stale() || G().phase !== PH().TITLE) return;
+      if (st === "alive") {
+        goneSince = 0;
+        saveLocalRejoin(cand.code, cand.seat, cand.key, cand.name);   // 生存を確認できた記録は端末内にも残す
+        setRejoinShown(cand);
+      } else {
+        setRejoinShown(null);   // 部屋が無い・確かめられない間は絶対に出さない
+        if (st === "gone") {
+          if (!goneSince) goneSince = Date.now();
+          if (Date.now() - goneSince >= 6000) {   // ホスト交代の猶予を過ぎても無ければ、記録ごと消す
+            clearLocalRejoin(cand.code, cand.seat, cand.key);
+            if (A && A.roomClear) { try { await A.roomClear(cand.code, cand.seat, cand.key); } catch (e) {} }
+            if (stale()) return;
+            net.rejoinCandidate = null;
+            net.checkLocalHost();
+            if (G().phase === PH().TITLE) rerender();
+            return;
+          }
+        } else goneSince = 0;
+      }
+      rejoinWatchId = setTimeout(watch, st === "alive" ? 2500 : 1000);   // タイトルにいる間、部屋の有無を見続ける
+    };
+    watch();
   };
   if (ONW.account && ONW.account.onChange) ONW.account.onChange(() => net.checkRejoin());
+  // 画面に戻ってきた瞬間も部屋の有無を確かめ直す（古い表示のまま「ルームに戻る」を出さない）
+  const recheckOnShow = () => { if (!document.hidden && G().phase === PH().TITLE && !net.peer && !net.rec && !net.connecting) net.checkRejoin(); };
+  document.addEventListener("visibilitychange", recheckOnShow);
+  window.addEventListener("focus", recheckOnShow);
 
 
   net.changeRole = function (role, delta) {
