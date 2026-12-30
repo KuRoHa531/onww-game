@@ -2333,6 +2333,8 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .tb-marks { display: none; position: absolute; top: -5px; left: -5px; z-index: 4; flex-direction: column; align-items: flex-start; gap: 2px; pointer-events: none; }
 .tb-seat.lov.up .tb-marks, .tb-seat.shuf.up .tb-marks, .tb-seat.kp.up .tb-marks, .tb-seat.wf.up .tb-marks, .tb-seat.bd.up .tb-marks, .tb-seat.am.up .tb-marks, .tb-seat.hk.up .tb-marks { display: flex; animation: tb-marks-in .3s ease .45s both; }   /* めくり(.75s)開始と同時に出ると裏向きのカードの後ろに白い丸だけ浮いて見えるので、表が見えてから出す */
 @keyframes tb-marks-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+.tb-mutemark { display: none; position: absolute; top: -5px; left: -5px; z-index: 5; box-sizing: border-box; width: calc(var(--cw) * .36); height: calc(var(--cw) * .36); min-width: 22px; min-height: 22px; border-radius: 50%; background: #fff; border: 2px solid #5b6472; align-items: center; justify-content: center; line-height: 1; font-size: max(calc(var(--cw) * .2), 12px); box-shadow: 0 1px 4px rgba(0,0,0,.45); pointer-events: none; }
+.tb-seat.mute-self .tb-mutemark { display: flex; }   /* 口封じ・静観指令の本人だけ: 自分のカード左上に🤐を常時載せる */
 .tb-lov { display: none; flex-direction: column; align-items: flex-start; gap: 2px; }   /* 恋人の丸(.tb-lv)を組の数だけ縦に並べる入れ物 */
 .tb-seat.lov.up .tb-lov { display: flex; }
 .tb-lv, .tb-wf, .tb-kp, .tb-shuf, .tb-bd, .tb-am, .tb-hk { box-sizing: border-box; width: calc(var(--cw) * .36); height: calc(var(--cw) * .36); min-width: 22px; min-height: 22px; border-radius: 50%; background: #fff; border: 2px solid; align-items: center; justify-content: center; line-height: 1; }

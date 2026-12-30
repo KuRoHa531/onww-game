@@ -123,7 +123,7 @@
     const g = n.g, f = n.forced(p);
     const others = g.players.filter((q) => q.id !== p.id);
     if (others.length < 2) return;
-    let picks = (f.players || []).filter((id, k, arr) => n.validPlayer(p, id) && arr.indexOf(id) === k).slice(0, 2);
+    let picks = [...new Set((f.players || []).filter((id) => n.validPlayer(p, id)))].slice(0, 2);
     if (picks.length < 2) picks = [...picks, ...ONW.utils.shuffle(others.filter((q) => !picks.includes(q.id))).slice(0, 2 - picks.length).map((q) => q.id)];
     const [t, r] = picks.map((id) => g.players.find((q) => q.id === id));
     if (!t || !r) return;

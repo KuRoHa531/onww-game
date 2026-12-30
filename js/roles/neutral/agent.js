@@ -134,6 +134,15 @@ return true;
 doneText(g, id) { const t = A.protectTargetOf(g, id); return `あなたの指令対象は${t? nm(g, t): "？"}です。`;},
 /** 再接続時の復元用: 昼能力を使い終わっていたら、その結果文を返す */
 doneOf(g, id) { return ((g.agentDayUsed || {})[id]) || null;},
+/** 静観指令の🤐マーク同期（役職が入れ替わったら旧持ち主は消え、新持ち主に付く。口封じと違い指令は役職に付く） */
+syncSilentMark(c) {
+const g = c.g;
+if (![ONW.PHASE.ONLINE_MORNING, ONW.PHASE.ONLINE_DAY, ONW.PHASE.ONLINE_VOTE].includes(g.phase)) return;
+const now = silentMarkSeats(g);
+g.agentSilentTold = g.agentSilentTold || {};
+now.forEach((id) => { if (!g.agentSilentTold[id]) { g.agentSilentTold[id] = true; const p = (g.players || []).find((q) => q.id === id); if (p && !p.isCpu) c.send(id, { t: "agentsilent", on: true }); } });
+Object.keys(g.agentSilentTold).forEach((id) => { if (!now.has(id)) { delete g.agentSilentTold[id]; const p = (g.players || []).find((q) => q.id === id); if (p && !p.isCpu) c.send(id, { t: "agentsilent", on: false }); } });
+},
 achievements(g, id, won) {
 // first_agent / win_agent は collect の汎用判定が付ける（first=なった役職すべて、win=最終役職のみ）。
 // ここでは agent_loss だけを、最終役職が代行者のときだけ返す（マイクラ版 finalRole === AGENT && !playerWon）
@@ -167,6 +176,16 @@ const seat = ONW.roleNoticeSeat ? ONW.roleNoticeSeat(g, target, (g.currentRoles 
 c.send(seat || target, { t: "agentnews", lines: ["【代行者通知】", "代行者に守られているようです。"] });
 }
 
+/** 静観指令の🤐マークを出す席（本人、またはクライアント分を受けるエージェント）。封印中は内容を知らないので出さない */
+function silentMarkSeats(g) {
+const seats = new Set();
+Object.keys(g.agentCommand || {}).forEach((id) => {
+if (!A.isSilent(g, id)) return;
+const seat = ONW.roleNoticeSeat ? ONW.roleNoticeSeat(g, id, "agent") : id;
+if (seat) seats.add(seat);
+});
+return seats;
+}
 ONW.defineRole("agent", {
     info: { sealTarget: true, deck: 133, name: "代行者", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 53,
 desc: "昼開始時にランダムな指令を受けます。指令を達成すると追加勝利します。封印されている場合も指令は下されますが、内容は分かりません。「対象を守れ」の指令のときは、昼に指令対象を再確認できます。"},
@@ -183,8 +202,9 @@ field = { lines: logs.slice()};
 }
 // 対象への通知（「対象を守れ」の対象。封印されていない代行者のときだけ assignAtDayStart で印が付く）
 if ((g.agentProtectTold || {})[p.id]) { logs.push("【代行者通知】", "代行者に守られているようです。"); if (!(ONW.hiddenDrunk && ONW.hiddenDrunk(g, p.id))) (g.agentProtectNewsTold = g.agentProtectNewsTold || {})[p.id] = true; }
-if (!logs.length) return {};
-return { logs, agent: field};
+const agentSilent = silentMarkSeats(g).has(p.id); (g.agentSilentTold = g.agentSilentTold || {})[p.id] = agentSilent; if (!agentSilent) delete g.agentSilentTold[p.id];
+if (!logs.length) return agentSilent ? { agentSilent: true } : {};
+return { logs, agent: field, agentSilent};
 },
 /** 酔い覚め: 酔っ払いで指令が下されなかった代行者に、その場で指令を下して通知する（守れ対象へも。CPUは指令が下れば発言・昼能力の判定がそのまま効く） */
 soberReveal: { order: 51, run(c, ids) {
@@ -197,7 +217,7 @@ const key = A.ensureCommand(g, holder);
 const p = (g.players || []).find((q) => q.id === holder);
 if (p && !p.isCpu) {
 const seat = ONW.roleNoticeSeat ? ONW.roleNoticeSeat(g, holder, "agent") : holder;
-if (seat) c.send(seat, { t: "agentnews", lines: commandLines(g, holder) });
+if (seat) c.send(seat, { t: "agentnews", lines: commandLines(g, holder), agentSilent: A.isSilent(g, holder) });
 }
 if (key === "protect" && !(ONW.seal && ONW.seal.is(g, holder))) {
 const t = A.protectTargetOf(g, holder);
@@ -209,6 +229,8 @@ if ((g.agentProtectTold || {})[holder]) notifyProtectTarget(c, holder);
 });
 });
 } },
+/** 昼のうちに静観の有効/無効が変わったとき（封印が解けた等）、🤐マークを同期する */
+dayNews: { order: 111, run(c) { A.syncSilentMark(c); } },
 stageSettle: { field: "settleAgent", shown: "settleAgentShown",
 run: { order: 52, run(lines, SK) { SK.later(() => { if (ONW.stage.observe) ONW.stage.observe(lines, { title: "📜 指令通知"});}, 600);}}},
 coResult: {
