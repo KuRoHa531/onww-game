@@ -164,6 +164,9 @@ window.ONW = window.ONW || {};
   }
 
   ml.start = function (g, reason) {
+    try { return ml.__start(g, reason); } catch (e) { session = null; return false; }
+  };
+  ml.__start = function (g, reason) {
     if (!canUse(g)) { session = null; return false; }
     hookConsole();
     session = {
@@ -202,6 +205,9 @@ window.ONW = window.ONW || {};
   ml.hasSession = function () { return !!session; };
 
   ml.record = function (kind, data) {
+    try { ml.__record(kind, data); } catch (e) { session = null; }   // ログ記録の例外で入室・進行を止めない（記録は諦める）
+  };
+  ml.__record = function (kind, data) {
     if (!session || !session.active) return;
     if (session.events.length >= MAX_EVENTS && kind !== "console.error" && kind !== "window.error" && kind !== "matchlog.stop") {
       session.dropped++;

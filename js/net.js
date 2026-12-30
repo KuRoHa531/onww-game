@@ -1389,6 +1389,20 @@ window.ONW = window.ONW || {};
     });
   }
 
+  /** ロビーで接続切れのまま残っている同名の旧席（作者指示 2026-12-30: 全く同じ名前で参加したら接続切れのほうは即座に自動で消す） */
+  function offlineSameNameSeats(g, pname, seat) {
+    if (g.inGame) return [];   // 試合中の席は試合の参加者なので消さない（途中参加は観戦になる）
+    return g.players.filter((p) => !p.isCpu && p.id !== seat && p.id !== HS() && p.off && p.name === pname && !(net.conns[p.id] && net.conns[p.id].open)).map((p) => p.id);
+  }
+  function dropOfflineSameName(g, ids) {
+    if (!ids.length) return;
+    const drop = new Set(ids);
+    g.players = g.players.filter((p) => !drop.has(p.id));
+    if (Array.isArray(g.lobbyOrder)) g.lobbyOrder = g.lobbyOrder.filter((id) => !drop.has(id));
+    ids.forEach((id) => { clearTimeout(dropTimers[id]); delete dropTimers[id]; delete net.conns[id]; delete net.meta[id]; delete net.keys[id]; delete net.rx[id]; if (g.specNames) delete g.specNames[id]; if (Array.isArray(g.spectators)) g.spectators = g.spectators.filter((x) => x !== id); if (Array.isArray(g.specRoster)) g.specRoster = g.specRoster.filter((x) => x.id !== id); });
+  }
+  net.__join = { onJoin: (conn, d) => onJoin(conn, d), offlineSameNameSeats };   // テスト用に公開
+
   function onJoin(conn, d) {
     const g = G();
     const key = typeof d.key === "string" && d.key.length >= 16 && d.key.length <= 64 ? d.key : "";
@@ -1404,14 +1418,17 @@ window.ONW = window.ONW || {};
     if (want) {
       if (want === net.selfSeat) { conn.send({ t: "deny", why: "key" }); return; }
       const known = g.players.some((p) => !p.isCpu && p.id === want) || g.spectators.includes(want) || (g.specRoster || []).some((x) => x.id === want) || Object.prototype.hasOwnProperty.call(g.specNames || {}, want);
-      if (known) {
+      if (known && net.keys[want]) {
         if (net.keys[want] !== key && !isOrig) { conn.send({ t: "deny", why: "key" }); return; }
         seat = want; resumed = true;
       } else if (isOrig) { seat = want; resumed = true; }
+      // 席の記録だけ残ってキーが消えている場合（接続切れ枠が消えたあとのアカウント再入室など）は、拒否し続けず新しい参加者として入れる（作者報告 2026-12-30: 別アカウントでは開けたのに本アカウントで入れなかった）
       // 知らない席番号なら、新しい参加者として扱う
     }
+    const dupOff = offlineSameNameSeats(g, pname, seat);
     const isPlayerSeat = g.players.some((p) => !p.isCpu && p.id === seat);
-    if (!g.inGame && !isPlayerSeat && g.players.filter((p) => !p.isCpu).length >= 20) { conn.send({ t: "full" }); return; }
+    if (!g.inGame && !isPlayerSeat && g.players.filter((p) => !p.isCpu).length - dupOff.length >= 20) { conn.send({ t: "full" }); return; }
+    dropOfflineSameName(g, dupOff);   // 同名で入り直した: 接続切れの旧席は待たずに消す（定員・観戦判定も消した後の人数で決まる）
     // 同じ席の古い接続は閉じる
     const old = net.conns[seat];
     if (old && old !== conn) { connSeat.delete(old); try { old.close(); } catch (e) {} }
@@ -1434,7 +1451,7 @@ window.ONW = window.ONW || {};
     } else {
       let p = g.players.find((q) => !q.isCpu && q.id === seat);
       if (p) delete p.off;
-      else { p = { id: seat, name: pname, isCpu: false, status: "waiting", spectate: occupied(g) >= g.villageSize }; g.players.push(p); }   // 定員（何人村。CPU含む）に達していたら観戦で入る
+      else { p = { id: seat, name: pname, isCpu: false, status: "waiting", spectate: occupied(g) >= g.villageSize }; g.players.push(p); if (Array.isArray(g.lobbyOrder) && !g.lobbyOrder.includes(seat)) g.lobbyOrder.push(seat); }   // 定員（何人村。CPU含む）に達していたら観戦で入る
       conn.send(welcomeMsg(seat));
       broadcastLobby();
     }
@@ -1454,7 +1471,7 @@ window.ONW = window.ONW || {};
     if (g.inGame && g.phase === PH().ONLINE_VOTE && g.ghostAsk && g.ghostAsk[seat] && !g.ghostAsk[seat].cpu) { clearTimeout(askDrop[seat]); askDrop[seat] = setTimeout(() => { try { ghostAuto(seat); } catch (e) { forceFinalize("切断時の自動推理で例外", e); } }, ASK_GRACE_MS); }   // 探偵の亡霊が推理している最中に切れた: 少し待って、戻らなければ自動   // 推理している最中に切れた: 少し待って、戻らなければ自動   // 選んでいる最中に切れた: 少し待って、戻らなければ自動
     if (!g.inGame) {                                  // ロビー: 少しの間は席を残して、戻ってきたら同じ席に戻す
       const p = g.players.find((q) => q.id === seat);
-      if (p && !net.xfer) { p.off = true; dropTimers[seat] = setTimeout(() => removeSeat(seat), LOBBY_GRACE_MS); }
+      if (p && !net.xfer) { p.off = true; clearTimeout(dropTimers[seat]); delete dropTimers[seat]; }   // 接続切れの枠は時間では消さない（作者報告 2026-12-30: 同名で入り直していないのに枠が消えて戻れなくなった。同名参加・キック・退出のときだけ消す）
       broadcastLobby();
     }                                                 // 試合中は残し、戻る時に整理する
     pushOrder(); scheduleSnap();
@@ -1464,6 +1481,10 @@ window.ONW = window.ONW || {};
     clearTimeout(dropTimers[seat]); delete dropTimers[seat];
     if (g.inGame || !net.isHost) return;
     g.players = g.players.filter((p) => p.id !== seat);
+    if (Array.isArray(g.lobbyOrder)) g.lobbyOrder = g.lobbyOrder.filter((id) => id !== seat);
+    if (g.specNames) delete g.specNames[seat];
+    if (Array.isArray(g.spectators)) g.spectators = g.spectators.filter((id) => id !== seat);
+    if (Array.isArray(g.specRoster)) g.specRoster = g.specRoster.filter((x) => x.id !== seat);
     delete net.conns[seat]; delete net.meta[seat]; delete net.keys[seat]; delete net.rx[seat];
     broadcastLobby(); pushOrder(); scheduleSnap();
   }
@@ -1616,7 +1637,7 @@ window.ONW = window.ONW || {};
     }
     else {                                            // ロビー: みんなが戻ってくるまで待ち、戻らなかった席は少ししたら外す
       g.phase = PH().LOBBY;
-      g.players.forEach((p) => { if (!p.isCpu && p.id !== net.selfSeat) { p.off = true; dropTimers[p.id] = setTimeout(() => removeSeat(p.id), LOBBY_GRACE_MS); } });
+      g.players.forEach((p) => { if (!p.isCpu && p.id !== net.selfSeat) { p.off = true; clearTimeout(dropTimers[p.id]); delete dropTimers[p.id]; } });   // 引き継ぎ直後の接続切れ枠も時間では消さない（戻ってくるまで残す）
     }
     // 結果が確定済みの試合は巻き戻さない: 手元のスナップショットが確定前（投票フェーズ等）のものでも、
     // この端末が既に見た確定結果（同じ試合＝dealStart が一致）があるなら、そちらを正として結果画面に固定する。
@@ -2006,6 +2027,7 @@ window.ONW = window.ONW || {};
     : "接続に失敗しました: " + why);
 
   net.createRoom = function (name, onError) {
+    if (typeof Peer === "undefined") { onError("接続ライブラリを読み込めませんでした。ページを再読み込みしてください。"); return; }
     net.leave();
     net.onFail = onError; net.myName = name; net.myKey = randKey();
     const code = genCode(), gen = net.gen;
@@ -2032,6 +2054,7 @@ window.ONW = window.ONW || {};
     });
   };
   net.joinRoom = function (code, name, onError) {
+    if (typeof Peer === "undefined") { onError("接続ライブラリを読み込めませんでした。ページを再読み込みしてください。"); return; }
     net.leave();
     code = code.trim().toUpperCase();
     net.onFail = onError; net.myName = name; net.myKey = randKey(); net.code = code;
@@ -2253,7 +2276,7 @@ window.ONW = window.ONW || {};
       // 結果画面のあいだに接続が切れた人（別アプリを開いている・電波が弱いなど）: すぐには消さず、少し待つ。戻ってきたら元の席のままロビーに入れる。
       // 自分から抜けた人は席のキーが消えているので、これまでどおり外す
       if (!net.keys[p.id]) return false;
-      p.off = true; clearTimeout(dropTimers[p.id]); dropTimers[p.id] = setTimeout(() => removeSeat(p.id), RESULT_GRACE_MS);
+      p.off = true; clearTimeout(dropTimers[p.id]); delete dropTimers[p.id];   // 結果画面で切れた人の枠も時間では消さない
       return true;
     });
     g.players.forEach((p) => { if (p.id === HS()) p.status = "host"; if (here(p)) delete p.off; });
@@ -2267,7 +2290,7 @@ window.ONW = window.ONW || {};
       if (!open && !net.keys[id]) { g.spectators = g.spectators.filter((x) => x !== id); return; }   // 自分から抜けた観戦者は戻さない（プレイヤー側と同じ扱い）
       g.spectators = g.spectators.filter((x) => x !== id);
       const np = { id, name, isCpu: false, status: "result", spectate: true };
-      if (!open) { np.off = true; clearTimeout(dropTimers[id]); dropTimers[id] = setTimeout(() => removeSeat(id), RESULT_GRACE_MS); }   // 結果画面のあいだに切れた観戦者も、少し待ってから外す
+      if (!open) { np.off = true; clearTimeout(dropTimers[id]); delete dropTimers[id]; }   // 結果画面のあいだに切れた観戦者の枠も時間では消さない
       g.players.push(np);
     });
     g.hostSpec = false;
