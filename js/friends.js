@@ -171,6 +171,14 @@ window.ONW = window.ONW || {};
     const ps = (ONW.game && ONW.game.lobbyPlayers) || [];
     return new Set(ps.map((p) => p && p.uid).filter(Boolean));
   };
+  /** 招待シートを開いたまま誰かが入退室したら「参加中」をその場で付け替える（ロビー再描画のたびに呼ばれる） */
+  f.refreshInviteIfRoomChanged = function () {
+    if (!document.getElementById("inv-list")) return;
+    const key = [...f.inRoomUids()].sort().join(",");
+    if (key === f._inviteRoomKey) return;
+    f._inviteRoomKey = key;
+    f.refreshViews();
+  };
   f.resetInviteView = function () { f.inviteQuery = ""; f.inviteMsg = ""; f.inviteMsgOk = false; };
   f.setInviteQuery = function (q) {
     f.inviteQuery = String(q || "");
@@ -317,6 +325,7 @@ window.ONW = window.ONW || {};
     const code = ONW.net.code;
     if (!f.friends.length) return `<p class="night-step__hint">フレンドがいません。タイトル画面の「アカウント」から追加できます。</p>`;
     const q = f.inviteQuery.trim().toLowerCase(), inRoom = f.inRoomUids();
+    f._inviteRoomKey = [...inRoom].sort().join(",");
     const rank = (p) => inRoom.has(p.uid) ? 0 : f.online.has(p.uid) ? 1 : 2;
     const list = f.friends
       .filter((p) => !q || p.display_name.toLowerCase().includes(q) || String(p.user_id || "").toLowerCase().includes(q))
@@ -342,6 +351,7 @@ window.ONW = window.ONW || {};
     if (a) a.innerHTML = f.friendsHtml();
     const b = document.getElementById("inv-list");
     if (b) {
+      f._inviteRoomKey = [...f.inRoomUids()].sort().join(",");
       const top = b.scrollTop;   // オンライン状態の変化で作り直しても、スクロール位置を戻さない
       b.innerHTML = f.inviteListHtml();
       b.scrollTop = top;

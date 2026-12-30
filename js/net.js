@@ -1396,6 +1396,13 @@ window.ONW = window.ONW || {};
       try { c.send({ t: "hb" }); } catch (e) {}
       if (now - (net.rx[seat] || now) > HB_DEAD_MS) { try { c.close(); } catch (e) {} }   // 返事が無い → 切れたものとして扱う
     });
+    /* ロビーでもホスト返還を行う（作者指示 2026-12-30）。再入室の瞬間だけに頼ると、返還のきっかけを取りこぼしたときに
+       元のホストが接続中なのに参加者のまま固定される。生存確認の周期で、元のホストが接続中なら返還を始める */
+    const o = net.origHost;
+    if (o && o.seat !== net.selfSeat && !net.xfer && !net.frozen) {
+      const c = net.conns[o.seat];
+      if (c && c.open && now - (net.rx[o.seat] || 0) < HB_DEAD_MS) maybeHandBack(o.seat);
+    }
   }
 
   /** ロビーで接続切れのまま残っている同名の旧席（作者指示 2026-12-30: 全く同じ名前で参加したら接続切れのほうは即座に自動で消す） */
@@ -1587,7 +1594,7 @@ window.ONW = window.ONW || {};
   // ホストを引き継ぐ / 手放す
   // ---------------------------------------------------------------------
   /** スナップショットを受け取って、この端末が新しいホストになる（peer は onww-XXXX を取れた状態） */
-  function becomeHost(peer, snapStr, restore) {
+  function becomeHost(peer, snapStr, restore, planned) {
     const g = G();
     let s;
     try { s = JSON.parse(snapStr); } catch (e) { return false; }
@@ -1614,7 +1621,7 @@ window.ONW = window.ONW || {};
     connSeat.clear();
     net.keys[net.selfSeat] = net.myKey; net.meta[net.selfSeat] = ONW.account.me();
     const oldHost = s.hostSeat;
-    g.hostSpec = restore ? !!s.g.hostSpec : false;    // 引き継いだ人は参加者（試合中の観戦席は後継者にならない）。同じ席で復元するときは、観戦ホストならそのまま
+    g.hostSpec = (restore || planned) ? !!s.g.hostSpec : false;    // 無計画な引き継ぎでは参加者。計画された返却（xfer）では受け取る人の席（参加者／観戦席）に合わせた hostSpec をスナップショット側で指定する。同じ席で復元するときは、観戦ホストならそのまま
     g.players.forEach((p) => {
       if (p.isCpu) return;
       if (p.id === net.selfSeat) p.status = "host";
@@ -1826,15 +1833,17 @@ window.ONW = window.ONW || {};
     const g = G();
     if (!net.isHost || net.xfer || net.frozen) return false;
     const c = net.conns[seat], p = g.players.find((q) => !q.isCpu && q.id === seat);
-    if (!c || !c.open || !p || seat === net.selfSeat) return false;
+    const isSpec = !p && ((g.spectators || []).includes(seat) || (g.specRoster || []).some((x) => x.id === seat));
+    if (!c || !c.open || (!p && !isSpec) || seat === net.selfSeat) return false;   /* 試合中に観戦席へ戻った元のホストにも即座に返還する（作者指示 2026-12-30） */
     net.xfer = { to: seat, permanent: !!permanent, prevOrig: net.origHost, timer: null, snap: "" };
     net.frozen = true;
     if (permanent) net.origHost = { seat, key: net.keys[seat] };
     net.xfer.snap = makeSnapshot();                   // 時計を止める前に作る
+    try { const so = JSON.parse(net.xfer.snap); so.g.hostSpec = isSpec; net.xfer.snap = JSON.stringify(so); } catch (e) {}   // 受け取る人が観戦席なら観戦ホストとして、参加者なら参加ホストとして引き継ぐ
     clearTimers();
     banner(permanent ? "ホストを譲渡しています…" : "ホストを元の人に返しています…");
     try { c.send({ t: "xfer", s: net.xfer.snap }); } catch (e) { abortHandoff(); return false; }
-    net.xfer.timer = setTimeout(abortHandoff, 8000);
+    net.xfer.timer = setTimeout(abortHandoff, 3000);   /* 応答が無ければ早めにやり直す（即座に返還。作者指示 2026-12-30） */
     return true;
   };
   function onXferAck(seat) {
@@ -1843,7 +1852,7 @@ window.ONW = window.ONW || {};
     backTries = 0;
     clearTimeout(x.timer);
     Object.values(net.conns).forEach((c) => { if (c && c.open) { try { c.send({ t: "newhost", seat: x.to }); } catch (e) {} } });
-    setTimeout(() => demoteToClient(x.to), 300);
+    setTimeout(() => demoteToClient(x.to), 100);   /* newhost を流したらすぐ降りて、元のホストが同じコードを取れるようにする */
   }
   function abortHandoff() {
     const x = net.xfer;
@@ -1859,17 +1868,16 @@ window.ONW = window.ONW || {};
   net.canTakeBack = function () { return !net.isHost && !!net.hostConn && !!net.selfSeat && (net.origSeat === net.selfSeat || !!(net.origHost && net.origHost.seat === net.selfSeat)); };
   /** 取り戻しをお願いする（いまのホストが返却処理をやり直す） */
   net.takeBack = function () { if (!net.canTakeBack()) return false; try { net.hostConn.send({ t: "wantback" }); return true; } catch (e) { return false; } };
-  /** 元のホストが戻ってきたら、ホストを返す（試合中は参加者として戻ったときだけ。観戦席だった場合は試合が終わってから） */
-  function maybeHandBack(seat) {
-    const o = net.origHost, g = G();
+  /** 元のホストが戻ってきたら、ホストを返す（試合中もロビーも即座に。試合中に観戦席へ戻った場合も試合終了を待たず即座に。作者指示 2026-12-30） */
+  function maybeHandBack(seat, delay) {
+    const o = net.origHost;
     if (!net.isHost || !o || o.seat !== seat || seat === net.selfSeat || backTimer) return;
-    if (g.inGame && !g.players.some((p) => !p.isCpu && p.id === seat)) return;
     backTimer = setTimeout(() => {
       backTimer = null;
       if (!net.isHost || !net.origHost || net.origHost.seat !== seat || net.xfer) return;
       if (net.handoffTo(seat, false)) return;   // 送れたら引き継ぎの応答待ち（失敗したら abortHandoff 側でやり直す）
-      if (backTries < 10) { backTries++; maybeHandBack(seat); }   // 戻った直後は接続が不安定で送れないことがある: 諦めずに少し置いてやり直す
-    }, 300);   /* 戻ってきた元のホストへの返却も即座に（作者指示 2026-12-30） */
+      if (backTries < 10) { backTries++; maybeHandBack(seat, 300); }   // 戻った直後は接続が不安定で送れないことがある: 諦めずに少し置いてやり直す
+    }, delay || 0);   /* 最初の返却は待たずに即座に。送れなかったときの再試行だけ少し置く */
   }
   /** ロビー表示順（lobbyMsg の players と同じ並び）の人間一覧。transferHost/setSpectateOf/kickPlayer の idx はこの順で解決する（g.players は試合開始時に席順シャッフルされるので、直接引くと1試合目以降は別の人を指してしまう。2026-11-29 作者報告「キックがたまにできない」の根本原因） */
   function lobbyHumans() {
@@ -1889,11 +1897,11 @@ window.ONW = window.ONW || {};
   // ---------------------------------------------------------------------
   // 参加者側: 接続・再接続・（後継者なら）ホストの引き継ぎ
   // ---------------------------------------------------------------------
-  function tryRegister(code, cb) {
+  function tryRegister(code, cb, ms) {
     const p = new Peer(PREFIX + code, peerOpts());
     let done = false;
     const fin = (ok, why) => { if (done) return; done = true; clearTimeout(to); if (!ok) { try { p.destroy(); } catch (e) {} } cb(ok ? p : null, why); };
-    const to = setTimeout(() => fin(false, "timeout"), 2500);   /* 引き継ぎ登録の待ちも短く（作者指示 2026-12-30: 即座にホスト移行） */
+    const to = setTimeout(() => fin(false, "timeout"), ms || 2500);   /* 引き継ぎ登録の待ちも短く（作者指示 2026-12-30: 即座にホスト移行） */
     p.on("open", () => fin(true));
     p.on("error", (e) => fin(false, e.type));
   }
@@ -1929,9 +1937,9 @@ window.ONW = window.ONW || {};
     net.rec = o.retry ? { t0 } : null;
     refreshTurn();   // 再接続で新しい接続を張る前に、Cloudflare の資格情報が古ければ取り直しておく
     if (o.retry && !o.dialMs) o.dialMs = 2500;   // 再接続中は接続試行を短く打ち切る: 生きているホストなら数秒で開く。落ちたホストの古い登録が残っている間は毎回フルに待たされ、引き継ぎ試行の回数が予算に負ける（候補1対策 2026-12-08）
-    const hosted = (peer) => {
+    const hosted = (peer, planned) => {
       if (gen !== net.gen) { try { peer.destroy(); } catch (e) {} return; }
-      if (!becomeHost(peer, net.snapStr)) { try { peer.destroy(); } catch (e) {} setTimeout(loop, 300); }
+      if (!becomeHost(peer, net.snapStr, false, planned)) { try { peer.destroy(); } catch (e) {} setTimeout(loop, 300); }
     };
     let goneSince = 0;   // 「ルームが無い」と返され続けている時間の起点（通信できない・時間切れのときは数えない）
     let failSince = 0;   // 理由を問わず接続に失敗し続けている時間の起点（昇格の判断用）
@@ -1943,7 +1951,7 @@ window.ONW = window.ONW || {};
       // 引き継げる人（スナップショット持ちで順番内）が「応答なしの時間切れ（ice/timeout）」で失敗し続けている間は、落ちたホストの古い登録が残っている可能性が高い: 登録が消えるまで予算を延ばして粘る（候補1対策 2026-12-08）
       const maxMs = o.maxMs + ((lastWhy === "ice" || lastWhy === "timeout") && hasSnap && rank >= 0 ? REC_EXTEND_MS : 0);
       if (o.retry && el > maxMs) return o.onFail("gone");
-      if (planned) return tryRegister(o.code, (peer) => (peer ? hosted(peer) : setTimeout(loop, 300)));   // ホスト交代を頼まれた: すぐに新しいホストになる
+      if (planned) return tryRegister(o.code, (peer) => (peer ? hosted(peer, true) : setTimeout(loop, 300)), 1000);   // ホスト交代を頼まれた: すぐに新しいホストになる（登録の待ちも短くして試行回数を稼ぐ）
       /* 作者指示 2026-12-30: ホスト移行は即座に行う。後継者は再接続を試して失敗を待ってからではなく、先に同じルームコードの登録を試す。
          元のホストが生きていれば登録は失敗して、そのまま再接続へ進む（短い接続切れで移行しても、すぐ戻れば返却されるので問題ない）。
          後継者同士の競合は登録が取れた1人だけがホストになり、取れなかった人は新しいホストへ再接続する */
@@ -1992,7 +2000,12 @@ window.ONW = window.ONW || {};
     if (d.t === "succ") { net.order = d.order || []; net.hostSeat = d.hostSeat; if (d.orig) net.origSeat = d.orig; return; }
     if (d.t === "snap") { net.snapStr = d.s; net.snapPlanned = false; net.snapAt = Date.now(); return; }
     if (d.t === "xfer") { net.snapStr = d.s; net.snapPlanned = true; net.snapAt = Date.now(); try { net.hostConn.send({ t: "xfer-ack" }); } catch (e) {} banner("ホストを引き継いでいます…"); return; }
-    if (d.t === "newhost") { net.order = [d.seat]; banner("ホストを交代しています…", { cancel: true }); return; }
+    if (d.t === "newhost") {
+      net.order = [d.seat]; banner("ホストを交代しています…", { cancel: true });
+      /* 自分への返却が確定した合図: 旧ホストとの接続が切れる検知（最大3秒）を待たず、その場で引き継ぎ登録を始める（試合中も即座に返還。作者指示 2026-12-30） */
+      if (d.seat === net.selfSeat && net.snapPlanned && net.hostConn) { const c = net.hostConn; onHostLost(); try { c.close(); } catch (e) {} }
+      return;
+    }
     if (d.t === "full") { o.onFail("full"); return; }
     if (d.t === "abandon") { banner("ホストが廃村にしました。ルームに戻ります。"); setTimeout(() => banner(null), 3500); return; }
     if (d.t === "kicked") {   // ホストにキックされた: 席の記録も消してトップ画面へ戻る
@@ -2039,7 +2052,7 @@ window.ONW = window.ONW || {};
     }, 500);
   }
   function stopClientWatch() { clearInterval(watchId); watchId = null; clearInterval(ltId); ltId = null; if (stallShown) { stallShown = false; banner(null); } }
-  net.__mig = { clientStart, onHostLost, hb: () => ({ HB_MS, HB_DEAD_MS }) };   // テスト用に公開（ホスト移行の即時性の検証）
+  net.__mig = { clientStart, onHostLost, hostTick, clientRecv, hb: () => ({ HB_MS, HB_DEAD_MS }) };   // テスト用に公開（ホスト移行の即時性の検証）
   /** 再入室の記録（ログイン中のみ）を、ルームにいる間は5分ごとに更新する */
   function startTouch() {
     clearInterval(touchId);

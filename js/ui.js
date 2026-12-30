@@ -333,7 +333,7 @@ window.ONW = window.ONW || {};
   ui.syncInviteOverlay = function () {
     const g = ONW.game, can = !!(g && g.phase === ONW.PHASE.LOBBY && g.invOpen && ONW.net && ONW.net.code && ONW.account && ONW.account.activeUser && ONW.account.activeUser());
     if (!can) { ui.closeInviteOverlay(); return; }
-    if (document.getElementById("invite-overlay")) { ui.fitInvite(); return; }
+    if (document.getElementById("invite-overlay")) { ui.fitInvite(); if (ONW.friends && ONW.friends.refreshInviteIfRoomChanged) ONW.friends.refreshInviteIfRoomChanged(); return; }
     const w = document.createElement("div");
     w.id = "invite-overlay";
     w.onclick = (e) => { if (e.target === w) ui.toggleInvite(false); };
