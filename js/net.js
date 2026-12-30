@@ -2673,7 +2673,7 @@ window.ONW = window.ONW || {};
     if (ONW.proxyAgent && ONW.proxyAgent.capAgents) ONW.proxyAgent.capAgents(g);   // エージェントは1人まで（ケミカル複製等の安全網）
     if (ONW.godDupSnapshot) g.initialDup = ONW.godDupSnapshot(g);   // 神に見える初期の重複役職（酔っ払い・ケミカル・記憶喪失・恋人）の控え（作者決定 2026-12-20）
     clearTimers();
-    if (ONW.matchLog) { if (g.debugOn) ONW.matchLog.start(g, "match-start"); else ONW.matchLog.clear(); }
+    if (ONW.matchLog) { if (!ONW.matchLog.start(g, "match-start")) ONW.matchLog.clear(); }
     g.spectators.forEach((id) => send(id, { t: "spectate", phase: PH().ONLINE_ROLE, log: [], ghost: [], remain: null, board: boardView(), tf: tfView(), dbg: !!g.debugOn }));
     startTimer(ONW.ui.dealDuration(g.center.length, g.players.length, ONW.loverPairs(g).length > 0) + (g.timers.deal ?? 5), toNight);   // 演出が終わって(タイマー設定「役職配布」の秒数・初期値5秒)後に自動で夜へ
     sendAll(roleMsg);

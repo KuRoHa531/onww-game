@@ -4469,7 +4469,7 @@ window.ONW = window.ONW || {};
       <div class="res-dock">
         <div class="btn-row">
           <button class="btn" onclick="ONW.png.save(ONW.game.result)">PNGで保存</button>
-          ${ONW.matchLog && ONW.matchLog.canIssue(game) ? `<button class="btn" onclick="ONW.matchLog.download()">試合ログを発行</button>` : ""}
+          ${ONW.matchLog && ONW.matchLog.canIssue(game) ? `<button class="btn" onclick="ONW.matchLog.download()">試合ログ出力</button>` : ""}
           <button class="btn" onclick="ONW.main.goToTitle()">退出</button>
           ${review ? `<button class="btn btn--primary" onclick="ONW.ui.closeResultReview()">ルームに戻る</button>`
             : `<button class="btn btn--primary" onclick="ONW.net.returnToRoom()">${game.isSpectator ? "ルームに入る" : "ルームに戻る"}</button>`}

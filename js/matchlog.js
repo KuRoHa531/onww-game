@@ -1,7 +1,7 @@
 /**
- * matchlog.js — デバッグモード中、ホストだけに発行ボタンを出す試合全体のコードログ。
- * リザルト画面（廃村のリザルトを含む）からテキストファイルを保存する。
- * 記録するのは試合全体の操作・送信・状態・例外で、通常プレイでは記録も表示もしない。
+ * matchlog.js — デバッグできるホストだけに「試合ログ出力」ボタンを出す試合全体のコードログ。
+ * デバッグモードでなくても、デバッグできるホストなら記録し、リザルト画面（廃村のリザルトを含む）からテキストファイルを保存できる。
+ * 記録するのは試合全体の操作・送信・状態・例外で、デバッグできない人の画面では記録も表示もしない。
  */
 window.ONW = window.ONW || {};
 (function (ONW) {
@@ -20,6 +20,8 @@ window.ONW = window.ONW || {};
   const localStamp = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
   const game = () => ONW.game || null;
   const isHost = () => !!(ONW.net && ONW.net.isHost);
+  const debugCapable = () => !!(ONW.debug && ONW.debug.allowed && ONW.debug.allowed());
+  const canUse = (g) => !!(g && isHost() && (g.debugOn || debugCapable()));
   const roleName = (r) => {
     if (!r) return null;
     try { return ONW.roles && ONW.roles.getInfo(r) ? ONW.roles.getInfo(r).name : r; } catch (e) { return r; }
@@ -162,7 +164,7 @@ window.ONW = window.ONW || {};
   }
 
   ml.start = function (g, reason) {
-    if (!g || !isHost() || !g.debugOn) { session = null; return false; }
+    if (!canUse(g)) { session = null; return false; }
     hookConsole();
     session = {
       active: true,
@@ -182,9 +184,9 @@ window.ONW = window.ONW || {};
   };
 
   ml.ensure = function (g, reason) {
-    if (!g || !isHost() || !g.debugOn || !g.inGame) return false;
+    if (!canUse(g) || !g.inGame) return false;
     if (!session || (g.dealStart && session.dealStart && g.dealStart !== session.dealStart)) {
-      return ml.start(g, reason || "debug-enabled-mid-match");
+      return ml.start(g, reason || "host-takeover");
     }
     session.active = true;
     return true;
@@ -242,7 +244,7 @@ window.ONW = window.ONW || {};
   };
 
   ml.canIssue = function (g) {
-    if (!g || !isHost() || !g.debugOn) return false;
+    if (!canUse(g)) return false;
     const P = ONW.PHASE || {};
     const resultPhase = g.phase === P.ONLINE_RESULT || (g.phase === P.LOBBY && g.viewResult && g.result);
     return !!(resultPhase && (g.result || g.resultObj || session));
@@ -268,8 +270,9 @@ window.ONW = window.ONW || {};
       formatVersion: 1,
       issuedAt: issuedAt.toISOString(),
       scope: "whole-match",
-      issueButton: "host-only",
-      debugMode: true,
+      outputButton: "host-only-debug-capable",
+      debugMode: !!g.debugOn,
+      debugCapable: debugCapable(),
       capture: session ? {
         reason: session.reason,
         incomplete: session.incomplete,
@@ -314,14 +317,14 @@ window.ONW = window.ONW || {};
       finalMatchState: stateSnapshot(g),
     };
     const lines = [];
-    lines.push("OneNightWerewolf デバッグ試合ログ");
+    lines.push("OneNightWerewolf 試合ログ");
     lines.push("================================");
-    lines.push(`発行: ${issuedAt.toLocaleString("ja-JP")}`);
+    lines.push(`出力: ${issuedAt.toLocaleString("ja-JP")}`);
     lines.push(`結果: ${result ? (result.abandoned ? "廃村" : (result.title || "不明")) : "結果なし"}`);
     lines.push(`記録開始: ${payload.capture ? payload.capture.reason : "なし"}${payload.capture && payload.capture.incomplete ? "（途中から記録）" : ""}`);
     lines.push(`イベント数: ${payload.capture ? payload.capture.eventCount : 0}`);
     lines.push("");
-    lines.push("このファイルは、デバッグモード中に記録した試合全体のコードログです。発行ボタンはホストだけに出ます。");
+    lines.push("このファイルは、デバッグできるホストの画面で記録した試合全体のコードログです。「試合ログ出力」ボタンはホストだけに出ます。");
     lines.push("バグ調査では、まず events の console.error / window.error / host.recv.error を確認し、");
     lines.push("その直前の host.recv と host.send、initialMatchState と finalMatchState の差分を見てください。");
     lines.push("アカウントID・メール・認証情報・ルームコードは含めていません。");

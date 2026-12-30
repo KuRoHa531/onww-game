@@ -1270,9 +1270,10 @@ window.ONW = window.ONW || {};
       const shotCut = new Set(shotLoseIds.filter((id) => w.has(id)));   // 保安官に撃たれて死んだ人は勝利条件を失う（4of6。勝利優先度の表に行は作らない）
       shotLoseIds.forEach((id) => w.delete(id));
       (game.negiNoWinIds || []).forEach((id) => w.delete(id));   // 葱の人狼の冷奴崩壊で倒れた人は勝利できない（マイクラ版 noVictoryIds。勝ち組・殉職者・反転が奇数の人は negiNoWinIds に入っていない）
-      ids.forEach((id) => { if ((role(id) === R.FOX || role(id) === R.FANATIC) && dead.has(id)) w.delete(id); });
-      ids.forEach((id) => { if (role(id) === R.YOKAI_TANUKI && dead.has(id)) w.delete(id); });   // 妖狸: 死んだ妖狸は勝てない（神の祝福でも、呪殺・執行されていれば勝てない。マイクラ版 applyYokaiTanukiOverride の deadIds 除外。生きている妖狸は神の祝福の勝者にそのまま入る）
-    ids.forEach((id) => { if (ONW.fanatic && ONW.fanatic.lostBy(game, id) && !ONW.hiddenDrunk(game, id)) w.delete(id); if (ONW.blasphemer && ONW.blasphemer.lostBy(game, id) && !ONW.hiddenDrunk(game, id)) w.delete(id); });   // 鍵師のロックで狂人になれなかった背徳者は勝利条件を失う（2of4b）   // 背徳者: 後追いなどで死んだ背徳者も勝利条件を失う（5of5）
+      const lovePartnerWin = new Set(teams.includes("一目惚れしてるてる") ? loveTanners.map((id) => (game.loveTargets || {})[id]).filter(Boolean) : []);   // 一目惚れしてるてるの相手は、無理心中で死んだ妖狐・背徳者・妖狸でも一緒に勝利する（説明文「自分と相手が勝利します」）
+      ids.forEach((id) => { if ((role(id) === R.FOX || role(id) === R.FANATIC) && dead.has(id) && !lovePartnerWin.has(id)) w.delete(id); });
+      ids.forEach((id) => { if (role(id) === R.YOKAI_TANUKI && dead.has(id) && !lovePartnerWin.has(id)) w.delete(id); });   // 妖狸: 死んだ妖狸は勝てない（神の祝福でも、呪殺・執行されていれば勝てない。マイクラ版 applyYokaiTanukiOverride の deadIds 除外。生きている妖狸は神の祝福の勝者にそのまま入る）
+    ids.forEach((id) => { if (lovePartnerWin.has(id)) return; if (ONW.fanatic && ONW.fanatic.lostBy(game, id) && !ONW.hiddenDrunk(game, id)) w.delete(id); if (ONW.blasphemer && ONW.blasphemer.lostBy(game, id) && !ONW.hiddenDrunk(game, id)) w.delete(id); });   // 鍵師のロックで狂人になれなかった背徳者は勝利条件を失う（2of4b）   // 背徳者: 後追いなどで死んだ背徳者も勝利条件を失う（5of5）
       //   // 妖狐: 呪殺・追放・昼中死亡などで死んだ妖狐は勝利条件を失う（神の祝福でも勝てない。生きている妖狐は祝福で勝つ）   // 王国滅亡: 倒れた女王と、巻き込まれた村人陣営は勝利できない
       // 背徳者（ご主人が狐憑きだけ = 最終盤面に妖狐がいない）: 妖狐陣営ではなく、村人陣営が勝利したら追加で勝利（生きている・ロックされていない背徳者。勝てなかった恋人は下で外れる）
       if (teams.includes("村人陣営") && ONW.fanatic && ONW.fanatic.villageWinners) { const fv = ONW.fanatic.villageWinners(game, dead); fv.forEach((id) => w.add(id)); if (fv.length && !teams.includes("背徳者")) teams.push("背徳者"); }
