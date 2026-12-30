@@ -1800,6 +1800,26 @@ body.res-phase #big-timer { visibility: hidden; }   /* 結果発表ではタイ�
   body.tbl-tight .onw-app { padding-top: 4px; padding-bottom: 4px; }
 }
 
+/* スマホのリザルト画面（最終結果の一覧）は必ず下までスクロールできるようにする（作者報告 2026-12-30）。
+   縦向きはページ全体、横向きの小さい画面は右の操作パネル(.onw-app)の中をスクロールさせる。
+   横向きは夜・昼などと同じ固定レイアウトで .onw-app が overflow:hidden だったため、結果の一覧が画面より長いと下へ行けなかった。
+   役職履歴の行は横スクロール用だが、縦スワイプも通して一覧全体を動かせるようにする */
+@media (max-width: 999px) {
+  .result-sheet, .result-sheet button, .res-dock, .res-dock button { touch-action: pan-y; }
+  .result-sheet .rs-hist { touch-action: pan-x pan-y; }
+}
+@media (max-width: 999px) and (orientation: portrait) {
+  html:has(> body > main.onw-app > .result-sheet) { overflow-y: auto; overscroll-behavior-y: auto; }
+  body:has(> main.onw-app > .result-sheet) { height: auto; min-height: var(--app-h, 100dvh); overflow-y: visible; }
+  body:has(> main.onw-app > .result-sheet) .onw-app { flex: 0 0 auto; min-height: 0; overflow: visible; }
+}
+@media (max-width: 999px) and (orientation: landscape) and (max-height: 640px) {
+  body:has(#table.on) .onw-app:has(> .result-sheet) {
+    overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 /* =========================================================
    配役（役職配布）の演出を、画面にぴったり収める（全画面でもスクロールしない）
    ・ページ全体: 配布のあいだは body.deal-fit（js/ui.js が付ける）。高さを画面に固定し、フッターを隠し、ヘッダーを小さくする
@@ -1909,7 +1929,7 @@ body.deal-fit .onw-app > .deal-stage { flex: 0 0 auto; margin: 0; }
 .pf-link { display: inline-flex; align-items: center; gap: inherit; cursor: pointer; border-radius: 8px; }
 .pf-link:hover { background: rgba(217, 196, 143, .1); }
 .pf-link:focus-visible { outline: 1px solid var(--gold-dim); }
-#profile-overlay { position: fixed; inset: 0; z-index: 950; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .78); overscroll-behavior: contain; }
+#profile-overlay { position: fixed; inset: 0; z-index: 1150; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .78); overscroll-behavior: contain; }
 .pf-card { position: relative; width: min(520px, 100%); max-height: 100%; overflow-y: auto; padding: 22px 22px 18px; text-align: left; background: var(--bg-panel); border: 1px solid var(--gold-dim); border-radius: 12px; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
 .pf-card h2 { font-size: 15px; margin: 16px 0 6px; }
 .pf-x { position: absolute; top: 8px; right: 10px; width: 32px; height: 32px; border: 0; background: transparent; color: var(--ink-dim); font-size: 24px; line-height: 1; cursor: pointer; }
@@ -1958,7 +1978,7 @@ button.pf-chip:hover { background: rgba(217, 196, 143, .12); }
 .pf-fav-item--pending { opacity: .75; border-style: dashed; }
 .pf-fav-title-in { display: block; width: 100%; max-width: none; margin-top: 5px; padding: 5px 8px; font-size: 13px; }
 /* 保存した試合（お気に入り・直近の戦い）のリザルト。プロフィール（950）の上、チャット（985）の下 */
-#replay-overlay { position: fixed; inset: 0; z-index: 970; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .82); overscroll-behavior: contain; }
+#replay-overlay { position: fixed; inset: 0; z-index: 1170; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .82); overscroll-behavior: contain; }
 #replay-overlay .replay-box { width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--gold-dim); border-radius: 12px; background: var(--bg-panel); box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
 #replay-overlay .rchat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--gold); font-size: 16px; }
 #replay-overlay .rchat-btns { display: flex; gap: 8px; flex: none; }
@@ -2061,7 +2081,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 }
 
 /* 最終結果のチャット: 画面の上に重ねる（fixed なので結果画面はずれない） */
-#rchat-overlay { position: fixed; inset: 0; z-index: 985; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .78); overscroll-behavior: contain; }
+#rchat-overlay { position: fixed; inset: 0; z-index: 1185; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 9, 14, .78); overscroll-behavior: contain; }
 #rchat-overlay .rchat-box { width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #22253a; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
 #rchat-overlay .rchat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--gold); font-size: 16px; }
 #rchat-overlay .rchat-btns, #rinfo-overlay .rchat-btns { display: flex; gap: 8px; }

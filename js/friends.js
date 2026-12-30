@@ -164,7 +164,7 @@ window.ONW = window.ONW || {};
   }
 
   // ---------------------------------------------------------
-  // 招待を送る（ロビーのホスト）
+  // 招待を送る（ロビーの参加者）
   // ---------------------------------------------------------
   /** 今この部屋にいる人のuid集合（観戦も含む。招待しても意味がないので「参加中」にする） */
   f.inRoomUids = function () {
@@ -180,7 +180,7 @@ window.ONW = window.ONW || {};
   function inviteSay(text, ok) { f.inviteMsg = text; f.inviteMsgOk = !!ok; f.refreshViews(); }
   f.invite = async function (uid, quiet) {
     const code = ONW.net.code;
-    if (!me() || !ONW.net.isHost || !code || f.sending.has(uid) || f.inRoomUids().has(uid)) return false;
+    if (!me() || !code || f.sending.has(uid) || f.inRoomUids().has(uid)) return false;
     const key = `${code}:${uid}`;
     const p = f.friends.find((x) => x.uid === uid);
     f.sending.add(uid); f.refreshViews();   // 送信中はその行だけ押せなくする（連打・二重送信防止）
@@ -308,9 +308,9 @@ window.ONW = window.ONW || {};
       ${out ? `<h2>送った申請</h2>${out}` : ""}`;
   };
 
-  /** 招待画面の行: 名前を押してもプロフィールは開かない（招待画面の裏に開いてしまうため） */
-  const whoPlain = (p, status) => `${ONW.account.avatarHtml(p.display_name, { uid: p.uid, v: ONW.account.avatarVersion(p) }, "av--sm")}
-    <span class="fr-name">${esc(p.display_name)}<small>@${esc(p.user_id)} <span class="inv-st inv-st--${status.cls}">${status.text}</span></small></span>`;
+  /** 招待画面の行: 名前を押すとプロフィールが招待画面の上に開く */
+  const whoInvite = (p, status) => ONW.profile.link(p.uid, p.display_name, `${ONW.account.avatarHtml(p.display_name, { uid: p.uid, v: ONW.account.avatarVersion(p) }, "av--sm")}
+    <span class="fr-name">${esc(p.display_name)}<small>@${esc(p.user_id)} <span class="inv-st inv-st--${status.cls}">${status.text}</span></small></span>`);
 
   /** ロビーの「フレンドを招待」リスト */
   f.inviteListHtml = function () {
@@ -332,7 +332,7 @@ window.ONW = window.ONW || {};
           : sent
             ? `<button class="btn inv-btn inv-btn--sent" title="もう一度招待する" aria-label="${esc(p.display_name)}さんにもう一度招待する" onclick="ONW.friends.invite('${esc(p.uid)}')">招待済み ✓</button>`
             : `<button class="btn btn--primary inv-btn${on ? "" : " inv-btn--off"}" onclick="ONW.friends.invite('${esc(p.uid)}')">招待</button>`;
-      return `<div class="fr-row inv-row${on || joined ? "" : " inv-row--off"}">${dot(on || joined)}${whoPlain(p, status)}${btn}</div>`;
+      return `<div class="fr-row inv-row${on || joined ? "" : " inv-row--off"}">${dot(on || joined)}${whoInvite(p, status)}${btn}</div>`;
     }).join("");
   };
 

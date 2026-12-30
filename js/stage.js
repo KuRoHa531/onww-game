@@ -919,6 +919,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       if (role === CAT && catv[k]) role = `${CAT}@${catv[k].team}${catv[k].sfx ? "@" + catv[k].sfx : ""}`;   // 2回目の面（陣営の色）
       if (!hideOthers && role && bnt[k] && bnt[k] !== "by") { const br = String(role).startsWith(CAT + "@") ? CAT : String(role).startsWith(CUR + "@") ? CUR : role; if (ONW.roles.getInfo(br)) role = `${BNT}@${bnt[k]}@${br}`; }   // 賞金稼ぎに選ばれたカードは手配書の面
       if (!hideOthers && isP && curse[k]) role = curse[k] === true ? FOX_MARK : curse[k] === FOXX_MARK ? FOXX_MARK : curse[k] === TANUKI_MARK ? TANUKI_MARK : curse[k] === KW_MARK ? ONW.ROLE.KITSUNE_WOLF : curse[k] === BF_MARK ? "black_fox" : deadMark(curse[k]);   // 呪殺された妖狐のカードは、待機時間から結果発表まで🦊の面のまま（妖狸はたぬきマークの面。狐狼として呪殺された狐狼は狐狼の面）
+      if (role && typeof role !== "string") role = undefined;   /* 面は役職IDか印の文字列だけ。オブジェクトが紛れ込むと村人色で [object Object] と出るので出さない */
       const chemHeld = chemHoldSeats.has(k);   // ケミカルが2枚に分かれるまで、この組のめくりを待たせる（裏面のまま広がって分かれる）
       if (chemHeld) role = undefined;
       { const ch = chemFx[k] && chemHistOf(g, k); if (ch && role === ch.chemRole && ch.role !== role) role = ch.role; }   // 2枚目（猫・呪われし者・先代女王）の2回目のめくりで up が2枚目の役職になっても、主カードは主役職のまま
@@ -937,6 +938,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       let chemDisp = null;
       if (cfx) {
         chemDisp = cfx.chemRole;
+        if (chemDisp && typeof chemDisp !== "string") chemDisp = null;   /* 2枚目も文字列だけ。オブジェクトが紛れ込むと村人色で [object Object] と出る */
         if (chemDisp === "queen" && fqv[k]) chemDisp = "queen@" + (fqv[k] === true ? "先代女王" : fqv[k]);
         if (chemDisp === TB && tbv[k] && ONW.trailblazer.fateOfView((G().mimicView || {})[k])) chemDisp = `${TB}@${ONW.trailblazer.fateOfView(G().mimicView[k])}`;
         if (chemDisp === CUR && curv[k]) chemDisp = `${CUR}@wolf`;

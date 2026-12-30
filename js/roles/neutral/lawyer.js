@@ -221,7 +221,7 @@
       } },
       end(SK) {
         const g = SK.G(); if (!g.lawyerPending) return;
-        const role = g.lawyerPending; g.lawyerPending = 0;
+        const role = g.lawyerPending; g.lawyerPending = 0; if (typeof role !== "string") return;
         const k = `p:${ONW.net.myId()}`;
         SK.later(() => { SK.up[k] = role; SK.glow[k] = true; SK.paint(SK.G()); }, 1100);
         SK.later(() => { if (SK.held && SK.held[k]) return; delete SK.up[k]; delete SK.glow[k]; SK.paint(SK.G()); }, 1100 + 3600);

@@ -331,7 +331,7 @@ window.ONW = window.ONW || {};
   ui.closeInviteOverlay = function () { const w = document.getElementById("invite-overlay"); if (w) w.remove(); };
   /** フレンド招待はロビーに下から出るシートで重ねて開く。ロビー本体を再描画しないので、開閉で画面がずれない */
   ui.syncInviteOverlay = function () {
-    const g = ONW.game, can = !!(g && g.phase === ONW.PHASE.LOBBY && g.invOpen && ONW.net && ONW.net.isHost && ONW.account && ONW.account.activeUser && ONW.account.activeUser());
+    const g = ONW.game, can = !!(g && g.phase === ONW.PHASE.LOBBY && g.invOpen && ONW.net && ONW.net.code && ONW.account && ONW.account.activeUser && ONW.account.activeUser());
     if (!can) { ui.closeInviteOverlay(); return; }
     if (document.getElementById("invite-overlay")) { ui.fitInvite(); return; }
     const w = document.createElement("div");
@@ -1054,7 +1054,7 @@ window.ONW = window.ONW || {};
       const menu = (idx !== game.meIndex && isHost) || !!(p.uid && A && A.activeUser && A.activeUser());
       return `<span class="pl">${menu ? `<span class="pf-link" role="button" tabindex="0" onclick="ONW.ui.openPlayerMenu(${idx})">${inner}</span>` : inner}</span>`;
     };
-    const canInvite = isHost && !!(A && A.activeUser && A.activeUser());
+    const canInvite = !!(A && A.activeUser && A.activeUser());
     let hint = "";
     if (isHost) hint = game.gameMode === "ww" ? (total !== size ? `あと${size - total}人必要です（CPUを増やして補えます）。` : !allReady ? "全員が「準備完了」になると開始できます。" : "開始できます。") : total < size ? `あと${size - total}人必要です（CPUを増やして補えます）。` : !asg.ok ? (game.assignOn ? `アサイン設定がONですが、候補の枚数が足りません（配役${need}枚 / 候補${have}枚）。` : `配役の枚数が合っていません（必要${need}枚 / 現在${have}枚）。`) : !allReady ? "全員が「準備完了」になると開始できます。" : "開始できます。";
     else if (me.spec) hint = total >= size ? "満員のため観戦で入りました。空きが出たら「観戦 OFF」で参加できます。" : "観戦で参加します。ホストの開始を待っています…";
@@ -4469,6 +4469,7 @@ window.ONW = window.ONW || {};
       <div class="res-dock">
         <div class="btn-row">
           <button class="btn" onclick="ONW.png.save(ONW.game.result)">PNGで保存</button>
+          ${ONW.matchLog && ONW.matchLog.canIssue(game) ? `<button class="btn" onclick="ONW.matchLog.download()">試合ログを発行</button>` : ""}
           <button class="btn" onclick="ONW.main.goToTitle()">退出</button>
           ${review ? `<button class="btn btn--primary" onclick="ONW.ui.closeResultReview()">ルームに戻る</button>`
             : `<button class="btn btn--primary" onclick="ONW.net.returnToRoom()">${game.isSpectator ? "ルームに入る" : "ルームに戻る"}</button>`}
