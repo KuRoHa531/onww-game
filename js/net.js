@@ -1183,7 +1183,7 @@ window.ONW = window.ONW || {};
   /** ホストだけが持つ「進行状態」。これをスナップショットにして後継者へ送る */
   const AUTH_KEYS = [
     "roleCounts", "villageSize", "graveCount", "seerGraveCount", "fakeSeerGraveCount", "madSeerGraveCount", "mayorVoteCount", "madMayorVoteCount", "cpuCount", "timers", "fakeWolfWhenNoWolf", "turnRelay", "gameMode", "wwComm", "wwSelfBite", "wwNoBite", "wwFirstDivine", "wwRepeatGuard", "wwRunoff", "wwRunoffSpeech", "wwDefenseStyle", "wwTieLimit", "wwTieAction", "wwVoteReveal", "wwVoteStyle", "wwVoteReason", "revealTransforms", "revealManualRoles", "winLadderFx", "bubbleChat", "actionDoneBtn", "actWaitSnap", "cpuAi", "smokeHideAbility", "smokeHideVote", "transformCandidates", "transformOff", "transformWeights", "transformWeightsOld", "transformWeightMode", "transformMax", "addonsOn", "cpuNames", "cpuLobbyAchv", "assignOn", "assignRange", "assignChance", "missingRoles", "deckCnt", "debugOn", "dbg", "dbgWarn",
-    "players", "wwState", "inGame", "spectators", "specNames", "specRoster", "hostSpec", "playerCount", "selectedRoles",
+    "players", "wwState", "inGame", "matchStartHumans", "spectators", "specNames", "specRoster", "hostSpec", "playerCount", "selectedRoles",
     "initialRoles", "knownRoleNotice", "currentRoles", "center", "center0", "transformFrom", "centerTransformFrom", "coDeck", "votes", "voteClosed", "nightSels", "morningReveals", "deadIds", "ghostLog", "nightResolved", "dbgVotes", "dbgFoxVotes", "dbgDukeVotes", "nightResults",
     "coBoard", "tfLines", "tfPairs", "deckPaper", "chatLog", "deathNotes", "coState", "nightLogsAll", "mimicInfo", "trailInfo", "eraserWolfTarget", "mirageInspections", "eraserWolfResults", "eraserWolfFailed", "dayLogsAll", "infoDay", "cpuClaims", "tmQueue", "roleTrail", "centerTrail", "cards", "morningAct", "morningDone", "morningAck", "loveTargets", "freeterTargets", "freeterHist", "freeterCutSeen", "mindWolfTarget", "mindWolfSeen", "mindWolfLog", "senseSeerTarget", "senseSeerSeen", "senseSeerLog", "mimicRole", "mimicTrailFate", "mediumPack", "synLottery", "cloneThoughtRole", "initialCloneThoughtRole", "cloneInfo", "personaMaskRole", "personaFakeMask", "visitorTargets", "majorTargets", "majorResults", "majorFailed", "fingerReaderTargets", "fingerReaderResults", "carmenTarget", "carmenVillage", "carmenOutsider", "carmenFx", "carmenPending", "carmenSettle", "carmenNight", "carmenNightOpen", "gamblerWeights", "pureLoverTargets", "akujoHonmei", "akujoKeep", "cupidPair", "breakerTargets", "keyTargets", "avengerTargets", "avengerSeen", "avengerSettle", "jesterGhostTarget", "jesterGhostSeen", "jesterGhostSettle", "jesterGhostSuccess", "jesterGhostKills", "jesterGhostFiltered", "telepathistTarget", "copylistTarget", "copylistDraw", "telepathistSeen", "telepathistTold", "telepathistDisconnected", "telepathistFollows", "pranksterPicks", "watchdogOwners", "dogMadmanOwners", "dogMadmanSaved", "boarMadmanTarget", "boarMadmanAuto", "keyLocks", "sealIntent", "sealedBy", "sealTargets", "sealFails", "sealByRole", "elfrindeTarget", "elfrindeTargetTeam", "elfrindeCorrupted", "elfrindeCutByYomi", "elfrindeVoteShift", "keyActs", "keyLog", "keyFails", "brokenKeys", "breakerShow", "breakerSuccess", "breakerSeen", "breakerBelief", "breakerApplied", "breakerSettle", "cosplayDraw", "shufflerMarks", "shufflerStamp", "reverserHist", "shufflerSettle", "shufflerTold", "loveLostD", "cupidSeen", "cupidTold", "cupidSettle", "akujoSeen", "akujoTold", "evilSettle", "fanaticConv", "fanaticLocked", "blasphemerLog", "blackBirdGrants", "crazyWolfPicks", "blasphemerFailed", "blasphemerMad", "blasphemerJudged", "blasphemerMadLate", "blasphemerFollowPending", "madPending", "madSettleIds", "madChainSettle", "madLate", "fanFollowPending", "kogiFollowPending", "foxVote", "foxInspected", "foxInspectedKogi", "foxCursed", "foxPending", "foxSettleIds", "foxTrueSeen", "kwCursed", "kwSettleIds", "bfCursed", "bfSettleIds", "blackFoxLog", "blackFoxRunaway", "kitsuneHunterHunt", "tanukiCursed", "tanukiPending", "tanukiSettleIds", "tanukiChainSettle", "deadKind", "deadBy", "deadStep", "pureLoverPairs", "pureLoverSeen", "pureLoverSettle", "pureLoverTold", "pureLoverNo", "pureLoverNoU", "pureLoverGen", "loveHist", "loveLast", "executed", "chainIds", "chainBy", "chainKind", "dogBites", "bombs", "bomberResult", "chainSub", "chainLate", "mentalIds", "shockIds", "kogitsuneVoteIds", "negiCollapseIds", "negiNoWinIds", "curseWolfKills", "curseKillIds", "snakeMadmanKills", "poisonKillIds", "chickenReverse", "chickenRoosterReverseSide", "balancerFx", "detectiveGuesses", "detectiveSuccess", "detectiveDone", "detAsk", "detectiveGhostTarget", "detectiveGhostGuessText", "detectiveGhostSuccess", "ghostAsk", "catPicks", "tigerPicks", "catSources", "catBitePick", "catInfo", "cursedWolfIds", "strawTargets", "strawAsk", "hunterTargets", "hunterChain", "assassinTargets", "assassinList", "assassinResult", "bountyTargets", "bountyList", "bountyResult", "toughBounces", "toughBlocks", "kingGuards", "knightUsed", "knightLog", "knightGuards", "mercenaryTarget", "mercenaryProtected", "mercenaryProtectionLog", "mercenaryLog", "mercenaryGuards", "threadPair", "threadPairNo", "threadPairNext", "threadRolls", "threadRemovedOwners", "threadFollowDeaths", "threadEvents", "threadSeen", "magicianStolenRole", "magicianStolenFrom", "magicianStealLog", "ratHideTarget", "ratHideLog", "ratProtected", "ratFollowPending", "ratWasExecuted", "rabbitHiddenTarget", "rabbitNoticeDone", "rabbitDayFails", "dragonTouchedLog", "dragonTok", "monkeyRedirects", "oxMarks", "oxClash", "oxFlipCache", "sheriffShots", "vanityShots", "vanityAware", "cinderellaState", "cinderellaAware", "cinderellaVote", "beggarResults", "beggarUsedIds", "beggarUsedTargets", "mgDarkFallen", "matthiasDaughters", "matthiasSubs", "matthiasFailed", "chesedTarget", "chesedRecipient", "chesedResultRole", "coffeeMute", "chesedTold", "chesedDayPending", "bartenderTarget", "cocktailDrunk", "nanokaMode", "nanokaLongNightTarget", "nanokaLoveTarget", "nanokaPhotoTarget", "nanokaPhotoSeen", "nanokaPhotoLog", "hotaruChoice", "hotaruTbTold", "hotaruSamTold", "hokmaUseCount", "agentCommand", "agentProtectTarget", "agentProtectTold", "agentDayUsed", "agentDayLog", "thiefSteals", "fairyBarriers", "icarusGrants", "emSnap", "emClosed", "emObserved", "emOwnChange", "emSawChange", "goranshins", "goranshinRandom", "sheepTarget", "sheepLog", "sheepRandom", "mediumTarget", "mediumResult", "mediumLog", "dayDeathIds", "steveUsed", "steveResult", "steveLog", "sheriffCatFix", "sheriffCatTeam", "dictator", "dictatorPending", "dukeMeeting", "dukeResult", "dukeJudged", "dukeDead", "mainVotes",
     "masterPick", "masterCard", "cpuVotePlan", "cpuRealVote", "cpuInfo", "announced", "holdUntil", "remain", "settling", "smokeOn", "smokeLate", "promotedWolfIds", "queenSeen", "madQueenSeen", "princessUp", "formerQueens", "formerGen", "crownShield", "crownPending", "kingdomIds", "queenFallen", "eliminated", "winners", "winnerIds", "winBaseIds", "winLadder", "winTitle", "winDetail", "winTeams", "dealStart", "resultObj", "drunkCount", "drunkChance", "drunkChances", "drunkOverlay", "drunkRevealed", "drunkSober", "drunkHist", "soberLines", "loverCount", "loverChance", "loverChances", "loverOf", "amnesiaCount", "amnesiaChance", "amnesiaChances", "amnesiaOverlay", "amnesiaInfo", "amnesiaFakeInfo", "chemicalCount", "chemicalChance", "chemicalChances", "chemicalOverlay", "chemicalMissing", "servantMasters", "servantSubs", "servantNotified", "execTargets", "gremlinPicks", "newsRoles", "newsLines", "newsAnnounced", "mapoAnnounced", "hiyayakkoAnnounced", "pranksterAnnounced", "pranksterAppliedId", "pranksterResult", "pranksterFx", "observeLog", "actSel", "observerSeen", "poetSeen", "exposeTargets", "exposeAnnounced", "exposeLines", "gunmanShots", "muzzleTargets", "muzzleNotified", "hackRole", "hackSource", "hackTarget", "hackFailed", "hackFrom", "hackView", "hackChain", "hackDayUsed", "hackPred", "hackWagerer", "hackIcarus", "hackCos", "hackCopy", "hackSub", "hackDepth", "hackCut", "hackCutRole", "hackDayLog", "hackExpose", "hackExposeShown", "exposeBy", "hackPub", "hackScrewFail", "newsReal", "exchanges", "libra", "predictorGuesses", "wagererPrediction", "whimsicalSeerFailed", "apprenticeSeerData", "watcherTouched", "mosesBonus", "mosesTok", "lookoutTarget", "lookoutBy", "lookoutNotified", "hakamoriPeeks", "hakamoriAnnounced", "oracleSeen", "oracleAnnounced", "hakamoriDayPending", "hakamoriDayLog", "luckyDraw", "luckyResult", "luckyDayGiven", "agitatorTarget", "bellNightCount", "bellNightActors", "bellDayCount", "bellUnnotified", "bellDayRung", "bellSeeded", "donutState", "donutDelivered", "donutKind", "donutBySender", "donutStatus", "donutNoticeSent", "donutPending", "donutFailed", "donutFailTold", "donutLog", "hayatochiriOutcome", "necromancerWraithIds", "necromancerWraithIsMimic", "necromancerWraithFrom", "counselorTarget", "counselorLog", "counselorConverted", "counselorForced", "counselorMisplaced", "psychologistResult", "psychologistLog", "renUseCount", "renActionLog", "renUsedOnMoses", "trapMasterTarget", "trapMasterIsMimic", "trapMasterTriggered", "trapMasterTriggerBy", "trapNoVote", "trapDayFails", "robberTarget", "robberSeen", "relicSeen", "relicTargetIndex", "doppelCopy", "patchStolenRole", "patchGraveIdx", "patchHadPartner", "patchFailReason", "mpFlips", "mpRecord", "mpSeen", "mpShown", "mpFrozen", "mpAwayTold", "mpPending", "mpFakeSeq", "mpFakeFace", "mpFinal", "parityVote", "parityRejectIds", "proxyClientOf", "proxyAgentOf", "proxyLog", "proxyTell", "twinGroup", "twinMax", "twinTold", "twinPending", "twinLoverExtra", "twinReverserExtra", "twinKeepExtra", "twinThreadExtra", "twinLoverTold", "twinMadGroup", "whisperLog",
@@ -1192,7 +1192,7 @@ window.ONW = window.ONW || {};
   const SHARED_KEYS = ["chatLog", "deathNotes", "remain", "settling", "dealStart", "debugOn", "roleCounts", "villageSize", "cpuCount", "graveCount", "seerGraveCount", "fakeSeerGraveCount", "madSeerGraveCount", "mayorVoteCount", "madMayorVoteCount", "timers", "fakeWolfWhenNoWolf", "turnRelay", "gameMode", "wwComm", "wwSelfBite", "wwNoBite", "wwFirstDivine", "wwRepeatGuard", "wwRunoff", "wwRunoffSpeech", "wwDefenseStyle", "wwTieLimit", "wwTieAction", "wwVoteReveal", "wwVoteStyle", "wwVoteReason", "revealTransforms", "revealManualRoles", "winLadderFx", "bubbleChat", "actionDoneBtn", "cpuAi", "smokeHideAbility", "smokeHideVote", "transformCandidates", "transformOff", "transformWeights", "transformWeightsOld", "transformWeightMode", "transformMax", "addonsOn", "cpuNames", "cpuLobbyAchv", "assignOn", "assignRange", "assignChance"];
   /** ホストをやめて参加者に戻るとき、消す項目（参加者の画面では使わないもの） */
   const HOST_ONLY_KEYS = [
-    "players", "wwState", "inGame", "spectators", "specNames", "specRoster", "hostSpec", "initialRoles", "knownRoleNotice", "currentRoles", "hackRole", "hackSource", "hackTarget", "hackFailed", "hackScrewFail", "hackFrom", "hackView", "hackChain", "hackDayUsed", "hackPred", "hackWagerer", "hackIcarus", "hackCos", "hackCopy", "hackSub", "hackDepth", "center", "center0", "transformFrom", "centerTransformFrom", "coDeck", "votes", "nightSels", "morningReveals", "deadIds", "actWaitSnap",
+    "players", "wwState", "inGame", "matchStartHumans", "spectators", "specNames", "specRoster", "hostSpec", "initialRoles", "knownRoleNotice", "currentRoles", "hackRole", "hackSource", "hackTarget", "hackFailed", "hackScrewFail", "hackFrom", "hackView", "hackChain", "hackDayUsed", "hackPred", "hackWagerer", "hackIcarus", "hackCos", "hackCopy", "hackSub", "hackDepth", "center", "center0", "transformFrom", "centerTransformFrom", "coDeck", "votes", "nightSels", "morningReveals", "deadIds", "actWaitSnap",
     "nightResolved", "dbgVotes", "dbgFoxVotes", "nightResults", "coBoard", "tfLines", "tfPairs", "deckPaper", "coState", "nightLogsAll", "mimicInfo", "trailInfo", "eraserWolfTarget", "mirageInspections", "eraserWolfResults", "eraserWolfFailed", "dayLogsAll", "infoDay", "cpuClaims", "tmQueue", "roleTrail", "centerTrail", "cards", "morningAct", "morningDone", "morningAck", "loveTargets", "freeterTargets", "freeterHist", "mindWolfTarget", "mindWolfSeen", "mindWolfLog", "senseSeerTarget", "senseSeerSeen", "senseSeerLog", "mimicRole", "mimicTrailFate", "mediumPack", "synLottery", "cloneThoughtRole", "initialCloneThoughtRole", "cloneInfo", "personaMaskRole", "personaFakeMask", "freeterCutSeen", "visitorTargets", "majorTargets", "majorResults", "majorFailed", "fingerReaderTargets", "fingerReaderResults", "carmenTarget", "carmenVillage", "carmenOutsider", "carmenFx", "carmenPending", "carmenSettle", "carmenNight", "carmenNightOpen", "gamblerWeights", "pureLoverTargets", "akujoHonmei", "akujoKeep", "cupidPair", "breakerTargets", "keyTargets", "avengerTargets", "avengerSeen", "avengerSettle", "jesterGhostTarget", "jesterGhostSeen", "jesterGhostSettle", "jesterGhostSuccess", "jesterGhostKills", "jesterGhostFiltered", "telepathistTarget", "copylistTarget", "copylistDraw", "telepathistSeen", "telepathistTold", "telepathistDisconnected", "telepathistFollows", "pranksterPicks", "watchdogOwners", "dogMadmanOwners", "dogMadmanSaved", "boarMadmanTarget", "boarMadmanAuto", "keyLocks", "sealIntent", "sealedBy", "sealTargets", "sealFails", "sealByRole", "elfrindeTarget", "elfrindeTargetTeam", "elfrindeCorrupted", "elfrindeCutByYomi", "elfrindeVoteShift", "keyActs", "keyLog", "keyFails", "brokenKeys", "breakerShow", "breakerSuccess", "breakerSeen", "breakerBelief", "breakerApplied", "breakerSettle", "cosplayDraw", "shufflerMarks", "shufflerStamp", "reverserHist", "shufflerSettle", "shufflerTold", "loveLostD", "cupidSeen", "cupidTold", "cupidSettle", "akujoSeen", "akujoTold", "evilSettle", "fanaticConv", "fanaticLocked", "blasphemerLog", "blackBirdGrants", "crazyWolfPicks", "blasphemerFailed", "blasphemerMad", "blasphemerJudged", "blasphemerMadLate", "blasphemerFollowPending", "madPending", "madSettleIds", "madChainSettle", "madLate", "fanFollowPending", "kogiFollowPending", "foxVote", "foxInspected", "foxInspectedKogi", "foxCursed", "foxPending", "foxSettleIds", "foxTrueSeen", "kwCursed", "kwSettleIds", "bfCursed", "bfSettleIds", "blackFoxLog", "blackFoxRunaway", "kitsuneHunterHunt", "tanukiCursed", "tanukiPending", "tanukiSettleIds", "tanukiChainSettle", "deadKind", "deadBy", "deadStep", "pureLoverPairs", "pureLoverSeen", "pureLoverSettle", "pureLoverTold", "pureLoverNo", "pureLoverNoU", "pureLoverGen", "loveHist", "loveLast",
     "executed", "chainIds", "chainBy", "chainKind", "dogBites", "bombs", "bomberResult", "chainSub", "chainLate", "mentalIds", "shockIds", "kogitsuneVoteIds", "negiCollapseIds", "negiNoWinIds", "curseWolfKills", "curseKillIds", "snakeMadmanKills", "poisonKillIds", "chickenReverse", "chickenRoosterReverseSide", "balancerFx", "detectiveGuesses", "detectiveSuccess", "detectiveDone", "detAsk", "detectiveGhostTarget", "detectiveGhostGuessText", "detectiveGhostSuccess", "ghostAsk", "catPicks", "tigerPicks", "catSources", "catBitePick", "catInfo", "cursedWolfIds", "strawTargets", "strawAsk", "hunterTargets", "hunterChain", "assassinTargets", "assassinList", "assassinResult", "bountyTargets", "bountyList", "bountyResult", "toughBounces", "toughBlocks", "kingGuards", "knightUsed", "knightLog", "knightGuards", "mercenaryTarget", "mercenaryProtected", "mercenaryProtectionLog", "mercenaryLog", "mercenaryGuards", "threadPair", "threadPairNo", "threadPairNext", "threadRolls", "threadRemovedOwners", "threadFollowDeaths", "threadEvents", "threadSeen", "magicianStolenRole", "magicianStolenFrom", "magicianStealLog", "ratHideTarget", "ratHideLog", "ratProtected", "ratFollowPending", "ratWasExecuted", "rabbitHiddenTarget", "rabbitNoticeDone", "rabbitDayFails", "dragonTouchedLog", "dragonTok", "monkeyRedirects", "oxMarks", "oxClash", "oxFlipCache", "sheriffShots", "vanityShots", "vanityAware", "cinderellaState", "cinderellaAware", "cinderellaVote", "beggarResults", "beggarUsedIds", "beggarUsedTargets", "mgDarkFallen", "matthiasDaughters", "matthiasSubs", "matthiasFailed", "chesedTarget", "chesedRecipient", "chesedResultRole", "coffeeMute", "chesedTold", "chesedDayPending", "bartenderTarget", "cocktailDrunk", "nanokaMode", "nanokaLongNightTarget", "nanokaLoveTarget", "nanokaPhotoTarget", "nanokaPhotoSeen", "nanokaPhotoLog", "hotaruChoice", "hotaruTbTold", "hotaruSamTold", "hokmaUseCount", "agentCommand", "agentProtectTarget", "agentProtectTold", "agentDayUsed", "agentDayLog", "thiefSteals", "fairyBarriers", "icarusGrants", "emSnap", "emClosed", "emObserved", "emOwnChange", "emSawChange", "goranshins", "goranshinRandom", "sheepTarget", "sheepLog", "sheepRandom", "mediumTarget", "mediumResult", "mediumLog", "dayDeathIds", "steveUsed", "steveResult", "steveLog", "sheriffCatFix", "sheriffCatTeam", "dictator", "dictatorPending", "masterPick", "masterCard", "cpuVotePlan", "cpuRealVote", "cpuInfo", "announced", "holdUntil", "promotedWolfIds", "queenSeen", "madQueenSeen", "princessUp", "formerQueens", "formerGen", "crownShield", "crownPending", "kingdomIds", "queenFallen", "eliminated", "winners", "winnerIds", "winBaseIds", "winLadder", "winTitle", "winDetail", "winTeams", "resultObj", "dbg", "dbgWarn", "loverOf", "amnesiaOverlay", "amnesiaInfo", "amnesiaFakeInfo", "chemicalOverlay", "chemicalMissing", "servantMasters", "servantSubs", "servantNotified", "execTargets", "gremlinPicks", "newsRoles", "newsLines", "newsAnnounced", "mapoAnnounced", "hiyayakkoAnnounced", "pranksterAnnounced", "pranksterAppliedId", "pranksterResult", "pranksterFx", "observeLog", "actSel", "observerSeen", "poetSeen", "exposeTargets", "exposeAnnounced", "exposeLines", "exchanges", "libra", "predictorGuesses", "wagererPrediction", "whimsicalSeerFailed", "apprenticeSeerData", "watcherTouched", "mosesBonus", "mosesTok", "lookoutTarget", "lookoutBy", "lookoutNotified", "hakamoriPeeks", "hakamoriAnnounced", "oracleSeen", "oracleAnnounced", "hakamoriDayPending", "hakamoriDayLog", "luckyDraw", "luckyResult", "luckyDayGiven", "agitatorTarget", "bellNightCount", "bellNightActors", "bellDayCount", "bellUnnotified", "bellDayRung", "bellSeeded", "donutState", "donutDelivered", "donutKind", "donutBySender", "donutStatus", "donutNoticeSent", "donutPending", "donutFailed", "donutFailTold", "donutLog", "hayatochiriOutcome", "necromancerWraithIds", "necromancerWraithIsMimic", "necromancerWraithFrom", "necromancerApplied", "counselorTarget", "counselorLog", "counselorConverted", "counselorForced", "counselorMisplaced", "psychologistResult", "psychologistLog", "renUseCount", "renActionLog", "renUsedOnMoses", "trapMasterTarget", "trapMasterIsMimic", "trapMasterTriggered", "trapMasterTriggerBy", "trapNoVote", "trapDayFails", "robberTarget", "robberSeen", "relicSeen", "relicTargetIndex", "doppelCopy", "patchStolenRole", "patchGraveIdx", "patchHadPartner", "patchFailReason", "mpFlips", "mpRecord", "mpSeen", "mpShown", "mpFrozen", "mpAwayTold", "mpPending", "mpFakeSeq", "mpFakeFace", "mpFinal", "parityVote", "parityRejectIds", "proxyClientOf", "proxyAgentOf", "proxyLog", "proxyTell", "twinGroup", "twinMax", "twinTold", "twinPending", "twinLoverExtra", "twinReverserExtra", "twinKeepExtra", "twinThreadExtra", "twinLoverTold", "twinMadGroup", "whisperLog", "dukeMeeting", "dukeResult", "dukeJudged", "dukeDead", "mainVotes",
   ];
@@ -1230,16 +1230,17 @@ window.ONW = window.ONW || {};
   let hbId = null, snapTimer = null, snapPeriodic = null, watchId = null, touchId = null, backTimer = null, backTries = 0, lastOrder = "", dropTimers = {};
   const kickBlock = new Map();   // キックした相手のキー → ブロック期限（自動再接続で新規参加として戻ってくるのを防ぐ）
   net.rx = {};   // ホスト側: 席ごとの最後に受信した時刻
-  let checkSeq = 0, probePeer = null, rejoinWatchId = null;   // 再入室確認の世代と確認用Peer（部屋を作る・入る操作が始まったら古い確認は捨てる）
+  let checkSeq = 0, probePeer = null, probeConn = null, probeTimer = null, rejoinWatchId = null;   // 再入室確認の世代と確認用Peer・接続（部屋を作る・入る操作が始まったら古い確認は捨てる）
   const pendingPeerDestroy = new Set();   // 退出直後に遅らせて壊す旧Peer（bye・引き継ぎ送信を流すため）
   function destroyPendingPeers() { pendingPeerDestroy.forEach((old) => { try { old.destroy(); } catch (e) {} }); pendingPeerDestroy.clear(); }
-  function cancelRoomCheck() { checkSeq++; clearTimeout(rejoinWatchId); rejoinWatchId = null; net.rejoinCandidate = null; if (probePeer) { try { probePeer.destroy(); } catch (e) {} probePeer = null; } }
+  function stopRoomProbe() { clearInterval(probeTimer); probeTimer = null; if (probeConn) { try { probeConn.close(); } catch (e) {} probeConn = null; } if (probePeer) { try { probePeer.destroy(); } catch (e) {} probePeer = null; } }
+  function cancelRoomCheck() { checkSeq++; clearTimeout(rejoinWatchId); rejoinWatchId = null; net.rejoinCandidate = null; stopRoomProbe(); }
 
   net.leave = function (opt) {
     if (ONW.presence) ONW.presence.idle();   // Discord連携: 部屋を出たら idle を送る（js/presence.js）
     cancelRoomCheck();   // 進行中の再入室確認・確認用Peerが、次の部屋作成・入室と競合しないようにする
     net.gen++;
-    const peer = net.peer, conn = net.hostConn, wasHost = net.isHost;
+    const peer = net.peer, conn = net.hostConn, wasHost = net.isHost, wasInGame = !!(G() && G().inGame);   /* 部屋を残すのは試合中だけ（作者指示 2026-12-30） */
     try { if (wasHost) flushSnap(); } catch (e) {}           // 抜けるホストは、最後にもう一度後継者へ状態を渡す
     try { clearTimers(); } catch (e) {}
     if (wasHost && ONW.cpuAi) { try { ONW.cpuAi.unload(); } catch (e) {} }   // 部屋を出るホストは、AI(GPUのメモリ)を手放す
@@ -1249,13 +1250,17 @@ window.ONW = window.ONW || {};
     if (net.xfer && net.xfer.timer) clearTimeout(net.xfer.timer);
     const sendBye = !!(conn && conn.open);
     if (sendBye) { try { conn.send({ t: "bye" }); } catch (e) {} }
-    if (peer) { pendingPeerDestroy.add(peer); setTimeout(() => { pendingPeerDestroy.delete(peer); try { peer.destroy(); } catch (e) {} }, sendBye || wasHost ? 150 : 0); }
+    const hasHumanConn = wasHost && Object.values(net.conns).some((c) => c && c.open);   // 接続中の人間がいる場合だけ、引き継ぎ送信を流すため少し待つ
+    if (peer && (sendBye || hasHumanConn)) { pendingPeerDestroy.add(peer); setTimeout(() => { pendingPeerDestroy.delete(peer); try { peer.destroy(); } catch (e) {} }, 150); }
+    else if (peer) { try { peer.destroy(); } catch (e) {} }   // CPUを除くプレイヤーが0人なら、部屋は待たずに即座に消す（作者指示 2026-12-30）
     connSeat.clear();
     banner(null);
     { const g0 = G(); if (g0) { g0.result = null; g0.viewResult = false; } }   // 部屋を出たら前回の結果も消す（別の部屋に「前回の結果を見る」が残らないように）
-    if (opt && opt.voluntary && net.code && net.selfSeat && net.myKey) saveLocalRejoin(net.code, net.selfSeat, net.myKey, net.myName);   // 自分で抜けても、部屋が残っていれば再参加できるよう記録は残す（作者指示 2026-12-30）
+    const soloMatchHost = !!(opt && opt.voluntary && wasHost && wasInGame && !hasHumanConn && matchStartHumanCount(G()) <= 1);   /* 試合開始時プレイヤー1人・ほかCPUのときだけ、0人になっても端末の記録から戻れる（作者指示 2026-12-30） */
+    if (opt && opt.voluntary && net.code && net.selfSeat && net.myKey && !soloMatchHost) saveLocalRejoin(net.code, net.selfSeat, net.myKey, net.myName);   // 自分で抜けても、部屋が残っていれば再参加できるよう記録は残す（作者指示 2026-12-30）
+    if (soloMatchHost) { clearLocalRejoin(net.code, net.selfSeat, net.myKey); if (ONW.account && ONW.account.roomClear) net.forgetP = ONW.account.roomClear(net.code, net.selfSeat, net.myKey); }   /* 再参加ではなく「前回のルームを再開」で試合へ戻す */
     if (opt && opt.voluntary) net.rejoinDelayUntil = Date.now() + 700;   // 退出直後の旧Peerが消える前に「部屋がある」と誤認して一瞬出さない
-    if (opt && (opt.forget || opt.voluntary)) clearLocalSnap();   // 自分で抜けた部屋を、無くなったあとにホスト記録から作り直してしまわない（再参加は部屋がある場合だけ）
+    if (opt && (opt.forget || (opt.voluntary && !wasInGame))) clearLocalSnap();   /* ロビーで抜けた部屋は作り直さない。試合中だけ記録を残して戻れる（作者指示 2026-12-30） */
     if (opt && opt.forget) { clearLocalRejoin(net.code, net.selfSeat, net.myKey); if (ONW.account && ONW.account.roomClear) net.forgetP = ONW.account.roomClear(net.code, net.selfSeat, net.myKey); }
     if (opt && (opt.forget || opt.voluntary)) { net.rejoinInfo = null; net.hostResume = null; }   // 部屋があると確かめるまでは再参加も出さない
     stallShown = false; tkOff = 0;
@@ -1284,9 +1289,18 @@ window.ONW = window.ONW || {};
     snapTimer = setTimeout(() => { snapTimer = null; flushSnap(); }, 300);
   }
   // ホスト端末の中にも進行状態を保存しておく（一人でCPUとデバッグしているときなど、後継者がいなくて接続が切れても / ページを開き直しても、CPUの情報・固定役・進行を引き継げる）
-  const LOCAL_SNAP = "onw.hostSnap.v1", LOCAL_SNAP_MAX_MS = 12 * 3600 * 1000;
+  const LOCAL_SNAP = "onw.hostSnap.v1", LOCAL_SNAP_MAX_MS = 30 * 60 * 1000, LOCAL_REJOIN_MAX_MS = 12 * 3600 * 1000;   /* 1人開始の試合記録は30分以内に戻らなければ自動で消える（作者指示 2026-12-30） */
+  let snapExpireTimer = null;
+  const matchStartHumanCount = (g) => {
+    if (!g) return 0;
+    if (Number.isFinite(g.matchStartHumans)) return g.matchStartHumans;
+    const players = Array.isArray(g.players) ? g.players.filter((q) => !q.isCpu).length : 0;   /* 記録が無い古い試合は席の人間数で代用（試合中の席は残るので開始人数と一致する） */
+    const specs = Array.isArray(g.specRoster) ? g.specRoster.length : 0;
+    return players + specs;
+  };
   function saveLocalSnap() {
     if (!net.isHost || net.frozen || !net.code) return;
+    if (!G().inGame || matchStartHumanCount(G()) > 1) { clearLocalSnap(); return; }   /* 端末に残すのは試合開始時プレイヤー1人・ほかCPUの試合だけ。2人以上で始まった試合は0人になったら即座に消える（作者指示 2026-12-30） */
     try {
       const snap = makeSnapshot();
       // 壊れた記録で正常な記録を潰さない: 「試合中なのにフェーズが試合のものではない」記録が来たら、
@@ -1300,7 +1314,11 @@ window.ONW = window.ONW || {};
     } catch (e) {}
   }
   const clearLocalSnap = () => { try { localStorage.removeItem(LOCAL_SNAP); } catch (e) {} };
-  const loadLocalSnap = () => { try { const r = JSON.parse(localStorage.getItem(LOCAL_SNAP)); return r && r.snap && r.code && r.seat && r.key && Date.now() - r.at < LOCAL_SNAP_MAX_MS ? r : null; } catch (e) { return null; } };
+  const loadLocalSnap = () => { try { const r = JSON.parse(localStorage.getItem(LOCAL_SNAP)); if (!r || !r.snap || !r.code || !r.seat || !r.key) return null; if (!(Date.now() - r.at < LOCAL_SNAP_MAX_MS)) { clearLocalSnap(); return null; } return r; } catch (e) { return null; } };   /* 30分を過ぎた記録は読み込み時に消す */
+  const snapParsed = (r) => { try { return r ? JSON.parse(r.snap) : null; } catch (e) { return null; } };
+  const snapInGame = (r) => { const s = snapParsed(r); return !!(s && s.g && s.g.inGame); };   /* 部屋を残すのは試合中だけ（作者指示 2026-12-30） */
+  const snapHumanCount = (r) => { const s = snapParsed(r); return s && s.g ? matchStartHumanCount(s.g) : 0; };
+  const snapResumable = (r) => !!(r && snapInGame(r) && snapHumanCount(r) <= 1);   /* 復帰できるのは試合開始時プレイヤー1人・ほかCPUの試合だけ */
   /* 再参加の記録（端末内）: ログインしていなくても・自分で抜けても、部屋が残っていれば同じ席へ戻れる。
      表示は checkRejoin が部屋の生存を確かめたときだけ（部屋が無ければ絶対に出さない。作者指示 2026-12-30） */
   const LOCAL_REJOIN = "onw.rejoin.v1";
@@ -1312,7 +1330,7 @@ window.ONW = window.ONW || {};
   function loadLocalRejoin() {
     try {
       const r = JSON.parse(localStorage.getItem(LOCAL_REJOIN));
-      if (!r || !r.code || !r.seat || !r.key || Date.now() - r.at >= LOCAL_SNAP_MAX_MS) return null;
+      if (!r || !r.code || !r.seat || !r.key || Date.now() - r.at >= LOCAL_REJOIN_MAX_MS) return null;
       if (!!r.guest !== guestModeNow()) return null;   // ゲストモードと通常モードの記録は混ぜない
       return r;
     } catch (e) { return null; }
@@ -1372,6 +1390,7 @@ window.ONW = window.ONW || {};
       hostedConns.add(conn);
       conn.on("data", (d) => {
         if (!d || typeof d !== "object") return;
+        if (d.t === "roomprobe") { try { conn.send({ t: "roomprobe-ack" }); } catch (e) {} return; }   // タイトルの「ルームに戻る」表示用: 部屋が今あるかだけ答える（席は作らない）
         if (d.t === "join") return onJoin(conn, d);
         const seat = connSeat.get(conn);
         if (!seat || net.conns[seat] !== conn) return;
@@ -1643,7 +1662,7 @@ window.ONW = window.ONW || {};
     }
     if (ONW.cpuAi) ONW.cpuAi.sanitize(g);   // CPU AI議論(β版)は廃止（常にOFF）: 引き継ぎ・開き直しでONが持ち込まれても、OFFに戻して配り直す
     // 他の人間が待っている部屋では、引き継ぎにかかった時間の分だけ残り時間を進める（ホストが落ちても時が止まらないように。引き継ぎ直後に即終わりにならないよう最低10秒は残す。2026-12-08 作者要望。一人+CPUだけの部屋は待つ人がいないので止まったまま）
-    if (g.inGame && !s.dayWaiting && s.at && Number.isFinite(g.remain) && g.remain > 0 && g.players.some((p) => !p.isCpu && p.id !== net.selfSeat)) {
+    if (g.inGame && !s.dayWaiting && s.at && Number.isFinite(g.remain) && g.remain > 0 && matchStartHumanCount(g) > 1 && g.players.some((p) => !p.isCpu && p.id !== net.selfSeat)) {   /* 1人開始の試合は0人の間、時間は止まったまま */
       const elapsedSec = Math.max(0, Math.floor((Date.now() - s.at) / 1000));
       if (elapsedSec > 0) g.remain = Math.max(10, g.remain - elapsedSec);
     }
@@ -1811,7 +1830,7 @@ window.ONW = window.ONW || {};
   /** タイトル画面の「前回のルームを再開」: この端末に保存しておいた状態で、同じコードのホストとして戻る */
   net.resumeHost = function (onError) {
     const r = loadLocalSnap();
-    if (!r || net.peer || net.rec || net.connecting) return;
+    if (!snapResumable(r) || net.peer || net.rec || net.connecting) { if (r && !snapResumable(r)) clearLocalSnap(); return; }   /* 再開できるのは1人開始の試合だけ */
     net.leave();
     net.onFail = onError; net.myName = r.name || "名無し"; net.myKey = r.key; net.selfSeat = r.seat; net.code = r.code;
     const gen = net.gen;
@@ -1833,10 +1852,13 @@ window.ONW = window.ONW || {};
     go();
   };
   net.checkLocalHost = function () {
-    // ログインの有無にかかわらず、自分から退出しない限り（結果発表まで終わっていても）端末に残った記録から再開できる（記録は12時間で期限切れ）
-    // ロビー状態の記録でも「再開」を出す（2026-11-29 作者報告「ホスト落ちたけど戻れなかった」: 試合と試合の間に落ちると inGame でない記録しか残らず、ボタンが出なかった）。部屋を作り直せば、参加者は同じコードで戻ってこられる
-    const r = net.peer || net.rec || net.connecting ? null : loadLocalSnap();
+    /* 部屋を残すのは試合中だけ（作者指示 2026-12-30）: 試合中の記録だけ「前回のルームを再開」を出す。
+       ロビーの記録は残さず消す（ロビーでCPUを除くプレイヤーが0人なら部屋は即座に消える） */
+    clearTimeout(snapExpireTimer); snapExpireTimer = null;
+    let r = net.peer || net.rec || net.connecting ? null : loadLocalSnap();
+    if (r && !snapResumable(r)) { clearLocalSnap(); r = null; }
     net.hostResume = r ? { code: r.code, at: r.at } : null;
+    if (r) snapExpireTimer = setTimeout(() => { snapExpireTimer = null; net.checkLocalHost(); if (G().phase === PH().TITLE) rerender(); }, Math.max(0, r.at + LOCAL_SNAP_MAX_MS - Date.now()) + 50);   /* 30分過ぎたら表示も記録も自動で消す */
   };
 
   /** この端末のホスト権限を手放して、参加者として同じ席に戻る */
@@ -1856,7 +1878,7 @@ window.ONW = window.ONW || {};
     HOST_ONLY_KEYS.forEach((k) => { if (k in init) g[k] = init[k]; else delete g[k]; });
     g.inGame = false;
     banner(newHost ? "ホストを交代しています…" : "ホストとの接続が切れました。再接続しています…", { cancel: true });
-    clientStart({ code, name, resume: mySeat, retry: true, maxMs: REC_MAX_MS, onFail: (why) => { const snap = loadLocalSnap(); if (snap && snap.code === code) { net.leave(); net.hostResume = { code: snap.code, at: snap.at }; net.resumeHost(onFail); return; } recoveryFailed(why, onFail); } });   // この端末がホストだった記録があれば、ロビーに戻さず試合へ復帰する
+    clientStart({ code, name, resume: mySeat, retry: true, maxMs: REC_MAX_MS, onFail: (why) => { const snap = loadLocalSnap(); if (snapResumable(snap) && snap.code === code) { net.leave(); net.hostResume = { code: snap.code, at: snap.at }; net.resumeHost(onFail); return; } recoveryFailed(why, onFail); } });   // この端末がホストだった記録があれば、ロビーに戻さず試合へ復帰する
     rerender();
   }
 
@@ -2166,7 +2188,7 @@ window.ONW = window.ONW || {};
         clearWatchdog();
         const snap = loadLocalSnap();   // この端末がそのルームのホストだった記録が残っていれば、参加ではなくホスト復元へ案内する（作者報告 2026-11-29「部屋コードを打っても見つからない・戻るボタンも出ない」対策）
         net.leave();
-        if (why === "peer-unavailable" && snap && snap.code === code) { net.hostResume = { code: snap.code, at: snap.at }; onError("ルームが見つかりませんでした。この端末にはこのルームのホスト記録が残っています。下の「前回のルームを再開」から、ホストとして復帰できます。"); return; }   // ホスト記録の案内は「部屋が無い」場合だけ（経路・接続サーバー側の失敗では部屋はあるので出さない。2026-12-07）
+        if (why === "peer-unavailable" && snapResumable(snap) && snap.code === code) { net.hostResume = { code: snap.code, at: snap.at }; onError("ルームが見つかりませんでした。この端末にはこのルームのホスト記録が残っています。下の「前回のルームを再開」から、ホストとして復帰できます。"); return; }   // ホスト記録の案内は「部屋が無い」場合だけ（経路・接続サーバー側の失敗では部屋はあるので出さない。2026-12-07）
         onError(failText(why));
       };
       let joinAttempt = 0;
@@ -2196,36 +2218,20 @@ window.ONW = window.ONW || {};
     net.onFail = onError; net.myName = name; net.myKey = row.key; net.selfSeat = row.seat; net.code = row.code;
     banner(`ルーム ${row.code} に再入室しています…`, { cancel: true });
     clientStart({ code: row.code, name, resume: row.seat, retry: true, maxMs: 30000, onFail: () => {
-      const snap = loadLocalSnap();   // 自分がホストだった部屋なら、参加者として入れなくてもホスト復元で試合へ戻る（ロビーに戻さない）
-      if (snap && snap.code === row.code) { net.rejoinInfo = null; net.leave(); net.hostResume = { code: snap.code, at: snap.at }; net.resumeHost(onError); return; }
+      const snap = loadLocalSnap();   // 1人開始の試合で自分がホストだった部屋なら、参加者として入れなくてもホスト復元で試合へ戻る（ロビーに戻さない）
+      if (snapResumable(snap) && snap.code === row.code) { net.rejoinInfo = null; net.leave(); net.hostResume = { code: snap.code, at: snap.at }; net.resumeHost(onError); return; }
       clearLocalRejoin(row.code, row.seat, row.key);
       if (ONW.account && ONW.account.roomClear) ONW.account.roomClear(row.code, row.seat, row.key);
       net.rejoinInfo = null; net.leave();
       onError("ルームが見つかりませんでした。すでに終了している可能性があります。");
     } });
   };
-  /** ルームのホストがいるか確かめる（参加はしない）。"alive" = いる / "gone" = いない / "unknown" = 通信できず判断できない */
-  function probeRoom(code, seq) {
-    return new Promise((resolve) => {
-      let peer = null, done = false;
-      const fin = (v) => { if (done) return; done = true; clearTimeout(to); if (probePeer === peer) probePeer = null; try { if (peer) peer.destroy(); } catch (e) {} resolve(v); };
-      const to = setTimeout(() => fin("unknown"), 4000);   // リアルタイム確認用: 長く待たず、確かめられなければ出さない
-      try {
-        peer = new Peer(peerOpts()); probePeer = peer;
-        peer.on("error", (e) => fin(e && e.type === "peer-unavailable" ? "gone" : "unknown"));
-        peer.on("open", () => {
-          if (seq !== checkSeq || net.connecting || net.peer || net.rec) { fin("unknown"); return; }
-          const conn = peer.connect(PREFIX + code, { reliable: true });
-          conn.on("open", () => fin("alive"));
-          conn.on("error", () => fin("unknown"));
-        });
-      } catch (e) { fin("unknown"); }
-    });
-  }
   /* タイトル画面の再参加表示は、部屋が今あると確かめられたときだけ出す（作者指示 2026-12-30:
-     自分で抜けた時も部屋がある場合は再参加。ただしそのコードの部屋が無い場合は絶対に出さず、リアルタイムで認識する）。
-     確認はタイトルにいる間繰り返し、部屋が消えたら表示もすぐ消す。ホスト交代の最中（一時的にコードが無い）でも表示は消し、
-     部屋が戻ってきたらまた出す。表示が変わったときだけ再描画する（名前・コード入力を消さないため） */
+     自分で抜けた時も部屋がある場合は再参加。ただしそのコードの部屋が無い場合は絶対に出さず、リアルタイムで認識する。
+     「ルームに戻る」が出ている間に部屋がなくなった場合も、押す前に即座に消す）。
+     確認用の接続を張ったままホストへ短い間隔で問い合わせ、応答が途切れた・接続が切れた瞬間に表示を消す。
+     ホスト交代の最中（一時的にコードが無い）でも表示は消し、部屋が戻ってきたらまた出す。
+     表示が変わったときだけ再描画する（名前・コード入力を消さないため） */
   function setRejoinShown(row) {
     const cur = net.rejoinInfo;
     const same = (!cur && !row) || (cur && row && cur.code === row.code && cur.seat === row.seat && cur.key === row.key);
@@ -2235,6 +2241,7 @@ window.ONW = window.ONW || {};
   net.checkRejoin = async function () {
     const seq = ++checkSeq;
     clearTimeout(rejoinWatchId); rejoinWatchId = null;
+    stopRoomProbe();
     net.checkLocalHost();   // ログインしていなくても、この端末で自分がホストだったルームがあれば「再開」を出す
     const A = ONW.account;
     const stale = () => seq !== checkSeq || net.peer || net.rec || net.connecting;
@@ -2258,19 +2265,41 @@ window.ONW = window.ONW || {};
     net.rejoinCandidate = cand;   // 確認中はホスト再開の表示も止める（部屋があるのに作り直し案内が出ないように）
     if (!cand) { if (G().phase === PH().TITLE) rerender(); return; }
     let goneSince = 0;
-    const watch = async () => {
+    const schedule = (ms) => {
+      if (stale() || G().phase !== PH().TITLE) return;
+      clearTimeout(rejoinWatchId);
+      rejoinWatchId = setTimeout(connectProbe, ms);
+    };
+    const connectProbe = () => {
       const delayMs = (net.rejoinDelayUntil || 0) - Date.now();
-      if (delayMs > 0) { rejoinWatchId = setTimeout(watch, delayMs); return; }
+      if (delayMs > 0) { schedule(delayMs); return; }
       if (stale() || G().phase !== PH().TITLE) return;
-      const st = await probeRoom(cand.code, seq);
-      if (stale() || G().phase !== PH().TITLE) return;
-      if (st === "alive") {
-        goneSince = 0;
-        saveLocalRejoin(cand.code, cand.seat, cand.key, cand.name);   // 生存を確認できた記録は端末内にも残す
-        setRejoinShown(cand);
-      } else {
-        setRejoinShown(null);   // 部屋が無い・確かめられない間は絶対に出さない
-        if (st === "gone") {
+      stopRoomProbe();
+      let peer = null, conn = null, timer = null, opened = false, ackSeen = false, lastAck = 0, done = false;
+      const cleanup = () => {
+        clearTimeout(openTo);
+        clearInterval(timer); if (probeTimer === timer) probeTimer = null;
+        if (probeConn === conn) probeConn = null;
+        if (probePeer === peer) probePeer = null;
+        try { if (conn) conn.close(); } catch (e) {}
+        try { if (peer) peer.destroy(); } catch (e) {}
+      };
+      const finish = async (kind) => {
+        if (done) return; done = true;
+        cleanup();
+        if (stale() || G().phase !== PH().TITLE) return;
+        setRejoinShown(null);   // 部屋が無い・確かめられない間は絶対に出さない（出ていた場合もその場で消す）
+        if (kind === "gone") {
+          const snap0 = loadLocalSnap();   /* 一人（CPUのみ）の試合中ホストは引き継ぐ人がいないので、猶予を待たず「前回のルームを再開」へ切り替える */
+          if (snapResumable(snap0) && snap0.code === cand.code) {
+            clearLocalRejoin(cand.code, cand.seat, cand.key);
+            if (A && A.roomClear) { try { await A.roomClear(cand.code, cand.seat, cand.key); } catch (e) {} }
+            if (stale()) return;
+            net.rejoinCandidate = null;
+            net.checkLocalHost();
+            if (G().phase === PH().TITLE) rerender();
+            return;
+          }
           if (!goneSince) goneSince = Date.now();
           if (Date.now() - goneSince >= 6000) {   // ホスト交代の猶予を過ぎても無ければ、記録ごと消す
             clearLocalRejoin(cand.code, cand.seat, cand.key);
@@ -2281,11 +2310,50 @@ window.ONW = window.ONW || {};
             if (G().phase === PH().TITLE) rerender();
             return;
           }
-        } else goneSince = 0;
-      }
-      rejoinWatchId = setTimeout(watch, st === "alive" ? 2500 : 1000);   // タイトルにいる間、部屋の有無を見続ける
+          schedule(300);
+        } else {
+          goneSince = 0;
+          schedule(opened ? 300 : 1000);
+        }
+      };
+      const openTo = setTimeout(() => finish("unknown"), 4000);   // 接続が開かなければ出さずにやり直す
+      try {
+        peer = new Peer(peerOpts()); probePeer = peer;
+        peer.on("error", (e) => finish(e && e.type === "peer-unavailable" ? "gone" : "unknown"));
+        peer.on("disconnected", () => { if (!opened) finish("unknown"); });   // 接続済みなら応答の有無で判断する
+        peer.on("close", () => finish("unknown"));
+        peer.on("open", () => {
+          if (done) return;
+          if (stale() || G().phase !== PH().TITLE) { done = true; cleanup(); return; }
+          conn = peer.connect(PREFIX + cand.code, { reliable: true }); probeConn = conn;
+          conn.on("data", (d) => {
+            if (!d || d.t !== "roomprobe-ack" || done) return;
+            ackSeen = true; lastAck = Date.now(); goneSince = 0;
+            if (stale() || G().phase !== PH().TITLE) return;
+            saveLocalRejoin(cand.code, cand.seat, cand.key, cand.name);
+            setRejoinShown(cand);
+          });
+          conn.on("open", () => {
+            if (done) return;
+            opened = true; lastAck = Date.now(); goneSince = 0;
+            clearTimeout(openTo);
+            saveLocalRejoin(cand.code, cand.seat, cand.key, cand.name);   // 生存を確認できた記録は端末内にも残す
+            setRejoinShown(cand);
+            const ping = () => { try { conn.send({ t: "roomprobe" }); } catch (e) { finish("unknown"); } };
+            ping();
+            timer = probeTimer = setInterval(() => {
+              if (done) return;
+              if (stale() || G().phase !== PH().TITLE) { done = true; cleanup(); return; }
+              if (ackSeen && Date.now() - lastAck > 1000) { finish("unknown"); return; }   // ホストの応答が途切れたら即座に消す
+              ping();
+            }, 250);
+          });
+          conn.on("close", () => finish("unknown"));   // 部屋側の接続が切れたら即座に消す
+          conn.on("error", () => finish("unknown"));
+        });
+      } catch (e) { finish("unknown"); }
     };
-    watch();
+    connectProbe();
   };
   if (ONW.account && ONW.account.onChange) ONW.account.onChange(() => net.checkRejoin());
   // 画面に戻ってきた瞬間も部屋の有無を確かめ直す（古い表示のまま「ルームに戻る」を出さない）
@@ -2735,6 +2803,7 @@ window.ONW = window.ONW || {};
     const specs = lobbyHumans.filter((p) => p.spectate);                 // 観戦ONの人は参加者に入れない
     const cpus = Array.from({ length: g.cpuCount }, (_, i) => ({ id: `cpu_${i + 1}`, name: cpuName(g, i), isCpu: true }));
     const n = humans.length + cpus.length;
+    g.matchStartHumans = lobbyHumans.length;   /* 試合開始時の人間数（観戦含む）: 1人開始だけ0人でも30分残し、2人以上開始は0人で即座に消す（作者指示 2026-12-30） */
     if (g.gameMode === "ww") {   // 人狼モード: 進行は専用エンジン（js/ww/werewolf.js）。ONWの配役・シナジー・実績は使わない
       if (!ONW.wwHost || n < 5 || n > 15 || n !== g.villageSize) return;
       if (humans.some((p) => p.id !== HS() && p.status !== "ready")) return;

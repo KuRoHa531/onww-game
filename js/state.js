@@ -745,6 +745,7 @@ window.ONW.WW_LOCKED = true;
 
       // --- プレイヤー ---
       players: [],                    // [{ id, name, isCpu }]
+      matchStartHumans: null,            // 試合開始時の人間数（観戦含む。1人開始の試合だけ0人でも30分端末に残す）
 
       // --- 配役結果 ---
       initialRoles: {},               // { playerId: role }  配られた直後の役職

@@ -2,7 +2,7 @@
  * debug.js — 本家(マイクラ版)の「デバッグ」メニュー相当（ホスト専用）
  *   結果確認(その時点の最終結果・リアルタイム) / 投票先指定 / 固定役(参加者・墓地・変化後) / CPUの能力先指定 / CPU議論発言ON/OFF / 夜ログ
  * ルーム設定の「デバッグモード」をONにすると有効。ONの間は全員に「デバッグモード中」と表示する。
- * 固定役とCPU能力先は「次の試合」に反映され、「一斉解除」するまで残る（本家と同じ）。
+ * 固定役とCPU能力先は「次の試合」に反映され、「一斉解除」するかデバッグモードをOFFにするまで残る。端末側（localStorage）にも保存し、開き直してもその間は残る。デバッグモードをOFFにすると自動で全部リセットされる（作者指示 2026-12-30）。
  */
 window.ONW = window.ONW || {};
 (function (ONW) {
@@ -20,8 +20,17 @@ window.ONW = window.ONW || {};
   const roleOn = (r) => roleOnIn(G(), r);
   const tfGroup = (role) => (ONW.TRANSFORM_GROUPS[role] || []).filter(roleOn);   // 変化候補（OFFのベータ役職を除いた変化先リスト）
 
-  /** 設定データ（固定役 / 変化後 / CPU能力先 / CPU発言OFF） */
-  const data = () => { const g = G(); { const d = (g.dbg = g.dbg || { roles: {}, tf: {}, cpu: {}, cpuTalkOff: false }); d.master = d.master || {}; d.mimic = d.mimic || {}; d.trail = d.trail || {}; d.rand = d.rand || {}; ["cat", "freeter", "visitor", "straw", "exec", "muzzle", "hack", "rabbit", "client"].forEach((k) => { d.rand[k] = d.rand[k] || {}; }); d.rand.gw = d.rand.gw || {}; d.rand.hackFake = d.rand.hackFake || {}; d.rand.drunk = d.rand.drunk || []; d.rand.lover = d.rand.lover || []; d.rand.amnesia = d.rand.amnesia || []; d.rand.chemical = d.rand.chemical || []; d.chemRoles = d.chemRoles || {}; d.chemTf = d.chemTf || {}; return d; } };
+  /** 設定データ（固定役 / 変化後 / CPU能力先 / CPU発言OFF）。端末側に保存し、「一斉解除」するかデバッグモードをOFFにするまで開き直しても残る */
+  const DBG_KEY = "onw.debugLocks.v1";
+  const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  const loadSaved = () => { try { const v = JSON.parse(localStorage.getItem(DBG_KEY) || "null"); return isObj(v) ? v : null; } catch (e) { return null; } };
+  const hasAny = (v) => Array.isArray(v) ? v.some(hasAny) : isObj(v) ? Object.values(v).some(hasAny) : !!v;
+  const save = () => { try { const d = G() && G().dbg; if (d && hasAny(d)) localStorage.setItem(DBG_KEY, JSON.stringify(d)); else localStorage.removeItem(DBG_KEY); } catch (e) {} };
+  const data = () => { const g = G(); { const d = (g.dbg = isObj(g.dbg) ? g.dbg : loadSaved() || { roles: {}, tf: {}, cpu: {}, cpuTalkOff: false }); ["roles", "tf", "cpu", "master", "mimic", "trail", "chemRoles", "chemTf", "clone", "persona", "mp", "lucky", "luckyPub"].forEach((k) => { if (!isObj(d[k])) d[k] = {}; }); d.cpuTalkOff = !!d.cpuTalkOff; if (!isObj(d.rand)) d.rand = {}; ["cat", "freeter", "visitor", "straw", "exec", "muzzle", "hack", "rabbit", "client", "gw", "hackFake"].forEach((k) => { if (!isObj(d.rand[k])) d.rand[k] = {}; }); ["drunk", "lover", "amnesia", "chemical"].forEach((k) => { if (!Array.isArray(d.rand[k])) d.rand[k] = []; }); return d; } };
+
+  /** 固定役・変化後・能力先・ランダム対象などを全部リセットする（端末側の保存も消える）。「一斉解除」と、デバッグモードをOFFにしたときの両方で使う */
+  const clearLocks = (all) => { const d = data(); if (all) d.cpuTalkOff = false; d.roles = {}; d.tf = {}; d.chemRoles = {}; d.chemTf = {}; d.cpu = {}; d.master = {}; d.mimic = {}; d.trail = {}; d.clone = {}; d.persona = {}; d.mp = {}; d.lucky = {}; d.luckyPub = {}; delete d.hakamoriPeek; d.rand = { cat: {}, freeter: {}, visitor: {}, straw: {}, exec: {}, muzzle: {}, hack: {}, rabbit: {}, hackFake: {}, gw: {}, client: {}, drunk: [], lover: [], amnesia: [], chemical: [] }; const g = G(); g.dbgWarn = []; g.dbgVotes = {}; g.dbgFoxVotes = {}; g.dbgDukeVotes = {}; ui.pick = null; ui.sub = null; save(); };
+  debug.clearLocks = clearLocks;
 
   // ---------------------------------------------------------
   // ゲーム側から呼ばれるフック
@@ -225,7 +234,7 @@ window.ONW = window.ONW || {};
     if (!g.debugOn && !window.confirm("デバッグモードをONにします。\n参加者全員の画面に「デバッグモード中」と表示されます。")) return;
     g.debugOn = !g.debugOn;
     try { localStorage.setItem("onw.debugOn.v1", g.debugOn ? "1" : "0"); } catch (e) {}   // ブラウザを開き直してもON/OFFを維持（ルーム作成時に復元）
-    if (!g.debugOn) { ui.open = false; ui.pick = null; }
+    if (!g.debugOn) { ui.open = false; clearLocks(true); }   // OFFにしたら変化先固定なども自動でリセット（端末側の保存も消える。作者指示 2026-12-30）
     ONW.net.syncLobby();
   };
 
@@ -734,7 +743,7 @@ window.ONW = window.ONW || {};
   if (!debug._fitBound) { debug._fitBound = true; window.addEventListener("resize", () => { fitOvl(document.getElementById("debug-root") || document); }); }
 
   // ---- 操作 ----
-  const refresh = () => debug.render();
+  const refresh = () => { save(); debug.render(); };   // 固定などを変えるたび端末側へ保存（空になったら保存も消える）
   debug.toggleOpen = () => { ui.open = !ui.open; ui.pick = null; ui.sub = null; refresh(); liveTick(); };
   debug.tab = (t) => { ui.tab = t; ui.pick = null; ui.sub = null; refresh(); liveTick(); };
   debug.pick = (k) => { ui.pick = ui.pick === k ? null : k; ui.sub = null; refresh(); };
@@ -861,7 +870,7 @@ window.ONW = window.ONW || {};
       ui.sub = ONW.TRANSFORM_GROUPS[role] ? "chemtf:" + key : null; }
     refresh(); };
   debug.chemTfSet = (key, t) => { const d = data(); if (t) d.chemTf[key] = t; else delete d.chemTf[key]; ui.sub = null; refresh(); };   // 変化後を選んだら、重ねたメニューを全部閉じる
-  debug.lockClear = () => { const d = data(); d.roles = {}; d.tf = {}; d.chemRoles = {}; d.chemTf = {}; d.cpu = {}; d.master = {}; d.mimic = {}; d.trail = {}; d.rand = { cat: {}, freeter: {}, visitor: {}, straw: {}, exec: {}, muzzle: {}, hack: {}, hackFake: {}, gw: {}, client: {}, drunk: [], lover: [], amnesia: [], chemical: [] }; G().dbgWarn = []; ui.pick = null; refresh(); };
+  debug.lockClear = () => { clearLocks(); refresh(); };   // リセット（端末側の保存も消える）
 
   // 指定を書き換える（空になったら項目ごと消す）
   const setCpu = (id, f) => { const d = data(), c = { ...(d.cpu[id] || {}), ...f }; Object.keys(c).forEach((k) => { if (c[k] == null || (Array.isArray(c[k]) && !c[k].length)) delete c[k]; }); if (Object.keys(c).length) d.cpu[id] = c; else delete d.cpu[id]; };
@@ -894,5 +903,6 @@ window.ONW = window.ONW || {};
   const baseRender = ONW.ui.render;
   ONW.ui.render = function () { const r = baseRender.apply(this, arguments); debug.render(); return r; };
 
+  if (G()) data();   // 端末側に保存した固定などを復元（パネルを開かなくても次の試合に反映される）
   ONW.debug = debug;
 })(window.ONW);
