@@ -22,7 +22,9 @@
 * 待機時間のはじめ（settlePre）にランダムな相手が突進先として補完され、自分が猪の狂人だと知っている本人にだけ
 * 「あなたは○○に突進します。」と届く（シャッフラー・双子の上書き連動などで知らないうちに猪になった人には知らせない。
 * 知らせると役職が変わったことが漏れるため。クライアントの猪はエージェントへ届く）。
-* 補完の対象外はマイクラ版どおり: ハッキングされている本物の猪・酔いが覚めていない猪・封印されている猪。
+* 補完の対象外は封印されている猪だけ（作者仕様 2026-12-30: 夜または朝に指定しなかった場合はランダムで強制的に選択）。
+* 酔いが覚めていない猪は待機時間では補完せず、昼に酔いが覚めて夜能力を使わなかった場合に投票開始前にランダムで強制的に選択する
+* （ensureBeforeVote。net.js の toVote が投票開始前に呼ぶ。知らせてよい宛先には「あなたは○○に突進します。」がバナーで届く）。
 * カルメンに囁かれて夜能力をもう1回使える場合も、突進先が無ければ選び直せるのがマイクラ版だが、
 * Web版ではこの補完が同じ状態（突進先なしでは昼を迎えない）を保証する。
 * ・朝の演出（作者メモ「夜に選んで🐗マークでめくり」）: 猪の狂人から見て、選んだ相手のカードが「🐗」の面
@@ -140,7 +142,7 @@ return counts;
 * 「あなたは○○に突進します。」と知らせると、役職が変わったことが漏れる（作者指摘 2026-12-13）。
 * 記憶喪失の猪も知らないので出さない。
 */
-function knowsBoar(g, id) { return ONW.knowsRole(g, id, ID); } // 共通ヘルパー（js/state.js。判定材料は従来どおり）
+function knowsBoar(g, id) { return ONW.knowsOwnRole ? ONW.knowsOwnRole(g, id, ID) : ONW.knowsRole(g, id, ID); } // 配布材料＋知って手に入れた記録（コスプレ・墓荒らし・酔い覚め等。知らないうちに猪になった人には知らせない）
 /** 補完の通知の宛先（知らせてよい席。なければ null）。クライアントの猪は結果がエージェントだけのものなのでエージェントへ */
 function autoNotifySeat(g, id) {
 const P = ONW.proxyAgent;
@@ -156,7 +158,7 @@ return knowsBoar(g, id) ? id : null;
 /**
 * 夜に選べなかった猪の狂人への補完（マイクラ版 ensureBoarMadmanTargetsBeforeDay。待機時間のはじめ settlePre で呼ぶ）。
 * 最終盤面で猪の狂人を持ち、突進先が無く、ハッキングされておらず・酔いが覚めていなくもなく・封印もされていない人に、
-* ランダムな自分以外の参加者を突進先にする。通知文は g.boarMadmanAuto[宛先] = [突進先...] に残し、settleMsg が届ける。
+* ランダムな自分以外の参加者を突進先にする。通知文は g.boarMadmanAuto[宛先] = [突進先...] に残し、settleMsg が情報欄とバナー（「あなたは○○に突進します。」作者仕様 2026-12-30）で届ける。
 * 宛先は autoNotifySeat（知らないうちに猪になった本人には知らせない。突進先の補完自体は行う）。
 */
 function ensureTargets(c) {
@@ -167,7 +169,6 @@ if (ONW.mimic.eff(g, p.id)!== R_()) return;
 if (targetOf(g, p.id)) return; // すでに突進先がある（酔いが覚めていない人は targetOf が null を返すので下の条件でも弾く）
 if (ONW.hiddenDrunk(g, p.id)) return; // 酔いが覚めていない猪は補完しない（マイクラ版どおり）
 if (ONW.seal && ONW.seal.is(g, p.id)) return; // 封印されている猪は補完しない（マイクラ版どおり）
-if (g.hackRole && g.hackRole[p.id]) return; // ハッキングされている本物の猪は補完しない（マイクラ版どおり）
 const others = (g.players || []).filter((q) => q.id!== p.id);
 if (!others.length) return;
 const t = others[Math.floor(Math.random() * others.length)].id;
@@ -176,6 +177,33 @@ const seat = autoNotifySeat(g, p.id);
 if (seat) { const auto = (g.boarMadmanAuto = g.boarMadmanAuto || {}); (auto[seat] = auto[seat] || []).push(t); }
 if (g.nightLogsAll) g.nightLogsAll.push(`猪の狂人 ${p.name} は ${nm(g, t)} に突進します。`);
 });
+}
+
+/**
+* 投票開始前の強制選択（作者仕様 2026-12-30）。
+* 酔っ払っていて夜能力を使わなかった猪（昼に酔いが覚めても使わなかった分）や、昼の途中で猪になって選ばなかった分など、
+* 突進先が決まっていない猪は、投票開始前に生きている自分以外の相手からランダムに強制的に選択する。
+* 封印されている猪・死亡している猪は対象外。すでに突進先がある猪はそのまま。
+* 戻り値: 知らせてよい宛先への通知 [{ seat, text }]（net.js が sealday で届ける。CPU・知らないうちに猪になった人には知らせない）。
+*/
+function ensureBeforeVote(g) {
+const notes = [];
+if (!g ||!g.currentRoles) return notes;
+(g.players || []).forEach((p) => {
+if ((g.deadIds || []).includes(p.id)) return;
+if (ONW.mimic.eff(g, p.id)!== R_()) return;
+if (ONW.getRoleBound(g, "boarMadmanTarget", p.id)) return; // すでに決まっている
+if (ONW.seal && ONW.seal.is(g, p.id)) return; // 封印されている猪は強制しない
+const others = (g.players || []).filter((q) => q.id!== p.id && !(g.deadIds || []).includes(q.id));
+if (!others.length) return;
+const t = others[Math.floor(Math.random() * others.length)].id;
+setTarget(g, p.id, t);
+if (g.nightLogsAll) g.nightLogsAll.push(`猪の狂人 ${p.name} は ${nm(g, t)} に突進します。`);
+const seat = autoNotifySeat(g, p.id);
+const seatPlayer = seat && (g.players || []).find((q) => q.id === seat);
+if (seat && seatPlayer && !seatPlayer.isCpu && !ONW.hiddenDrunk(g, seat)) notes.push({ seat, text: `あなたは${nm(g, t)}に突進します。` });
+});
+return notes;
 }
 
 /** 結果発表の突進演出用（実際に強制が働いた猪の分だけ）: { list: [{ byId, by, toId, to}]} */
@@ -213,7 +241,7 @@ if ((ONW.WOLF_KIND || []).includes(tr) || tr === "wolf_marked" || (g.promotedWol
 return out;
 }
 
-ONW.boarMadman = { targetOf, pairs, activePairs, forcedTarget, setTarget, nightLine, coText, coShort, applyForcing, ensureTargets, knowsBoar, autoNotifySeat, resultData, lines, achievements};
+ONW.boarMadman = { targetOf, pairs, activePairs, forcedTarget, setTarget, nightLine, coText, coShort, applyForcing, ensureTargets, ensureBeforeVote, knowsBoar, autoNotifySeat, resultData, lines, achievements};
 
 // ---- CPUの夜の行動: 自分以外の1人をランダムに選ぶ（デバッグの指定があればそれ。犬の狂人の cpuRun と同じ） ----
 function cpuRun(n, p, label, cur, rid) {
@@ -232,7 +260,7 @@ n.nn(rid);
 
 ONW.defineRole(ID, {
 info: { observe: "player", sealTarget: true, deck: 154, name: "猪の狂人", team: ONW.TEAM.WOLF, wakeOrder: 12, sort: 1.7006,
-desc: "人狼が誰かは分かりません。夜に自分以外の1人を選びます（突進先）。朝、猪の狂人から見て選んだ相手のカードが🐗でめくれます。投票では、どこに投票しても必ず突進先への票になります（御乱心や羊の狂人の書き換え・ペンギンの滑り・交換者の入れ替えでも変わりません）。突進先が投票前に死亡していた場合は、自由に投票できます。封印されている間は、夜に選べず投票の強制も働きません。夜に選べなかった場合は、昼の始まりにランダムな相手が突進先になります。役職が入れ替わると、突進先の判定もカードについていきます（上書きされると消えます）。"},
+desc: "人狼が誰かは分かりません。夜に自分以外の1人を選びます（突進先）。朝、猪の狂人から見て選んだ相手のカードが🐗でめくれます。投票では、どこに投票しても必ず突進先への票になります（御乱心や羊の狂人の書き換え・ペンギンの滑り・交換者の入れ替えでも変わりません）。突進先が投票前に死亡していた場合は、自由に投票できます。封印されている間は、夜に選べず投票の強制も働きません。夜または朝に指定しなかった場合はランダムな相手が突進先になります。酔っ払っていて夜能力を使わなかった場合は、投票開始前にランダムな相手が突進先になります。役職が入れ替わると、突進先の判定もカードについていきます（上書きされると消えます）。"},
 groups: { mad: 3.007, "transform:dark_avatar": 36}, // 狂人系（人狼判定には数えない）・闇の化身の変化先。並びは ROLE_ORDER（wiki の order 119）で決まる
 achievements,
 uiNight: {
@@ -286,7 +314,8 @@ settlePre: { order: 20, run(c) { ONW.boarMadman.ensureTargets(c);}},
 settleMsg: { order: 20, run(c, p, mode) {
 const g = c.g, ts = (g.boarMadmanAuto || {})[p.id];
 if (mode!== "settle" ||!ts) return {};
-return { logs: [].concat(ts).map((t) => `あなたは${nm(g, t)}に突進します。`)};
+const logs = [].concat(ts).map((t) => `あなたは${nm(g, t)}に突進します。`);
+return { logs, boarBanner: logs.join("\n") }; // ランダムに決まったときはバナーでも通知（作者仕様 2026-12-30。情報欄の文も残す）
 }},
 /** 結果発表: 票数が出る前に、全員の画面で猪の狂人のカードから突進先へ 🐗 が突進する（作者メモ） */
 stageResult: {

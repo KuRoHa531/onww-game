@@ -2798,6 +2798,15 @@ window.ONW = window.ONW || {};
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 3600);
   };
+  /** 猪の狂人: 突進先がランダムに決まった本人の画面にだけ「あなたは○○に突進します。」のバナーを出す（作者仕様 2026-12-30。従者通知と同じ作り・同じ長さ） */
+  ui.showBoar = function (text) {
+    document.querySelectorAll(".boar-banner").forEach((e) => e.remove());
+    const el = document.createElement("div");
+    el.className = "servant-banner boar-banner";
+    el.innerHTML = `<span class="servant-banner__text">🐗 ${esc(String(text || ""))}</span>`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3600);
+  };
   ui.updateTimer = function () {
     if (ONW.stage && ONW.stage.drunkTick) ONW.stage.drunkTick();   // 酔っ払い: 自分のカードの「酔いが覚めるまで」を毎秒更新
     if (ONW.stage && ONW.stage.coffeeTick) ONW.stage.coffeeTick();   // ケセド: 自分のカードの「コーヒータイム終了まで」を毎秒更新

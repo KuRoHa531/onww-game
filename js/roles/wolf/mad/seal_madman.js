@@ -334,10 +334,12 @@
       const g = c.g;
       const humanOf = (id) => { const q = g.players.find((x) => x.id === id); return !!q && !q.isCpu; };
       ONW.seal.settle(g, { hold: c.hold, reveal: (id, r) => { if (humanOf(id) && (r.mode === "put" || ONW.seal.noticeable(g, id))) (g.morningReveals = g.morningReveals || {})[id] = r; } });   // 演出は人間の本人にだけ
+      // 封印を使う役職（封印の狂人・エルフリンデ）自身が封印されていて、夜能力を選ばなかった場合も封印の演出を出す（作者仕様 2026-12-30）
+      g.players.forEach((p) => { const r0 = (g.initialRoles || {})[p.id]; if (!p.isCpu && (r0 === "seal_madman" || r0 === "elfrinde") && !(g.sealIntent || {})[p.id] && ONW.seal.noticeable(g, p.id)) (g.morningReveals = g.morningReveals || {})[p.id] = ONW.seal.revealFail(p.id, ONW.seal.byRole(g, p.id)); });
     } },
     /** 待機時間: 封印されている本人にだけ出す。
      *   ・夜の能力がない役職（村人・スターなど）: 封印通知の文章 + 封印マークの演出（sealMark）
-     *   ・夜の能力がある役職で、夜に能力を使わなかった人: 失敗の文は夜の結果に出ているので、封印マークの演出（sealMark）だけ（使った人は朝にお札の演出が出ている）
+     *   ・夜の能力がある役職: 朝の封印演出（morningReveals）が出ているのでここでは出さない。朝の連鎖などで朝の演出が無い場合だけ封印マーク（sealMark）
      *   酔っ払い（まだ覚めていない人）は気づけないので、何も出さない。再入室でも同じ内容を返す */
     settleMsg: { order: 5, run(c, p, mode) {
       const g = c.g;

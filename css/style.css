@@ -3409,6 +3409,7 @@ body.duke-meeting::before, body.dk-result::before { content: ""; position: fixed
 .result-sheet .rs-tag-reverse { color: #6fc3ff; }   /* 反転者: 「(+反転1)」 */
 
 .servant-banner.lawyer-banner { top: 30%; }
+.servant-banner.boar-banner { top: 36%; width: max-content; max-width: min(94vw, 820px); white-space: pre-line; text-align: center; border-radius: 24px; line-height: 1.35; font-size: clamp(15px, 3.6vw, 23px); }   /* 猪の狂人: ランダム突進先の通知。ほかのバナーと重ならない */
 .servant-banner.carmen-banner { top: 24%; width: max-content; max-width: min(94vw, 820px); white-space: normal; text-align: center; text-wrap: balance; border-radius: 24px; line-height: 1.35; font-size: clamp(15px, 3.6vw, 23px); }   /* エージェント宛の長い文でもスマホで溢れない */   /* カルメン: 囁かれた村人陣営の人に出る。従者・弁護士のバナーと重ならない */   /* 弁護士: 従者バナーと重ならない */
 
 /* 勝利の貼り重ね（docs/win-ladder.md）: 新しい勝利が上から貼り付けられ、前の勝利は重ねられて小さく・薄く・取り消し線になる */
