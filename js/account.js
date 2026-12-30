@@ -372,16 +372,23 @@ window.ONW = window.ONW || {};
         { onConflict: "user_id" });
     } catch (e) { /* 記録できなくてもゲームは続ける */ }
   };
-  acc.roomClear = async function () {
+  acc.roomClear = async function (code, seat, key) {
     if (!acc.activeUser() || !acc.sb) return;   // ゲストモードで退出しても、通常モードの再入室記録は消さない
-    try { await acc.sb.from("room_members").delete().eq("user_id", acc.user.id); } catch (e) {}
+    try {
+      let q = acc.sb.from("room_members").delete().eq("user_id", acc.user.id);
+      // 退出した部屋の記録だけを消す。削除が遅れて新しい部屋を作ったあとに届いても、新しい記録を消さない
+      if (code) q = q.eq("room_code", String(code).toUpperCase());
+      if (seat) q = q.eq("seat_id", String(seat));
+      if (key) q = q.eq("resume_key", String(key));
+      await q;
+    } catch (e) {}
   };
   acc.roomLoad = async function () {
     if (!acc.activeUser() || !acc.sb) return null;   // ゲストモード中は再入室先も出さない
     try {
       const { data, error } = await acc.sb.from("room_members").select("room_code,seat_id,resume_key,updated_at").eq("user_id", acc.user.id).maybeSingle();
       if (error || !data) return null;
-      if (Date.now() - new Date(data.updated_at).getTime() > ROOM_TTL_MS) { acc.roomClear(); return null; }
+      if (Date.now() - new Date(data.updated_at).getTime() > ROOM_TTL_MS) { acc.roomClear(data.room_code, data.seat_id, data.resume_key); return null; }
       return data;
     } catch (e) { return null; }
   };

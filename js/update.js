@@ -78,7 +78,11 @@
       if (res.ok) {
         const data = await res.json();
         const serverVer = data && typeof data.v === "string" ? data.v : null;
-        if (serverVer && verNewer(serverVer, myVer)) { updateFound = true; syncBtn(); return; }
+        if (serverVer && verNewer(serverVer, myVer)) {
+          const g = game(), net = ONW.net;
+          if (g && ONW.PHASE && g.phase === ONW.PHASE.TITLE && !(net && (net.peer || net.rec || net.connecting))) { checkFresh(); return; }   // 部屋を抜けてタイトルにいるなら、古い版のまま作成・入室を試させず新版へ寄せる
+          updateFound = true; syncBtn(); return;
+        }
         if (serverVer) return;   // 版が取れて同じ／古いなら、index.html を見に行く必要はない
       }
     } catch (e) { /* version.json が取れなければ index.html で見る */ }
@@ -93,7 +97,7 @@
   setTimeout(check, 8000);
 
   // ---- 部屋の控えを作ってから再読み込み（更新ボタンと自動チェックで共用） ----
-  function reloadWithBackup() {
+  function reloadWithBackup(serverVer) {
     try {
       sessionStorage.removeItem(FLAG_KEY);
       const net = ONW.net;
@@ -106,6 +110,8 @@
         sessionStorage.setItem(FLAG_KEY, JSON.stringify({ at: Date.now(), host: false, code: net.code }));
       }
     } catch (e) { /* 控えが作れなくても、再読み込み自体は行う */ }
+    const net2 = ONW.net;
+    if (!(net2 && net2.code && net2.peer)) { location.replace(basePath() + "?__v=" + encodeURIComponent(serverVer || Date.now())); return; }   // 部屋にいないときはHTTPキャッシュを迂回するURLで取り直す
     location.reload();
   }
   btn.addEventListener("click", reloadWithBackup);
@@ -129,8 +135,9 @@
     if (tried) { if (!updateFound) { updateFound = true; syncBtn(); } return; }
     try { sessionStorage.setItem(AUTO_KEY, JSON.stringify({ to: serverVer, at: Date.now() })); } catch (e) {}
     try { localStorage.setItem(AUTO_LS_KEY, JSON.stringify({ to: serverVer, at: Date.now() })); } catch (e) {}
-    reloadWithBackup();
+    reloadWithBackup(serverVer);
   }
+  ONW.updateCheckFresh = checkFresh;
   checkFresh();  // 起動時
   window.addEventListener("pageshow", (e) => { if (e && e.persisted) checkFresh(); });  // メモリ復元（アプリ版で開き直したとき）
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { check(); checkFresh(); } });

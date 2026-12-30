@@ -27,9 +27,10 @@ window.ONW = window.ONW || {};
   main.goToTitle = function goToTitle() {
     stopDayTimer();
     ONW.net.leave({ forget: true });   // 自分から退出したときだけ再入室の記録を消す
-    Object.assign(game, ONW.createInitialState());
+    Object.assign(game, ONW.createInitialState()); game.error = "";
     rerender();
     ONW.net.checkRejoin();
+    if (ONW.updateCheckFresh) ONW.updateCheckFresh();   // 部屋を抜けてタイトルに戻った時点で新版があれば、古いキャッシュのまま作成・入室を試させない
   };
 
   /** タイトル画面の「ルームに戻る」 */
@@ -56,6 +57,8 @@ window.ONW = window.ONW || {};
   main.createRoom = function createRoom() {
     const { name } = readInputs();
     if (!name) return fail("名前を入力してください。");
+    if (ONW.net.connecting) return;
+    game.error = "接続しています…"; rerender();
     ONW.net.createRoom(name, fail);
   };
 
@@ -63,6 +66,8 @@ window.ONW = window.ONW || {};
     const { name, code } = readInputs();
     if (!name) return fail("名前を入力してください。");
     if (code.length !== 4) return fail("部屋コード（4文字）を入力してください。");
+    if (ONW.net.connecting) return;
+    game.error = "接続しています…"; rerender();
     ONW.net.joinRoom(code, name, fail);
   };
 

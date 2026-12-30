@@ -1252,7 +1252,7 @@ window.ONW = window.ONW || {};
     banner(null);
     { const g0 = G(); if (g0) { g0.result = null; g0.viewResult = false; } }   // 部屋を出たら前回の結果も消す（別の部屋に「前回の結果を見る」が残らないように）
     if (opt && opt.forget) clearLocalSnap();   // 自分から退出したときだけ、端末内の引き継ぎ記録も消す
-    if (opt && opt.forget && ONW.account && ONW.account.roomClear) net.forgetP = ONW.account.roomClear();   // 消し終わる前に checkRejoin が古い記録を拾わないよう待てるようにする
+    if (opt && opt.forget && ONW.account && ONW.account.roomClear) net.forgetP = ONW.account.roomClear(net.code, net.selfSeat, net.myKey);   // 消し終わる前に checkRejoin が古い記録を拾わないよう待てるようにする
     if (opt && opt.forget) { net.rejoinInfo = null; net.hostResume = null; }
     stallShown = false; tkOff = 0;
     Object.assign(net, { peer: null, connecting: false, conns: {}, hostConn: null, isHost: false, code: "", meta: {}, hostSeat: "host", selfSeat: "", keys: {}, origHost: null, order: [], myKey: "", myName: "", rec: null, xfer: null, frozen: false, snapStr: "", snapPlanned: false, snapAt: 0, snapReqAt: 0, pendingActs: [], origSeat: null, rx: {}, onFail: null });
@@ -1962,7 +1962,7 @@ window.ONW = window.ONW || {};
     if (d.t === "hb") return;
     if (d.t === "welcome") {
       net.rejoinedAt = net.rec ? Date.now() : 0;   // 再接続で戻れた時刻（直後に来るロビーで結果画面を残すため）
-      net.selfSeat = d.seat; net.hostSeat = d.hostSeat; net.order = d.order || []; net.origSeat = d.orig || null; net.rec = null; net.connecting = false;
+      G().error = ""; net.selfSeat = d.seat; net.hostSeat = d.hostSeat; net.order = d.order || []; net.origSeat = d.orig || null; net.rec = null; net.connecting = false;
       banner(null);
       flushActs();   // 再接続中に溜まっていた自分の操作（CO・投票・能力など）を、新しいホストへ送り直す
       if (ONW.account && ONW.account.roomSave) ONW.account.roomSave(net.code, net.selfSeat, net.myKey);
@@ -1996,7 +1996,7 @@ window.ONW = window.ONW || {};
   }
   function recoveryFailed(why, onFail) {
     const f = onFail || net.onFail;
-    if (why === "deny" && ONW.account && ONW.account.roomClear) ONW.account.roomClear();   // 席に戻れない記録は消す
+    if (why === "deny" && ONW.account && ONW.account.roomClear) ONW.account.roomClear(net.code, net.selfSeat, net.myKey);   // 席に戻れない記録は消す
     net.leave();   // 再入室の情報は残す（トップ画面の「ルームに戻る」で再入室できる）
     if (f) f((why === "gone" ? "ルームが見つかりませんでした。すでに終了している可能性があります。" : "ルームとの接続が切れました。") + (ONW.account && ONW.account.activeUser && ONW.account.activeUser() ? "トップ画面の「ルームに戻る」から再入室できる場合があります。" : ""));
   }
@@ -2037,13 +2037,13 @@ window.ONW = window.ONW || {};
     // 退出直後の旧Peer破棄と再入室記録の削除が終わる前に新しい接続を張らない。
     // 旧Peer・確認用Peer・削除処理が残ったまま作成／入室すると、合図サーバー側の古い接続と競合したり、
     // 新しい部屋の再入室記録を古い削除処理が消したりして、抜けたあと作り直せない・入れない状態になる。
-    try { if (net.forgetP) await net.forgetP; } catch (e) {}
-    if (gen === net.gen) net.forgetP = null;
+    try { if (net.forgetP) await Promise.race([net.forgetP, new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}   // 記録削除が返らない通信でも作成・入室を止め続けない（削除は退出した部屋分だけに絞ってある）
     if (pendingPeerDestroy.size) await new Promise((r) => setTimeout(r, 180));
     destroyPendingPeers();
     return gen === net.gen;
   }
   net.createRoom = function (name, onError, attempt) {
+    if (!attempt && net.connecting) return;   // 連打で接続試行を最初からやり直し続けない
     if (typeof Peer === "undefined") { onError("接続ライブラリを読み込めませんでした。ページを再読み込みしてください。"); return; }
     attempt = attempt || 0;
     if (!attempt) net.leave();
@@ -2069,7 +2069,7 @@ window.ONW = window.ONW || {};
         done = true; clearTimeout(to); net.connecting = false;
         net.peer = peer; net.isHost = true; net.code = code; net.hostSeat = "host"; net.selfSeat = "host";
         net.keys = { host: net.myKey }; net.meta = { host: ONW.account.me() }; net.origHost = { seat: "host", key: net.myKey };
-        const g = G(), saved = ONW.settings.load();
+        const g = G(), saved = ONW.settings.load(); g.error = "";
         if (saved) ONW.settings.apply(g, saved);            // 前回のルールを復元
         try { g.debugOn = localStorage.getItem("onw.debugOn.v1") === "1" && !!(ONW.debug && ONW.debug.allowed()); } catch (e) {}   // デバッグモードのON/OFFも前回のまま
         try { g.bubbleChat = localStorage.getItem("onw.bubbleChat.v1") !== "0"; } catch (e) {}   // 吹き出しチャット: 保存済みのON/OFFはそのまま尊重し、未保存ならデフォルトON
@@ -2086,6 +2086,7 @@ window.ONW = window.ONW || {};
     });
   };
   net.joinRoom = function (code, name, onError) {
+    if (net.connecting) return;
     if (typeof Peer === "undefined") { onError("接続ライブラリを読み込めませんでした。ページを再読み込みしてください。"); return; }
     net.leave();
     code = code.trim().toUpperCase();
@@ -2121,7 +2122,7 @@ window.ONW = window.ONW || {};
     clientStart({ code: row.code, name, resume: row.seat, retry: true, maxMs: 30000, onFail: () => {
       const snap = loadLocalSnap();   // 自分がホストだった部屋なら、参加者として入れなくてもホスト復元で試合へ戻る（ロビーに戻さない）
       if (snap && snap.code === row.code) { net.rejoinInfo = null; net.leave(); net.hostResume = { code: snap.code, at: snap.at }; net.resumeHost(onError); return; }
-      if (ONW.account && ONW.account.roomClear) ONW.account.roomClear();
+      if (ONW.account && ONW.account.roomClear) ONW.account.roomClear(row.code, row.seat, row.key);
       net.rejoinInfo = null; net.leave();
       onError("ルームが見つかりませんでした。すでに終了している可能性があります。");
     } });
@@ -2165,7 +2166,7 @@ window.ONW = window.ONW || {};
       if (stale()) return;
       if (st === "gone") { await new Promise((r) => setTimeout(r, 2500)); if (stale()) return; st = await probeRoom(row.room_code, seq); }   // ホスト交代の最中かもしれないので、少し待ってもう一度
       if (stale()) return;
-      if (st === "gone") { try { await A.roomClear(); } catch (e) {} if (stale()) return; row = null; }
+      if (st === "gone") { try { await A.roomClear(row.room_code, row.seat_id, row.resume_key); } catch (e) {} if (stale()) return; row = null; }
       else if (st !== "alive") row = null;   // 通信できず確かめられなかったときも出さない（記録は消さず、次にタイトルを開いたときに調べ直す）
     }
     net.rejoinInfo = row ? { code: row.room_code, seat: row.seat_id, key: row.resume_key } : null;
