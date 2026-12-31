@@ -314,11 +314,11 @@ window.ONW = window.ONW || {};
     lastSt = st && !st.error ? st : null; openTeam = null; openDeaths = false;
     if (!st || st.error) return `<h2>戦績</h2><p class="night-step__hint">戦績を読み込めませんでした。（管理者向け: setup.sql の「8.」を実行してください）</p>`;
     if (!st.total) return `<h2>戦績</h2><p class="night-step__hint">まだ戦績がありません。</p>${favSectionHtml()}`;
-    // 自分の直近の戦いは押すとリザルトが見れる（他人の分は参加者本人だけなので押せない）
+    // 直近の戦いは自分の分も他人の分も押すとリザルトが見れる（作者指摘 2026-12-31）
     const recent = st.recent.map((r) => {
       const inner = `${r.won ? "勝" : "負"}<small>${esc(rn(r.final_role || r.initial_role))}</small>`;
       const cls = `pf-chip ${r.won ? "win" : "lose"}`;
-      return mine && r.match_key
+      return r.match_key
         ? `<button type="button" class="${cls} pf-chip--btn" title="${esc(rn(r.final_role || r.initial_role))}" onclick="ONW.profile.openMatch('${favKey(r.match_key)}')">${inner}</button>`
         : `<span class="${cls}" title="${esc(rn(r.final_role || r.initial_role))}">${inner}</span>`;
     }).join("");
