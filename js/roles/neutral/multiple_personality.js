@@ -11,6 +11,9 @@
  *    現在の人格を引き継ぐ。
  *  ・反転が起きるのは「多重人格の保持者か、銀狼に多重人格と思い込まされている人」が1人でもいるときだけ
  *    （どちらもいなければ全体反転は増えない。マイクラ版 onAbilityCompletedForMultiPersonality）。
+ *  ・その能力で新しく多重人格になった人は、その能力自体では反転しない（作者決定 2027-01-01。
+ *    パッチで墓地から拾った直後に初期人格から変わるのはおかしいため。能力の開始前からいた
+ *    保持者・思い込みの人だけがその能力で反転する）。
  *  ・対象外の夜能力（情報のみ）: プロファイラー・統率の人狼・魔界公爵・弁護士・麻婆の人狼。
  *    昼は全てのGUI選択式が対象（代行者の指令・勝負師の予想はマイクラ版で dayActionDone が立たないため対象外）。
  *  ・封印された多重人格は、その時点の人格で凍結する（以後の反転に付いていかない）。
@@ -226,11 +229,26 @@ const M = (ONW.multiPersona = {
   },
 
   /**
+   * 能力の開始前にいた保持者・思い込みの人の控え。能力の実行前に取り、onAbility へ渡す。
+   * その能力で新しく多重人格になった人を、その能力自体の反転から外すために使う
+   * （作者決定 2027-01-01: パッチで拾った直後は初期人格のまま。次に誰かが能力を使ったら反転する）。
+   */
+  beforeAbility(g) {
+    M.ensure(g);
+    const dead = g.deadIds || [];
+    return {
+      holders: (g.players || []).filter((p) => M.isHolder(g, p.id) && !dead.includes(p.id)).map((p) => p.id),
+      believers: (g.players || []).filter((p) => !M.isHolder(g, p.id) && g.hackRole && g.hackRole[p.id] === ID && !dead.includes(p.id)).map((p) => p.id),
+    };
+  },
+
+  /**
    * 能力が1つ完了した（反転トリガーの本体）。net.js / cpu.js の実行チョークポイントから呼ばれる。
    * actorId: 使った人 / roleUsed: 使った（と思っている）役職 / when: "night"（夜・朝の連鎖は待機時間にまとめて演出）
    *   | "day"（昼はリアルタイム演出。mpLive に積み、net.js が flush する）。
+   * before: 能力の開始前の控え（beforeAbility）。渡された場合、その能力で新しくなった人は反転しない。
    */
-  onAbility(g, actorId, roleUsed, when) {
+  onAbility(g, actorId, roleUsed, when, before) {
     M.ensure(g);
     if (g.mpSuppress && g.mpSuppress[actorId]) { delete g.mpSuppress[actorId]; return; }   // 抑制は1回で消費
     if (when === "night") {
@@ -243,12 +261,18 @@ const M = (ONW.multiPersona = {
       }
     }
     const dead = g.deadIds || [];
-    const holders = (g.players || []).filter((p) => M.isHolder(g, p.id) && !dead.includes(p.id)).map((p) => p.id);
-    const believers = (g.players || []).filter((p) => !M.isHolder(g, p.id) && g.hackRole && g.hackRole[p.id] === ID && !dead.includes(p.id)).map((p) => p.id);
-    if (!holders.length && !believers.length) return;               // 誰もいなければ全体反転は増えない（マイクラ版）
+    const curHolders = (g.players || []).filter((p) => M.isHolder(g, p.id) && !dead.includes(p.id)).map((p) => p.id);
+    const curBelievers = (g.players || []).filter((p) => !M.isHolder(g, p.id) && g.hackRole && g.hackRole[p.id] === ID && !dead.includes(p.id)).map((p) => p.id);
+    // その能力で新しくなった人は、その能力自体では反転しない（開始前からいた人だけが対象）
+    const holders = before ? curHolders.filter((id) => (before.holders || []).includes(id)) : curHolders;
+    const believers = before ? curBelievers.filter((id) => (before.believers || []).includes(id)) : curBelievers;
+    const newcomers = before ? curHolders.filter((id) => !(before.holders || []).includes(id)) : [];
+    if (!holders.length && !believers.length) return;               // 開始前に誰もいなければ全体反転は増えない（新しくなった人だけでも増えない）
     // 封印された保持者は、この反転の直前の人格で凍結して反転に付いていかない
     holders.forEach((id) => { if (ONW.seal && ONW.seal.is(g, id) && !g.mpFrozen[id]) M.freeze(g, id); });
     g.mpFlips += 1;
+    // 全体反転が進んでも新しくなった人の人格は初期人格のままにする（基準を1つ進めて相殺する）
+    newcomers.forEach((id) => { const rec = g.mpRecord[id]; if (rec && !rec.gone) rec.base += 1; });
     holders.forEach((id) => {
       if (g.mpFrozen[id]) return;                                   // 凍結した人は反転しない・通知も止まる
       g.mpSeen[id] = (g.mpSeen[id] || 0) + 1;

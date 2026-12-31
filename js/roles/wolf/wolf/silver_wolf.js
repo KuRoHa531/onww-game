@@ -98,8 +98,15 @@
       const w = wolves || [];
       return { id: t, fail: true, mate: w.includes(t), n: w.length };
     },
-    /** 結果画面用: [[銀狼のID, 対象のID, 思い込ませた役職]] */
-    pairs: (g) => Object.keys(g.hackTarget || {}).map((a) => [a, g.hackTarget[a], (g.hackRole || {})[g.hackTarget[a]] || (g.hackCutRole || {})[g.hackTarget[a]] || null]),
+    /** 結果画面用: [[銀狼のID, 対象のID, 思い込ませた役職]]。双子の相方へ共有された分も含める */
+    pairs: (g) => {
+      const out = Object.keys(g.hackTarget || {}).map((a) => [a, g.hackTarget[a], (g.hackRole || {})[g.hackTarget[a]] || (g.hackCutRole || {})[g.hackTarget[a]] || null]);
+      Object.keys(g.hackSource || {}).forEach((t) => {
+        const a = g.hackSource[t];
+        if (!out.some(([x, y]) => x === a && y === t)) out.push([a, t, (g.hackRole || {})[t] || (g.hackCutRole || {})[t] || null]);
+      });
+      return out;
+    },
   });
 
   /* ===== ハッキングされた人の動作（2of4）=====

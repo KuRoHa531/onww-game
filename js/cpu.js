@@ -114,7 +114,8 @@ window.ONW = window.ONW || {};
     nightSteps().forEach((s) => {
       if (!on(s.nd.stage)) return;
       const exec = (actor) => { const p = g.players.find((q) => q.id === actor.id) || actor; const runExec = () => {
-        const mpFlip = () => { if (ONW.multiPersona) ONW.multiPersona.onAbility(g, p.id, act(p), "night"); };   // 多重人格: 能力が完了したら反転（封印で失敗してもマイクラ版は actionDone が立つ）
+        const mpBefore = ONW.multiPersona ? ONW.multiPersona.beforeAbility(g) : null;   // 多重人格: その能力で新しくなった人はその能力では反転しない
+        const mpFlip = () => { if (ONW.multiPersona) ONW.multiPersona.onAbility(g, p.id, act(p), "night", mpBefore); };   // 多重人格: 能力が完了したら反転（封印で失敗してもマイクラ版は actionDone が立つ）
         if (s.nd.stage !== "seal" && ONW.seal.failIfSealed(g, actor._proxy || p.id, act(p), { hold, mimic: ONW.mimic.cardRole(g, p.id, role(p)) || false, owner: p.id })) { mpFlip(); return; }   // 封印判定は代行ならエージェント側（クライアント封印では止まらない）
         const kb0 = !!((g.keyBlockedActors || {})[p.id]);
         const snap = actor._proxy ? proxyInfoSnap(g, p.id) : null;
@@ -137,7 +138,8 @@ window.ONW = window.ONW || {};
       const label = rn(got), keep = i.relic ? { ...i.relic } : null;
       const nd = (ONW.roleDef(got) || {}).cpuNight;
       const asMimic = ONW.mimic.isMimic(g, p.id, g.currentRoles[p.id]) && ONW.mimic.roleOf(g, p.id) === got;
-      const mpFlip = () => { if (ONW.multiPersona) ONW.multiPersona.onAbility(g, p.id, got, "day"); };   // 多重人格: 朝の連鎖・酔い覚めの能力も反転トリガー（リアルタイム演出。呼び出し側が flush する）
+      const mpBefore = ONW.multiPersona ? ONW.multiPersona.beforeAbility(g) : null;   // 多重人格: その能力で新しくなった人（パッチで拾った等）はその能力では反転しない
+      const mpFlip = () => { if (ONW.multiPersona) ONW.multiPersona.onAbility(g, p.id, got, "day", mpBefore); };   // 多重人格: 朝の連鎖・酔い覚めの能力も反転トリガー（リアルタイム演出。呼び出し側が flush する）
       if (ONW.seal.failIfSealed(g, p._proxy || p.id, got, { hold, mimic: asMimic ? g.currentRoles[p.id] : false, owner: p.id })) { mpFlip(); return; }   // 封印判定は代行ならエージェント側   // 墓荒らし・ドッペルで手にした模倣の人狼が、模倣先の能力を使う（夜ログは出さず、新聞には「模倣の人狼」）
       const kb0 = !!((g.keyBlockedActors || {})[p.id]);
       const exec = () => {

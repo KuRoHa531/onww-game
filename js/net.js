@@ -743,7 +743,7 @@ window.ONW = window.ONW || {};
     if (d.t === "donutnews") { if (d.text && !(g.nightLogs || []).includes(d.text)) { g.nightLogs = [...(g.nightLogs || []), d.text]; if (ONW.ui.refreshInfo) ONW.ui.refreshInfo(); } if (d.kind && !d.quiet && !g.isSpectator && ONW.ui.showDonut) ONW.ui.showDonut(d.kind); if (ONW.ui && g.phase === PH().ONLINE_DAY) ONW.ui.render(g); }   // ドーナツ屋: 酔い覚め・封印解除などで遅れて届いたドーナツ（または失敗）の通知（本人だけに届く）。🍩バナーが出て、情報確認にも載る。再入室（quiet）では演出は出さない
     if (d.t === "screwnews") { if (d.text && !(g.nightLogs || []).includes(d.text)) { g.nightLogs = [...(g.nightLogs || []), d.text]; if (ONW.ui.refreshInfo) ONW.ui.refreshInfo(); } if (!d.quiet && !g.isSpectator && ONW.ui.showScrewSilver) ONW.ui.showScrewSilver(d.has === 1); if (ONW.ui && g.phase === PH().ONLINE_DAY) ONW.ui.render(g); }   // スクリューガム: 酔いが覚めて届いた銀狼の気配通知（本人だけに届く）。🐺バナーが出て、情報確認にも載る。再入室（quiet）では演出は出さない
     if (d.t === "oraclenews") { if (d.text && !(g.nightLogs || []).includes(d.text)) { g.nightLogs = [...(g.nightLogs || []), d.text]; if (ONW.ui.refreshInfo) ONW.ui.refreshInfo(); } if (!d.quiet && !g.isSpectator && ONW.stage && ONW.stage.observe) ONW.stage.observe([d.text], { title: "✨ 天啓" }); if (ONW.ui && g.phase === PH().ONLINE_DAY) ONW.ui.render(g); }   // 天啓者: 酔い覚め・昼に届いた天啓（本人だけに届く）。バナーが出て、情報確認にも載る。再入室（quiet）では演出は出さない
-    if (d.t === "mpnews") { if (d.text && !(g.nightLogs || []).includes(d.text)) { g.nightLogs = [...(g.nightLogs || []), d.text]; if (ONW.ui.refreshInfo) ONW.ui.refreshInfo(); } if (!d.quiet && !g.isSpectator && ONW.stage) { if (d.face) { g.myMp = d.face; if (ONW.stage.mpFlip) ONW.stage.mpFlip(d.face); } if (d.became) { g.myMp = d.became; if (ONW.stage.mpBecame) ONW.stage.mpBecame(d.became); } if (d.away) { g.myMp = null; if (ONW.stage.mpAway) ONW.stage.mpAway(d.away); } } if (ONW.ui && g.phase === PH().ONLINE_DAY) ONW.ui.render(g); }   // 多重人格: 昼のリアルタイム反転・後からなった通知・別の役職になった通知（本人だけに届く）。自分のカードが人格の面で裏返る。情報確認にも載る
+    if (d.t === "mpnews") { if (d.text && !(g.nightLogs || []).includes(d.text)) { g.nightLogs = [...(g.nightLogs || []), d.text]; if (ONW.ui.refreshInfo) ONW.ui.refreshInfo(); } if (!d.quiet && !g.isSpectator && ONW.stage) { const go = () => { if (d.face) { g.myMp = d.face; if (ONW.stage.mpFlip) ONW.stage.mpFlip(d.face); } if (d.became) { g.myMp = d.became; if (ONW.stage.mpBecame) ONW.stage.mpBecame(d.became); } if (d.away) { g.myMp = null; if (ONW.stage.mpAway) ONW.stage.mpAway(d.away); } }; if (d.delay) setTimeout(go, d.delay); else go(); } if (ONW.ui && g.phase === PH().ONLINE_DAY) ONW.ui.render(g); }   // 多重人格: 昼のリアルタイム反転・後からなった通知・別の役職になった通知（本人だけに届く）。自分のカードが人格の面で裏返る。情報確認にも載る。delay は墓地交換等の演出のあとに出す分
     if (d.t === "mgdarknews") { if (d.text && !(g.nightLogs || []).includes(d.text)) { g.nightLogs = [...(g.nightLogs || []), d.text]; if (ONW.ui.refreshInfo) ONW.ui.refreshInfo(); } if (!d.quiet && !g.isSpectator) { g.mgDarkFlash = [{ id: ONW.net.myId() }]; ONW.stage.sync(g); } if (ONW.ui && g.phase === PH().ONLINE_DAY) ONW.ui.render(g); }   // 魔法少女: 酔い覚めで闇堕ちした（本人だけに届く）。自分のカードが黒い背景に赤い「闇落ち」の文字でめくれて裏に戻る（stageFlash "mgDarkFlash"）。情報確認にも載る
     if (d.t === "chesednews") { if (d.coffeeUntil != null) g.coffeeUntil = d.coffeeUntil; if (d.text && !(g.nightLogs || []).includes(d.text)) { g.nightLogs = [...(g.nightLogs || []), d.text]; if (ONW.ui.refreshInfo) ONW.ui.refreshInfo(); } if (!d.quiet && !g.isSpectator && d.target) { g.chesedFlash = [{ id: d.target, role: d.role }]; ONW.stage.sync(g); } if (ONW.ui && g.phase === PH().ONLINE_DAY) ONW.ui.render(g); }   // ケセド: 酔い覚めで届いた占い結果（本人だけに届く）。占い先のカードが結果の役職でめくれて裏に戻る（stageFlash "chesedFlash"）。情報確認にも載る
     if (d.t === "hotarunews") { if (d.text && !(g.nightLogs || []).includes(d.text)) { g.nightLogs = [...(g.nightLogs || []), d.text]; if (ONW.ui.refreshInfo) ONW.ui.refreshInfo(); } if (!d.quiet && !g.isSpectator && ((d.tb || []).length || (d.sam || []).length)) { g.hotaruFlash = [...(d.tb || []).map((id) => ({ id, role: "trailblazer" })), ...(d.sam || []).map((id) => ({ id, role: "sam" }))]; ONW.stage.sync(g); } if (ONW.ui && g.phase === PH().ONLINE_DAY) ONW.ui.render(g); }   // ホタル: 酔い覚めで届いた開拓者通知（本人だけに届く）。開拓者のカードが開拓者の面でめくれて裏に戻る（stageFlash "hotaruFlash"）。銀狼へのサム通知は、サムのカードもサムの面でめくれる（作者決定 2026-11-26）。情報確認にも載る
@@ -1038,16 +1038,17 @@ window.ONW = window.ONW || {};
     });
   }
   /** 多重人格: 昼のリアルタイム演出キュー（mpLive）を本人へ送る。反転は自分のカードが人格の面で裏返る（mpnews） */
-  function flushMpLive() {
+  function flushMpLive(delayId, delayMs) {
     const g = G();
     if (!ONW.multiPersona || !g.mpLive || !g.mpLive.length) return;
     const q = g.mpLive.splice(0);
     q.forEach((ev) => {
       const p = g.players.find((x) => x.id === ev.id);
       if (!p || p.isCpu) return;
+      const delay = delayMs && ev.id === delayId && ev.kind !== "flip" ? delayMs : 0;   // 墓地交換等の演出が終わってから「なった」めくりを出す（パッチ→墓地→多重人格→初期人格）
       if (ev.kind === "flip") send(ev.id, { t: "mpnews", text: g.smokeOn ? null : ev.text, face: ev.face });
-      else if (ev.kind === "became") { if (!g.smokeOn) send(ev.id, { t: "mpnews", text: ev.text, became: ev.face }); }   // 煙幕中は「なったこと」も分からない（マイクラ版）
-      else if (ev.kind === "away") { if (!g.smokeOn) send(ev.id, { t: "mpnews", text: ev.text, away: ev.face }); }
+      else if (ev.kind === "became") { if (!g.smokeOn) send(ev.id, { t: "mpnews", text: ev.text, became: ev.face, delay }); }   // 煙幕中は「なったこと」も分からない（マイクラ版）
+      else if (ev.kind === "away") { if (!g.smokeOn) send(ev.id, { t: "mpnews", text: ev.text, away: ev.face, delay }); }
     });
   }
   /** 多重人格: 昼能力が1つ使われた（反転トリガー＋リアルタイム演出）。各 host 関数の検証後・ゲート前に呼ぶ（マイクラ版はゲート失敗でも dayActionDone が立つ） */
@@ -3120,7 +3121,8 @@ window.ONW = window.ONW || {};
     return ONW.roleNightSteps(kind).map((st) => ({ roles: st.roles, order: st.order, idx: st.idx, actors: humans.filter((p) => st.roles.includes(slotEff(g, p.id, p._slot || "main"))), exec: (actor) => { const p = g.players.find((q) => q.id === actor.id) || actor; const runExec = () => {
       const mm = ONW.mimic.isMimic(g, p.id, g.initialRoles[p.id]) ? g.initialRoles[p.id] : (g.initialRoles[p.id] === "clone" ? "clone" : false);   // 能力を借りているカードの役職（模倣の人狼 / 開拓者 / クローン: 夜ログの名乗りはカード側にする）
       const mpUsedRole = effRole(g, p.id);   // 使った役職は実行前に固定する（怪盗・墓荒らしなど自分の役職が変わる役職でも、使った役職で判定する。マイクラ版 manualNightActionRole）
-      const mpFlip = () => { if (ONW.multiPersona) ONW.multiPersona.onAbility(g, p.id, mpUsedRole, "night"); };   // 多重人格: 能力が完了したら反転（封印・草むらで失敗してもマイクラ版は actionDone が立ち反転する）
+      const mpBefore = ONW.multiPersona ? ONW.multiPersona.beforeAbility(g) : null;   // 多重人格: その能力で新しくなった人はその能力では反転しない（開始前の保持者だけ）
+      const mpFlip = () => { if (ONW.multiPersona) ONW.multiPersona.onAbility(g, p.id, mpUsedRole, "night", mpBefore); };   // 多重人格: 能力が完了したら反転（封印・草むらで失敗してもマイクラ版は actionDone が立ち反転する）
       const sealSeat = actor._proxy || p.id;   // 代行: クライアントが封印されても使え、エージェントが封印されたら使えない
       if (kind !== "seal" && ONW.seal.failIfSealed(g, sealSeat, effRole(g, p.id), { hold, mimic: mm, owner: p.id, attempted: !!((c.selOf(p).players || []).length || (c.selOf(p).graves || []).length || Number.isInteger(c.selOf(p).pick)) })) {   // 封印されている人の夜の能力は失敗（封印の狂人自身は seal 段階の決着で扱う）
         if (ONW.seal.noticeable(g, sealSeat)) rev[sealSeat] = ONW.seal.revealFail(sealSeat, ONW.seal.byRole(g, sealSeat));   // 封印の演出は、夜能力を選ばなかったときも朝に出す（作者仕様 2026-12-30。エルフリンデの封印は鎖と魔法陣の面）
@@ -4481,6 +4483,7 @@ window.ONW = window.ONW || {};
       if (ONW.amnesia && ONW.amnesia.is(g, id)) return;   // 記憶喪失: 朝の連鎖・酔い覚めの能力は使えない   // 銀狼にハッキングされた人の偽の連鎖: 本物の処理は通さず、偽の結果だけ（盤面は動かない）
       // 朝に使う能力（墓荒らしが交換した後の役職）: 選んだ瞬間に実行して結果を返す。朝の時点の実際のカードを見る・動かす
       const before = ONW.mimic.snap(g);   // 動く前の盤面（模倣の人狼の模倣先も一緒に控える）
+      const mpBefore = ONW.multiPersona ? ONW.multiPersona.beforeAbility(g) : null;   // 多重人格: その能力で新しくなった人（パッチで拾った等）はその能力では反転しない
       const me = byId(id), ar = g.morningAct[id], sel = d.sel || {}, label = rn(ar);
       const selfOk = !!((ONW.roleDef(ar) || {}).stagePick || {}).self;   // シャッフラーは自分も選べる（stagePick.self）
       const okP = (x) => typeof x === "string" && (x !== id || selfOk) && !!byId(x) && !isDead(x);   // 昼に酔いが覚めて使う能力: すでに死んでいる人は選べない
@@ -4495,7 +4498,7 @@ window.ONW = window.ONW || {};
       const res = sealedFail ? { lines: [ONW.seal.failText(g, id)], reveal: ONW.seal.revealFail(sealSeat, ONW.seal.byRole(g, sealSeat)), nextChain: null, failed: true } : rabbitFail ? { lines: [ONW.rabbitMadman.FAIL_TEXT], reveal: ONW.rabbitMadman.reveal(g, "fail"), nextChain: null, failed: true } : mc && mc.run ? (asMimic ? ONW.mimic.quietLogs(g, () => mc.run(c), id, g.currentRoles[id]) : mc.run(c)) : null;   // 模倣した能力の夜ログは夜行動結果に残す（名乗りは模倣の人狼）
       if (!res || !res.lines) return;
       if (!res.failed && ONW.noteKnownRole) { ONW.noteKnownRole(g, id, g.currentRoles[id]); ONW.noteKnownRole(g, id, ONW.mimic.eff(g, id)); }   // 朝・昼の連鎖で知って手に入れた役職（本人通知の宛先判定 knowsOwnRole 用）
-      if (ONW.multiPersona) { ONW.multiPersona.onAbility(g, id, ar, "day"); flushMpLive(); }   // 多重人格: 朝の連鎖・昼の酔い覚めの能力も反転トリガー（リアルタイムで裏返る。封印・草むらで失敗してもマイクラ版は actionDone が立つ）
+      if (ONW.multiPersona) ONW.multiPersona.onAbility(g, id, ar, "day", mpBefore);   // 多重人格: 朝の連鎖・昼の酔い覚めの能力も反転トリガー（リアルタイムで裏返る。封印・草むらで失敗してもマイクラ版は actionDone が立つ。通知は ack のあとに送る）
       if (g.phase === PH().ONLINE_MORNING && !res.failed) { ONW.newsNote(g, asMimic ? g.currentRoles[id] : ar); ONW.observeNote(g, id, players, graves, ar); }   // 模倣した能力は新聞に「模倣の人狼」が載る   // 鍵師のロックで失敗した能力は載らない   // 朝のうちに使った能力も新聞に載る（昼に酔いが覚めてからの能力は載らない）
       if (g.phase === PH().ONLINE_MORNING && !sealedFail && (players.length || graves.length || Number.isInteger(sel.pick))) (g.actSel = g.actSel || {})[id] = true;   // 見張り番用: 朝のうちにカードを選んだ記録（ロック・草むらで失敗しても「動いていた」。封印の人は入らない。作者指示 2026-12-06）
       if (g.phase === PH().ONLINE_DAY && !res.failed) ONW.watcher.touch(g, id, players);   // 昼に酔いが覚めて使った能力も、静観者の「能力を使われた」に数える（夜・朝のうちは observeNote が数える）
@@ -4509,6 +4512,7 @@ window.ONW = window.ONW || {};
         if (!ackChain && net._proxyReply && net._proxyReply.client === id) { const other = chainOf(g, net._proxyReply.agent); if (other) { ackChain = other.role; ackSlot = other.slot; } }   // クライアントがケミカルで連鎖が2つある場合、もう片方もエージェントへ渡す
         else if (!ackChain && ONW.chemical && ONW.chemical.is(g, id)) { const other = chainOf(g, id); if (other) { ackChain = other.role; ackSlot = other.slot; } }
         send(id, { t: "ack", done: true, lines, text: lines.join(" "), reveal, chain: ackChain, chainSlot: ackSlot, draw: ackChain ? (ackSlot === "sub" && ackSlot !== (d.slot || "main") ? ONW.chemical.withSlot(g, id, "sub", () => chainDraw(id, ackChain)) : chainDraw(id, ackChain)) : null, peek: (g.phase === PH().ONLINE_DAY && mc.peek && !res.failed) ? mc.peek(c) : null }); }
+      flushMpLive(id, reveal ? 1750 : 0);   // 多重人格: ack（墓地交換等）の演出のあとに「多重人格→初期人格」のめくりを出す
       if (g.phase === PH().ONLINE_DAY && mc.dayNotify) mc.dayNotify(c);   // 昼に就職・訪問: 相手の画面でも、その時点のカードが表になって、数秒後に閉じる（フリーター・訪問者）
       if (g.phase === PH().ONLINE_DAY) dayShift(before);   // 昼の入れ替えで後覚者が絡んだら、その場で後覚者の能力
       if (g.phase === PH().ONLINE_DAY) dayCheck(before);   // 昼の能力で新しくスター・女王が分かった人: カードが表になる

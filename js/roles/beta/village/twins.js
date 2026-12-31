@@ -188,6 +188,93 @@
   }
   T.stateSync = stateSync;
 
+  /** ハッキングの共有（作者決定 2027-01-01）: 双子の片方が銀狼にハッキングされたら、全員が同じ役職だと思い込む。
+   *  配役直後（setup）と、コピー等でメンバーが増えた／入れ替わったときだけそろえる。
+   *  毎回の stateSync ではそろえない（黄泉に断ち切られた片方へ、相方から思い込みが戻ってこないように）。
+   *  ケミカルは2枚とも同じ思い込みにそろえる。クローン・模倣の人狼・開拓者・エージェントと思い込む場合は、
+   *  その先の思い込み役職（cloneThoughtRole / hackSub）もそろえる。 */
+  function hackSync(g) {
+    const G = T.group(g);
+    if (G.length < 2 || !g.hackRole) return;
+    const subState = (id) => {
+      const ov = g.chemicalOverlay && g.chemicalOverlay[id];
+      return ov ? (ov.state = ov.state || {}) : null;
+    };
+    const mainFake = (id) => (g.hackRole || {})[id] || null;
+    const subFake = (id) => { const st = subState(id); return st ? st.hackRole || null : null; };
+    const src = G.find((id) => mainFake(id)) || G.find((id) => subFake(id));
+    if (!src) return;
+    const fake = mainFake(src) || subFake(src);
+    const fakeSub = subFake(src) || fake;
+    const from = (g.hackFrom || {})[src];
+    const stSrc = subState(src);
+    const fromSub = stSrc ? stSrc.hackFrom : from;
+    const source = (g.hackSource || {})[src];
+    const cloneOf = (id, slot) => {
+      if (slot === "sub" && ONW.chemical && ONW.chemical.is(g, id)) return ONW.chemical.withSlot(g, id, "sub", () => (g.cloneThoughtRole || {})[id] || null);
+      return (g.cloneThoughtRole || {})[id] || null;
+    };
+    if (fake === "clone" && ONW.clone && !cloneOf(src, mainFake(src) ? "main" : "sub")) ONW.clone.ensure(g, src);
+    const cloneMain = fake === "clone" ? cloneOf(src, mainFake(src) ? "main" : "sub") : null;
+    const cloneSub = fakeSub === "clone" ? cloneOf(src, subFake(src) ? "sub" : "main") : null;
+    const subOf = (id, slot) => {
+      const read = () => { const v = (g.hackSub || {})[id]; return v && typeof v === "object" ? { ...v } : v; };
+      if (slot === "sub" && ONW.chemical && ONW.chemical.is(g, id)) return ONW.chemical.withSlot(g, id, "sub", read);
+      return read();
+    };
+    // 模倣先・運命・クライアントがまだ引かれていなければ、先に1回引いてから全員へ同じものを渡す
+    if (ONW.hack && ONW.hack.subOf && (ONW.hack.isBorrowRole(fake) || fake === "proxy_agent")) ONW.hack.subOf(g, src);
+    if (ONW.hack && ONW.hack.subOf && stSrc && (ONW.hack.isBorrowRole(fakeSub) || fakeSub === "proxy_agent") && ONW.chemical) ONW.chemical.withSlot(g, src, "sub", () => ONW.hack.subOf(g, src));
+    const hackSubMain = subOf(src, mainFake(src) ? "main" : "sub");
+    const hackSubSub = subOf(src, subFake(src) ? "sub" : "main");
+    const derivedOf = (key, slot) => {
+      const read = () => { const v = (g[key] || {})[src]; return v && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : v; };
+      if (slot === "sub" && ONW.chemical && ONW.chemical.is(g, src)) return ONW.chemical.withSlot(g, src, "sub", read);
+      return read();
+    };
+    const derivedMain = { hackCos: derivedOf("hackCos", mainFake(src) ? "main" : "sub"), hackCopy: derivedOf("hackCopy", mainFake(src) ? "main" : "sub") };
+    const derivedSub = { hackCos: derivedOf("hackCos", subFake(src) ? "sub" : "main"), hackCopy: derivedOf("hackCopy", subFake(src) ? "sub" : "main") };
+    if ((fake === "persona" || fakeSub === "persona") && ONW.persona && ONW.persona.fakeMask) ONW.persona.fakeMask(g, src);
+    const fakeMask = (g.personaFakeMask || {})[src];
+    G.forEach((id) => {
+      g.hackRole[id] = fake;
+      g.hackFrom = g.hackFrom || {};
+      if (from) g.hackFrom[id] = from; else delete g.hackFrom[id];
+      if (source) { g.hackSource = g.hackSource || {}; g.hackSource[id] = source; }
+      if (g.hackCut) delete g.hackCut[id];
+      if (g.hackCutRole) delete g.hackCutRole[id];
+      if (hackSubMain !== undefined) { g.hackSub = g.hackSub || {}; g.hackSub[id] = hackSubMain && typeof hackSubMain === "object" ? { ...hackSubMain } : hackSubMain; }
+      else if (g.hackSub) delete g.hackSub[id];
+      ["hackCos", "hackCopy"].forEach((key) => {
+        if (derivedMain[key] !== undefined) { g[key] = g[key] || {}; g[key][id] = JSON.parse(JSON.stringify(derivedMain[key])); }
+        else if (g[key]) delete g[key][id];
+      });
+      if (fakeMask) { g.personaFakeMask = g.personaFakeMask || {}; g.personaFakeMask[id] = fakeMask; }
+      if (cloneMain) { g.cloneThoughtRole = g.cloneThoughtRole || {}; g.cloneThoughtRole[id] = cloneMain; g.initialCloneThoughtRole = g.initialCloneThoughtRole || {}; if (!g.initialCloneThoughtRole[id] || id !== src) g.initialCloneThoughtRole[id] = cloneMain; }
+      const st = subState(id);
+      if (st) {
+        st.hackRole = fakeSub;
+        if (fromSub) st.hackFrom = fromSub; else delete st.hackFrom;
+        if (hackSubSub !== undefined) st.hackSub = hackSubSub && typeof hackSubSub === "object" ? { ...hackSubSub } : hackSubSub;
+        else delete st.hackSub;
+        ["hackCos", "hackCopy"].forEach((key) => {
+          if (derivedSub[key] !== undefined) st[key] = JSON.parse(JSON.stringify(derivedSub[key]));
+          else delete st[key];
+        });
+        if (cloneSub && ONW.chemical) ONW.chemical.withSlot(g, id, "sub", () => { g.cloneThoughtRole = g.cloneThoughtRole || {}; g.cloneThoughtRole[id] = cloneSub; });
+      }
+      // 双子だと思い込む場合は、本物の相方が相方に見える形にする（ランダムな誰かにはしない）
+      if (FAMILY.has(fake) || FAMILY.has(fakeSub)) {
+        g.hackView = g.hackView || {};
+        const mates = G.filter((m) => m !== id);
+        const others = (g.players || []).map((q) => q.id).filter((x) => x !== id && !mates.includes(x));
+        if (g.hackView[id]) g.hackView[id].twins = [...mates, ...others];
+        else if (ONW.hack && ONW.hack.view) { ONW.hack.view(g, id); if (g.hackView[id]) g.hackView[id].twins = [...mates, ...others]; }
+      }
+    });
+  }
+  T.hackSync = hackSync;
+
   /** 恋人の複製: 純愛者・悪女・キューピッド・配布時恋人の組で、片方が双子メンバーなら相方分の組も足す（pure_lover.allPairs から呼ばれる。元の組が存続している間は、双子関係が消えても追加組を保持する） */
   T.loverExtra = function (g, basePairs) {
     if (!g || !g.players) return [];
@@ -272,7 +359,7 @@
       const H = holders(g);
       let G = T.group(g);
       if (!G.length) {
-        if (H.length) { g.twinGroup = H.slice(); renameCards(g, !!(opts && opts.initial)); stateSync(g); }
+        if (H.length) { g.twinGroup = H.slice(); renameCards(g, !!(opts && opts.initial)); stateSync(g); hackSync(g); }
         return;
       }
       const N = H.filter((id) => !G.includes(id));
@@ -285,12 +372,13 @@
         const restN = N.slice(pairs), restL = L.slice(pairs);
         g.twinGroup = G.filter((id) => !restL.includes(id)).concat(restN);
         if (restL.length) overwrite(g, restL);
-        else { renameCards(g, false, 0, N); queueNotice(g, true); stateSync(g); }   // 人数が同じ入れ替わり（ドッペルの三つ子を魔法使いが盗む等）でも、元の双子は待機時間に新しい相方を知る（作者指摘 2026-12-19）
+        else { renameCards(g, false, 0, N); queueNotice(g, true); stateSync(g); hackSync(g); }   // 人数が同じ入れ替わり（ドッペルの三つ子を魔法使いが盗む等）でも、元の双子は待機時間に新しい相方を知る（作者指摘 2026-12-19）
       } else if (N.length) {
         g.twinGroup = G.concat(N);
         renameCards(g, false, 0, N);
         queueNotice(g);
         stateSync(g);
+        hackSync(g);
       } else if (L.length) {
         overwrite(g, L);
       } else {
@@ -516,6 +604,7 @@
       [g.mimicInfo, g.cloneInfo].forEach((list) => (list || []).forEach((x) => { if (memberNames.has(x.by) && FAMILY.has(x.role)) x.role = target; }));
     }
     stateSync(g);
+    hackSync(g);
     if (ONW.pureLover) ONW.pureLover.sync(g);   // 配布時恋人の複製を確定する
     g.twinGroup.forEach((id) => { g.twinTold[id] = g.twinGroup.length; });
   };
