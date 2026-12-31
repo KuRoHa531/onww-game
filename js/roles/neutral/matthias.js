@@ -15,8 +15,7 @@
  *   娘ちゃん側は「カード」で追うので、娘ちゃんのカードが怪盗・いたずらっ子などで別の人に移れば、移った先の人が娘ちゃんになる
  *   （マイクラ版 copyMatthiasDaughterMarker / swapMatthiasDaughterMarkers と同じ考え方）。親子関係の読み出しは daughtersOf / parentsOf が最終盤面から導く。
  * ・朝の演出（作者メモ「朝に 👧 マークでめくる」）: 夜に選んだマティアスの画面では、朝に選んだ人のカードが 👧 マークでめくれる（morning reveal "peek"）。
- *   娘ちゃん本人には、待機時間に自分のカードが 👧 マークでめくれて「あなたは娘ちゃんになりました。」と知らされる（本人の画面だけ。stageSettle "settleDaughter"）。
- *   マイクラ版に朝の公開は無いので、ほかの人には見せない（情報の出方はマイクラ版に合わせた解釈。報告書に明記）。
+ *   娘ちゃん本人には知らせない（作者指示 2027-01-01「娘ちゃんにされた人に通知きちゃだめだよ」）。待機時間の文・👧めくり・酔い覚めの文は出さず、本人は元の役職のつもりでいる。酔い覚めで最終役職を言う場面でも、娘ちゃんになる前の役職として見せる（selfRole）。
  * ・身代わり（マイクラ版 applyMatthiasSubstitution / matthiasDaughterSubstituteForSheriffTarget）:
  *   対象になる死: 投票の追放（昼中に死んだマティアスの救済も含む）/ 連鎖死（道連れ・心中・無理心中・後追い・噛殺・爆殺など）/ 保安官・ヴァニティの執行。
  *   対象にならない死: 妖狐の呪殺（死因 "fox"。マイクラ版の "curse_kill" 除外）。魔界公爵の追放会議では働かない（マイクラ版に公爵会議での身代わりは無い。従者の公爵会議身代わりは Web版独自の先行仕様で、マティアスには広げない）。
@@ -222,7 +221,14 @@
     return out;
   }
 
-  ONW.matthias = { holders, daughtersOf, parentsOf, pairs, makeDaughter, noteSacrifice, daughterSubForShot, daughterSubForChain, applyVoteSubstitution, extraWins, copyLinks, coText, coShort, achievements };
+  /** 本人に見せる役職: 娘ちゃんの人は、娘ちゃんになる前の役職（履歴の直前、無ければ初期役職）として見せる。娘ちゃんでなければそのまま */
+  function selfRole(g, id) {
+    const cur = (g.currentRoles || {})[id];
+    if (cur !== DID) return cur;
+    const trail = ((g.roleTrail || {})[id] || []).slice().reverse();
+    return trail.find((r) => r && r !== DID) || (g.initialRoles || {})[id] || "villager";
+  }
+  ONW.matthias = { holders, daughtersOf, parentsOf, pairs, makeDaughter, selfRole, noteSacrifice, daughterSubForShot, daughterSubForChain, applyVoteSubstitution, extraWins, copyLinks, coText, coShort, achievements };
 
   // ---- 夜の実行（人間・CPU共通の本体） ----
   /** 選んだ相手を娘ちゃんにする。戻り値: 成功したら相手のID、失敗（ロック）なら null */
@@ -329,22 +335,6 @@
     info: { deck: 123, name: "娘ちゃん", team: ONW.TEAM.THIRD, wakeOrder: null, sort: 51,
       desc: "マティアスに選ばれた人がなる役職で、直接配役することはできません。夜の能力はありません。マティアスが死亡しそうになると、生存していれば犠牲になってマティアスの死亡を回避します。マティアスと両方生存していればマティアスと一緒に勝利し、犠牲以外の理由で死亡した場合は娘ちゃんだけが勝利します（犠牲になって死亡した場合は勝利しません）。" },
     // 変化候補には一切入らない（マイクラ版: SILVER_SHADOW / LIGHT_APOSTLE / DARK_AVATAR のどれにも DAUGHTER は入っていない。内部専用役職なので groups は付けない）
-    // 本人への知らせ: 待機時間に、自分のカードが 👧 マークでめくれて知らされる（酔っ払い中は覚めるまで知らされない）
-    settleMsg(c, p, mode) {
-      const g = c.g;
-      if ((g.currentRoles || {})[p.id] !== DID) return {};
-      if (ONW.hiddenDrunk(g, p.id)) return {};
-      if (!parentsOf(g, p.id).length) return {};
-      return { logs: ["あなたは娘ちゃんになりました。"], daughterFlip: [p.id] };
-    },
-    soberLines(c, id) {   // 酔いが覚めた娘ちゃん: 自分が娘ちゃんだと分かる
-      const g = c.g;
-      return (g.currentRoles || {})[id] === DID && parentsOf(g, id).length ? ["あなたは娘ちゃんです。"] : [];
-    },
-    // 待機時間の演出: 自分のカードが 👧 マークでめくれる（本人の画面だけ。stage.js の面 "__daughter"）
-    stageSettle: {
-      field: "settleDaughter", shown: "settleDaughterShown",
-      run: { order: 22, run(ids, SK) { SK.later(() => { ids.forEach((id) => SK.show(`p:${id}`, SK.DAUGHTER_MARK)); }, 300); } },
-    },
+    // 本人への知らせは出さない（作者指示 2027-01-01）: 待機時間の文・👧めくり・酔い覚めの文なし。本人は元の役職のつもりでいる
   });
 })(window.ONW);

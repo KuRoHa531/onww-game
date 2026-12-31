@@ -3668,10 +3668,10 @@ window.ONW = window.ONW || {};
       g.drunkRevealed[id] = true;
       const shoePicker = !!(ONW.cinderella && ONW.cinderella.state(g) && ONW.cinderella.state(g).picker === id && g.drunkOverlay && g.drunkOverlay[id]);   /* ガラスの靴を拾った人が酔っていた: 覚めたときに通知と演出を出す */
       const shoeLines = shoePicker ? [ONW.cinderella.shoeText()] : [];
-      const p = g.players.find((q) => q.id === id), fin = g.currentRoles[id], shown = fin === "clone" && ONW.clone ? (ONW.clone.thoughtOf(g, id) || ONW.shownRole(fin)) : ONW.shownRole(fin);   // クローン: 酔いが覚めても、本人には思い込んでいる役職が見える（docs/clone.md）
+      const p = g.players.find((q) => q.id === id), fin = g.currentRoles[id], shown0 = ONW.matthias ? ONW.matthias.selfRole(g, id) : fin, shown = shown0 === "clone" && ONW.clone ? (ONW.clone.thoughtOf(g, id) || ONW.shownRole(shown0)) : ONW.shownRole(shown0);   // クローン: 思い込んでいる役職 / 娘ちゃん: なる前の役職として見せる（本人に通知しない。作者指示 2027-01-01）: 酔いが覚めても、本人には思い込んでいる役職が見える（docs/clone.md）
       const fa = ONW.mimic.actRole(g, id, fin), chain = isActive(fa) && !(ONW.roleDef(fa) || {}).noDayChain && !isProxyClient(g, id) ? fa : null;   // クライアントの能力は夜に代行済み（酔い覚めで二重に使わない）   // 模倣の人狼が酔い覚めた: 模倣先の能力を使える   // 酔い覚めの最終役職がドッペルゲンガーでも、議論中に1回コピーできる
       if (ONW.noteKnownRole && !(ONW.amnesia && ONW.amnesia.is(g, id)) && !(ONW.hack && ONW.hack.isFakeUi(g, id))) {   // 酔い覚めで最終役職を知った記録（本人通知の宛先判定 knowsOwnRole 用。記憶喪失・ハッキング思い込みでは本当の役職を知らない）
-        ONW.noteKnownRole(g, id, fin); ONW.noteKnownRole(g, id, fa);
+        ONW.noteKnownRole(g, id, shown0); if (fin !== "daughter") ONW.noteKnownRole(g, id, fa);   // 娘ちゃんは本人が知らないので、知った役職として記録しない
         const ov = ONW.chemical && ONW.chemical.ov ? ONW.chemical.ov(g, id) : null;
         if (ov) { ONW.noteKnownRole(g, id, ov.current); ONW.noteKnownRole(g, id, ONW.mimic.actRole(g, id, ov.current)); }
       }
@@ -3694,7 +3694,7 @@ window.ONW = window.ONW || {};
         const parts = ONW.chemical.displayChem(g, id, false, ["main", "sub"].map((slot) => {
           const build = () => {
             if (ONW.hack && ONW.hack.isFakeUi(g, id)) { const sf = ONW.hack.soberFake(RC(), p); return { slot, role: sf.role, persona: soberMask(g, id, sf.role), lines: sf.lines, chain: sf.chain, mimic: ONW.hack.cardMimic(g, id), peek: sf.peek || {} }; }
-            const f2 = g.currentRoles[id], sh2 = f2 === "clone" && ONW.clone ? (ONW.clone.thoughtOf(g, id) || ONW.shownRole(f2)) : ONW.shownRole(f2);
+            const f2 = g.currentRoles[id], sh20 = ONW.matthias ? ONW.matthias.selfRole(g, id) : f2, sh2 = sh20 === "clone" && ONW.clone ? (ONW.clone.thoughtOf(g, id) || ONW.shownRole(sh20)) : ONW.shownRole(sh20);   // 娘ちゃんの枚は、なる前の役職として見せる（本人に通知しない）
             const fa2 = ONW.mimic.actRole(g, id, f2), ch2 = isActive(fa2) && !(ONW.roleDef(fa2) || {}).noDayChain && !isProxyClient(g, id) ? fa2 : null;
             if (ch2) { g.morningAct[id] = ch2; g.morningDone[id] = false; }
             const extras2 = ONW.roleHooks("soberExtra").map((h) => h.fn(RC(), id, f2) || {});

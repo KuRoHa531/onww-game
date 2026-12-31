@@ -174,7 +174,7 @@ window.ONW = window.ONW || {};
       const i = infoOf(g, id), fin = g.currentRoles[id], shown = ONW.shownRole(fin);
       if (ONW.amnesia && ONW.amnesia.is(g, id)) { ONW.amnesia.known(g, id).forEach((k) => { i.known[k.id] = k.cpuRole || k.role; }); i.pendingChain = null; return; }   // 記憶喪失＋酔っ払いCPU: 覚めても役職・仲間は分からず、能力も使えない（知っている2人だけ）
       const soberOne = (slot) => {
-        const f2 = g.currentRoles[id], sh2 = ONW.shownRole(f2);
+        const f2 = g.currentRoles[id], sh2 = ONW.shownRole(ONW.matthias ? ONW.matthias.selfRole(g, id) : f2);   // 娘ちゃんにされたCPUも知らない（なる前の役職のつもり）
         i.known[id] = sh2;
         cpu.learnInfo(g, id, f2);
         const fa = ONW.mimic.actRole(g, id, f2), hs = ONW.roleHook(fa, "cpuSober");
