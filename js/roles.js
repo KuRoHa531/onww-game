@@ -699,7 +699,11 @@ window.ONW = window.ONW || {};
           const slot = pickSlot(cands);
           // 対象役職の種類が偏らないよう、盤面での枚数がいちばん少ない役職から選ぶ
           // 偽占い師（占い師が必要）・白狼・アサシン・マーリンなど、必要役職がまだ盤面にいない役職は、ほかに選べる役職があるなら選ばない（詩人などの個数ルールで、必要役職のいない trigger を足さない）
-          const unmet = (r) => RULES.some((q) => q.trigger === r && q.required.some((x) => x !== r && !has(x)));
+          /* 個数ルールの trigger（スパイ・妖狸など）も、対象が足りないまま足すと相方不足の盤面になるので同じ扱いにする
+             （早とちりの対象としてスパイを足し直し、人狼系2人の保証が崩れた。作者報告 2026-12-31） */
+          const unmet = (r) => RULES.some((q) => q.trigger === r && q.required.some((x) => x !== r && !has(x)))
+            || ONW.SYNERGY_COUNT_RULES.some((q) => q.trigger === r && q.min && (!q.playersOnly || slot.id !== undefined || slot.extra)
+              && slots.filter((s) => (!q.playersOnly || s.id !== undefined) && q.anyOf.includes(s.role)).length < q.min);
           const o0 = opts(slot), oOk = o0.filter((r) => !unmet(r)), o = oOk.length ? oOk : o0;
           const cnt = (r) => slots.filter((s) => s.role === r).length, min = Math.min(...o.map(cnt));
           set(slot, ONW.utils.randomChoice(o.filter((r) => cnt(r) === min)));
@@ -1011,7 +1015,9 @@ window.ONW = window.ONW || {};
         let progressed = false;
         let guard2 = 8;
         while (cntHave2(rule) < (rule.min || 0) && guard2-- > 0) {
-          const unmetT = (r) => RULES.some((q) => q.trigger === r && reqMissing(q).length > 0);   // その役職を置いたときに相方がいない依存役職になるか
+          /* その役職を置いたときに相方がいない依存役職になるか（個数ルールの trigger であるスパイ・妖狸も同じ） */
+          const unmetT = (r) => RULES.some((q) => q.trigger === r && reqMissing(q).length > 0)
+            || CNT_RULES.some((q) => q.trigger === r && q.min && cntHave2(q) < q.min);
           const opts = rule.anyOf.filter((t) => coexOkB(t) && bfOk(t, null) && slots.some((s) => s.from && (!rule.playersOnly || s.id !== undefined) && ONW.roles.enabledTargets(game, s.from).includes(t)));
           if (!opts.length) break;
           const okOpts = opts.filter((t) => !unmetT(t)), use = okOpts.length ? okOpts : opts;
@@ -1180,6 +1186,143 @@ window.ONW = window.ONW || {};
           const slot = pickSlot(cands.filter((s) => score(s) === min));
           cur = { kind: "req", rule: cwRule };
           set(slot, slot.from ? seerSubRole(cwRule, req, slot) : req);   // 占い師は変化枠なら30%気まぐれ置換（既存作法）
+          cur = null;
+        });
+      }
+    }
+    // ---- スパイ・妖狸の保証の安全網（作者報告 2026-12-31「スパイなのに人狼系2人じゃない」）----
+    // 原因は2つ。早とちり等の個数ルールが対象としてスパイ・妖狸を足し直して保証が崩れること（配置側の unmet で防止）と、
+    // 直接配役のスパイ・妖狸は replaceTrigger（変化由来の枠だけ）の対象外で、後始末も変化のある盤面でしか働かないこと。
+    // 最終盤面で必ず保証する: 墓地の人狼系と入れ替え → 人狼系になれる変化枠・直接配役の素の枠を人狼系に書き換え →
+    // それでも2人にできないときはスパイ・妖狸自体を別の役職に変える。役職固定(locked)は動かさない。
+    {
+      const spyRules = ONW.SYNERGY_COUNT_RULES.filter((r) => r.first && r.playersOnly && r.min);
+      const wolfPlayers = () => slots.filter((s) => s.id !== undefined && (ONW.VISIBLE_WOLF || []).includes(s.role)).length;
+      const trigSlots = () => slots.filter((s) => (s.id !== undefined || s.extra) && spyRules.some((r) => r.trigger === s.role));
+      const allTrig3 = new Set([...triggers, ...countTriggers]);
+      const soleSupport = (slot) => {
+        const r = slot.role;
+        if (RULES.some((q) => has(q.trigger) && q.required.includes(r) && slots.filter((s) => s.role === r).length <= q.required.filter((x) => x === r).length)) return true;
+        return ONW.SYNERGY_COUNT_RULES.some((q) => active(q) && q.min && q.anyOf.includes(r)
+          && slots.filter((s) => (!q.playersOnly || s.id !== undefined) && q.anyOf.includes(s.role)).length <= q.min);
+      };
+      const altFor = (slot) => {
+        const base = slot.from || (slot.role === "spy" || slot.role === "hayatochiri" ? "light_apostle" : "silver_shadow");
+        const alt = ONW.roles.enabledTargets(game, base).filter((t) => t !== slot.role && !spyRules.some((r) => r.trigger === t)
+          && !allTrig3.has(t) && !ONW.TRANSFORM_GROUPS[t] && coexOk(t, slot) && bfOk(t, slot)
+          && !ONW.SYNERGY_COUNT_RULES.some((r) => r.max && active(r) && r.anyOf.includes(t) && slots.filter((x) => r.anyOf.includes(x.role)).length >= r.max));
+        if (!alt.length) return "villager";
+        const cnt = (r) => slots.filter((s) => s.role === r).length, min = Math.min(...alt.map(cnt));
+        return ONW.utils.randomChoice(alt.filter((r) => cnt(r) === min));
+      };
+      let replacedTrig = false;
+      let guardSpy = 8;
+      while (trigSlots().length && wolfPlayers() < 2 && guardSpy-- > 0) {
+        const rule = spyRules.find((r) => trigPresent(r)) || spyRules[0];
+        cur = { kind: "count", rule };
+        let done = false;
+        /* 1) 墓地に人狼系があれば、現世のカードと入れ替える（構成は変わらない） */
+        const grave = slots.find((x) => x.id === undefined && !x.extra && (ONW.VISIBLE_WOLF || []).includes(x.role) && !locked.has(x.key));
+        if (grave) {
+          const candsS = slots.filter((x) => x.id !== undefined && !spyRules.some((r) => r.trigger === x.role)
+            && !(ONW.VISIBLE_WOLF || []).includes(x.role) && !locked.has(x.key) && bfOk(grave.role, x) && bfOk(x.role, grave));
+          if (candsS.length) {
+            const dmgS = (x) => (x.from ? 0 : 8) + (kept.has(x.key) ? 2 : 0) + (allTrig3.has(x.role) ? 4 : 0) + (soleSupport(x) ? 8 : 0) + (inPair(x) ? 8 : 0);
+            const minS = Math.min(...candsS.map(dmgS)), slot = pickSlot(candsS.filter((x) => dmgS(x) === minS));
+            note(slot, grave.role);
+            const roleA = slot.role, fromA = slot.from;
+            slot.role = grave.role; slot.from = grave.from;
+            grave.role = roleA; grave.from = fromA;
+            game.initialRoles[slot.id] = slot.role; game.currentRoles[slot.id] = slot.role;
+            if (slot.from) game.transformFrom[slot.id] = slot.from; else delete game.transformFrom[slot.id];
+            game.center[grave.idx] = grave.role;
+            if (grave.from) game.centerTransformFrom[grave.idx] = grave.from; else delete game.centerTransformFrom[grave.idx];
+            kept.add(slot.key); placed.add(slot.key); kept.delete(grave.key); placed.delete(grave.key);
+            done = true;
+          }
+        }
+        /* 2) 人狼系になれる変化枠（闇の化身）か、直接配役の素の枠（村人・狂人）を人狼系に書き換える。
+              光の使徒・銀色の影の変化枠を人狼系にはしない（その場合はスパイ・妖狸自体を変える） */
+        if (!done) {
+          const wolfOpts = (slot) => {
+            const pool = slot.from
+              ? ONW.roles.enabledTargets(game, slot.from).filter((t) => (ONW.VISIBLE_WOLF || []).includes(t))
+              : (ONW.VISIBLE_WOLF || []).filter((t) => !(game.transformOff || []).includes(`dark_avatar:${t}`));
+            return pool.filter((t) => coexOk(t, slot) && bfOk(t, slot));
+          };
+          const score = (slot) => {
+            if (locked.has(slot.key) || spyRules.some((r) => r.trigger === slot.role)) return 99;
+            if ((ONW.VISIBLE_WOLF || []).includes(slot.role)) return 99;
+            if (!wolfOpts(slot).length) return 99;
+            let sc;
+            if (slot.from) sc = 0;
+            else if (slot.role === "villager" || slot.role === "madman") sc = 2;
+            else return 99;
+            if (kept.has(slot.key)) sc += 2;
+            if (allTrig3.has(slot.role)) sc += 4;
+            if (soleSupport(slot)) sc += 8;
+            if (inPair(slot)) sc += 8;
+            return sc;
+          };
+          const cands = slots.filter((s) => s.id !== undefined && score(s) < 99);
+          if (cands.length) {
+            const min = Math.min(...cands.map(score));
+            const slot = pickSlot(cands.filter((s) => score(s) === min));
+            const unmetReq = (t) => RULES.some((q) => q.trigger === t && q.required.some((x) => x !== t && !has(x)));
+            const hayatoTarget = (t) => has("hayatochiri") && ["white_wolf", "forgetful_wolf"].includes(t) ? 0 : 1;
+            const cnt = (r) => slots.filter((s) => s.role === r).length;
+            const opts = wolfOpts(slot).slice().sort((a, b) => (unmetReq(a) ? 1 : 0) - (unmetReq(b) ? 1 : 0) || hayatoTarget(a) - hayatoTarget(b) || cnt(a) - cnt(b));
+            set(slot, opts[0]);
+            done = true;
+          }
+        }
+        /* 3) それでも2人にできないときは、スパイ・妖狸自体を別の役職に変える */
+        if (!done) {
+          const targets = trigSlots().filter((s) => !locked.has(s.key));
+          if (!targets.length) { cur = null; break; }
+          targets.forEach((slot) => {
+            cur = { kind: "count", rule: spyRules.find((r) => r.trigger === slot.role) || rule };
+            set(slot, altFor(slot));
+          });
+          replacedTrig = true;
+        }
+        cur = null;
+      }
+      /* スパイ・妖狸を変えたことで相方を失った早とちり・ねずみ娘・天啓者を置き去りにしない */
+      if (replacedTrig) {
+        ONW.SYNERGY_COUNT_RULES.filter((r) => ["hayatochiri", "nezumi_girl", "oracle"].includes(r.trigger)).forEach((rule) => {
+          if (!has(rule.trigger)) return;
+          const have = () => slots.filter((s) => (!rule.playersOnly || s.id !== undefined) && rule.anyOf.includes(s.role)).length;
+          if (have() >= rule.min) return;
+          cur = { kind: "count", rule };
+          const unmetReq = (t) => RULES.some((q) => q.trigger === t && q.required.some((x) => x !== t && !has(x)));
+          const targetOpts = (slot) => {
+            const pool = slot.from ? ONW.roles.enabledTargets(game, slot.from).filter((t) => rule.anyOf.includes(t)) : rule.anyOf.slice();
+            return pool.filter((t) => !spyRules.some((r) => r.trigger === t) && !unmetReq(t) && coexOk(t, slot) && bfOk(t, slot));
+          };
+          const score = (slot) => {
+            if (locked.has(slot.key) || slot.role === rule.trigger || rule.anyOf.includes(slot.role)) return 99;
+            if (!targetOpts(slot).length) return 99;
+            let sc;
+            if (slot.from) sc = 0;
+            else if (slot.role === "villager" || slot.role === "werewolf" || slot.role === "madman") sc = 2;
+            else sc = 4;
+            if (kept.has(slot.key)) sc += 2;
+            if (allTrig3.has(slot.role)) sc += 4;
+            if (soleSupport(slot)) sc += 8;
+            if (inPair(slot)) sc += 8;
+            return sc;
+          };
+          const cands = slots.filter((s) => (!rule.playersOnly || s.id !== undefined) && score(s) < 99);
+          if (cands.length) {
+            const min = Math.min(...cands.map(score));
+            const slot = pickSlot(cands.filter((s) => score(s) === min));
+            const cnt = (r) => slots.filter((s) => s.role === r).length;
+            const opts = targetOpts(slot).slice().sort((a, b) => cnt(a) - cnt(b));
+            set(slot, opts.includes("fox") ? "fox" : opts[0]);
+          } else {
+            slots.filter((s) => s.role === rule.trigger && !locked.has(s.key)).forEach((slot) => set(slot, altFor(slot)));
+          }
           cur = null;
         });
       }

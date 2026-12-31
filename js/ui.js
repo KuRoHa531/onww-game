@@ -17,6 +17,22 @@ window.ONW = window.ONW || {};
   const nmv = (id, name) => (ONW.stage && ONW.stage.nameHidden && ONW.stage.nameHidden(id) ? "？？？" : name);
   const $app = () => document.getElementById("app");
 
+  // ---- 配信用文字サイズ（試験版、作者指示 2026-12-31）: デバッグモードをONにできる人だけONにでき、デフォルトOFF。
+  //      オンオフはロビーで自分の名前を押したメニューの「プロフィールを見る」の下。端末に保存し、開き直しても残る。
+  //      ONの間は body.stream-text で、チャット・カード下の名前・ボタン・入力欄を大きくし、CO状況を詰めてチャットを広くする（css/style.css 末尾）
+  const STREAM_KEY = "onw.streamText.v1";
+  const streamStored = () => { try { return localStorage.getItem(STREAM_KEY) === "1"; } catch (e) { return false; } };
+  const streamAllowed = () => !!(ONW.debug && ONW.debug.allowed && ONW.debug.allowed());
+  ui.streamTextOn = () => !!(streamStored() && streamAllowed());
+  ui.applyStreamText = function () { const on = ui.streamTextOn(); if (document.body) document.body.classList.toggle("stream-text", on); return on; };
+  ui.toggleStreamText = function () {
+    if (!streamAllowed()) return;
+    try { localStorage.setItem(STREAM_KEY, streamStored() ? "0" : "1"); } catch (e) {}
+    ui.applyStreamText();
+    ui.refreshPlayerMenu();
+    ui.fitBoard();
+  };
+
   // ---- ルームコードの伏せ字（＊＊＊＊）: 米印の部分を3連タップするとコードが表示され、もう一度3連タップすると伏せ直す（作者指示 2026-12-18）。
   //      対象はロビーの部屋コードと、タイトル画面の再入室・前回ルーム再開のコード。表示したまま再描画されても表示は保ち、
   //      試合が始まるなどタイトル・ロビー以外へ移ったら伏せ直す（配信などで見えないようにするのが伏せ字の目的のため）。
@@ -71,6 +87,7 @@ window.ONW = window.ONW || {};
   const phaseName = (g) => (g.phase === ONW.PHASE.ONLINE_MORNING && g.settling ? "待機時間" : PHASE_LABEL[g.phase] ?? "―");
 
   ui.render = function render(game) {
+    ui.applyStreamText();   // 配信用文字サイズ: ログイン状態が後から確定しても反映されるよう、描画のたびに合わせる
     if (game.phase !== ONW.PHASE.TITLE && game.phase !== ONW.PHASE.LOBBY) { roomCodeShownKey = ""; roomCodeTapN = 0; }   // ルームコードの表示はタイトル・ロビーの間だけ（試合が始まったら伏せ直す）
     if (game.phase !== ONW.PHASE.ONLINE_DAY) ui.closeChat();   // 投票が始まったらチャットは強制的に閉じる（作者要望 2026-11-26）
     if (game.phase !== ONW.PHASE.ONLINE_DAY) ui.closeInfo();   // 昼以外では情報確認を閉じる   // 昼・投票以外ではチャットの拡大を閉じる
@@ -1051,7 +1068,7 @@ window.ONW = window.ONW || {};
     // ロビーの名前: 人間の名前を押すとメニューが重なって出る。ホストは（自分以外）操作メニュー + プロフィール、自分とホスト以外は「プロフィールを見る」だけ（見られる相手のときのみ）
     const lobbyName = (p) => {
       const idx = all.indexOf(p), inner = `${A.avatarHtml(p.name, { uid: p.uid, v: p.av }, "av--sm")}${ONW.achievements && ONW.achievements.lobbyNameHtml ? ONW.achievements.lobbyNameHtml(esc(p.name), p.achv) : `<span>${esc(p.name)}</span>`}`;
-      const menu = (idx !== game.meIndex && isHost) || !!(p.uid && A && A.activeUser && A.activeUser());
+      const menu = (idx !== game.meIndex && isHost) || !!(p.uid && A && A.activeUser && A.activeUser()) || (idx === game.meIndex && streamAllowed());   // 自分は、配信用文字サイズを切り替えられる人ならプロフィールが見られなくてもメニューが開く
       return `<span class="pl">${menu ? `<span class="pf-link" role="button" tabindex="0" onclick="ONW.ui.openPlayerMenu(${idx})">${inner}</span>` : inner}</span>`;
     };
     const canInvite = !!(A && A.activeUser && A.activeUser());
@@ -1099,7 +1116,7 @@ window.ONW = window.ONW || {};
   ui.openPlayerMenu = function (idx) {
     const g = ONW.game, p = (g.lobbyPlayers || [])[idx];
     if (g.phase !== ONW.PHASE.LOBBY || !p) return;
-    if ((idx === g.meIndex || !ONW.net.isHost) && !(p.uid && ONW.account && ONW.account.activeUser && ONW.account.activeUser())) return;   // 自分・ホスト以外は、プロフィールを見られる相手のときだけ（ゲストモード中は見られない）
+    if ((idx === g.meIndex || !ONW.net.isHost) && !(p.uid && ONW.account && ONW.account.activeUser && ONW.account.activeUser()) && !(idx === g.meIndex && streamAllowed())) return;   // 自分・ホスト以外は、プロフィールを見られる相手のときだけ（ゲストモード中は見られない）。自分だけは配信用文字サイズの設定でも開く
     pmName = p.name; pmCpu = null;
     ui.refreshPlayerMenu();
   };
@@ -1136,7 +1153,8 @@ window.ONW = window.ONW || {};
     if (pmName === null) return;
     const g = ONW.game, idx = pmIndex(), p = (g.lobbyPlayers || [])[idx];
     const host = ONW.net.isHost, canProf = !!(p && p.uid && ONW.account && ONW.account.activeUser && ONW.account.activeUser());
-    if (g.phase !== ONW.PHASE.LOBBY || !p || ((idx === g.meIndex || !host) && !canProf)) { ui.closePlayerMenu(); return; }
+    const streamBtn = idx === g.meIndex && streamAllowed();   // 配信用文字サイズ（試験版）: 自分のメニューだけ、デバッグをONにできる人だけ
+    if (g.phase !== ONW.PHASE.LOBBY || !p || ((idx === g.meIndex || !host) && !canProf && !streamBtn)) { ui.closePlayerMenu(); return; }
     let w = document.getElementById("pm-overlay");
     if (!w) {
       w = document.createElement("div");
@@ -1152,6 +1170,7 @@ window.ONW = window.ONW || {};
       <button class="btn pm-btn" onclick="ONW.ui.pmSpectate()">${p.spec ? "観戦 OFF にする（参加に戻す）" : "観戦 ON にする"}</button>
       <button class="btn pm-btn pm-btn--danger" onclick="ONW.ui.pmKick()">キック</button>` : ""}
       ${prof ? `<button class="btn pm-btn" onclick="ONW.ui.pmProfile()">プロフィールを見る</button>` : ""}
+      ${streamBtn ? `<button class="btn pm-btn" onclick="ONW.ui.toggleStreamText()">配信用文字サイズ（試験版） ${ui.streamTextOn() ? "ON" : "OFF"}</button>` : ""}
     </div>`;
   };
   ui.pmTransfer = function () {
