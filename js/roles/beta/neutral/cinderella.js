@@ -195,10 +195,12 @@
     cpuClaim(k, g, p, r, i, c) { c.co = "villager"; },
     // 待機時間の開始時: 靴の行き先を決める（酔い・墓地・上書きに関わらず届く）
     settlePre: { order: 3, run(c) { assignShoe(c.g); } },
-    // 待機時間の通知: 拾った本人だけにバナー＋名前の下の靴（煙幕中も自分の持ち物として届く）
+    // 待機時間の通知: 拾った本人だけにバナー＋名前の下の靴（煙幕中も自分の持ち物として届く）。
+    // 拾った人が酔っている間は出さず、酔いが覚めたときに演出と通知を出す（作者指示 2026-12-31）
     settleMsg: { order: 36, run(c, p, mode) {
       const s = state(c.g);
       if (!s || s.picker !== p.id) return {};
+      if (c.g.drunkOverlay && c.g.drunkOverlay[p.id] && !(c.g.drunkRevealed && c.g.drunkRevealed[p.id])) return {};
       return { shoe: true, logs: [shoeText()] };
     } },
     // 昼の開始時: 現世に魔法使いがいれば、シンデレラは自認できる。

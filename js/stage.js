@@ -973,7 +973,7 @@ const CUR = "cursed_one";   // 呪われし者（吊られてめくれたあと�
       }
       if (!(ph(g) === ONW.PHASE.ONLINE_RESULT && g.resultStage !== "sheet")) { if (s.classList.contains("ratears")) s.classList.add("ratears-off"); s.classList.remove("ratears", "ratears-alert", "ratrevive"); }   // 鼠の耳は結果発表のときだけ全体に見える（それ以外は鼠本人の ratpeek だけ。次の試合に残さない。片付けは滑らせず即座に消す）
       s.classList.toggle("ratpeek", !!(g.myRatHide && isP && k === "p:" + g.myRatHide && !hideAny && (ph(g) === ONW.PHASE.ONLINE_DAY || ph(g) === ONW.PHASE.ONLINE_VOTE)));   // 鼠の狂人: 逃げ込んでいる間、逃げ先のカードの裏から鼠がひょっこり顔を出す（昼の間は隠れている本人の画面だけ。アサシン・賞金稼ぎの選択中でカードが「？」になっている間は出さない。全員に見えるのは結果発表の場面だけ）
-      s.classList.toggle("shoe", isP && ((g.myShoe && k.slice(2) === me) || (g.shoeVisibleId && k.slice(2) === g.shoeVisibleId)));   // ガラスの靴: 拾った本人には待機時間から、シンデレラ投票開始後は全員に、名前の下に見える
+      s.classList.toggle("shoe", isP && (((g.myShoe && !g.isSpectator) && k.slice(2) === me) || (g.shoeVisibleId && k.slice(2) === g.shoeVisibleId)));   // ガラスの靴: 拾った本人には待機時間から、シンデレラ投票開始後は全員に、名前の下に見える
       s.classList.toggle("mute-self", isP && k.slice(2) === me && !g.isSpectator && !hostWatching(g) && !g.isDead && (g.muzzled || g.agentSilent) && [ONW.PHASE.ONLINE_MORNING, ONW.PHASE.ONLINE_DAY, ONW.PHASE.ONLINE_VOTE].includes(ph(g)));   /* 口封じ・静観指令: 本人の画面だけ、自分のカードに🤐を常時載せる（昼中に死亡したら消え、結果発表では出さない。口封じ解除は g.muzzled で消える） */
       s.classList.toggle("pick", pickable(k, m, g));
       s.classList.toggle("sel", !!sel);

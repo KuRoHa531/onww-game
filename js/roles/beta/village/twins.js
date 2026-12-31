@@ -542,7 +542,8 @@
         ids.forEach((id, i) => later(() => { const k = `p:${id}`; if (G().phase !== ONW.PHASE.ONLINE_NIGHT) return; SK.up[k] = G().twinRevealRole || "twins"; SK.glow[k] = true; if (SK.loveMate && id === SK.loveMate.id) SK.lov[k] = true; if (!SK.nightKeys.includes(k)) SK.nightKeys.push(k); paint(G()); }, i * 380));
       },
     },
-    stageSober: { list: { order: 11, run(sp, list) { (sp.twins || []).forEach((id) => list.push([`p:${id}`, sp.twinsRole || "twins", true])); } } },
+    /* 双子〜十二つ子の11役職が同じ def を共有するので、このフックは11回呼ばれる。相方は1回だけ積む（積み直すと stage.js が裏返してめくり直し、何度もめくれて見える） */
+    stageSober: { list: { order: 11, run(sp, list) { (sp.twins || []).forEach((id) => { const k = `p:${id}`; if (!list.some((x) => x[0] === k && x[1] === (sp.twinsRole || "twins"))) list.push([k, sp.twinsRole || "twins", true]); }); } } },
     coResult: {
       kind: "twins",
       twinsDone: (sel, K) => [sel.length ? `${T.nameFor(sel.length + 1)}は 自分と ${sel.map((id) => K.nameOf(id)).join("、")} でした。` : "双子は 自分と相方がいました。", { kind: "twins" }, null, "disclose", sel.length ? `相方: ${sel.map((id) => K.nameOf(id)).join("、")}` : "相方: 伏せる"],
